@@ -27,6 +27,10 @@ const SAVED = {
   account_holder_name: 'Osprey Security Solutions', bank_name: 'HDFC Bank', branch_name: 'Fort', bank_account_no: '123456789012', ifsc_code: 'HDFC0001234',
 }
 const DRAFT = { ...SAVED, stage: 'draft', rejection: null }
+const PAN_CARD = { type: 'pan', original_name: 'pan.pdf', blob_name: 'vendor_84/pan_a.pdf', size: 10 }
+const AADHAAR_CARD = { type: 'aadhaar', original_name: 'aadhaar.pdf', blob_name: 'vendor_84/aadhaar_a.pdf', size: 10 }
+// An Individual (LAS, 2026-11-02): an Aadhaar number and a date of birth instead of a year of establishment.
+const PERSON = { ...DRAFT, vendor_type: 'Individual', year_established: null, aadhaar_no: '234567890123', date_of_birth: '1990-04-12' }
 const REJECTION = {
   rejection_id: 7, round_no: 2, rejected_by_role: 'checker', rejected_at: '2026-11-03T10:00:00',
   overall_remark: 'The bank details do not match the cancelled cheque.',
@@ -47,7 +51,7 @@ const HISTORY = [
 // What the form holds for SAVED: the values handed to saveOnboardingDraft / submitOnboarding.
 const FORM_VALUES = {
   vendorEmail: 'neekhat@example.test', vendorPhoneCode: '+91', vendorPhone: '9876543210',
-  vendorLegalName: 'Osprey Security Solutions Private Limited', vendorType: 'Organization', yearEstablished: '2014', currency: 'INR',
+  vendorLegalName: 'Osprey Security Solutions Private Limited', vendorType: 'Organization', dateOfBirth: '', yearEstablished: '2014', currency: 'INR',
   registrationNumber: 'U74999MH2014PTC123456', msmeStatus: 'Not registered', udyamNumber: '', assignedRm: '',
   gstin: '27AABCO1234F1Z5', pan: 'AABCO1234F', aadhaar: '', cin: 'U74999MH2014PTC123456',
   dematId: '', dpId: '', boId: '', depository: '',
@@ -77,6 +81,11 @@ async function continueTo(title) {
   await click(next)
   await waitFor(() => expect(currentStep().textContent).toContain(title), SLOW)
 }
+// Picks an option in one of the form's dropdowns (SelectMenu).
+async function choose(label, option) {
+  await click(screen.getByRole('combobox', { name: label }))
+  await click(screen.getByRole('option', { name: option }))
+}
 // Ticks both declarations; the terms are accepted from inside the policy, after reading to its end.
 async function acceptDeclarations() {
   await click(screen.getByRole('checkbox', { name: /provided information is accurate/ }))
@@ -92,6 +101,8 @@ beforeAll(() => {
 })
 beforeEach(() => {
   api.getMyDocuments.mockResolvedValue({})
+  // The PAN card is uploaded (mandatory for every customer); an Organization needs no Aadhaar card.
+  api.getMyDocumentsWithStatus.mockResolvedValue({ documents: { pan: [PAN_CARD] }, storageConfigured: true })
   api.saveOnboardingDraft.mockResolvedValue({})
   api.submitOnboarding.mockResolvedValue({})
   api.checkPanExists.mockResolvedValue(false)
@@ -227,5 +238,134 @@ describe('Correction mode (a returned application)', () => {
     const review = screen.getByRole('region', { name: 'Customer information' })
     expect(within(review).getByText('Legal name').closest('div').className).toContain('flagged')
     expect(within(review).getByText('Registration no.').closest('div').className).not.toContain('flagged')
+  })
+})
+
+describe('LAS’s current customer-type and document rules', () => {
+  it('asks an Organization for its GSTIN and year of establishment, and holds the request back without the PAN card', async () => {
+    api.getMyDocumentsWithStatus.mockResolvedValue({ documents: {}, storageConfigured: true })
+    await renderForm(DRAFT)
+    const info = within(screen.getByRole('region', { name: 'Customer information' }))
+    expect(info.getByText('GSTIN').parentElement.textContent).toContain('*')
+    expect(info.getByLabelText(/^Year of establishment/).value).toBe('2014')
+    expect(info.queryByLabelText(/^Date of birth/)).toBeNull()
+    await continueTo('Address')
+    await continueTo('Bank')
+    const docs = screen.getByRole('region', { name: 'Upload supporting documents' })
+    expect(within(docs).getByText(/Those marked \* are mandatory/)).toBeTruthy()
+    await click(button(/^Review request/))
+    expect(currentStep().textContent).toContain('Bank')
+    expect(screen.getByText('Attach the PAN card to continue: it is mandatory.')).toBeTruthy()
+    expect(within(docs).getByText('The PAN card is mandatory. Attach it to continue.')).toBeTruthy()
+    // No Aadhaar card is asked of an Organization.
+    expect(within(docs).queryByText(/Aadhaar card is mandatory/)).toBeNull()
+    expect(api.submitOnboarding).not.toHaveBeenCalled()
+  })
+
+  it('asks an Individual for a date of birth and the Aadhaar card too, and sends the date of birth', async () => {
+    api.getMyDocumentsWithStatus.mockResolvedValue({ documents: { pan: [PAN_CARD] }, storageConfigured: true })
+    await renderForm(PERSON)
+    const info = within(screen.getByRole('region', { name: 'Customer information' }))
+    expect(info.getByLabelText(/^Date of birth/).value).toBe('1990-04-12')
+    expect(info.queryByLabelText(/^Year of establishment/)).toBeNull()
+    await continueTo('Address')
+    expect(api.verifyIdentity).toHaveBeenCalledWith('AADHAAR', '234567890123', expect.objectContaining({ date_of_birth: '1990-04-12' }))
+    expect(api.saveOnboardingDraft).toHaveBeenLastCalledWith(expect.objectContaining({ vendorType: 'Individual', dateOfBirth: '1990-04-12', yearEstablished: '' }))
+    await continueTo('Bank')
+    await click(button(/^Review request/))
+    expect(screen.getByText('Attach the Aadhaar card to continue: it is mandatory.')).toBeTruthy()
+    expect(currentStep().textContent).toContain('Bank')
+  })
+
+  it('lets an Individual with the PAN card and the Aadhaar card through to the review, showing the date of birth', async () => {
+    api.getMyDocumentsWithStatus.mockResolvedValue({ documents: { pan: [PAN_CARD], aadhaar: [AADHAAR_CARD] }, storageConfigured: true })
+    await renderForm(PERSON)
+    await continueTo('Address')
+    await continueTo('Bank')
+    await continueTo('Review')
+    const review = within(screen.getByRole('region', { name: 'Customer information' }))
+    expect(review.getByText('Date of birth')).toBeTruthy()
+    expect(review.queryByText('Year of establishment')).toBeNull()
+  })
+
+  it('keeps an Individual on the first step while the date of birth does not match the Aadhaar record', async () => {
+    api.verifyIdentity.mockImplementation(async (service) => (service === 'AADHAAR' ? { verified: true, message: 'Verified.', birth_date_match: false } : { verified: true, message: 'Verified.' }))
+    await renderForm(PERSON)
+    const next = await screen.findByRole('button', { name: /^Continue/ }, SLOW)
+    await waitFor(() => expect(next.disabled).toBe(false), SLOW)
+    await click(next)
+    expect(await screen.findByText('The date of birth does not match the Aadhaar record', {}, SLOW)).toBeTruthy()
+    expect(currentStep().textContent).toContain('Customer')
+    expect(api.saveOnboardingDraft).not.toHaveBeenCalled()
+  })
+
+  it('shows only the field the MSME status calls for, an Organization included (2026-11-16)', async () => {
+    await renderForm(DRAFT)
+    const info = within(screen.getByRole('region', { name: 'Customer information' }))
+    const cin = () => info.queryByLabelText(/^CIN/)
+    const udyam = () => info.queryByLabelText(/^MSME \/ Udyam registration number/)
+    // Not registered: the CIN only, required.
+    expect(cin().getAttribute('aria-required')).toBe('true')
+    expect(udyam()).toBeNull()
+    // Registered: the Udyam number only, required, and no CIN, even for an Organization.
+    await choose(/^MSME status/, 'Registered')
+    expect(cin()).toBeNull()
+    expect(udyam().getAttribute('aria-required')).toBe('true')
+    await click(await screen.findByRole('button', { name: /^Continue/ }, SLOW))
+    expect(await screen.findByText('Udyam registration number is required', {}, SLOW)).toBeTruthy()
+    expect(currentStep().textContent).toContain('Customer')
+    await act(async () => { fireEvent.change(udyam(), { target: { value: 'UDYAM-MH-12-1234567' } }) })
+    await continueTo('Address')
+    // The CIN left from before is dropped, not sent.
+    expect(api.saveOnboardingDraft).toHaveBeenLastCalledWith(expect.objectContaining({ msmeStatus: 'Registered', udyamNumber: 'UDYAM-MH-12-1234567', cin: '' }))
+    // Not applicable: back to the CIN only, required again.
+    await click(footer().getByRole('button', { name: /Back/ }))
+    await choose(/^MSME status/, 'Not applicable')
+    const info2 = within(screen.getByRole('region', { name: 'Customer information' }))
+    expect(info2.queryByLabelText(/^MSME \/ Udyam registration number/)).toBeNull()
+    expect(info2.getByLabelText(/^CIN/).getAttribute('aria-required')).toBe('true')
+    await click(await screen.findByRole('button', { name: /^Continue/ }, SLOW))
+    expect(await screen.findByText('CIN is required', {}, SLOW)).toBeTruthy()
+    expect(currentStep().textContent).toContain('Customer')
+  })
+
+  it('lets a registered MSME Organization submit without a CIN', async () => {
+    await renderForm({ ...DRAFT, msme_status: 'Registered', udyam_number: 'UDYAM-MH-12-1234567', cin: null })
+    expect(within(screen.getByRole('region', { name: 'Customer information' })).queryByLabelText(/^CIN/)).toBeNull()
+    await continueTo('Address')
+    await continueTo('Bank')
+    await continueTo('Review')
+    const review = within(screen.getByRole('region', { name: 'Customer information' }))
+    expect(review.getByText('Udyam no.')).toBeTruthy()
+    expect(review.queryByText('CIN')).toBeNull()
+    await acceptDeclarations()
+    await click(button(/Send request/))
+    await waitFor(() => expect(api.submitOnboarding).toHaveBeenCalledTimes(1), SLOW)
+    expect(api.submitOnboarding).toHaveBeenCalledWith(expect.objectContaining({ vendorType: 'Organization', msmeStatus: 'Registered', udyamNumber: 'UDYAM-MH-12-1234567', cin: '' }), [])
+  })
+
+  it('makes the Aadhaar card mandatory again when an Organization switches to Individual', async () => {
+    await renderForm(DRAFT)
+    const info = within(screen.getByRole('region', { name: 'Customer information' }))
+    await choose(/^Customer type/, 'Individual')
+    await act(async () => { fireEvent.change(info.getByLabelText(/^Aadhaar number/), { target: { value: '2345 6789 0123' } }) })
+    await act(async () => { fireEvent.change(info.getByLabelText(/^Date of birth/), { target: { value: '1990-04-12' } }) })
+    await click(button('Verify Aadhaar number'))
+    await continueTo('Address')
+    await continueTo('Bank')
+    const docs = screen.getByRole('region', { name: 'Upload supporting documents' })
+    await click(button(/^Review request/))
+    expect(currentStep().textContent).toContain('Bank')
+    expect(screen.getByText('Attach the Aadhaar card to continue: it is mandatory.')).toBeTruthy()
+    expect(within(docs).getByText('The Aadhaar card is mandatory. Attach it to continue.')).toBeTruthy()
+    expect(api.submitOnboarding).not.toHaveBeenCalled()
+  })
+
+  it('does not hold the request back for documents when document storage is not configured', async () => {
+    api.getMyDocumentsWithStatus.mockResolvedValue({ documents: {}, storageConfigured: false })
+    await renderForm(DRAFT)
+    await continueTo('Address')
+    await continueTo('Bank')
+    await continueTo('Review')
   })
 })

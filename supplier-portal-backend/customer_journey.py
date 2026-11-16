@@ -7,7 +7,10 @@ calls server to server with the shared key in X-Portal-Key (PORTAL_JOURNEY_KEY, 
 browser never sees the key, and only ever asks about its own account: the vendor id is the signed-in one's.
 
     GET /vendors/me/loans                                  the journey (an empty one before onboarding is approved)
-    GET /vendors/me/loans/documents/<kind>/<doc_id>       a Sanction Memo, Drawdown Memo or invoice PDF, streamed through
+    GET /vendors/me/loans/documents/<kind>/<doc_id>       a Sanction Memo, Drawdown Memo or invoice PDF, streamed through;
+                                                           inline to view, ?download=1 to save (Content-Disposition attachment)
+
+LAS's documents are view and download only here: no portal route uploads, edits, replaces or deletes one.
 
 Only the journey itself is passed on as LAS gave it (LAS already words it for the customer); any failure is logged here
 with its reason and answered in plain words.
@@ -17,7 +20,7 @@ import os
 import re
 
 import requests
-from flask import Blueprint, Response, g, jsonify, stream_with_context
+from flask import Blueprint, Response, g, jsonify, request, stream_with_context
 
 import auth
 
@@ -37,12 +40,28 @@ class LasUnavailable(Exception):
 
 
 def _las(path, **kwargs):
+    """GET {LAS_API_URL}/api/customer-portal<path> with the shared key."""
+    return _call("get", path, **kwargs)
+
+
+def _las_post(path, **kwargs):
+    """POST {LAS_API_URL}/api/customer-portal<path> with the shared key (e.g. json=...), as _las."""
+    return _call("post", path, **kwargs)
+
+
+def _las_put(path, **kwargs):
+    """PUT {LAS_API_URL}/api/customer-portal<path> with the shared key (e.g. json=...), as _las."""
+    return _call("put", path, **kwargs)
+
+
+def _call(method, path, **kwargs):
     base = os.getenv("LAS_API_URL", "").rstrip("/")
     key = os.getenv("PORTAL_JOURNEY_KEY", "")
     if not base or not key:
         raise LasUnavailable("My loans is not set up: LAS_API_URL and PORTAL_JOURNEY_KEY must both be in the backend's .env.")
     try:
-        response = requests.get(f"{base}/api/customer-portal{path}", headers={"X-Portal-Key": key}, timeout=TIMEOUT_SECONDS, **kwargs)
+        send = getattr(requests, method)
+        response = send(f"{base}/api/customer-portal{path}", headers={"X-Portal-Key": key}, timeout=TIMEOUT_SECONDS, **kwargs)
     except requests.RequestException as err:
         raise LasUnavailable(f"LAS did not answer at {base}: {err}") from err
     if response.status_code == 401:
@@ -81,6 +100,18 @@ def my_loans():
     return jsonify({**journey, "stage": stage}), 200
 
 
+_FILE_NAME = re.compile(r'filename\*?=(?:UTF-8\'\')?"?([^";]+)"?', re.I)
+
+
+def _file_name(disposition, kind, doc_id):
+    """LAS's name for the file (letters, digits, . _ - only), else <kind>_<doc id>.pdf."""
+    match = _FILE_NAME.search(disposition or "")
+    name = re.sub(r"[^\w.-]+", "_", match.group(1).strip())[:150].strip("._") if match else ""
+    if not name:
+        name = f"{kind}_{doc_id}"
+    return name if name.lower().endswith(".pdf") else f"{name}.pdf"
+
+
 @bp.get("/vendors/me/loans/documents/<kind>/<doc_id>")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 def my_loan_document(kind, doc_id):
@@ -103,8 +134,9 @@ def my_loan_document(kind, doc_id):
         finally:
             response.close()
 
+    disposition = "attachment" if request.args.get("download") in ("1", "true") else "inline"
     headers = {
-        "Content-Disposition": response.headers.get("Content-Disposition", "inline"),
+        "Content-Disposition": f'{disposition}; filename="{_file_name(response.headers.get("Content-Disposition"), kind, doc_id)}"',
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
     }

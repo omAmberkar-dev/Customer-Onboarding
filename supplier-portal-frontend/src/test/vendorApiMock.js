@@ -14,6 +14,10 @@ const SHELL = {
   getMyAgreements: async () => [],
   getMyDocuments: async () => [],
   getUpdateRequests: async () => [],
+  getNotificationCenter: async () => ({ items: [], unread: 0, counts: {}, readState: true, unavailable: [] }),
+  getMyLoanApplications: async () => ({ applications: [], lasUnavailable: false }),
+  getDrawdownOptions: async () => ({ sanctions: [], choices: {}, defaults: {}, fields: [], lasUnavailable: false }),
+  getMyDrawdowns: async () => ({ drawdowns: [], lasUnavailable: false }),
 }
 
 export function mockVendorApi(real, overrides = {}) {

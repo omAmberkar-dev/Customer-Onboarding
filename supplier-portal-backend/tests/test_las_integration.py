@@ -39,6 +39,8 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(las_integration, "get_connection", lambda: sqlite_db.Connection(path))
     monkeypatch.setitem(las_integration.deps, "profile_fields", lambda: ["vendor_id", "email", "vendor_legal_name", "pan", "gstin", "demat_id", "status", "submission_round", "submitted_at"])
     monkeypatch.setitem(las_integration.deps, "documents", lambda vendor_id: [{"type": "pan", "blob_name": f"vendor_{vendor_id}/pan.pdf"}])
+    # The audit_log demat fallback: none here unless a test sets it (the table has the demat column).
+    monkeypatch.setitem(las_integration.deps, "extra_details", lambda vendor_id: {})
     monkeypatch.setenv("LAS_INTEGRATION_KEY", KEY)
     c = portal.app.test_client()
     c.path = path

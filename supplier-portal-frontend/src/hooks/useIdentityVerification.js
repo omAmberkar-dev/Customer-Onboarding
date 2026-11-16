@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { verifyIdentity } from '../api/vendorApi'
 import { aadhaarDigits } from '../utils/formatters'
+import { isoDate } from '../data/vendorTypes'
 
 // 'new' verifies PAN, GSTIN and Aadhaar through our backend (the third-party verification API) and blocks the form
 // until they pass. 'legacy' goes back to the old GSTIN lookup against the shared service with no PAN / Aadhaar checks.
@@ -35,6 +36,9 @@ export default function useIdentityVerification(values, trusted = null, restore 
   })
   const [busy, setBusy] = useState({})
   const [failures, setFailures] = useState({}) // service -> { value, message }, shown while the field still holds that value
+  // What the last Aadhaar check said about the date of birth sent with it: { aadhaar, dob, match } (match true / false, or null
+  // when the record gives no date of birth to compare). The recorded date itself never reaches the browser.
+  const [birth, setBirth] = useState(null)
   const latest = useRef(values)
   latest.current = values
 
@@ -59,11 +63,18 @@ export default function useIdentityVerification(values, trusted = null, restore 
     if (!pattern.test(value)) return fail(`Enter a valid ${label}.`)
 
     setBusy((all) => ({ ...all, [service]: true }))
+    // An Aadhaar check also says whether the date of birth entered matches the record (LAS, 2026-11-02).
+    const dob = service === 'AADHAAR' ? isoDate(form.dateOfBirth) : ''
     try {
-      const result = await verifyIdentity(service, value, { pan: SHAPES.PAN.normalise(form.pan), gstin: SHAPES.GSTIN.normalise(form.gstin) })
+      const result = await verifyIdentity(service, value, {
+        pan: SHAPES.PAN.normalise(form.pan),
+        gstin: SHAPES.GSTIN.normalise(form.gstin),
+        ...(dob ? { date_of_birth: dob } : {}),
+      })
       // The field was edited while this was in flight: the answer belongs to a value that is no longer there.
       if (normalise(latest.current[FORM_FIELD[service]]) !== value) return null
       if (!result.verified) return fail(result.message || `This ${label} could not be verified.`)
+      if (service === 'AADHAAR') setBirth({ aadhaar: value, dob, match: typeof result.birth_date_match === 'boolean' ? result.birth_date_match : null })
       // A verified GSTIN fills in the PAN written inside it. When that PAN could not be verified automatically, the reason
       // belongs under the PAN field (never the GSTIN) and lasts as long as the field holds that PAN.
       const filledPan = service === 'GSTIN' ? SHAPES.PAN.normalise(result.fill?.pan) : ''
@@ -115,5 +126,13 @@ export default function useIdentityVerification(values, trusted = null, restore 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  return { enabled, isVerified, isBusy: (service) => Boolean(busy[service]), failure, pending, blocked: pending.length > 0, verify }
+  // The date of birth against the verified Aadhaar record: 'unverified' (the Aadhaar is not verified), 'unknown' (not checked with
+  // this date yet: verify the Aadhaar again, silently, to find out), 'match', 'mismatch', or 'none' (the record gives no date).
+  const birthDateCheck = (dateOfBirth) => {
+    if (!isVerified('AADHAAR')) return 'unverified'
+    if (!birth || birth.aadhaar !== current('AADHAAR') || birth.dob !== isoDate(dateOfBirth)) return 'unknown'
+    return birth.match === true ? 'match' : birth.match === false ? 'mismatch' : 'none'
+  }
+
+  return { enabled, isVerified, isBusy: (service) => Boolean(busy[service]), failure, pending, blocked: pending.length > 0, verify, birthDateCheck }
 }

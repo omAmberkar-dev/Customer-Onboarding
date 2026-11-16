@@ -1,7 +1,7 @@
 import { joinPhone, splitPhone } from '../data/countryCodes'
 import { aadhaarDigits, formatAadhaar } from '../utils/formatters'
 import { dematText } from '../utils/demat'
-import { customerTypeOf } from '../data/vendorTypes'
+import { customerTypeOf, isIndividual } from '../data/vendorTypes'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
 // Deployed shared-services API (GSTIN verification, invoice preview links; email and OCR are called by the backend).
@@ -12,7 +12,8 @@ const AUTH_KEY = 'vendor-onboarding-auth'
 export const AUTH_EXPIRED_EVENT = 'vendor-auth-expired'
 
 function sessionToken() {
-  try { return JSON.parse(localStorage.getItem(AUTH_KEY))?.token || '' } catch { return '' }
+  // This tab's session only (context/AuthContext.jsx keeps it in sessionStorage).
+  try { return JSON.parse(sessionStorage.getItem(AUTH_KEY))?.token || '' } catch { return '' }
 }
 
 // fetch() against our backend with the vendor's session token attached.
@@ -134,6 +135,15 @@ export async function getMyDocuments() {
   return groupDocuments(body)
 }
 
+// The same list for the onboarding form, with whether document storage is configured at all: without it nothing can be
+// uploaded, so the form does not hold the request back for its mandatory documents (the backend skips that check too).
+export async function getMyDocumentsWithStatus() {
+  const response = await authFetch('/vendors/me/documents')
+  const body = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(body?.error || 'Unable to load your documents.')
+  return { documents: groupDocuments(body), storageConfigured: body?.storage_configured !== false }
+}
+
 // The bytes of one uploaded document for the preview. Fetched with the token and shown through a blob: URL, so no token is put in a URL.
 export async function fetchMyDocumentBlob(blobName) {
   let response
@@ -157,8 +167,92 @@ export async function deleteMyDocument(docType, blobName) {
   return groupDocuments(body)
 }
 
-export async function loginVendor(email, password) {
-  const response = await fetch(`${API_BASE_URL}/vendors/login`, jsonRequest('POST', { email, password }))
+// The customer's KYC documents as LAS holds them in SAP DMS (read only; the backend asks LAS for the signed-in customer only):
+// { onboarded, documents: [{ id, docType, typeLabel, fileName, mimeType, size, version, uploadedOn, changedOn, heldBy }] }.
+export async function getMyLasDocuments() {
+  const response = await authFetch('/vendors/me/las-documents')
+  const body = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(body?.error || 'Unable to load your documents.')
+  return { onboarded: Boolean(body?.onboarded), documents: Array.isArray(body?.documents) ? body.documents : [] }
+}
+
+// Which onboarding documents LAS has copied into its records: { available, transfers: { [blob_name]: { status, transferred_at } } }.
+export async function getMyDocumentTransfers() {
+  const response = await authFetch('/vendors/me/document-transfers')
+  const body = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(body?.error || 'Unable to load your documents.')
+  return { available: body?.available !== false, transfers: body?.transfers || {} }
+}
+
+// The customer's document change requests: { requests: [...], allowed, reason }.
+export async function getMyDocumentChanges() {
+  const response = await authFetch('/vendors/me/document-changes')
+  const body = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(body?.error || 'Unable to load your document requests.')
+  return { requests: Array.isArray(body?.requests) ? body.requests : [], allowed: Boolean(body?.allowed), reason: body?.reason || '' }
+}
+
+// Sends a document to our team to add or replace ({ docType, file, replaces?, note? }); resolves to the new request.
+export async function requestDocumentChange({ docType, file, replaces, note }) {
+  const formData = new FormData()
+  formData.append('doc_type', docType)
+  formData.append('file', file)
+  if (replaces) formData.append('replaces', replaces)
+  if (note) formData.append('note', note)
+  let response
+  try {
+    response = await authFetch('/vendors/me/document-changes', { method: 'POST', body: formData })
+  } catch {
+    throw new Error('Unable to send the document. Please check your connection and try again.')
+  }
+  const body = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(body?.error || 'Unable to send the document. Please try again.')
+  return body
+}
+
+// The file staged with one of the customer's document change requests, as a Blob.
+export async function fetchDocumentChangeBlob(id) {
+  let response
+  try {
+    response = await authFetch(`/vendors/me/document-changes/${encodeURIComponent(id)}/content`)
+  } catch {
+    throw new Error('Unable to load the document. Please check your connection and try again.')
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    throw new Error(body?.error || 'Unable to load the document right now.')
+  }
+  return response.blob()
+}
+
+// One LAS-held document's file as a Blob, fetched with the token (no token in a URL).
+export async function fetchLasDocumentBlob(id, disposition = 'inline') {
+  let response
+  try {
+    response = await authFetch(`/vendors/me/las-documents/${encodeURIComponent(id)}/content?${new URLSearchParams({ disposition })}`)
+  } catch {
+    throw new Error('Unable to load the document. Please check your connection and try again.')
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    throw new Error(body?.error || 'Unable to load the document right now.')
+  }
+  return response.blob()
+}
+
+// The sign-in security check, made and checked by the server (login_captcha.py): { captcha_id, image } where image is a
+// PNG data URL. The code itself never reaches the browser; each id is good for one sign-in attempt and a few minutes.
+export async function getLoginCaptcha() {
+  const response = await fetch(`${API_BASE_URL}/vendors/captcha`, { cache: 'no-store' })
+  const body = await response.json().catch(() => null)
+  if (!response.ok || !body?.captcha_id || !body?.image) throw new Error('The security code could not be loaded. Please try again.')
+  return body
+}
+
+// Signs in with the security code as read from the image (`captcha`) and its id: the server refuses a sign-in without
+// them (400, code "captcha_invalid").
+export async function loginVendor(email, password, captchaId, captcha) {
+  const response = await fetch(`${API_BASE_URL}/vendors/login`, jsonRequest('POST', { email, password, captcha_id: captchaId, captcha }))
 
   const body = await response.json().catch(() => null)
 
@@ -247,7 +341,11 @@ export async function createUpdateRequest(vendorId, details) {
   const body = await response.json().catch(() => null)
 
   if (!response.ok) {
-    throw new Error(body?.error || 'Unable to send the update request.')
+    // `code` is "details_locked" when details can no longer change (after disbursement, or LAS cannot confirm it).
+    const error = new Error(body?.error || 'Unable to send the update request.')
+    error.status = response.status
+    error.code = body?.code
+    throw error
   }
 
   window.dispatchEvent(new Event(UPDATE_REQUESTS_CHANGED_EVENT))
@@ -265,6 +363,11 @@ export async function getUpdateRequests(vendorId) {
 
   return Array.isArray(body) ? body : []
 }
+
+// Whether the customer's details may be changed now: { allowed, reason }. Only before loan disbursement; when LAS cannot
+// confirm that, not allowed (change_requests_review.py).
+export const getUpdateEligibility = () =>
+  agreementCall('/vendors/me/update-requests/eligibility', undefined, 'Unable to check whether your details can be changed right now.')
 
 export async function getVendorInvoices(vendorId) {
   const params = new URLSearchParams({ vendor_id: String(vendorId) })
@@ -374,7 +477,9 @@ function toVendorPayload(data) {
     vendor_legal_name: data.vendorLegalName,
     contact_no: joinPhone(data.vendorPhoneCode, data.vendorPhone),
     vendor_type: data.vendorType,
-    year_established: data.yearEstablished || null,
+    // An Individual gives a date of birth, anyone else a year of establishment (LAS's form): only the one that applies is kept.
+    date_of_birth: (isIndividual(data.vendorType) && data.dateOfBirth) || null,
+    year_established: (!isIndividual(data.vendorType) && data.yearEstablished) || null,
     currency: data.currency,
     registration_number: data.registrationNumber,
     msme_status: data.msmeStatus,
@@ -411,6 +516,7 @@ export function toFormValues(vendor) {
     vendorPhone: number,
     vendorLegalName: text(vendor.vendor_legal_name),
     vendorType: customerTypeOf(vendor.vendor_type),
+    dateOfBirth: text(vendor.date_of_birth).slice(0, 10),
     yearEstablished: text(vendor.year_established),
     currency: text(vendor.currency) || 'INR',
     registrationNumber: text(vendor.registration_number),
@@ -622,6 +728,49 @@ export const fetchAgreementPdfBlob = (id) => agreementPdfBlob(id, false)
 // invoices. Before onboarding is approved it is an empty journey ({ onboarded: false }).
 export const getMyLoans = () => agreementCall('/vendors/me/loans', undefined, 'Unable to load your loans. Please try again.')
 
+// Loan applications the customer sent to LAS, read back from LAS through the backend (loan_applications.py; the portal
+// keeps none): { applications: [{ id, status '01'..'04', statusText, requestedAmount, ... }], lasUnavailable }.
+// lasUnavailable: LAS could not be read, so the list is empty for now.
+export const getMyLoanApplications = () =>
+  agreementCall('/vendors/me/loan-applications', undefined, 'Your loan applications can’t be loaded right now. Please try again in a little while.')
+// Sends a new application to LAS (201 { application }). Throws the backend's / LAS's reason with `status` (400 invalid,
+// 409 one already pending with LAS, 422 not set up in SAP yet, 503 LAS unreachable).
+export const submitLoanApplication = (payload) =>
+  agreementCall('/vendors/me/loan-applications', jsonRequest('POST', payload), 'Your application could not be sent. Please try again.')
+
+// ---- Loans & Drawdown -----------------------------------------------------------------------------------------------
+// Drawdown requests against an approved sanction, sent to LAS's maker / checker through the backend (drawdowns.py; the
+// portal keeps none). Options: { sanctions: [{ id, sanctionNo, productType, availableAmount, drawable, blockReason, ... }],
+// choices, defaults, fields: [{ key, label, type, required }], lasUnavailable }.
+export const getDrawdownOptions = () =>
+  agreementCall('/vendors/me/drawdowns/options', undefined, 'Your sanctions can’t be loaded right now. Please try again in a little while.')
+// { drawdowns: [{ id, sanctionNo, amount, status '01'..'04', statusText, stage, returnRemark, source, ... }], lasUnavailable }
+export const getMyDrawdowns = () =>
+  agreementCall('/vendors/me/drawdowns', undefined, 'Your drawdowns can’t be loaded right now. Please try again in a little while.')
+// A new request (201 { drawdown }). Throws LAS's / the backend's reason with `status` (400 / 409 / 422, 503 LAS unreachable).
+export const submitDrawdown = (payload) =>
+  agreementCall('/vendors/me/drawdowns', jsonRequest('POST', payload), 'Your drawdown request could not be sent. Please try again.')
+// A request LAS's maker returned for correction, corrected and sent back as the same request (200 { drawdown }; 409 when
+// it is no longer returned).
+export const resubmitDrawdown = (id, payload) =>
+  agreementCall(`/vendors/me/drawdowns/${encodeURIComponent(id)}`, jsonRequest('PUT', payload), 'Your corrected drawdown request could not be sent. Please try again.')
+
+// ---- LAS's own forms (src/las) --------------------------------------------------------------------------------------
+// The New loan application and New drawdown forms are LAS's own code (src/las/src/forms); their API calls come here
+// through the backend (las_forms.py), answered by LAS's own handlers for this customer: `path` is LAS's API path under
+// /api/ (e.g. 'sap/company-codes', 'fsdb/rates'), `params` its query ([[key, value], ...] or an object).
+export const getLasLookup = (path, params) => {
+  const query = new URLSearchParams(params || [])
+  const suffix = query.toString() ? `?${query}` : ''
+  return agreementCall(`/vendors/me/las/${path}${suffix}`, undefined, 'This list can’t be loaded right now. Please try again in a little while.')
+}
+// The drawdown form's workspace: { proposals, requests, products, customers, drawingPower }, this customer's only.
+export const getLasDrawdownContext = () =>
+  agreementCall('/vendors/me/las-drawdown-context', undefined, 'Your sanctions can’t be loaded right now. Please try again in a little while.')
+// LAS's New loan application as its form submits it (proposalCreate's body, the customer fixed by LAS): 201 { application }.
+export const submitLasSanction = (body) =>
+  agreementCall('/vendors/me/las-sanctions', jsonRequest('POST', { body }), 'Your loan application could not be sent. Please try again.')
+
 // Home: the customer's invoice, agreement and change-request summary. A section the backend could not read is null and
 // named in `unavailable` (not a zero).
 export const getMyHome = () => agreementCall('/vendors/me/home', undefined, 'Unable to load your summary. Please try again.')
@@ -636,10 +785,11 @@ export const getMyActivity = (limit = 50) =>
   agreementCall(`/vendors/me/activity?limit=${encodeURIComponent(limit)}`, undefined, 'Unable to load your recent activity. Please try again.')
 
 // A Sanction Memo, Drawdown Memo or invoice PDF (kind 'sanction', 'drawdown' or 'invoice') as a Blob.
-async function loanDocumentBlob(kind, id) {
+// `download` asks for it as an attachment (?download=1) rather than inline; LAS's documents are view and download only.
+async function loanDocumentBlob(kind, id, download = false) {
   let response
   try {
-    response = await authFetch(`/vendors/me/loans/documents/${kind}/${encodeURIComponent(id)}`)
+    response = await authFetch(`/vendors/me/loans/documents/${kind}/${encodeURIComponent(id)}${download ? '?download=1' : ''}`)
   } catch {
     throw new Error('Unable to load the document. Please try again.')
   }
@@ -654,7 +804,7 @@ export async function fetchLoanDocumentUrl(kind, id) {
 }
 
 export async function downloadLoanDocument(kind, id, fileName) {
-  savePdf(await loanDocumentBlob(kind, id), fileName)
+  savePdf(await loanDocumentBlob(kind, id, true), fileName)
 }
 
 // ---- Money with LAS -------------------------------------------------------------------------------------------------
@@ -691,3 +841,26 @@ export const getMyNotifications = () => agreementCall('/vendors/me/notifications
 // Marks bell items read: ids, or every current item when ids is 'all'.
 export const markNotificationsRead = (ids) =>
   agreementCall('/vendors/me/notifications/read', jsonRequest('POST', ids === 'all' ? { all: true } : { ids }), 'Unable to update your notifications.')
+
+// ---- Notification Center (notification_center.py) ----------------------------------------------------------------------
+// Every communication sent to the customer (LAS's memos, invoices and emails, and agreement events):
+// { items, unread, counts, readState, unavailable }. Filters: type 'memo' | 'invoice' | 'email' | 'agreement', unread.
+// Fired after read marks change so the header icon's count follows.
+export const NOTIFICATION_CENTER_CHANGED_EVENT = 'notification-center-changed'
+export const getNotificationCenter = ({ type, unread } = {}) => {
+  const query = new URLSearchParams()
+  if (type) query.set('type', type)
+  if (unread) query.set('unread', '1')
+  const suffix = query.toString() ? `?${query}` : ''
+  return agreementCall(`/vendors/me/notification-center${suffix}`, undefined, 'Your notifications can’t be loaded right now. Please try again.')
+}
+// One of the customer's own communications with its content: { ...item, body, bodyFormat: 'html' | 'text' | null }. The
+// backend has sanitised an HTML body (allowlist); the page still renders it through SafeHtml.
+export const getNotificationCenterItem = (id) =>
+  agreementCall(`/vendors/me/notification-center/${encodeURIComponent(id)}`, undefined, 'This message can’t be loaded right now. Please try again.')
+// Marks Notification Center items read: ids, or every item when ids is 'all'.
+export const markNotificationCenterRead = async (ids) => {
+  const body = await agreementCall('/vendors/me/notification-center/read', jsonRequest('POST', ids === 'all' ? { all: true } : { ids }), 'Your notifications can’t be marked as read right now.')
+  window.dispatchEvent(new Event(NOTIFICATION_CENTER_CHANGED_EVENT))
+  return body
+}

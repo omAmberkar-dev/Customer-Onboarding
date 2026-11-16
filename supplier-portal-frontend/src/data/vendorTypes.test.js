@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest'
+import { ageOn, cinApplies, dateOfBirthProblem, isoDate, latestBirthDate, mandatoryDocumentKeys, mandatoryDocumentsMessage, udyamApplies } from './vendorTypes'
+import { vendorRequestSchema } from '../schemas/vendorRequestSchema'
+
+// The customer-type rules of LAS's Customer Creation Request (vendor-request-rules.mjs, 2026-11-02 to 2026-11-15) as the portal's
+// onboarding form applies them.
+const ORGANIZATION = {
+  vendorLegalName: 'Osprey Security Solutions Private Limited', vendorPhoneCode: '+91', vendorPhone: '9876543210', vendorEmail: 'a@b.test',
+  vendorType: 'Organization', dateOfBirth: '', yearEstablished: '2014', currency: 'INR', registrationNumber: 'R-1', msmeStatus: 'Not registered',
+  assignedRm: '', udyamNumber: '', registeredAddress1: '12 Marine Drive', registeredDistrict: 'Mumbai', registeredCity: 'Mumbai',
+  registeredState: 'Maharashtra', registeredPostalCode: '400020', pan: 'AABCO1234F', gstin: '27AABCO1234F1Z5', aadhaar: '',
+  cin: 'U74999MH2014PTC123456', dematId: '', dpId: '', boId: '', depository: '', accountHolderName: 'Osprey', bankName: 'HDFC Bank',
+  branchName: 'Fort', accountNumber: '123456789012', confirmAccountNumber: '123456789012', ifsc: 'HDFC0001234',
+  accurateDeclaration: true, termsDeclaration: true,
+}
+const INDIVIDUAL = { ...ORGANIZATION, vendorType: 'Individual', yearEstablished: '', gstin: '', aadhaar: '2345 6789 0123', dateOfBirth: '1990-04-12' }
+const errorsOf = (values) => Object.fromEntries((vendorRequestSchema.safeParse(values).error?.issues || []).map((issue) => [issue.path[0], issue.message]))
+
+describe('customer type rules', () => {
+  it('lets the MSME status alone choose between the Udyam number and the CIN, for every customer type (2026-11-16)', () => {
+    for (const type of ['Organization', 'Individual', '']) {
+      expect(cinApplies('Registered', type)).toBe(false)
+      expect(udyamApplies('Registered')).toBe(true)
+      expect(cinApplies('Not registered', type)).toBe(true)
+      expect(cinApplies('Not applicable', type)).toBe(true)
+    }
+    expect(udyamApplies('Not registered')).toBe(false)
+    expect(udyamApplies('Not applicable')).toBe(false)
+    // Before a status is chosen, neither is asked for.
+    expect(cinApplies('')).toBe(false)
+    expect(udyamApplies('')).toBe(false)
+  })
+
+  it('reads dates and ages as LAS does, an Individual being at least 21', () => {
+    expect(isoDate('12-04-1990')).toBe('1990-04-12')
+    expect(isoDate('12/04/1990')).toBe('1990-04-12')
+    expect(isoDate('1990-02-30')).toBe('')
+    expect(ageOn('2005-11-17', '2026-11-16')).toBe(20)
+    expect(dateOfBirthProblem('2005-11-16', '2026-11-16')).toBe('')
+    expect(dateOfBirthProblem('2005-11-17', '2026-11-16')).toBe('The customer must be at least 21 years old')
+    expect(dateOfBirthProblem('2030-01-01', '2026-11-16')).toBe('The date of birth cannot be in the future')
+    expect(dateOfBirthProblem('soon', '2026-11-16')).toBe('Enter a valid date of birth')
+    expect(latestBirthDate(new Date(2026, 10, 16))).toBe('2005-11-16')
+  })
+
+  it('makes the PAN card mandatory for everyone and the Aadhaar card for all but an Organization', () => {
+    expect(mandatoryDocumentKeys('Organization')).toEqual(['pan'])
+    expect(mandatoryDocumentKeys('Individual')).toEqual(['pan', 'aadhaar'])
+    expect(mandatoryDocumentKeys('')).toEqual(['pan', 'aadhaar'])
+    expect(mandatoryDocumentsMessage(['PAN card'])).toBe('Attach the PAN card to continue: it is mandatory.')
+    expect(mandatoryDocumentsMessage(['PAN card', 'Aadhaar card'])).toBe('Attach the PAN card and the Aadhaar card to continue: they are mandatory.')
+  })
+})
+
+describe('the onboarding form schema', () => {
+  it('accepts a complete Organization and a complete Individual', () => {
+    expect(errorsOf(ORGANIZATION)).toEqual({})
+    expect(errorsOf(INDIVIDUAL)).toEqual({})
+  })
+
+  it('needs an Organization’s GSTIN and year of establishment, but no Aadhaar', () => {
+    expect(errorsOf({ ...ORGANIZATION, gstin: '' })).toEqual({ gstin: 'GSTIN is required' })
+    expect(errorsOf({ ...ORGANIZATION, yearEstablished: '' })).toEqual({ yearEstablished: 'Year of establishment is required' })
+    expect(errorsOf({ ...ORGANIZATION, yearEstablished: '1700' })).toEqual({ yearEstablished: 'Enter a valid year' })
+  })
+
+  it('needs only the Udyam number of a registered MSME, Organization or Individual, and ignores a CIN left behind', () => {
+    for (const base of [ORGANIZATION, INDIVIDUAL]) {
+      expect(errorsOf({ ...base, msmeStatus: 'Registered', udyamNumber: 'UDYAM-MH-12-1234567', cin: '' })).toEqual({})
+      expect(errorsOf({ ...base, msmeStatus: 'Registered', udyamNumber: 'UDYAM-MH-12-1234567', cin: 'STALE' })).toEqual({})
+      expect(errorsOf({ ...base, msmeStatus: 'Registered', udyamNumber: '' })).toEqual({ udyamNumber: 'Udyam registration number is required' })
+    }
+  })
+
+  it('needs only the CIN when not registered or not applicable, whatever the type, and ignores a Udyam number left behind', () => {
+    for (const base of [ORGANIZATION, INDIVIDUAL]) {
+      for (const msmeStatus of ['Not registered', 'Not applicable']) {
+        expect(errorsOf({ ...base, msmeStatus, cin: '' })).toEqual({ cin: 'CIN is required' })
+        expect(errorsOf({ ...base, msmeStatus, cin: 'U123' })).toEqual({ cin: 'Enter a valid 21-character CIN' })
+        expect(errorsOf({ ...base, msmeStatus, udyamNumber: 'UDYAM-MH-12-1234567' })).toEqual({})
+      }
+    }
+  })
+
+  it('needs an Individual’s Aadhaar number and a date of birth 21 years ago, but no GSTIN or year', () => {
+    expect(errorsOf({ ...INDIVIDUAL, aadhaar: '' })).toEqual({ aadhaar: 'Aadhaar number is required' })
+    expect(errorsOf({ ...INDIVIDUAL, dateOfBirth: '' })).toEqual({ dateOfBirth: 'Date of birth is required' })
+    const young = `${new Date().getFullYear() - 20}-01-01`
+    expect(errorsOf({ ...INDIVIDUAL, dateOfBirth: young })).toEqual({ dateOfBirth: 'The customer must be at least 21 years old' })
+  })
+})

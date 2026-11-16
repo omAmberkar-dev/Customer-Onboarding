@@ -1,0 +1,232 @@
+/*
+ * LAS's own New loan application and New drawdown forms, in the portal (human, 2026-11-16: "replicate the new
+ * sanction creation form and the new drawdown creation form exactly as they are in LAS, even the dropdowns;
+ * the only field that differs is the customer: I am the customer, so my name passes from here. The customer
+ * fills the form here, it sits with the maker, the maker passes it to the checker").
+ *
+ * src/las/src is LAS's code, copied as it is (forms/workflowForms.js, CollateralLines, FeeCharges,
+ * DrawdownCollateral, components/Form, Modal, Combo…; regenerate the styles with scripts/las-forms-css.mjs).
+ * This file is the portal's stand-in for LAS's ModalHost (its form case) and for the workspace those forms
+ * read; only these differ from LAS:
+ *   - the Customer: LAS's portal option (workflowForms.js portalProposal) offers only the signed-in
+ *     customer's business partner, picked and fixed; LAS forces it again on save;
+ *   - the save: through the portal's backend to LAS's own proposalCreate / drawdownRequest, which LAS runs
+ *     for this customer (it then sits with LAS's maker, then its checker, as any application or drawdown);
+ *     no "Initiate Pledging" from here: that is the maker's step in LAS;
+ *   - the drawdown's end date: 36 months from the drawdown start date (human, 2026-11-16), worked out, not typed.
+ */
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import './las-forms.css'
+import { Form } from './src/components/Form.jsx'
+import { Modal } from './src/components/Modal.jsx'
+import { TooltipLayer } from './src/components/Tooltip.jsx'
+import { workflowForms } from './src/forms/workflowForms.js'
+import { nf } from './src/forms/fields.js'
+import { date } from './src/utils/format.js'
+import { getBusinessPartners } from './src/api/endpoints.js'
+import { getLasDrawdownContext, resubmitDrawdown, submitDrawdown, submitLasSanction } from '../api/vendorApi'
+
+/* A drawdown's tenor in the portal (human, 2026-11-16): its end date is 36 months from its start date; a day
+   the end month lacks falls to its last day (29 Feb → 28 Feb). */
+const DRAWDOWN_TENOR_MONTHS = 36
+function endDateFor(start, months = DRAWDOWN_TENOR_MONTHS) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(start || '').slice(0, 10))
+  if (!m) return ''
+  const total = Number(m[2]) - 1 + months
+  const year = Number(m[1]) + Math.floor(total / 12)
+  const month = total % 12
+  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  return `${year}-${String(month + 1).padStart(2, '0')}-${String(Math.min(Number(m[3]), last)).padStart(2, '0')}`
+}
+
+/* LAS's ModalHost formSize: the sanction form's width for a data-entry form, small for a short one. */
+const formSize = (modal) => {
+  const inputs = modal.fields.filter((f) => f.type !== 'heading').length
+  return modal.fields.some((f) => f.wide) || inputs > 3 ? 'form' : undefined
+}
+
+const SUBMIT = {
+  proposalCreate: {
+    label: 'Submit application',
+    confirm: {
+      title: 'Submit loan application',
+      message: 'Your loan application goes to the LAS maker for review, then to the checker for approval. You can follow it on Loans & Sanctions.',
+      ok: 'Submit application',
+    },
+  },
+  drawdownRequest: { label: 'Submit drawdown request' },
+}
+
+/* Fees & Charges are the LAS maker's, never the customer's (human, 2026-11-16: "don't show fees and charges for the
+   customer, show it in the maker of LAS"): the tab is left out of both forms here, and LAS ignores any fee the portal
+   sends. The maker adds them in LAS (the application's Edit; the drawdown's own form). */
+const withoutFees = (fields) => fields.filter((f) => f.name !== 'fees')
+
+/* The drawdown form's fields, as LAS builds them, with the end date worked out from the start date. */
+function portalDrawdownFields(fields) {
+  return fields.map((f) =>
+    f.name === 'endDate'
+      ? {
+          ...f,
+          type: undefined,
+          compute: (v) => endDateFor(v.startDate) || null,
+          format: (d) => date(d),
+          tip: `${DRAWDOWN_TENOR_MONTHS} months from the drawdown start date. It cannot be edited.`,
+        }
+      : f,
+  )
+}
+
+/* The New loan application's fields, as LAS builds them, with the customer's Purpose of loan (human, 2026-11-16) in
+   "Loan application details", after the penal interest. SAP's application row has no field for it: LAS keeps it with
+   the application's portal origin and shows it under "Applied through Portal" (portal-las-forms.mjs). */
+const PURPOSE_MAX = 500
+const purposeField = nf('purpose', 'Purpose of loan', {
+  type: 'textarea',
+  size: 'full',
+  maxLength: PURPOSE_MAX,
+  placeholder: 'What the loan is for, e.g. working capital for the business',
+  tip: 'Tell the LAS maker what the loan is for. It is kept with your application.',
+  requiredMessage: 'Enter the purpose of the loan.',
+  check: (v) => {
+    const text = String(v.purpose ?? '').trim()
+    if (!text) return 'Enter the purpose of the loan.'
+    return text.length < 3 ? 'Say a little more about what the loan is for (at least 3 characters).' : ''
+  },
+})
+function portalSanctionFields(fields) {
+  const at = fields.findIndex((f) => f.name === 'penalCharges')
+  if (at === -1 || fields.some((f) => f.name === 'purpose')) return fields
+  return [...fields.slice(0, at + 1), purposeField, ...fields.slice(at + 1)]
+}
+
+/* The workspace LAS's workflowForms reads (src/state/workspaceModel.js), for this customer only. */
+function workspaceFor(data, form) {
+  const proposals = data?.proposals || []
+  return {
+    data: { proposals, requests: data?.requests || [], drawingPower: data?.drawingPower || {}, products: data?.products || [], customers: data?.customers || [], collateral: [] },
+    // As workspaceModel's drawableSanctions (LAS has already given only the drawable ones).
+    drawableSanctions: proposals.filter((p) => p.stage >= 31 && p.stage <= 80 && !p.returned),
+    customer: (id) => (data?.customers || []).find((c) => c.id === id),
+    product: (id) => (data?.products || []).find((p) => p.id === id),
+    security: () => undefined,
+    facilityOptions: [],
+    options: () => [],
+    form,
+    go: () => {},
+    setModal: () => {},
+    setTab: () => {},
+  }
+}
+
+/*
+ * One of LAS's two forms in its dialog.
+ *   kind "sanction": LAS's New loan application (with the signed-in customer fixed)
+ *   kind "drawdown": LAS's Request a drawdown, on `sanctionId` when given; `drawdown` (a returned request)
+ *                    opens it filled in, and its save corrects that same request
+ * onSaved(result) runs once LAS has it; onClose when it is closed without saving.
+ */
+export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClose }) {
+  const [modal, setModal] = useState(null)
+  const [problem, setProblem] = useState('')
+  const saving = useRef(false)
+
+  useEffect(() => {
+    let live = true
+    // workflowForms calls form(...) when a form is asked for: keep what it describes, to draw below.
+    const form = (title, action, fields, initial = {}, extra = {}, after, columns, submit, confirm, size) =>
+      live &&
+      setModal({
+        title,
+        action,
+        fields: withoutFees(action === 'drawdownRequest' ? portalDrawdownFields(fields) : action === 'proposalCreate' ? portalSanctionFields(fields) : fields),
+        initial,
+        extra,
+        after,
+        columns,
+        submit,
+        confirm,
+        size,
+      })
+    const open = async () => {
+      try {
+        if (kind === 'sanction') {
+          // The Customer list LAS gives holds only this customer: LAS's portal option picks and fixes it.
+          const partners = await getBusinessPartners()
+          const partner = partners?.records?.[0]?.partner
+          if (!partner) throw new Error('Your customer record is not in SAP yet. Please try again once your onboarding is approved.')
+          workflowForms(workspaceFor(null, form)).portalProposal({ initial: { partner } })
+        } else {
+          const data = await getLasDrawdownContext()
+          const forms = workflowForms(workspaceFor(data, form))
+          // The portal names a sanction "<company code>-<SrNo>", LAS's workspace "<company code>/<SrNo>".
+          const wanted = String(drawdown?.sanctionId || sanctionId || '')
+          const pid = wanted ? (data.proposals || []).find((p) => p.id === wanted || p.id.replace('/', '-') === wanted)?.id : ''
+          forms.drawdown(pid || '')
+          // A returned request opens as it was sent, to be corrected (its own terms over the sanction's).
+          if (drawdown?.terms && live)
+            setModal((m) => (m ? { ...m, initial: { ...m.initial, ...Object.fromEntries(Object.entries(drawdown.terms).filter(([, v]) => v !== '' && v != null)) } } : m))
+        }
+      } catch (e) {
+        if (live) setProblem(e?.message || 'The form could not be opened. Please try again.')
+      }
+    }
+    open()
+    return () => {
+      live = false
+    }
+  }, [kind, sanctionId, drawdown])
+
+  const close = () => {
+    if (!saving.current) onClose?.()
+  }
+
+  const submitForm = async (values) => {
+    const body = { ...values, ...modal.extra }
+    saving.current = true
+    try {
+      let result
+      if (modal.action === 'proposalCreate') result = (await submitLasSanction(body))?.application
+      else if (drawdown?.id) result = (await resubmitDrawdown(drawdown.id, { ...body, sanctionId: body.proposalId }))?.drawdown
+      else result = (await submitDrawdown({ ...body, sanctionId: body.proposalId }))?.drawdown
+      saving.current = false
+      onSaved?.(result || null)
+    } catch (e) {
+      saving.current = false
+      throw e
+    }
+  }
+
+  const sized = useMemo(() => (modal ? formSize(modal) : undefined), [modal])
+
+  if (problem)
+    return (
+      <Modal title={kind === 'sanction' ? 'New loan application' : 'Request a drawdown'} wide="narrow" onClose={close}>
+        <p role="alert" style={{ margin: 0 }}>{problem}</p>
+      </Modal>
+    )
+  if (!modal)
+    return (
+      <Modal title={kind === 'sanction' ? 'New loan application' : 'Request a drawdown'} wide="narrow" onClose={close}>
+        <p role="status" style={{ margin: 0 }}>Loading the form…</p>
+      </Modal>
+    )
+  const own = SUBMIT[modal.action] || {}
+  return (
+    <>
+      <TooltipLayer />
+      <Modal title={drawdown?.id ? 'Correct & resubmit drawdown' : modal.title} wide={modal.size || sized} art={/^proposal/.test(modal.action) ? 'approval' : undefined} onClose={close}>
+        <Form
+          fields={modal.fields}
+          initial={modal.initial}
+          columns={modal.columns}
+          submit={drawdown?.id ? 'Resubmit drawdown request' : own.label || modal.submit}
+          confirm={own.confirm}
+          waiting="Waiting for LAS"
+          onClose={close}
+          onSubmit={submitForm}
+        />
+      </Modal>
+    </>
+  )
+}

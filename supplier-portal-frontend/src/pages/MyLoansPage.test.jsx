@@ -139,3 +139,23 @@ describe('Your sanctions', () => {
     expect(screen.getByText(/Your facility figures can’t be shown right now/)).toBeTruthy()
   })
 })
+
+describe('Collateral on Loans & Sanctions', () => {
+  it('shows the collateral health strip near the top and the collateral under its sanction', async () => {
+    const line = { lineNo: 1, security: 'Reliance Industries', isin: 'INE002A01018', quantity: 1000, unitValue: 2500, value: 2500000, ltvPct: 50, maxLoanAmount: 1250000, currency: 'INR', pledgeStatus: 'Pledged', dealNo: '' }
+    api.getMyLoans.mockResolvedValue({ ...LAS_JOURNEY, sanctions: [LAS_JOURNEY.sanctions[0], { ...LAS_JOURNEY.sanctions[1], collateral: [line] }],
+      collateralAvailable: true, collateralSummary: { currency: 'INR', totalValue: 2500000, eligibleLoanAmount: 1250000, sanctionedAmount: 5000000, outstanding: 1000000, ltvPct: 40, status: 'Margin call', shortfallAmount: 0, asOf: '2026-11-15' },
+      collateralRequests: [{ id: 'CR-1', type: 'Top-up', status: 'Pending', createdAt: '2026-11-14T10:00:00Z', lines: [line] }] })
+    await renderLoans()
+    const strip = screen.getByRole('region', { name: 'Collateral health' })
+    expect(strip.querySelector('[data-health]').textContent).toBe('Margin call')
+    expect(within(strip).getByRole('list', { name: 'Collateral requests' })).toBeTruthy()
+    expect(screen.getAllByRole('table', { name: 'Collateral' })).toHaveLength(1)
+  })
+
+  it('an older LAS without collateral keys: the page still renders and says collateral can’t be loaded', async () => {
+    await renderLoans()
+    expect(within(screen.getByRole('region', { name: 'Collateral health' })).getByText('Collateral details can’t be loaded right now.')).toBeTruthy()
+    expect(screen.queryByRole('table', { name: 'Collateral' })).toBeNull()
+  })
+})

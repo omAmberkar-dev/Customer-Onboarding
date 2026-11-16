@@ -12,16 +12,33 @@ import { PIN_PATTERN } from '../../hooks/usePincodeAutofill'
 import { useFlag } from '../../context/flags-context'
 import { PAN_TAKEN_MESSAGE } from '../../utils/constants'
 import { indianStates } from '../../data/mockData'
-import { VENDOR_TYPES, cinApplies } from '../../data/vendorTypes'
+import { MIN_AGE, VENDOR_TYPES, cinApplies, isIndividual, isOrganization, latestBirthDate, udyamApplies } from '../../data/vendorTypes'
 
 const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 
+// What the date of birth says under it (LAS's birthHint): whether it matches the verified Aadhaar record.
+function birthHint(identity, dateOfBirth) {
+  const check = identity.enabled ? identity.birthDateCheck(dateOfBirth) : 'unverified'
+  if (check === 'unverified') return `At least ${MIN_AGE} years old. Verify the Aadhaar number to confirm it.`
+  if (check === 'none') return 'The Aadhaar record gives no date of birth to compare with.'
+  if (check === 'match') return 'Matches the Aadhaar record.'
+  return `At least ${MIN_AGE} years old; must match the Aadhaar record.`
+}
+
 export default function VendorInformation({ register, errors, watch, setValue, setError, clearErrors, lockedFields = [], disabled = false, gstLookup, setGstLookup, onGstLookupSuccess, onPanTakenChange, onPanCheckingChange, takenRef, identity }) {
   const msmeStatus = watch('msmeStatus')
-  // An Udyam number the reviewer flagged must be editable whatever the MSME status currently says.
+  // What the customer type asks for (LAS, 2026-11-02 and 2026-11-15): an Organization its GSTIN and year of establishment and
+  // no Aadhaar; an Individual its Aadhaar number and date of birth.
+  const vendorType = watch('vendorType')
+  const organization = isOrganization(vendorType)
+  const individual = isIndividual(vendorType)
+  // The MSME status alone decides between the two, for every customer type (2026-11-16): Registered asks for the Udyam number,
+  // Not registered / Not applicable for the CIN; only that one is shown, and required. A field the reviewer flagged stays
+  // editable whatever the status says (not required unless the status calls for it).
+  const udyamRequired = udyamApplies(msmeStatus)
+  const cinRequired = cinApplies(msmeStatus)
   const udyamFlagged = Boolean(useFlag('udyamNumber'))
-  // CIN follows the MSME status (asked for unless registered), and stays editable whatever it says once the reviewer flagged it.
   const cinFlagged = Boolean(useFlag('cin'))
   const pan = watch('pan')?.trim().toUpperCase() || ''
   const gstin = watch('gstin')?.trim().toUpperCase() || ''
@@ -194,8 +211,9 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           name="gstin"
           register={register}
           error={errors.gstin || failureOf('GSTIN')}
-          hint={gstVerified && gstLookup.gstin === gstin && gstLookup.message ? gstLookup.message : needsVerify('GSTIN', 'GSTIN', Boolean(gstin), identity.enabled ? 'Verify to auto-fill legal name, address and PAN.' : '15-character GST identification number, if applicable')}
+          hint={gstVerified && gstLookup.gstin === gstin && gstLookup.message ? gstLookup.message : needsVerify('GSTIN', 'GSTIN', Boolean(gstin), identity.enabled ? 'Verify to auto-fill legal name, address and PAN.' : `15-character GST identification number${organization ? '' : ', if applicable'}`)}
           locked={lockedFields.includes('gstin')}
+          required={organization}
           action={gstVerified ? VERIFIED_CHIP : (
             <VerifyButton
               onClick={identity.enabled ? handleGstVerify : handleLegacyGstLookup}
@@ -224,7 +242,8 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           name="aadhaar"
           register={register}
           error={errors.aadhaar || failureOf('AADHAAR')}
-          hint={identity.enabled && aadhaarFilled && identity.isVerified('AADHAAR') ? 'Aadhaar number verified.' : needsVerify('AADHAAR', 'Aadhaar number', aadhaarFilled, '12-digit Aadhaar number, if applicable')}
+          hint={identity.enabled && aadhaarFilled && identity.isVerified('AADHAAR') ? 'Aadhaar number verified.' : needsVerify('AADHAAR', 'Aadhaar number', aadhaarFilled, individual ? '12-digit Aadhaar number. Verify it to confirm the date of birth.' : '12-digit Aadhaar number, if applicable')}
+          required={individual}
           action={identity.enabled ? (identity.isVerified('AADHAAR') ? VERIFIED_CHIP : (
             <VerifyButton onClick={() => identity.verify('AADHAAR')} busy={identity.isBusy('AADHAAR')} disabled={!aadhaarFilled} label="Verify Aadhaar number" />
           )) : undefined}
@@ -258,14 +277,32 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           options={VENDOR_TYPES}
           required
         />
-        <Input
-          className="vr-field vr-narrow"
-          label="Year established"
-          name="yearEstablished"
-          inputMode="numeric"
-          register={register}
-          error={errors.yearEstablished}
-        />
+        {/* An Individual gives a date of birth, checked against the Aadhaar record; an Organization its year of establishment. */}
+        {individual && (
+          <Input
+            className="vr-field vr-narrow"
+            label="Date of birth"
+            name="dateOfBirth"
+            type="date"
+            max={latestBirthDate()}
+            register={register}
+            error={errors.dateOfBirth}
+            hint={birthHint(identity, watch('dateOfBirth'))}
+            required
+          />
+        )}
+        {organization && (
+          <Input
+            className="vr-field vr-narrow"
+            label="Year of establishment"
+            name="yearEstablished"
+            inputMode="numeric"
+            maxLength={4}
+            register={register}
+            error={errors.yearEstablished}
+            required
+          />
+        )}
         <SelectMenu
           className="vr-field"
           label="Transaction currency"
@@ -288,7 +325,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           options={['Registered', 'Not registered', 'Not applicable']}
           required
         />
-        {(cinApplies(msmeStatus) || cinFlagged) && (
+        {(cinRequired || cinFlagged) && (
           <Input
             className="vr-field"
             label="CIN"
@@ -298,10 +335,10 @@ export default function VendorInformation({ register, errors, watch, setValue, s
             error={errors.cin}
             style={{ textTransform: 'uppercase' }}
             hint="21-character corporate identification number"
-            required={cinApplies(msmeStatus)}
+            required={cinRequired}
           />
         )}
-        {(msmeStatus === 'Registered' || udyamFlagged) && (
+        {(udyamRequired || udyamFlagged) && (
           <Input
             className="vr-field"
             label="MSME / Udyam registration number"
@@ -309,7 +346,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
             maxLength={30}
             register={register}
             error={errors.udyamNumber}
-            required
+            required={udyamRequired}
           />
         )}
         <SelectMenu

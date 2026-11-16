@@ -26,10 +26,10 @@ import { FORM_STEPS, PAN_TAKEN_MESSAGE, STEP_FIELDS } from '../utils/constants'
 import { KEY_BY_FORM_FIELD, buildFlags, stepOfFlag } from '../utils/rejectionFields'
 import { STAGES } from '../utils/stages'
 import { isValidPhone } from '../data/countryCodes'
-import { cinApplies } from '../data/vendorTypes'
+import { BIRTH_MISMATCH_MESSAGE, isIndividual, mandatoryDocumentKeys, mandatoryDocumentsMessage, udyamApplies } from '../data/vendorTypes'
 import { FlagsContext } from '../context/flags-context'
 import useAutosave from '../hooks/useAutosave'
-import { checkPanExists, deleteMyDocument, getMyDocuments, saveOnboardingDraft, submitOnboarding, uploadVendorDocuments } from '../api/vendorApi'
+import { checkPanExists, deleteMyDocument, getMyDocuments, getMyDocumentsWithStatus, saveOnboardingDraft, submitOnboarding, uploadVendorDocuments } from '../api/vendorApi'
 import '../components/vendor-request/vendorRequest.css'
 
 const GST_MANAGED_FIELDS = ['vendorLegalName', 'registeredAddress1', 'registeredState', 'registeredPostalCode']
@@ -99,19 +99,34 @@ export default function VendorRequestPage() {
   const demat = useDematVerification(form)
   const contactReady = isValidPhone(values.vendorPhoneCode, values.vendorPhone)
 
-  // A registered MSME gives no CIN: one left over from before the MSME status changed is dropped, unless the reviewer flagged it
-  // (then the field stays and the vendor can fix it).
+  // A registered MSME gives no CIN, whatever the customer type (2026-11-16): one left over from before the MSME status changed
+  // is dropped, unless the reviewer flagged it (then the field stays and the vendor can fix it). A hidden Udyam number is not
+  // validated and the backend drops it on submit (clear_hidden_msme_fields), so switching back and forth keeps what was typed.
   useEffect(() => {
-    if (values.cin && !cinApplies(values.msmeStatus) && !flagDefs.fields.cin) setValue('cin', '', { shouldDirty: true })
+    if (values.cin && udyamApplies(values.msmeStatus) && !flagDefs.fields.cin) setValue('cin', '', { shouldDirty: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [values.msmeStatus])
   const currentFields = STEP_FIELDS[step - 1] || []
   const errorCount = currentFields.filter((name) => errors[name]).length
   const declarationsComplete = values.accurateDeclaration && values.termsDeclaration
 
+  // Whether document storage is configured: without it nothing can be uploaded, so no document is held to be mandatory.
+  const [storageConfigured, setStorageConfigured] = useState(true)
   useEffect(() => {
-    getMyDocuments().then(setExistingDocuments).catch(() => {})
+    getMyDocumentsWithStatus().then((result) => {
+      if (!result) return
+      setExistingDocuments(result.documents || {})
+      setStorageConfigured(result.storageConfigured !== false)
+    }).catch(() => {})
   }, [])
+
+  // The mandatory documents (LAS, 2026-11-11 and 2026-11-15): the PAN card, and the Aadhaar card unless an Organization. Only an
+  // uploaded file counts. Once the customer tried to go on without them, the slots and the alert say which are missing, until
+  // they are uploaded. A draft is never held back for them.
+  const requiredDocuments = storageConfigured ? mandatoryDocumentKeys(values.vendorType) : []
+  const missingDocuments = requiredDocuments.filter((key) => !existingDocuments[key]?.length)
+  const [documentsTried, setDocumentsTried] = useState(false)
+  const documentsProblem = missingDocuments.length ? mandatoryDocumentsMessage(missingDocuments.map(documentLabel)) : ''
 
   // --- Returned application: where each flagged item stands --------------------------------------------------
   const fieldChanged = (name) => (name === 'vendorPhone'
@@ -292,6 +307,28 @@ export default function VendorRequestPage() {
         setSubmitError(`Verify your ${identity.pending.map((service) => ({ PAN: 'PAN', GSTIN: 'GSTIN', AADHAAR: 'Aadhaar number' })[service]).join(', ')} to continue.`)
         return
       }
+      // An Individual's date of birth must be the one on the Aadhaar record (LAS, 2026-11-02). Not yet checked with this date:
+      // the Aadhaar is checked again, quietly, with it.
+      if (identity.enabled && isIndividual(values.vendorType)) {
+        let check = identity.birthDateCheck(values.dateOfBirth)
+        if (check === 'unknown') {
+          setCheckingDuplicates(true)
+          try {
+            const result = await identity.verify('AADHAAR', { silent: true })
+            check = !result ? 'unknown' : result.birth_date_match === false ? 'mismatch' : 'checked'
+          } finally {
+            setCheckingDuplicates(false)
+          }
+        }
+        if (check === 'mismatch') {
+          setError('dateOfBirth', { type: 'manual', message: BIRTH_MISMATCH_MESSAGE }, { shouldFocus: true })
+          return
+        }
+        if (check === 'unknown') {
+          setSubmitError('The date of birth could not be checked against the Aadhaar record right now. Please try again.')
+          return
+        }
+      }
       setCheckingDuplicates(true)
       try {
         const normalizedPan = values.pan.trim().toUpperCase()
@@ -309,6 +346,11 @@ export default function VendorRequestPage() {
       } finally {
         setCheckingDuplicates(false)
       }
+    }
+    if (step === 3 && missingDocuments.length) {
+      setDocumentsTried(true)
+      setTimeout(() => document.querySelector('[data-missing]')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }), 0)
+      return
     }
 
     // Every step saves what has been entered so far, so the vendor can leave and pick up where they stopped.
@@ -336,6 +378,12 @@ export default function VendorRequestPage() {
     if (!declarationsComplete || unresolvedCount > 0) return
     if (identity.blocked) {
       setSubmitError('Go back to the customer information step and verify the PAN, GSTIN and Aadhaar number you entered.')
+      return
+    }
+    if (missingDocuments.length) {
+      setDocumentsTried(true)
+      setStep(3)
+      toTop()
       return
     }
     setSubmitting(true)
@@ -394,6 +442,8 @@ export default function VendorRequestPage() {
             flags={documentFlags}
             onConfirm={confirmDocument}
             onUnconfirm={unconfirmDocument}
+            required={requiredDocuments}
+            missing={documentsTried ? missingDocuments : []}
           />
         </div>
       )
@@ -413,6 +463,7 @@ export default function VendorRequestPage() {
         declarationsComplete={declarationsComplete}
         isResubmission={returned}
         unresolvedCount={unresolvedCount}
+        requiredDocuments={requiredDocuments}
       />
     )
   }
@@ -452,6 +503,12 @@ export default function VendorRequestPage() {
                   <div role="alert" className="vr-alert">
                     <AlertCircle size={16} />
                     <span><b>Something went wrong.</b> {submitError}</span>
+                  </div>
+                )}
+                {documentsTried && documentsProblem && step >= 3 && (
+                  <div role="alert" className="vr-alert">
+                    <AlertCircle size={16} />
+                    <span><b>Mandatory documents missing.</b> {documentsProblem}</span>
                   </div>
                 )}
 

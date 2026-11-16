@@ -24,6 +24,14 @@ import auth
 import customer_home
 import customer_finance
 import customer_journey
+import customer_documents
+import document_sync
+import change_requests_review
+import drawdowns
+import las_forms
+import login_captcha
+import loan_applications
+import notification_center
 import notifications_feed
 import demat
 import invoice_versions
@@ -149,9 +157,72 @@ ASSIGNED_RMS = {"Priya Nair", "Arjun Verma", "Kavita Rao"}
 VENDOR_TYPES = {"Individual", "Organization"}
 
 
-def cin_applies(msme_status):
-    """The CIN is asked for, and required, unless the customer is a registered MSME (2026-10-28)."""
+def cin_applies(msme_status, vendor_type=None):
+    """The CIN is asked for, and required, unless the customer is a registered MSME, who gives the Udyam number instead. The
+    same for every customer type (2026-11-16: only the field the MSME status calls for is shown; this replaces the 2026-11-15
+    rule that an Organization always gives its CIN). `vendor_type` is kept for callers and ignored."""
     return msme_status != "Registered"
+
+
+def clear_hidden_msme_fields(values, msme_status):
+    """Drop the field the MSME status does not call for, so a value left over from an earlier choice is neither validated nor
+    stored: a registered MSME keeps only its Udyam number, any other status only its CIN."""
+    if msme_status == "Registered":
+        values["cin"] = None
+    else:
+        values["udyam_number"] = None
+    return values
+
+
+def is_organization(vendor_type):
+    return str(vendor_type or "").strip() == "Organization"
+
+
+def is_individual(vendor_type):
+    return str(vendor_type or "").strip() == "Individual"
+
+
+# An Individual gives a date of birth and must be at least this old (LAS vendor-request-rules.mjs MIN_AGE, 2026-11-02).
+MIN_AGE = 21
+
+
+def iso_date(value):
+    """A date as "YYYY-MM-DD", from that form (or a date / datetime) or DD-MM-YYYY / DD/MM/YYYY (how an Aadhaar record may give
+    it); "" for anything else or a day that does not exist. The same reading as LAS's isoDate."""
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    text = str(value or "").strip()
+    match = re.match(r"^(\d{4})-(\d{2})-(\d{2})", text) or re.fullmatch(r"(\d{2})[-/](\d{2})[-/](\d{4})", text)
+    if not match:
+        return ""
+    year, month, day = match.groups() if len(match.group(1)) == 4 else (match.group(3), match.group(2), match.group(1))
+    try:
+        return date(int(year), int(month), int(day)).isoformat()
+    except ValueError:
+        return ""
+
+
+def birth_date_problem(value, today=None):
+    """An Individual's date of birth: what is wrong with it, or "" (valid, not in the future, at least MIN_AGE years old)."""
+    birth = iso_date(value)
+    if not birth:
+        return "Enter a valid date of birth"
+    today = today or datetime.now(IST).date()
+    born = date.fromisoformat(birth)
+    if born > today:
+        return "The date of birth cannot be in the future"
+    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+    if age < MIN_AGE:
+        return f"The customer must be at least {MIN_AGE} years old"
+    return ""
+
+
+def mandatory_document_types(vendor_type):
+    """The supporting documents an application cannot be submitted without (LAS, 2026-11-11: the PAN card and the Aadhaar card;
+    2026-11-15: an Organization gives no Aadhaar card)."""
+    return ["pan"] if is_organization(vendor_type) else ["pan", "aadhaar"]
 
 
 def _clean_tax_id(value):
@@ -234,14 +305,45 @@ def _validate_vendor_values(values, existing=None, draft=False):
     if not draft and final.get("msme_status") == "Registered" and not str(final.get("udyam_number") or "").strip():
         return "udyam_number is required when msme_status is Registered"
     cin = str(final.get("cin") or "").strip()
-    # On a profile update only a changed MSME status or CIN is held to this, so an older record without a CIN can still update the rest.
-    if not draft and cin_applies(final.get("msme_status")) and not cin and (existing is None or changed("msme_status") or changed("cin")):
+    vendor_type = final.get("vendor_type")
+    # On a profile update only a changed MSME status, CIN or customer type is held to this, so an older record without a CIN can
+    # still update the rest.
+    if (not draft and cin_applies(final.get("msme_status"), vendor_type) and not cin
+            and (existing is None or changed("msme_status") or changed("cin") or changed("vendor_type"))):
         return "cin is required when msme_status is not Registered"
     # CIN is a 21-character code and the Udyam number column holds 30: anything else would only fail in the database.
     if cin and not re.fullmatch(r"[A-Za-z0-9]{21}", cin):
         return "cin must be a 21-character CIN"
     if len(str(final.get("udyam_number") or "").strip()) > 30:
         return "udyam_number is too long"
+    # What the customer type asks for (LAS vendor-request-rules.mjs, 2026-11-02 and 2026-11-15): an Organization gives its GSTIN
+    # and year of establishment, and no Aadhaar; an Individual its Aadhaar number (and, on submit, a date of birth). As with the
+    # CIN, a profile update is only held to them when it changes the type or the field itself.
+    def type_rule(field):
+        return not draft and (existing is None or changed("vendor_type") or changed(field))
+
+    if is_organization(vendor_type):
+        if type_rule("gstin") and not str(final.get("gstin") or "").strip():
+            return "gstin is required for an Organization"
+        if type_rule("year_established") and not str(final.get("year_established") or "").strip():
+            return "year_established is required for an Organization"
+    if is_individual(vendor_type) and type_rule("aadhaar_no") and not str(final.get("aadhaar_no") or "").strip():
+        return "aadhaar_no is required for an Individual"
+    year = str(final.get("year_established") or "").strip()
+    if (not draft and year and not is_individual(vendor_type) and (existing is None or changed("year_established"))
+            and not (re.fullmatch(r"\d{4}", year) and 1800 <= int(year) <= datetime.now(IST).year)):
+        return "year_established must be a valid year"
+    # The date of birth is the onboarding form's alone (not a profile field): a draft keeps only a real date (the column is a DATE),
+    # and the submit holds an Individual to it.
+    birth = final.get("date_of_birth")
+    if "date_of_birth" in values and str(birth or "").strip() and not iso_date(birth):
+        return "date_of_birth must be a valid date (YYYY-MM-DD)"
+    if not draft and existing is None and is_individual(vendor_type):
+        if not str(birth or "").strip():
+            return "date_of_birth is required for an Individual"
+        problem = birth_date_problem(birth)
+        if problem:
+            return problem
     # The vendor is created in SAP from this number, and SAP's BankAccount holds 18 characters: a longer or non-numeric one is
     # refused there. Checked on submit and on a change request (when the number is being written), not on a draft, which may be partial.
     account = str(values.get("bank_account_no") or "").strip()
@@ -628,6 +730,9 @@ ONBOARDING_FIELDS = [
     "account_holder_name", "bank_name", "branch_name", "bank_account_no", "ifsc_code",
 ]
 _demat_columns = None
+# An Individual's date of birth (date_of_birth.sql). Worked out with the demat columns, from the same read of the vendor table.
+BIRTH_DATE_FIELDS = ("date_of_birth",)
+_birth_date_columns = ()
 
 
 def _demat_fields():
@@ -636,7 +741,7 @@ def _demat_fields():
     Lets the portal run against a database without them: the demat values are then neither read nor saved. A found result
     is kept for the life of the process, so restart the backend after running the migration.
     """
-    global _demat_columns
+    global _demat_columns, _birth_date_columns
     if _demat_columns is None:
         conn = get_connection()
         try:
@@ -645,9 +750,82 @@ def _demat_fields():
             cursor.fetchall()
             columns = {column[0] for column in cursor.description}
             _demat_columns = demat.FIELDS if columns.issuperset(demat.FIELDS) else ()
+            _birth_date_columns = BIRTH_DATE_FIELDS if columns.issuperset(BIRTH_DATE_FIELDS) else ()
         finally:
             conn.close()
     return _demat_columns
+
+
+def _birth_date_fields():
+    """("date_of_birth",), or () while the vendor table does not have it (date_of_birth.sql not run on this database).
+
+    Without it the date of birth is neither read nor saved, but the submit still checks the one the form sends (an Individual's
+    is required, at least MIN_AGE years old and matching the Aadhaar record). Restart the backend after running the migration."""
+    _demat_fields()
+    return _birth_date_columns
+
+
+# While the vendor table has no demat columns (demat_account.sql not run), the demat values the customer sends are kept as
+# audit_log rows instead (user, 2026-11-16: "pass them through the API; SAP has the fields"), and read back from there for the
+# customer's form and for LAS (las_integration). Once the columns exist they are used and these rows are no longer written.
+DEMAT_FALLBACK_ACTION = "demat_details_saved"
+
+
+def _demat_payload(data):
+    """The demat values present in `data`, normalised as the columns would hold them ("" → None)."""
+    values = {}
+    for field in demat.FIELDS:
+        if field in data:
+            value = data[field]
+            value = demat.normalise(value) if isinstance(value, str) else value
+            values[field] = value or None
+    return values
+
+
+def _save_demat_fallback(vendor_id, values, cursor=None):
+    """Keep `values` in audit_log when the vendor table cannot hold them. With `cursor`, inside the caller's transaction."""
+    if not values or _demat_fields():
+        return
+    if cursor is not None:
+        application_history.audit(cursor, vendor_id, DEMAT_FALLBACK_ACTION, "vendor", None, values)
+        return
+    conn = get_connection()
+    try:
+        own = conn.cursor()
+        application_history.audit(own, vendor_id, DEMAT_FALLBACK_ACTION, "vendor", None, values)
+        conn.commit()
+        own.close()
+    finally:
+        conn.close()
+
+
+def demat_fallback(vendor_id):
+    """The demat values kept in audit_log for the vendor, later rows over earlier ones; {} when there are none, when the vendor
+    table has the columns (they are the record then), or when audit_log cannot be read (logged)."""
+    if _demat_fields():
+        return {}
+    conn = cursor = None
+    values = {}
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT after_value FROM audit_log WHERE entity_type = 'vendor' AND entity_id = %s AND action = %s ORDER BY id",
+            (str(vendor_id), DEMAT_FALLBACK_ACTION),
+        )
+        for (after,) in cursor.fetchall():
+            row = json.loads(after) if isinstance(after, (str, bytes, bytearray)) else after
+            if isinstance(row, dict):
+                values.update({field: row[field] for field in demat.FIELDS if field in row})
+    except (MySQLError, ValueError) as err:
+        app.logger.warning("DEMAT_FALLBACK_UNREADABLE vendor=%s: %s", vendor_id, err)
+        return {}
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if conn is not None:
+            conn.close()
+    return values
 
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -661,7 +839,7 @@ def _vendor_with_progress(vendor_id):
         conn = get_connection()
         cursor = conn.cursor(dictionary=True)
         cursor.execute(
-            f"SELECT {', '.join([*VENDOR_RESPONSE_FIELDS, *_demat_fields()])} FROM vendor WHERE vendor_id = %s LIMIT 1", (vendor_id,)
+            f"SELECT {', '.join([*VENDOR_RESPONSE_FIELDS, *_demat_fields(), *_birth_date_fields()])} FROM vendor WHERE vendor_id = %s LIMIT 1", (vendor_id,)
         )
         row = cursor.fetchone()
     finally:
@@ -673,6 +851,9 @@ def _vendor_with_progress(vendor_id):
         return None
 
     vendor = _serialize_row(row)
+    # Demat values kept in audit_log while the vendor table has no demat columns, so the form shows what was entered.
+    for field, value in demat_fallback(vendor_id).items():
+        vendor.setdefault(field, value)
     vendor["stage"] = auth.stage_for(vendor.get("status"), vendor.get("submission_round"))
     vendor["rejection"] = (
         rejections.get_open_rejection(vendor_id) if vendor["stage"] in (auth.STAGE_RETURNED, auth.STAGE_REJECTED) else None
@@ -787,17 +968,19 @@ def get_my_vendor():
 def _onboarding_values(data):
     """The editable onboarding fields present in `data`, cleaned."""
     values = {}
-    for field in (*ONBOARDING_FIELDS, *_demat_fields()):
+    for field in (*ONBOARDING_FIELDS, *_demat_fields(), *_birth_date_fields()):
         if field not in data:
             continue
         value = data[field]
         values[field] = value.strip() if isinstance(value, str) else value
         if values[field] == "":
             values[field] = None
-    if "msme_status" in values and values["msme_status"] != "Registered":
-        values["udyam_number"] = None
-    if values.get("msme_status") == "Registered":
-        values["cin"] = None
+    # A registered MSME gives its Udyam number, any other status its CIN (every customer type, 2026-11-16): the other is dropped.
+    if "msme_status" in values:
+        clear_hidden_msme_fields(values, values["msme_status"])
+    # The date of birth is kept as YYYY-MM-DD; one that is not a date is left as typed, for the validation to refuse.
+    if values.get("date_of_birth") is not None and iso_date(values["date_of_birth"]):
+        values["date_of_birth"] = iso_date(values["date_of_birth"])
     if isinstance(values.get("cin"), str):
         values["cin"] = values["cin"].upper()
     for field in demat.FIELDS:
@@ -855,6 +1038,10 @@ def save_my_draft():
     # Drafts may be incomplete, so only the values actually provided are validated.
     provided = {field: value for field, value in values.items() if value is not None}
     validation_error = _validate_vendor_values(provided, draft=True)
+    # Without the demat columns the demat values are not in `values`: they are checked here and kept in audit_log.
+    demat_values = {} if _demat_fields() else _demat_payload(data)
+    if not validation_error and demat_values:
+        validation_error = demat.validation_error(demat_values, draft=True)
     if validation_error:
         return jsonify({"error": validation_error}), 400
     # No duplicate-PAN check here: saving progress (and logging out) must always work, so the draft keeps exactly what was entered.
@@ -862,9 +1049,30 @@ def save_my_draft():
 
     try:
         _save_onboarding(vendor_id, _load_vendor_row(vendor_id), values)
+        _save_demat_fallback(vendor_id, demat_values)
         return jsonify(_vendor_with_progress(vendor_id)), 200
     except MySQLError as err:
         return jsonify({"error": str(err)}), 500
+
+
+def _mandatory_documents_error(vendor_id, vendor_type):
+    """Why the application cannot be submitted for its documents, or None: the mandatory types (mandatory_document_types) each
+    need an uploaded file. When document storage is not configured, or cannot be read, nothing can be checked (as LAS, whose
+    mandatory types come from SAP and are none when SAP is not set up), and the form's own check is what stands."""
+    try:
+        documents = _documents_for(vendor_id)
+    except Exception:  # noqa: BLE001 - storage being unreachable must not stop the submit (the snapshot below says the same)
+        app.logger.exception("Could not list the documents of vendor %s to check the mandatory ones", vendor_id)
+        return None
+    if documents is None:
+        return None
+    uploaded = {document.get("type") for document in documents}
+    missing = [DOCUMENT_TYPES[key][0] for key in mandatory_document_types(vendor_type) if key not in uploaded]
+    if not missing:
+        return None
+    names = [f"the {label}" for label in missing]
+    listed = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+    return f"Attach {listed} before submitting: {'they are' if len(names) > 1 else 'it is'} mandatory."
 
 
 @app.post("/vendors/me/submit")
@@ -879,14 +1087,28 @@ def submit_my_application():
     vendor_id = g.vendor["vendor_id"]
     try:
         before = _load_vendor_row(vendor_id)
-        values = _onboarding_values(data.get("details") or {})
+        details = data.get("details") or {}
+        values = _onboarding_values(details)
+        # The field the (final) MSME status does not call for is dropped even when the status itself was not resent.
+        values.update(clear_hidden_msme_fields({}, values.get("msme_status", before.get("msme_status"))))
         final = {**{field: before.get(field) for field in ONBOARDING_FIELDS}, **values}
         final["email"] = before["email"]
+        # The date of birth as saved (date_of_birth.sql) or, while the column is missing, as the form sends it: checked either way.
+        if _birth_date_fields():
+            final["date_of_birth"] = values["date_of_birth"] if "date_of_birth" in values else (iso_date(before.get("date_of_birth")) or None)
+        else:
+            sent_birth = str(details.get("date_of_birth") or "").strip()
+            final["date_of_birth"] = (iso_date(sent_birth) or sent_birth) or None
 
         missing = [field for field in REQUIRED_FIELDS if not str(final.get(field) or "").strip()]
         if missing:
             return jsonify({"error": f"Missing required field(s): {', '.join(missing)}", "fields": missing}), 400
         validation_error = _validate_vendor_values({k: v for k, v in final.items() if v is not None})
+        # Without the demat columns: what is kept in audit_log, updated with what this submit sends, checked as on submit.
+        demat_sent = {} if _demat_fields() else _demat_payload(details)
+        demat_final = {} if _demat_fields() else {**demat_fallback(vendor_id), **demat_sent}
+        if not validation_error and demat_final:
+            validation_error = demat.validation_error(demat_final)
         if validation_error:
             return jsonify({"error": validation_error}), 400
         duplicate_error = _find_duplicate_identity({"pan": final.get("pan")}, exclude_vendor_id=vendor_id)
@@ -896,10 +1118,15 @@ def submit_my_application():
         verification_error = verification.enforce_on_submit(final)
         if verification_error:
             return jsonify({"error": verification_error[0]}), verification_error[1]
+        # The mandatory supporting documents (the PAN card, and an Individual's Aadhaar card) must be uploaded.
+        documents_error = _mandatory_documents_error(vendor_id, final.get("vendor_type"))
+        if documents_error:
+            return jsonify({"error": documents_error, "field": "documents"}), 400
 
         # What was submitted in this round is kept (vendor_submission), so a later resubmission never overwrites it.
         current = {**before, **values}
-        submitted = {field: current.get(field) for field in ("email", *ONBOARDING_FIELDS, *_demat_fields())}
+        submitted = {field: current.get(field) for field in ("email", *ONBOARDING_FIELDS, *_demat_fields(), *_birth_date_fields())}
+        submitted.update(demat_final)
         try:
             documents = _documents_for(vendor_id)
         except Exception:  # noqa: BLE001 - storage being unreachable must not stop the submit; the record says the list is unknown
@@ -921,6 +1148,7 @@ def submit_my_application():
                 conn.rollback()
                 return jsonify({"error": "Your application was already submitted. Refresh to see where it stands."}), 409
             _save_onboarding(vendor_id, before, values, cursor=cursor)
+            _save_demat_fallback(vendor_id, demat_sent, cursor=cursor)
             # A flagged field the vendor checked and kept as it was (the rejection may have been about a document,
             # or the value was right) still counts as dealt with.
             confirmed = data.get("confirmed_fields")
@@ -959,8 +1187,9 @@ def submit_my_application():
 def verify_identity(service):
     """Verify a PAN, GSTIN, Aadhaar number or Demat ID for the onboarding form (service is pan, gstin, aadhaar or demat).
 
-    Body: {"value": "...", "pan": "...", "gstin": "..."}; pan / gstin are the other tax ids in the form, used to
-    check the PAN belongs to the GSTIN. The raw verification response is never returned.
+    Body: {"value": "...", "pan": "...", "gstin": "...", "date_of_birth": "..."}; pan / gstin are the other tax ids in the form,
+    used to check the PAN belongs to the GSTIN; an Aadhaar check is told whether date_of_birth matches its record
+    (birth_date_match), never the recorded date. The raw verification response is never returned.
     """
     service = service.upper()
     if service != "DEMAT" and service not in verification.SERVICES:
@@ -971,7 +1200,8 @@ def verify_identity(service):
     if service == "DEMAT":
         body, status = demat.verify_for_form(data.get("value"))
     else:
-        body, status = verification.verify_for_form(service, data.get("value"), pan=data.get("pan"), gstin=data.get("gstin"))
+        extra = {"date_of_birth": data.get("date_of_birth")} if service == "AADHAAR" and data.get("date_of_birth") else {}
+        body, status = verification.verify_for_form(service, data.get("value"), pan=data.get("pan"), gstin=data.get("gstin"), **extra)
     return jsonify(body), status
 
 
@@ -1249,6 +1479,7 @@ def upload_vendor_documents(vendor_id):
 
     # Check every file before saving any, so a bad one never leaves a half-uploaded set behind.
     staged = []
+    digests = {}  # SHA-256 of each file -> its name: the same file attached twice (under any type) is refused
     for doc_type, (label, max_files) in DOCUMENT_TYPES.items():
         files = [item for item in request.files.getlist(doc_type) if item and item.filename]
         if len(files) > max_files:
@@ -1262,6 +1493,10 @@ def upload_vendor_documents(vendor_id):
                 return jsonify({"error": f"{label}: each file must be 5 MB or smaller."}), 400
             if not content.startswith(DOCUMENT_SIGNATURES[extension]):
                 return jsonify({"error": f"{label}: {item.filename} is not a valid {extension[1:].upper()} file."}), 400
+            digest = hashlib.sha256(content).hexdigest()
+            if digest in digests:
+                return jsonify({"error": f"{label}: {item.filename} is the same file as {digests[digest]}. Attach each document once."}), 400
+            digests[digest] = item.filename
             staged.append((doc_type, item.filename, extension, content))
 
     if not staged:
@@ -1275,7 +1510,7 @@ def upload_vendor_documents(vendor_id):
     uploaded_blobs = []
     saved = []
     try:
-        existing_blobs = list(container.list_blobs(name_starts_with=prefix))
+        existing_blobs = list(container.list_blobs(name_starts_with=prefix, include=["metadata"]))
         # Uploading a document type replaces what was uploaded for it (a vendor fixing a returned application), unless the request
         # says ?append=1: a type that takes several files (Other) then adds to what is there, up to its limit.
         append = request.args.get("append") in ("1", "true")
@@ -1292,6 +1527,13 @@ def upload_vendor_documents(vendor_id):
         kept_blobs = [blob for blob in existing_blobs if not blob.name.startswith(agreement_prefix)]
         if len(kept_blobs) - len(replaced_blobs) + len(staged) > DOCUMENT_MAX_PER_VENDOR:
             return jsonify({"error": "This request already has the maximum number of documents."}), 400
+        # A file already on record (other than one this upload replaces) is refused, compared by the SHA-256 each upload keeps
+        # in its metadata; files stored before the hash was kept have none and are not compared.
+        for blob in kept_blobs:
+            on_file = (getattr(blob, "metadata", None) or {}).get("sha256")
+            if on_file in digests and blob.name not in replaced_blobs:
+                held_as = unquote((blob.metadata or {}).get("original_name") or blob.name.rsplit("/", 1)[-1])
+                return jsonify({"error": f"{digests[on_file]} is already uploaded (as {held_as}). Attach each document once."}), 409
 
         for doc_type, original_name, extension, content in staged:
             blob_name = f"{prefix}{doc_type}_{uuid.uuid4().hex[:12]}{extension}"
@@ -1307,6 +1549,7 @@ def upload_vendor_documents(vendor_id):
                     "doc_type": doc_type,
                     "original_name": quote(original_name[:255], safe=""),
                     "uploaded_at": uploaded_at,
+                    "sha256": hashlib.sha256(content).hexdigest(),
                 },
             )
             uploaded_blobs.append(blob_name)
@@ -1494,11 +1737,17 @@ def create_update_request():
     if update_requests.get_open_request(vendor_id):
         return jsonify({"error": "You already have an update request awaiting review."}), 409
 
+    # Details may change only before disbursement; when LAS cannot confirm that, not now (change_requests_review.py).
+    locked, reason = change_requests_review.disbursement_lock(vendor_id)
+    if locked:
+        return jsonify({"error": reason, "code": "details_locked"}), 409
+
     requested = {field: details[field] for field in PROFILE_FIELDS if field in details}
-    if requested.get("msme_status") != "Registered" and "msme_status" in requested:
-        requested["udyam_number"] = None
-    if requested.get("msme_status") == "Registered":
-        requested["cin"] = None
+    # A changed MSME status drops the field it no longer calls for: a registered MSME its CIN, any other status its Udyam number
+    # (every customer type, 2026-11-16). An unchanged status leaves the stored values alone, so an edit elsewhere never quietly
+    # removes an older record's CIN or Udyam number.
+    if "msme_status" in requested and _norm(requested["msme_status"]) != _norm(vendor.get("msme_status")):
+        clear_hidden_msme_fields(requested, requested["msme_status"])
     validation_error = _validate_vendor_values(requested, vendor)
     if validation_error:
         return jsonify({"error": validation_error}), 400
@@ -1549,7 +1798,9 @@ def list_update_requests():
     vendor_id = request.args.get("vendor_id")
     if not vendor_id:
         return jsonify({"error": "vendor_id is required"}), 400
-    return jsonify(update_requests.list_requests(int(vendor_id))), 200
+    # The LAS users who reviewed it are internal: the customer sees the steps and their dates, not who took them.
+    rows = [{k: v for k, v in row.items() if k not in ("maker_actor", "checker_actor")} for row in update_requests.list_requests(int(vendor_id))]
+    return jsonify(rows), 200
 
 
 @app.post("/vendors/approval")
@@ -1645,6 +1896,12 @@ def login_vendor():
         response.status_code = 429
         response.headers["Retry-After"] = str(wait)
         return response
+
+    # The security check, issued and checked here (login_captcha.py), before the password is looked at: no sign-in
+    # without it, whatever calls this endpoint.
+    captcha_problem = login_captcha.verify(data.get("captcha_id"), data.get("captcha"))
+    if captcha_problem:
+        return jsonify({"error": captcha_problem, "code": "captcha_invalid", "field": "captcha"}), 400
 
     conn = None
     cursor = None
@@ -2522,7 +2779,8 @@ agreements.configure(
 app.register_blueprint(agreements.bp)
 # Review of submitted applications by the LAS maker and checker (las_integration.py).
 las_integration.configure(
-    profile_fields=lambda: [*VENDOR_RESPONSE_FIELDS, *_demat_fields()],
+    profile_fields=lambda: [*VENDOR_RESPONSE_FIELDS, *_demat_fields(), *_birth_date_fields()],
+    extra_details=demat_fallback,
     documents=lambda vendor_id: _documents_for(vendor_id),
     document_response=lambda vendor_id, blob_name: _document_response(vendor_id, blob_name),
 )
@@ -2539,12 +2797,42 @@ support_requests.configure(
 app.register_blueprint(support_requests.bp)
 # The customer's own loan journey, read from LAS (customer_journey.py).
 app.register_blueprint(customer_journey.bp)
+# The customer's own KYC documents as LAS holds them in SAP DMS, read only (customer_documents.py).
+app.register_blueprint(customer_documents.bp)
+# Onboarding documents copied into SAP DMS by LAS, and document change requests reviewed by LAS (document_sync.py).
+document_sync.configure(
+    docs_container=lambda: _docs_container(),
+    document_types=DOCUMENT_TYPES,
+    signatures=DOCUMENT_SIGNATURES,
+    content_types=DOCUMENT_CONTENT_TYPES,
+    max_bytes=DOCUMENT_MAX_BYTES,
+    now_text=lambda: _now_ist_text(),
+)
+app.register_blueprint(document_sync.bp)
+app.register_blueprint(document_sync.las_bp)
 # The customer's money with LAS and its statements (customer_finance.py).
 app.register_blueprint(customer_finance.bp)
 # The header bell (notifications_feed.py).
 app.register_blueprint(notifications_feed.bp)
 app.register_blueprint(invoice_versions.bp)
 app.register_blueprint(phone_verification.bp)
+# Portal <-> LAS synchronisation: loan applications the customer sends straight to LAS (loan_applications.py; the portal
+# keeps none), LAS's maker / checker review of customer detail changes (change_requests_review.py) and the Notification
+# Center (notification_center.py).
+change_requests_review.configure(
+    profile_fields=lambda: list(PROFILE_FIELDS),
+    validate=lambda values, existing: _validate_vendor_values(values, existing),
+)
+for blueprint in (loan_applications.bp, change_requests_review.bp, change_requests_review.las_bp,
+                  notification_center.bp, notification_center.las_bp):
+    app.register_blueprint(blueprint)
+# Loans & Drawdown: drawdown requests the customer raises against a sanction, sent to LAS's maker / checker (drawdowns.py;
+# the portal keeps none).
+app.register_blueprint(drawdowns.bp)
+# LAS's own New loan application and New drawdown forms (src/las): their API calls and the application (las_forms.py).
+app.register_blueprint(las_forms.bp)
+# The sign-in security check, issued and checked by the server (login_captcha.py).
+app.register_blueprint(login_captcha.bp)
 
 
 if __name__ == "__main__":

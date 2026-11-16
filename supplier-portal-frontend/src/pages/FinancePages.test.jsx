@@ -8,7 +8,7 @@ import { clearFinanceCache } from '../utils/finance'
 import { FINANCE, NOTIFICATIONS } from '../test/financeFixture'
 
 /*
- * The LAS modules (Transactions, Drawdown History, Cashflows, Receipts) and the header bell, through the real routes, on
+ * The LAS modules (Transactions, Cashflows, Receipts) and the header bell, through the real routes, on
  * finance shaped as LAS's customer finance API answers. vendorApi is fully mocked (test/vendorApiMock.js): isolated test
  * data, nothing reaches a backend. Each module: loading, its figures as LAS sent them, empty, unavailable, and its details.
  */
@@ -42,13 +42,22 @@ beforeEach(() => {
 afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); clearFinanceCache() })
 
 describe('every module', () => {
-  it.each(['/cashflow', '/drawdowns', '/repayments', '/payments'])('%s shows loading until LAS answers', async (path) => {
+  // /drawdowns is Loans & Drawdown now, read from LAS's drawdown API (LoansDrawdownPage.test.jsx).
+  it.each(['/cashflow', '/repayments', '/payments'])('%s shows loading until LAS answers', async (path) => {
     api.getMyFinance.mockReturnValue(new Promise(() => {}))
     await renderAt(path)
     expect(screen.getByRole('status').textContent).toMatch(/Loading your loan figures/)
   })
 
-  it.each([['/cashflow', 'Transactions'], ['/drawdowns', 'Drawdown History'], ['/repayments', 'Cashflows'], ['/payments', 'Receipts']])('%s is titled %s, with its breadcrumb and sidebar entry', async (path, title) => {
+  // Transactions (/cashflow) and Cashflows (/repayments) are hidden for now (2026-11-16): the page still opens, with no sidebar entry.
+  it.each([['/cashflow', 'Transactions'], ['/repayments', 'Cashflows']])('%s is still titled %s but is out of the sidebar', async (path, title) => {
+    await renderAt(path)
+    expect(screen.getByRole('heading', { level: 1, name: title })).toBeTruthy()
+    const sidebar = screen.getByRole('complementary', { name: 'Sections' })
+    expect(within(sidebar).queryByRole('link', { name: title })).toBeNull()
+  })
+
+  it.each([['/drawdowns', 'Loans & Drawdown'], ['/payments', 'Receipts']])('%s is titled %s, with its breadcrumb and sidebar entry', async (path, title) => {
     await renderAt(path)
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeTruthy()
     expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText(title).getAttribute('aria-current')).toBe('page')
@@ -56,7 +65,7 @@ describe('every module', () => {
     expect(within(sidebar).getByRole('link', { name: title }).getAttribute('aria-current')).toBe('page')
   })
 
-  it.each(['/cashflow', '/drawdowns', '/repayments', '/payments'])('%s says when the figures cannot be loaded, and offers to try again', async (path) => {
+  it.each(['/cashflow', '/repayments', '/payments'])('%s says when the figures cannot be loaded, and offers to try again', async (path) => {
     api.getMyFinance.mockRejectedValueOnce(new Error('Your loan details can’t be loaded right now.'))
     await renderAt(path)
     expect(screen.getByRole('alert').textContent).toMatch(/can’t be loaded/)
@@ -64,7 +73,7 @@ describe('every module', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it.each(['/cashflow', '/drawdowns', '/repayments', '/payments'])('%s has nothing to show before the loan account exists', async (path) => {
+  it.each(['/cashflow', '/repayments', '/payments'])('%s has nothing to show before the loan account exists', async (path) => {
     api.getMyFinance.mockResolvedValue({ onboarded: false })
     await renderAt(path)
     expect(screen.getByText(/Your loan account is being set up/)).toBeTruthy()
@@ -123,57 +132,6 @@ describe('Transactions (/cashflow)', () => {
     await renderAt('/cashflow')
     expect(within(kpi('Total inflows')).getByText('Unavailable')).toBeTruthy()
     expect(screen.getByText(/Some of your money movements can’t be shown/)).toBeTruthy()
-  })
-})
-
-describe('Drawdown History (/drawdowns)', () => {
-  it('lists each request with its drawdown and sanction numbers, approval and disbursement, and filters by approval', async () => {
-    await renderAt('/drawdowns')
-    expect(within(kpi('Requests')).getByText('3')).toBeTruthy()
-    expect(within(kpi('Pending approval')).getByText('1')).toBeTruthy()
-    const t = table('Drawdown requests')
-    expect(within(t).getByText('23000068')).toBeTruthy()
-    expect(within(t).getAllByText('100411')).toHaveLength(3)
-    expect(within(t).getByText('With the checker')).toBeTruthy()
-    expect(within(t).getByText('Rejected')).toBeTruthy()
-    expect(within(t).getByText('Disbursed', { selector: 'span' })).toBeTruthy()
-    expect(within(t).getByText('Request 502')).toBeTruthy()
-    await pick('Approval', 'checker')
-    expect(bodyRows('Drawdown requests')).toHaveLength(1)
-  })
-
-  it('opens a drawdown with its approval steps, transaction history, repayment and memo', async () => {
-    await renderAt('/drawdowns')
-    await click(within(table('Drawdown requests')).getByText('23000068'))
-    const dialog = screen.getByRole('dialog', { name: 'Drawdown 23000068' })
-    const track = within(dialog).getByRole('list', { name: 'Approval' })
-    expect(within(track).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Maker', 'Checker', 'Approved'])
-    expect(within(within(dialog).getByRole('list', { name: 'Approval history' })).getByText('Amount disbursed')).toBeTruthy()
-    const moves = within(dialog).getByRole('list', { name: 'Transaction history' })
-    expect(within(moves).getByText('Loan disbursement')).toBeTruthy()
-    expect(within(moves).getByText('Interest charged')).toBeTruthy()
-    expect(within(dialog).getByText('₹10,13,157.53')).toBeTruthy() // remaining: 4,857.53 + 7,800 + 500 + 10,00,000
-    await click(within(dialog).getByRole('button', { name: 'Download Drawdown Memo' }))
-    expect(api.downloadLoanDocument).toHaveBeenCalledWith('drawdown', '1000-501', 'Drawdown_Memo_23000068.pdf')
-    await click(within(dialog).getByRole('button', { name: /View Drawdown Memo/ }))
-    expect(screen.getByRole('dialog', { name: 'Drawdown Memo' })).toBeTruthy()
-    expect(api.fetchLoanDocumentUrl).toHaveBeenCalledWith('drawdown', '1000-501')
-  })
-
-  it('a request still with the checker has no memo and no transactions yet', async () => {
-    await renderAt('/drawdowns')
-    await click(within(table('Drawdown requests')).getByText('Request 502'))
-    const dialog = screen.getByRole('dialog', { name: 'Drawdown request 502' })
-    expect(within(within(dialog).getByRole('list', { name: 'Approval' })).getByText('Checker').getAttribute('aria-current')).toBe('step')
-    expect(within(dialog).getByText(/Transactions start once the drawdown is approved/)).toBeTruthy()
-    expect(within(dialog).queryByRole('button', { name: /Drawdown Memo/ })).toBeNull()
-  })
-
-  it('says when there are no drawdowns, and when the payouts could not be read', async () => {
-    api.getMyFinance.mockResolvedValue({ ...FINANCE, drawdowns: [], available: { ...FINANCE.available, flows: false } })
-    await renderAt('/drawdowns')
-    expect(screen.getByText(/No drawdown requests yet/)).toBeTruthy()
-    expect(within(kpi('Disbursed amount')).getByText('Unavailable')).toBeTruthy()
   })
 })
 

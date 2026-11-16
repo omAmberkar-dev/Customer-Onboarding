@@ -6,6 +6,7 @@ import useAuth from '../../hooks/useAuth'
 import VendorProfilePanel from './VendorProfilePanel'
 import AgreementBanner from './AgreementBanner'
 import NotificationBell from './NotificationBell'
+import NotificationCenterLink from './NotificationCenterLink'
 import { NAV_ITEMS, SUPPORT_EMAIL, isActivePath } from './navigation'
 import { OPEN_PROFILE_EVENT } from '../../utils/events'
 import { STAGES, WAITING_STAGES, homeForStage } from '../../utils/stages'
@@ -102,6 +103,8 @@ export default function AppShell({ breadcrumb, children, backTo, onBack }) {
               </Link>
             )}
             {/* Every signed-in customer follows each stage of their workflows here, onboarding included. */}
+            {/* Every communication sent to the customer (memos, invoices, emails, agreements): the Notification Center. */}
+            {user && <NotificationCenterLink />}
             {user && <NotificationBell />}
             <UserMenu name={name} canViewProfile={canViewProfile} onProfile={openProfile} onSignOut={handleSignOut} />
           </div>

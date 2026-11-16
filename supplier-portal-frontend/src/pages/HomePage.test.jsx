@@ -131,8 +131,8 @@ describe('Shell', () => {
     await renderAt('/home')
     const sidebar = screen.getByRole('complementary', { name: 'Sections' })
     const names = within(sidebar).getAllByRole('link').map((a) => a.textContent.trim())
-    expect(names).toEqual(['Dashboard', 'Loans & Sanctions', 'Drawdown History', 'Cashflows', 'Transactions',
-      'Invoice Management', 'Receipts', 'Change Requests', 'Help & Support', 'Contact support'])
+    expect(names).toEqual(['Dashboard', 'Loans & Sanctions', 'Loans & Drawdown',
+      'Invoice Management', 'Receipts', 'Documents', 'Change Requests', 'Help & Support', 'Contact support'])
     expect(within(sidebar).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page')
     expect(within(sidebar).getByRole('button', { name: 'Profile' })).toBeTruthy()
   })
@@ -230,12 +230,11 @@ describe('Support', () => {
 })
 
 describe('Home links', () => {
-  it('names the modules as the sidebar does, and never links to Documents while it is off', async () => {
+  it('names the modules as the sidebar does', async () => {
     await renderAt('/home')
     const main = screen.getByRole('main')
-    expect(within(main).getByRole('link', { name: /Cashflows/ }).getAttribute('href')).toBe('/repayments')
-    expect(within(main).getByRole('link', { name: /Transactions/ }).getAttribute('href')).toBe('/cashflow')
+    // Cashflows and Transactions are hidden for now (2026-11-16): the Dashboard links to neither.
+    expect(within(main).queryByRole('link', { name: /Cashflows|Transactions/ })).toBeNull()
     expect(within(main).getByRole('link', { name: 'Loans & Sanctions' }).getAttribute('href')).toBe('/loans')
-    expect(document.querySelector('a[href="/documents"]')).toBeNull()
   })
 })

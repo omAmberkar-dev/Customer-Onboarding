@@ -7,7 +7,9 @@ import { DOCUMENT_ACCEPT, documentProblem, documentTypes } from '../../data/docu
 import { fileKey, newDocumentId, uploadedDocumentId } from '../../utils/documentPreview'
 
 // `files` are this type's picked files that are not uploaded yet (uploading, or failed, see `uploadState`); `existing` are the uploaded ones.
-function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadState = {}, existing = [], onDeleteExisting, onPreview, flag, onConfirm, onUnconfirm }) {
+// `required`: a mandatory type (marked *); `missing`: a mandatory type still without an uploaded file once the customer tried to
+// go on, said under the slot until one is uploaded (LAS, 2026-11-11).
+function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadState = {}, existing = [], onDeleteExisting, onPreview, flag, onConfirm, onUnconfirm, required = false, missing = false }) {
   const inputRef = useRef(null)
   const [dragActive, setDragActive] = useState(false)
   const [problem, setProblem] = useState('')
@@ -57,9 +59,12 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
   }
 
   return (
-    <div id={`doc-${type.key}`} className={`flex h-full min-w-0 flex-col rounded-lg border bg-white px-2.5 py-2 ${flag?.status === 'open' ? 'border-red-300 bg-red-50/40' : 'border-slate-200'}`}>
+    <div id={`doc-${type.key}`} data-missing={missing || undefined} className={`flex h-full min-w-0 flex-col rounded-lg border bg-white px-2.5 py-2 ${flag?.status === 'open' || missing ? 'border-red-300 bg-red-50/40' : 'border-slate-200'}`}>
       <div className="mb-1.5">
-        <p className="text-xs font-bold text-navy-900">{type.label}</p>
+        <p className="text-xs font-bold text-navy-900">
+          {type.label}
+          {required && <span className="ml-1 text-red-600" aria-label="mandatory">*</span>}
+        </p>
         {type.hint && <p className="text-[11px] leading-4 text-slate-500">{type.hint}</p>}
       </div>
 
@@ -193,23 +198,30 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
           <AlertCircle size={13} className="mt-px shrink-0" aria-hidden="true" /> {problem}
         </p>
       )}
+      {missing && !problem && (
+        <p role="alert" className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium leading-4 text-red-600">
+          <AlertCircle size={13} className="mt-px shrink-0" aria-hidden="true" /> The {type.label} is mandatory. Attach it to continue.
+        </p>
+      )}
       <FlagNote flag={flag} onConfirm={onConfirm} onUnconfirm={onUnconfirm} />
     </div>
   )
 }
 
-// Optional supporting documents for the onboarding request: PAN, Aadhaar, GST certificate, bank proof, CIN, and others.
+// Supporting documents for the onboarding request: PAN, Aadhaar, GST certificate, bank proof, CIN, and others. `required` are the
+// mandatory types' keys (the PAN card, and the Aadhaar card unless an Organization: mandatoryDocumentKeys), the rest optional;
+// `missing` those still without an uploaded file once the customer tried to go on.
 // `documents` is { [typeKey]: File[] } and lives in the page, so it survives moving between steps. `existing` is what is
 // already uploaded ({ [typeKey]: [{ original_name, blob_name }] }); a new file replaces it, and `onDeleteExisting(type, file)` removes one. `flags` are the documents a returned
 // application was flagged for, each with its status.
 // Buttons take the page's inherited font size (a global rule beats the Tailwind size class), so the file name's size is set here.
 const FILE_NAME_STYLE = { fontSize: '0.75rem', lineHeight: '1rem' }
 
-export default function SupportingDocuments({ documents, onPick, onRemovePicked, onRetry, uploadState = {}, uploading = false, existing = {}, onDeleteExisting, onPreview, flags = {}, onConfirm, onUnconfirm }) {
+export default function SupportingDocuments({ documents, onPick, onRemovePicked, onRetry, uploadState = {}, uploading = false, existing = {}, onDeleteExisting, onPreview, flags = {}, onConfirm, onUnconfirm, required = [], missing = [] }) {
   return (
     <FormSection
       title="Upload supporting documents"
-      description="Attach documents that support the details above. PDF, JPG or PNG, up to 5 MB each. Files upload as soon as you pick them. A new file replaces the one uploaded, or remove it with the x."
+      description={`Attach documents that support the details above.${required.length ? ' Those marked * are mandatory; the rest are optional.' : ''} PDF, JPG or PNG, up to 5 MB each. Files upload as soon as you pick them. A new file replaces the one uploaded, or remove it with the x.`}
     >
       {uploading && <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-600" role="status"><Loader /> Uploading documents…</p>}
       {/* LAS's compact slots: as many to a row as fit, never narrower than 220px. */}
@@ -229,6 +241,8 @@ export default function SupportingDocuments({ documents, onPick, onRemovePicked,
             flag={flags[type.key]}
             onConfirm={() => onConfirm?.(type.key)}
             onUnconfirm={() => onUnconfirm?.(type.key)}
+            required={required.includes(type.key)}
+            missing={missing.includes(type.key)}
           />
         ))}
       </div>

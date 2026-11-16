@@ -5,7 +5,8 @@ saves the old and new values of the changed fields here, and the maker and check
 the maker/checker app. Only the checker's approval copies the new values onto the vendor.
 
 Statuses (plain text, like vendor.status): update requested -> sent for approval -> approved,
-or rejected at either review step.
+or rejected at either review step, or returned to the customer by the maker (who may then send a new
+request). LAS's maker and checker move them (change_requests_review.py).
 """
 import json
 from datetime import datetime
@@ -16,6 +17,7 @@ STATUS_REQUESTED = "update requested"
 STATUS_SENT = "sent for approval"
 STATUS_APPROVED = "approved"
 STATUS_REJECTED = "rejected"
+STATUS_RETURNED = "returned"
 OPEN_STATUSES = (STATUS_REQUESTED, STATUS_SENT)
 
 JSON_COLUMNS = ("old_values", "new_values", "changed_fields")

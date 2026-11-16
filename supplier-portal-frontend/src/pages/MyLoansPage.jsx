@@ -8,6 +8,8 @@ import Loader from '../components/common/Loader'
 import LoanTracker from '../components/loans/LoanTracker'
 import FacilitiesPanel from '../components/loans/FacilitiesPanel'
 import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
+import LoanApplications from '../components/loans/LoanApplications'
+import { CollateralHealth } from '../components/loans/Collateral'
 import { DrawdownCard, InvoiceCard, SanctionCard } from '../components/loans/LoanCards'
 import { getMyLoans } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
@@ -96,12 +98,15 @@ export default function MyLoansPage() {
           ) : (
             <div className="grid gap-3">
               {journey.customerNo && <p className="-mb-2 break-words text-xs text-slate-500">{journey.customerName ? `${journey.customerName} · ` : ''}Customer No. {journey.customerNo}</p>}
+              <CollateralHealth journey={journey} />
+              {/* Applications the customer starts here (loan_applications.py); the backend accepts them from active customers. */}
+              {active && <LoanApplications />}
               <FacilitiesPanel />
               <LoanTracker journey={journey} />
 
               <div className="grid min-w-0 gap-3 xl:grid-cols-3 xl:items-start">
                 {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 xl:col-span-3">{error}</p>}
-                <Section icon={FileCheck2} title="Sanctions" items={journey.sanctions} empty="No loan application yet. Your relationship manager raises it for you.">
+                <Section icon={FileCheck2} title="Sanctions" items={journey.sanctions} empty="No sanctions yet. Once LAS approves a loan application, its sanction appears here.">
                   {journey.sanctions.map((s) => <SanctionCard key={s.id} sanction={s} onView={setViewing} />)}
                 </Section>
                 <Section icon={Banknote} title="Drawdowns" items={journey.drawdowns} empty="No drawdowns yet. Once a sanction is approved, drawdowns you request appear here.">

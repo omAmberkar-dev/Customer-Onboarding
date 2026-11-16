@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AlertCircle, ArrowRight, BadgeCheck, Building2, Check, Eye, EyeOff, Landmark, RefreshCw, ShieldCheck } from 'lucide-react'
 import AppLogo from '../components/common/AppLogo'
 import Loader from '../components/common/Loader'
 import SignupModal from '../components/auth/SignupModal'
 import useAuth from '../hooks/useAuth'
-import { getVendorProfile, loginVendor } from '../api/vendorApi'
+import { getLoginCaptcha, getVendorProfile, loginVendor } from '../api/vendorApi'
 import { homeForStage } from '../utils/stages'
 
 const applicationSteps = [
@@ -20,12 +20,6 @@ const readyItems = [
   { icon: Landmark, label: 'Bank details' },
 ]
 
-const CAPTCHA_CHARACTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-
-function createCaptcha() {
-  return Array.from({ length: 5 }, () => CAPTCHA_CHARACTERS[Math.floor(Math.random() * CAPTCHA_CHARACTERS.length)]).join('')
-}
-
 export default function LoginPage() {
   const { login, logout, updateProfile, isAuthenticated, stage } = useAuth()
   const navigate = useNavigate()
@@ -37,17 +31,28 @@ export default function LoginPage() {
   const [email, setEmail] = useState(location.state?.email || '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [captchaCode, setCaptchaCode] = useState(createCaptcha)
+  // The security check is made and checked by the server (login_captcha.py): an image and its id, never the code itself.
+  const [captcha, setCaptcha] = useState(null) // { captcha_id, image }
+  const [captchaLoading, setCaptchaLoading] = useState(true)
   const [captchaInput, setCaptchaInput] = useState('')
   const [captchaError, setCaptchaError] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  const refreshCaptcha = () => {
-    setCaptchaCode(createCaptcha())
+  // A new code from the server: on opening, on "New code", and after every attempt (each code is good for one).
+  const refreshCaptcha = useCallback((message = '') => {
     setCaptchaInput('')
-    setCaptchaError('')
-  }
+    setCaptchaError(message)
+    setCaptchaLoading(true)
+    getLoginCaptcha()
+      .then(setCaptcha)
+      .catch((err) => {
+        setCaptcha(null)
+        setCaptchaError(err?.message || 'The security code could not be loaded. Please try again.')
+      })
+      .finally(() => setCaptchaLoading(false))
+  }, [])
+  useEffect(() => { refreshCaptcha() }, [refreshCaptcha])
 
   const handleSubmit = async (event) => {
     event.preventDefault()
@@ -60,10 +65,8 @@ export default function LoginPage() {
       setCaptchaError('Enter the security code shown.')
       return
     }
-    if (captchaInput.trim().toUpperCase() !== captchaCode) {
-      setCaptchaError('The security code does not match. Please try again.')
-      setCaptchaCode(createCaptcha())
-      setCaptchaInput('')
+    if (!captcha?.captcha_id) {
+      refreshCaptcha('The security code could not be loaded. Please try the new code.')
       return
     }
 
@@ -72,7 +75,7 @@ export default function LoginPage() {
     setCaptchaError('')
     setSubmitting(true)
     try {
-      const session = await loginVendor(normalizedEmail, password)
+      const session = await loginVendor(normalizedEmail, password, captcha.captcha_id, captchaInput.trim())
       // The session token is stored by login(); the vendor's record is then read with it. Where they land depends
       // on their stage: the application form, the progress page, or (once approved) invoices.
       login({ email: session.email || normalizedEmail, vendorId: session.vendor_id, token: session.token })
@@ -81,6 +84,11 @@ export default function LoginPage() {
       navigate(homeForStage(profile.stage), { replace: true })
     } catch (requestError) {
       logout()
+      if (requestError?.code === 'captcha_invalid') {
+        // The server's own check failed: its reason under the code, and a new code (each is good for one attempt).
+        refreshCaptcha(requestError.message || 'The security code does not match. Please try again with the new code.')
+        return
+      }
       if (requestError?.code === 'application_rejected') {
         // No session for a rejected application: the vendor is told why instead, and can start a new one.
         setRejected(true)
@@ -187,11 +195,13 @@ export default function LoginPage() {
             <div className="vendor-login__field vendor-login__captcha-field">
               <label htmlFor="login-captcha">Security check <span aria-hidden="true">*</span></label>
               <div className="vendor-login__captcha-row">
-                <div className="vendor-login__captcha" aria-label={`Security code: ${captchaCode}`}>
-                  <span className="vendor-login__captcha-code" aria-hidden="true">
-                    {[...captchaCode].map((character, index) => <i key={`${character}-${index}`}>{character}</i>)}
-                  </span>
-                  <button type="button" onClick={refreshCaptcha} aria-label="Generate a new security code" title="New code">
+                <div className="vendor-login__captcha">
+                  {captcha?.image && !captchaLoading ? (
+                    <img className="vendor-login__captcha-image" src={captcha.image} alt="Security code: type the characters shown" width={180} height={56} draggable={false} />
+                  ) : (
+                    <span className="vendor-login__captcha-code" role="status">{captchaLoading ? 'Loading…' : 'Unavailable'}</span>
+                  )}
+                  <button type="button" onClick={() => refreshCaptcha()} disabled={captchaLoading} aria-label="Generate a new security code" title="New code">
                     <RefreshCw size={16} />
                   </button>
                 </div>

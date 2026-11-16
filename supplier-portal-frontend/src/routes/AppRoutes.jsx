@@ -7,14 +7,16 @@ import ApplicationStatusPage from '../pages/ApplicationStatusPage'
 import AgreementSigningPage from '../pages/AgreementSigningPage'
 import AgreementsPage from '../pages/AgreementsPage'
 import MyLoansPage from '../pages/MyLoansPage'
+import NotificationCenterPage from '../pages/NotificationCenterPage'
 import CashflowPage from '../pages/CashflowPage'
-import DrawdownHistoryPage from '../pages/DrawdownHistoryPage'
+import LoansDrawdownPage from '../pages/LoansDrawdownPage'
 import RepaymentSchedulePage from '../pages/RepaymentSchedulePage'
 import PaymentsPage from '../pages/PaymentsPage'
 import HomePage from '../pages/HomePage'
 import SupportPage from '../pages/SupportPage'
 import VerifyAgreementPage from '../pages/VerifyAgreementPage'
 import NotFoundPage from '../pages/NotFoundPage'
+import DocumentsPage from '../pages/DocumentsPage'
 import ProtectedRoute from '../components/layout/ProtectedRoute'
 import { AuthProvider } from '../context/AuthContext'
 import { FORM_STAGES, STAGES, WAITING_STAGES } from '../utils/stages'
@@ -26,11 +28,13 @@ export default function AppRoutes() {
         <Route path="/" element={<LoginPage />} />
         <Route path="/home" element={<ProtectedRoute stages={[STAGES.active]}><HomePage /></ProtectedRoute>} />
         <Route path="/support" element={<ProtectedRoute stages={[STAGES.active]}><SupportPage /></ProtectedRoute>} />
-        <Route path="/drawdowns" element={<ProtectedRoute stages={[STAGES.active]}><DrawdownHistoryPage /></ProtectedRoute>} />
+        {/* Loans & Drawdown (was Drawdown History; the path stays so links keep working). */}
+        <Route path="/drawdowns" element={<ProtectedRoute stages={[STAGES.active]}><LoansDrawdownPage /></ProtectedRoute>} />
         <Route path="/repayments" element={<ProtectedRoute stages={[STAGES.active]}><RepaymentSchedulePage /></ProtectedRoute>} />
         <Route path="/cashflow" element={<ProtectedRoute stages={[STAGES.active]}><CashflowPage /></ProtectedRoute>} />
         <Route path="/payments" element={<ProtectedRoute stages={[STAGES.active]}><PaymentsPage /></ProtectedRoute>} />
-        {/* Documents is temporarily off: pages/DocumentsPage.jsx is kept, unrouted, so /documents falls through to NotFound. */}
+        {/* Documents: the customer's KYC documents (uploaded and held by LAS, with change requests) and loan PDFs. */}
+        <Route path="/documents" element={<ProtectedRoute stages={[STAGES.active]}><DocumentsPage /></ProtectedRoute>} />
         <Route path="/invoices" element={<ProtectedRoute stages={[STAGES.active]}><InvoiceDashboardPage /></ProtectedRoute>} />
         <Route path="/update-requests" element={<ProtectedRoute stages={[STAGES.active]}><UpdateRequestsPage /></ProtectedRoute>} />
         <Route path="/request-vendor" element={<ProtectedRoute stages={FORM_STAGES}><VendorRequestPage /></ProtectedRoute>} />
@@ -40,6 +44,8 @@ export default function AppRoutes() {
         <Route path="/agreements/:id/sign" element={<ProtectedRoute stages={[STAGES.active]}><AgreementSigningPage /></ProtectedRoute>} />
         {/* Every signed-in customer: before onboarding is approved it says so. */}
         <Route path="/loans" element={<ProtectedRoute><MyLoansPage /></ProtectedRoute>} />
+        {/* Every signed-in customer: every communication sent to them (notification_center.py). */}
+        <Route path="/notifications" element={<ProtectedRoute><NotificationCenterPage /></ProtectedRoute>} />
         <Route path="/verify-agreement" element={<VerifyAgreementPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

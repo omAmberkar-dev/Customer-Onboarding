@@ -163,3 +163,31 @@ def test_another_customers_sanction_drawdown_or_invoice_is_refused(client, path)
     r = client.get(f"/vendors/me/loans/documents/{path}?portalId=84", headers=signed_in(86))
     assert r.status_code == 404 and r.get_json() == {"error": customer_journey.NOT_FOUND}
     assert FakeLas.calls[-1]["query"] == {"portalId": ["86"]}
+
+
+# --- collateral (2026-11-16): LAS's new journey keys reach the customer exactly as LAS sent them -----------------------
+
+LINE = {"lineNo": 1, "security": "Reliance Industries", "securityClass": "Equity", "isin": "INE002A01018", "quantity": 1000,
+        "unitValue": 2500.5, "value": 2500500, "ltvPct": 50, "maxLoanAmount": 1250250, "currency": "INR",
+        "pledgeStatus": "Pledged", "dealNo": "D-77"}
+COLLATERAL = {
+    "sanctions": [{"id": "1000-11", "statusLabel": "Approved", "hasDocument": True, "collateral": [LINE, {**LINE, "lineNo": 2, "pledgeStatus": ""}]}],
+    "collateralSummary": {"currency": "INR", "totalValue": 2500500, "eligibleLoanAmount": 1250250, "sanctionedAmount": 1000000,
+                          "outstanding": None, "ltvPct": None, "status": "Shortfall", "shortfallAmount": 12000.75, "asOf": "2026-11-15"},
+    "collateralAvailable": False,
+    "collateralRequests": [{"id": "CR-1", "type": "Top-up", "status": "Reversed", "createdAt": "2026-11-14T10:00:00Z", "lines": [LINE]}],
+}
+
+
+def test_collateral_keys_pass_through_unchanged(client):
+    FakeLas.answer = (200, "application/json", json.dumps({**JOURNEY, **COLLATERAL}).encode())
+    body = client.get("/vendors/me/loans", headers=signed_in(84)).get_json()
+    for key, value in COLLATERAL.items():
+        assert body[key] == value, key
+    assert body["stage"] == "active"
+
+
+def test_an_older_las_without_collateral_keys_still_answers(client):
+    body = client.get("/vendors/me/loans", headers=signed_in(84)).get_json()
+    assert body["sanctions"] == JOURNEY["sanctions"]
+    assert not {"collateralSummary", "collateralAvailable", "collateralRequests"} & body.keys()

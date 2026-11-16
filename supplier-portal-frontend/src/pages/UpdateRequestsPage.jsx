@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertCircle, CheckCircle2, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ClipboardList, Clock, FilePenLine, Inbox, LoaderCircle, ShieldCheck, UserCheck, X, XCircle } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ClipboardList, Clock, FilePenLine, Inbox, LoaderCircle, ShieldCheck, Undo2, UserCheck, X, XCircle } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
 import useAuth from '../hooks/useAuth'
@@ -16,13 +16,14 @@ const FIELD_LABELS = {
   account_holder_name: 'Account holder name', bank_name: 'Bank name', branch_name: 'Branch name', bank_account_no: 'Account number', ifsc_code: 'IFSC code',
 }
 
-// Same colours and shape as the status badges on the maker/checker vendor screens. The vendor only
-// ever sees "Pending", "Approved" or "Rejected": who in the team is reviewing is not their concern.
+// Same colours and shape as the status badges on the maker/checker vendor screens. The badge says "Pending",
+// "Approved", "Rejected" or "Returned"; the timeline shows whether a pending request is with the LAS maker or checker.
 const STATUS_STYLES = {
   'update requested': { label: 'Pending', bg: '#fff5e3', color: '#936716' },
   'sent for approval': { label: 'Pending', bg: '#fff5e3', color: '#936716' },
   approved: { label: 'Approved', bg: '#e9f7f1', color: '#1f7c64' },
   rejected: { label: 'Rejected', bg: '#fff0f1', color: '#bf4252' },
+  returned: { label: 'Returned', bg: '#fff1e6', color: '#b45309' },
 }
 
 function StatusBadge({ status }) {
@@ -38,23 +39,25 @@ function StatusBadge({ status }) {
 const IN_REVIEW = ['update requested', 'sent for approval']
 
 const STATUS_MESSAGES = {
-  'update requested': 'Your request is being reviewed. We’ll update your details as soon as it is approved.',
-  'sent for approval': 'Your request is being reviewed. We’ll update your details as soon as it is approved.',
+  'update requested': 'With the LAS maker, who verifies your request. Your current details stay active until it is approved.',
+  'sent for approval': 'Verified by the LAS maker and now with the LAS checker for approval. Your current details stay active until then.',
   approved: 'Approved — your customer details have been updated.',
   rejected: 'This request was rejected. Your existing details are unchanged.',
+  returned: 'Returned for correction — your existing details are unchanged. You can send a new request.',
 }
 
 const FILTERS = [
   ['all', 'All'],
   ['review', 'Pending'],
   ['approved', 'Approved'],
+  ['returned', 'Returned'],
   ['rejected', 'Rejected'],
 ]
 
 const HOW_IT_WORKS = [
-  { icon: FilePenLine, title: 'You send a request', text: 'Edit your details from your profile and click Send request.' },
-  { icon: UserCheck, title: 'We review it', text: 'Our team checks the changes you asked for.' },
-  { icon: ShieldCheck, title: 'Your details are updated', text: 'Once approved, your customer details are updated everywhere.' },
+  { icon: FilePenLine, title: 'You send a request', text: 'Edit your details from your profile and click Send request. Details can be changed only before your loan is disbursed.' },
+  { icon: UserCheck, title: 'A LAS maker verifies it', text: 'The LAS maker checks the changes you asked for, and may return the request to you for correction.' },
+  { icon: ShieldCheck, title: 'A LAS checker approves it', text: 'Once the LAS checker approves, your customer details are updated everywhere.' },
 ]
 
 // The database stores timestamps in UTC without a timezone marker ("2026-10-01 05:54:31"), so
@@ -133,6 +136,7 @@ export default function UpdateRequestsPage() {
     review: requests.filter((item) => IN_REVIEW.includes(item.status)).length,
     approved: requests.filter((item) => item.status === 'approved').length,
     rejected: requests.filter((item) => item.status === 'rejected').length,
+    returned: requests.filter((item) => item.status === 'returned').length,
   }), [requests])
 
   const openRequest = requests.find((item) => IN_REVIEW.includes(item.status))
@@ -155,10 +159,11 @@ export default function UpdateRequestsPage() {
             <p className="text-xs text-[#5f5f5f]">Track the changes you asked to make to your customer details. Your current details stay active until a request is approved.</p>
           </div>
 
-          <div className="grid shrink-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid shrink-0 gap-3 sm:grid-cols-3 xl:grid-cols-5">
             <StatTile icon={ClipboardList} tone="text-[#0046dc] bg-[#f1f4f8]" label="Total requests" value={counts.total} />
             <StatTile icon={Clock} tone="text-amber-600 bg-amber-50" label="Pending" value={counts.review} />
             <StatTile icon={CheckCircle2} tone="text-emerald-600 bg-emerald-50" label="Approved" value={counts.approved} />
+            <StatTile icon={Undo2} tone="text-orange-600 bg-orange-50" label="Returned" value={counts.returned} />
             <StatTile icon={XCircle} tone="text-red-500 bg-red-50" label="Rejected" value={counts.rejected} />
           </div>
 
@@ -176,6 +181,17 @@ export default function UpdateRequestsPage() {
               <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
                 <span className="text-[#5f5f5f]">Changing:</span>
                 {fieldNames(openRequest).map((name) => <span key={name} className="rounded-full border border-[#c2cdda] bg-white px-2.5 py-0.5 font-medium text-[#474747]">{name}</span>)}
+              </div>
+            </section>
+          )}
+
+          {!openRequest && requests[0]?.status === 'returned' && (
+            <section className="shrink-0 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-xs text-orange-900" aria-label="Latest request returned">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="min-w-0 flex-1">
+                  <b>Request #{requests[0].request_id} was returned for correction.</b> {requests[0].rejection_reason ? <>Reviewer’s reason: “{requests[0].rejection_reason}”. </> : ''}Your existing details are unchanged. You can send a new request from your profile.
+                </p>
+                <button type="button" onClick={() => setSelected(requests[0])} className="inline-flex h-7 shrink-0 items-center rounded-lg border border-orange-300 bg-white px-3 text-xs font-bold text-orange-800 transition hover:bg-orange-100">View details</button>
               </div>
             </section>
           )}
@@ -285,7 +301,7 @@ export default function UpdateRequestsPage() {
                 </div>
               ))}
             </div>
-            <p className="mt-2 text-[11.5px] text-[#5f5f5f]">You can have one request in review at a time. If a request is rejected, you’ll see the reason here and can send a new one.</p>
+            <p className="mt-2 text-[11.5px] text-[#5f5f5f]">You can have one request in review at a time. If a request is returned or rejected, you’ll see the reason here and can send a new one. Details can be changed only before loan disbursement.</p>
           </section>
         </div>
       </PageContainer>
@@ -315,19 +331,39 @@ const formatDateTime = (value) => {
 
 // One entry per stage, with when it happened once it has - so the vendor can see how far the
 // request has got and how long each step took.
+// LAS's maker verifies ('update requested'), then LAS's checker approves ('sent for approval'). The maker may return the
+// request to the customer (returned) or reject it; the checker may approve, reject, or send it back to the maker.
 function timelineSteps(request) {
   const status = request.status
-  const inReview = IN_REVIEW.includes(status)
-  const decidedAt = request.checker_actioned_at || request.maker_actioned_at || request.updated_at
-  return [
-    { title: 'Request sent', at: request.requested_at, state: 'done' },
-    { title: 'Pending', at: '', state: inReview ? 'active' : 'done' },
-    {
-      title: status === 'rejected' ? 'Rejected' : 'Approved',
-      at: inReview ? '' : decidedAt,
-      state: status === 'approved' ? 'done' : status === 'rejected' ? 'failed' : 'pending',
-    },
-  ]
+  const makerAt = request.maker_actioned_at || ''
+  const checkerAt = request.checker_actioned_at || ''
+  // A rejection is the checker's when the checker acted last (both are stored as "YYYY-MM-DD HH:MM:SS").
+  const checkerRejected = status === 'rejected' && Boolean(checkerAt) && (!makerAt || checkerAt >= makerAt)
+  const sent = { title: 'Request sent', at: request.requested_at, state: 'done' }
+  const maker = { title: 'LAS maker review', at: '', state: 'pending', note: '' }
+  const checker = { title: 'LAS checker review', at: '', state: 'pending', note: '' }
+  const outcome = { title: 'Approved', at: '', state: 'pending' }
+  if (status === 'update requested') Object.assign(maker, { state: 'active', note: 'With the LAS maker' })
+  else if (status === 'sent for approval') {
+    Object.assign(maker, { state: 'done', at: makerAt })
+    Object.assign(checker, { state: 'active', note: 'With the LAS checker' })
+  } else if (status === 'approved') {
+    Object.assign(maker, { state: 'done', at: makerAt })
+    Object.assign(checker, { state: 'done', at: checkerAt })
+    Object.assign(outcome, { state: 'done', at: request.applied_at || checkerAt || request.updated_at })
+  } else if (status === 'returned') {
+    Object.assign(maker, { state: 'returned', at: makerAt || request.updated_at, note: 'Returned to you' })
+    Object.assign(outcome, { title: 'Returned' })
+  } else if (status === 'rejected') {
+    if (checkerRejected) {
+      Object.assign(maker, { state: 'done', at: makerAt })
+      Object.assign(checker, { state: 'failed', at: checkerAt })
+    } else {
+      Object.assign(maker, { state: 'failed', at: makerAt || request.updated_at })
+    }
+    Object.assign(outcome, { title: 'Rejected', state: 'failed', at: (checkerRejected ? checkerAt : makerAt) || request.updated_at })
+  }
+  return [sent, maker, checker, outcome]
 }
 
 // A light stepper: one dot per stage joined by a line, with the stage name and date underneath.
@@ -340,17 +376,18 @@ function StatusTimeline({ request }) {
           done: 'bg-emerald-500 text-white',
           active: 'bg-[#0046dc] text-white ring-4 ring-[#0046dc]/15',
           failed: 'bg-red-500 text-white',
+          returned: 'bg-orange-500 text-white',
           pending: 'border border-[#c2cdda] bg-white text-[#a7b4c8]',
         }[step.state]
         return (
-          <li key={step.title} className="relative flex flex-1 flex-col items-center text-center">
+          <li key={step.title} data-state={step.state} className="relative flex flex-1 flex-col items-center text-center">
             {index > 0 && <span className={`absolute right-1/2 top-3.5 h-0.5 w-full -translate-y-1/2 ${steps[index - 1].state === 'done' ? 'bg-emerald-400' : 'bg-[#d8e0e9]'}`} aria-hidden="true" />}
             <span className={`relative z-10 grid size-7 place-items-center rounded-full text-xs font-bold ${dot}`}>
-              {step.state === 'done' ? <Check size={14} /> : step.state === 'failed' ? <X size={14} /> : step.state === 'active' ? <Clock size={13} /> : index + 1}
+              {step.state === 'done' ? <Check size={14} /> : step.state === 'failed' ? <X size={14} /> : step.state === 'returned' ? <Undo2 size={13} /> : step.state === 'active' ? <Clock size={13} /> : index + 1}
             </span>
             <p className={`mt-2 text-xs font-bold ${step.state === 'pending' ? 'text-[#8a94a6]' : 'text-[#000000]'}`}>{step.title}</p>
             <p className="mt-0.5 text-[11px] text-[#5f5f5f]">
-              {step.state === 'active' ? 'Being reviewed' : step.state === 'pending' ? 'Not yet' : formatDateTime(step.at)}
+              {step.state === 'active' ? step.note || 'Being reviewed' : step.state === 'pending' ? 'Not yet' : [step.note, formatDateTime(step.at)].filter(Boolean).join(' · ')}
             </p>
           </li>
         )
@@ -369,6 +406,7 @@ function RequestDetail({ request, onClose }) {
 
   if (!request) return null
   const rejected = request.status === 'rejected'
+  const returned = request.status === 'returned'
   const fields = request.changed_fields
   const show = (value) => (value === null || value === undefined || value === '' ? '' : String(value))
 
@@ -392,6 +430,9 @@ function RequestDetail({ request, onClose }) {
 
           {rejected && request.rejection_reason && (
             <div role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-800"><AlertCircle size={15} className="mt-0.5 shrink-0" /><p><span className="font-bold">Reason:</span> {request.rejection_reason}</p></div>
+          )}
+          {returned && request.rejection_reason && (
+            <div role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2.5 text-xs text-orange-900"><Undo2 size={15} className="mt-0.5 shrink-0" /><p><span className="font-bold">Reviewer’s reason:</span> {request.rejection_reason}</p></div>
           )}
 
           <h3 className="mb-3 mt-7 text-[11px] font-bold uppercase tracking-[0.05em] text-[#5f5f5f]">

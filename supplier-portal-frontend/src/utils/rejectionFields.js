@@ -6,6 +6,7 @@ export const FORM_FIELD_BY_KEY = {
   vendor_legal_name: 'vendorLegalName',
   contact_no: 'vendorPhone',
   vendor_type: 'vendorType',
+  date_of_birth: 'dateOfBirth',
   year_established: 'yearEstablished',
   currency: 'currency',
   registration_number: 'registrationNumber',

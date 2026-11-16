@@ -5,11 +5,12 @@ they can be changed while the server is running. Set VERIFICATION_ENDPOINTS_FILE
 
 The browser never sees the raw responses: the company name registered against a PAN / GSTIN and the address on an
 Aadhaar stay on the server. Only the GSTIN result hands back what the form is allowed to fill in (legal name,
-address, state, PIN, PAN); an Aadhaar is verified and nothing else.
+address, state, PIN, PAN); an Aadhaar is verified, and says only whether the form's date of birth matches its record.
 """
 import json
 import os
 import re
+from datetime import date
 from pathlib import Path
 
 import requests
@@ -111,11 +112,39 @@ def _result(verified, message, status=200, **extra):
     return {"verified": verified, "message": message, **extra}, status
 
 
-def verify_for_form(service, value, pan=None, gstin=None):
+def _iso_date(value):
+    """A date as "YYYY-MM-DD", from that form or DD-MM-YYYY / DD/MM/YYYY (how an Aadhaar record may give it); "" otherwise."""
+    text = str(value or "").strip()
+    match = re.match(r"^(\d{4})-(\d{2})-(\d{2})", text) or re.fullmatch(r"(\d{2})[-/](\d{2})[-/](\d{4})", text)
+    if not match:
+        return ""
+    year, month, day = match.groups() if len(match.group(1)) == 4 else (match.group(3), match.group(2), match.group(1))
+    try:
+        return date(int(year), int(month), int(day)).isoformat()
+    except ValueError:
+        return ""
+
+
+BIRTH_MISMATCH_MESSAGE = "The date of birth does not match the Aadhaar record"
+
+
+def birth_date_matches(entered, aadhaar_data):
+    """Whether an entered date of birth is the one on the Aadhaar record (LAS aadhaarBirthMismatch, 2026-11-02): True / False,
+    or None when the record gives no date of birth, or none was entered, so there is nothing to compare."""
+    recorded = _iso_date((aadhaar_data or {}).get("birth_date"))
+    entered = _iso_date(entered)
+    if not recorded or not entered:
+        return None
+    return recorded == entered
+
+
+def verify_for_form(service, value, pan=None, gstin=None, date_of_birth=None):
     """What the form's Verify button needs. Returns (body, http_status); the body never carries raw API data.
 
     `pan` / `gstin` are the other tax identifiers currently in the form, used to check that the PAN belongs to
-    the GSTIN. For a GSTIN, "fill" holds the only values the form may auto-fill.
+    the GSTIN. For a GSTIN, "fill" holds the only values the form may auto-fill. For an Aadhaar number,
+    `date_of_birth` (the form's) is compared with the record's: "birth_date_match" is True, False or None (nothing to
+    compare); the recorded date itself never leaves the server.
     """
     label = SERVICES[service][3]
     value = normalise(service, value)
@@ -131,6 +160,8 @@ def verify_for_form(service, value, pan=None, gstin=None):
 
         if service == "GSTIN":
             return _verified_gstin(value, outcome["data"])
+        if service == "AADHAAR":
+            return _result(True, f"{label} verified.", birth_date_match=birth_date_matches(date_of_birth, outcome["data"]))
         if service == "PAN":
             other = normalise("GSTIN", gstin)
             if other and is_well_formed("GSTIN", other):
@@ -176,7 +207,8 @@ def _verified_gstin(gstin, data):
 def enforce_on_submit(values):
     """Server-side guarantee for submit: every PAN / GSTIN / Aadhaar that is filled in must verify right now.
 
-    `values` uses the vendor column names (pan, gstin, aadhaar_no). Returns (message, http_status) or None.
+    `values` uses the vendor column names (pan, gstin, aadhaar_no, vendor_type, date_of_birth). An Individual's date of birth must
+    also match the Aadhaar record (when the record gives one). Returns (message, http_status) or None.
     Fails closed: if the verification service is down the application cannot be submitted.
     """
     pan = normalise("PAN", values.get("pan"))
@@ -198,6 +230,10 @@ def enforce_on_submit(values):
                 gstin_data = outcome["data"]
             elif service == "PAN":
                 pan_data = outcome["data"]
+            elif service == "AADHAAR" and str(values.get("vendor_type") or "").strip() == "Individual":
+                # An Individual's date of birth must be the one on the Aadhaar record (LAS, 2026-11-02).
+                if birth_date_matches(values.get("date_of_birth"), outcome["data"]) is False:
+                    return f"{BIRTH_MISMATCH_MESSAGE}.", 422
         if pan and gstin:
             error = check_pan_belongs_to_gstin(pan, gstin, gstin_data or {}, pan_data)
             if error:

@@ -57,6 +57,7 @@ def rows(monkeypatch):
     data = []
     monkeypatch.setattr(portal, "get_connection", lambda: DupConn(data))
     monkeypatch.setattr(portal, "_demat_columns", ())  # this fake only answers the duplicate queries, not the schema check
+    monkeypatch.setattr(portal, "demat_fallback", lambda vendor_id: {})  # nor the audit_log demat fallback
     return data
 
 

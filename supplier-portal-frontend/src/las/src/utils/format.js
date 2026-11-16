@@ -1,0 +1,99 @@
+/*
+ * Display formatting: Indian-grouped rupees and numbers, and DD-MM-YYYY dates.
+ * Dates are stored and compared as ISO; only what the operator reads is reformatted.
+ */
+/* A figure that is zero, or none at all (human, 2026-11-03: "wherever the value is 0 just
+   keep it blank"): money and num read blank for it, never "₹0" or "0.00". Only what is read
+   is blank; the value itself (a total, an export, what is sent) stays as it is. */
+export const isZero = (v) =>
+  v === null || v === undefined || v === "" || !Number.isFinite(Number(String(v).replaceAll(",", ""))) || Number(String(v).replaceAll(",", "")) === 0;
+/* An amount as read: Indian grouping, paise only when present, and no "₹" or "INR" beside it
+   (human, 2026-11-04: "any amount in the application, don't show the rupee sign or the INR beside
+   the amount, just show the value"); a label may still name the currency. */
+export const money = (n) =>
+  isZero(n)
+    ? ""
+    : new Intl.NumberFormat("en-IN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(n);
+/*
+ * Table amounts, without the currency symbol.
+ *
+ * Every figure in this application is INR, so repeating the symbol down a column adds
+ * a glyph per row and buys nothing; the column header carries the unit instead. Same
+ * grouping and two decimals as `money`, so a column set in tabular numerals still
+ * aligns on the decimal point. `money` stays for single prominent figures — stat
+ * tiles, dialog detail rows, downloadable documents — where the symbol is the label.
+ */
+export const num = (n) =>
+  isZero(n)
+    ? ""
+    : new Intl.NumberFormat("en-IN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(n);
+/* A count or a KPI figure as read (human, 2026-11-11: "don't show 0, keep blank in the entire
+   application"): blank for 0, "0.00", "0.00 Cr" or "0 L"; anything else as given. Unlike isZero,
+   text that is not a number ("1.20 Cr", "—") is kept. */
+export const figure = (v) =>
+  v === 0 || /^[₹\s]*0(?:\.0+)?\s*(?:Cr|L)?$/.test(typeof v === "string" ? v.trim() : "") ? "" : v;
+/* A count as read: Indian grouping, blank for 0. */
+export const countText = (n) => (Number(n) ? Number(n).toLocaleString("en-IN") : "");
+/* A percentage as read: "8.5%", blank for none or 0. */
+export const pctText = (v) => (isZero(v) ? "" : `${v}%`);
+export const compact = (n) =>
+  n >= 1e7
+    ? `${(n / 1e7).toFixed(2)} Cr`
+    : n >= 1e5
+      ? `${(n / 1e5).toFixed(2)} L`
+      : money(n);
+export const day = () => new Date().toISOString().slice(0, 10);
+/* Today on the user's clock: the UTC date (day) is still yesterday before 05:30 in India. A new
+   sanction or drawdown starts on it, and its fees default to it (human, 2026-11-05). */
+export const localDay = () => {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+/*
+ * Dates are DISPLAYED as DD-MM-YYYY (human, 2026-11-03: one format across the application)
+ * and stored, sent and compared as ISO YYYY-MM-DD.
+ * That split is deliberate, not an oversight: the server's services compare dates as plain
+ * strings — `c.expiry >= today()`, the accrual cursor, the margin cure deadline — which
+ * only orders correctly while the stored value is ISO. Formatting on the way out is the
+ * only safe place to do this.
+ *
+ * Accepts a bare date or a full ISO timestamp (the audit trail stores the latter), and
+ * hands back anything it does not recognise untouched rather than inventing a date.
+ */
+export const date = (v) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(typeof v === "string" ? v : "");
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : v || "—";
+};
+/* The same value with the clock kept, for the audit trail. The server records the
+   instant in UTC ("…Z"); it is shown on the viewer's clock, not 5½ hours behind. */
+export const dateTime = (v) => {
+  if (typeof v !== "string") return "—";
+  const [d, rest] = v.split("T");
+  if (!rest) return date(d);
+  const at = new Date(v);
+  if (Number.isNaN(at.getTime())) return `${date(d)} ${rest.slice(0, 5)}`;
+  const two = (n) => String(n).padStart(2, "0");
+  return `${two(at.getDate())}-${two(at.getMonth() + 1)}-${at.getFullYear()} ${two(at.getHours())}:${two(at.getMinutes())}`;
+};
+/* A JavaScript Date (now, a browser stamp) as the viewer's local DD-MM-YYYY, with the clock
+   when `time` is set: for values that are instants, not ISO text. */
+export const localDate = (d, time = false) => {
+  if (!(d instanceof Date) || Number.isNaN(d.getTime())) return "—";
+  const two = (n) => String(n).padStart(2, "0");
+  const day = `${two(d.getDate())}-${two(d.getMonth() + 1)}-${d.getFullYear()}`;
+  return time ? `${day} ${two(d.getHours())}:${two(d.getMinutes())}` : day;
+};
+/* Any displayed value: an ISO date ("2026-10-29") or an ISO timestamp as DD-MM-YYYY (with its
+   time), everything else as it is. The shared table and detail views pass every cell
+   through it, so SAP's dates read the same wherever they are shown. A date-only value is
+   reformatted as text, never through Date, so it cannot shift a day with the time zone. */
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/,
+  ISO_STAMP = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
+export const dateText = (v) =>
+  typeof v !== "string" ? v : ISO_DATE.test(v.trim()) ? date(v.trim()) : ISO_STAMP.test(v) ? dateTime(v.replace(" ", "T")) : v;

@@ -336,6 +336,9 @@
 }
 
 .vendor-login__captcha button:hover { background: white; color: #0046dc; }
+/* The server's code image (login_captcha.py): fills the box beside the New code button, never stretched. */
+.vendor-login__captcha-image { display: block; flex: 1; min-width: 0; height: 2.6rem; object-fit: contain; user-select: none; }
+.vendor-login__captcha button:disabled { cursor: wait; opacity: 0.55; }
 .vendor-login__captcha-help, .vendor-login__captcha-error { margin: 0.35rem 0 0; font-size: 0.62rem; }
 .vendor-login__captcha-help { color: #5f5f5f; }
 .vendor-login__captcha-error { color: #b42318; font-weight: 700; }

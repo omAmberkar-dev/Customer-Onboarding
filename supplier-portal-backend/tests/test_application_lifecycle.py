@@ -184,7 +184,7 @@ INSERT INTO `rejection_reason` (`reason_id`, `reason_code`, `section`, `field_ke
 DETAILS = {
     "vendor_legal_name": "Osprey Securities Pvt Ltd", "vendor_type": "Organization", "currency": "INR", "year_established": "2011",
     "registration_number": "REG-2011-0042", "msme_status": "Registered", "udyam_number": "UDYAM-MH-01-0000042",
-    "assigned_rm": "Priya Nair", "pan": "ABCDE1234F", "street": "4 Harbour Road", "city": "Mumbai", "district": "Mumbai",
+    "assigned_rm": "Priya Nair", "pan": "ABCDE1234F", "gstin": "27ABCDE1234F1Z5", "cin": "U74999MH2011PTC000042", "street": "4 Harbour Road", "city": "Mumbai", "district": "Mumbai",
     "region": "Maharashtra", "postal_code": "400001", "account_holder_name": "Osprey Securities Pvt Ltd", "bank_name": "Axis Bank",
     "branch_name": "Fort", "bank_account_no": "123456789012", "ifsc_code": "UTIB0000004", "demat_id": "12081600",
     "depository": "CDSL",

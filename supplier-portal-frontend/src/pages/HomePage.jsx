@@ -88,7 +88,7 @@ function Obligations({ finance }) {
   const today = new Date().toISOString().slice(0, 10)
   const rows = schedule ? instalmentsOf(schedule).filter((r) => r.outstanding > 0 && r.dueDate >= today).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 4) : []
   return (
-    <Panel title="Upcoming obligations" subtitle="Your next instalments" action={<Link to="/repayments" className="inline-flex min-h-7 items-center gap-1 text-xs font-semibold text-brand-700 hover:underline">Cashflows <ArrowRight size={13} /></Link>}>
+    <Panel title="Upcoming obligations" subtitle="Your next instalments">
       {!finance.data?.onboarded ? <p className="text-xs text-slate-500">Nothing scheduled yet.</p>
         : schedule === null ? <p className="text-xs text-slate-500">Your schedule can’t be shown right now.</p>
           : rows.length === 0 ? <p className="rounded-lg bg-[#f7f9fc] px-3 py-3 text-center text-xs text-slate-500">No upcoming instalments.</p>
@@ -280,7 +280,7 @@ export default function HomePage() {
             {finance.data?.onboarded && (
               <div className="grid min-w-0 gap-3 2xl:grid-cols-2">
                 <Panel title="Loan utilisation" subtitle="Sanctioned limit, utilised and available, by facility"><UtilisationChart facilities={finance.data.facilities} /></Panel>
-                <Panel title="Monthly financial activity" subtitle="Posted inflows and outflows" action={<Link to="/cashflow" className="inline-flex min-h-7 items-center gap-1 text-xs font-semibold text-brand-700 hover:underline">Transactions <ArrowRight size={13} /></Link>}>
+                <Panel title="Monthly financial activity" subtitle="Posted inflows and outflows">
                   <MonthlyChart monthly={finance.data.summary.monthly} height={160} />
                 </Panel>
               </div>

@@ -5,7 +5,9 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 
 export default [
-  { ignores: ['dist'] },
+  // src/las/src is LAS's own form code, copied as it is (src/las/LasForms.jsx): linted by LAS, not changed here. The
+  // portal's two files in it (the API stand-in and the PledgedLines placeholder) are linted as the portal's.
+  { ignores: ['dist', 'src/las/src/**', '!src/las/src/api/endpoints.js', '!src/las/src/forms/PledgedLines.jsx'] },
   js.configs.recommended,
   {
     files: ['**/*.{js,jsx}'],

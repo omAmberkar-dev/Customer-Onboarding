@@ -10,8 +10,8 @@ import { clearFinanceCache } from '../utils/finance'
 import { FINANCE, NOTIFICATIONS } from '../test/financeFixture'
 
 /*
- * Documents is temporarily off (no route, no sidebar entry; AppRoutes says so), but the page is kept to be restored, so
- * it is rendered here on its own. Documents, on a journey shaped as LAS's customer journey API answers (its
+ * Documents is routed at /documents with a sidebar entry (restored 2026-11-16; its KYC section has its own tests in
+ * components/documents/KycDocuments.test.jsx). Documents, on a journey shaped as LAS's customer journey API answers (its
  * customer-journey.mjs), stubbed at the API module as isolated test data. Covers: every issued PDF of the signed-in
  * customer in one list (newest first, nothing not yet issued), the first one open in the preview, opening another,
  * Download with the right kind and id, statements, the phone layout, and the empty, error and not-onboarded states.
@@ -133,14 +133,16 @@ describe('Documents', () => {
     expect(screen.getByText(/Your loan account is being set up/)).toBeTruthy()
   })
 
-  it('is off for now: no sidebar entry, and /documents falls through to Page not found', async () => {
+  it('is routed at /documents with a sidebar entry, and shows the KYC documents above the loan PDFs', async () => {
     localStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 86, token: 't' }))
     await act(async () => { render(<MemoryRouter initialEntries={['/documents']}><AppRoutes /></MemoryRouter>) })
-    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeTruthy()
-    expect(api.getMyLoans).not.toHaveBeenCalled()
-    cleanup()
-    await act(async () => { render(<MemoryRouter initialEntries={['/home']}><AppRoutes /></MemoryRouter>) })
+    expect(screen.queryByRole('heading', { name: 'Page not found' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Documents', level: 1 })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /Your KYC documents/ })).toBeTruthy()
+    expect(api.getMyLoans).toHaveBeenCalled()
     const sidebar = screen.getByRole('complementary', { name: 'Sections' })
-    expect(within(sidebar).queryByRole('link', { name: /Documents/ })).toBeNull()
+    const link = within(sidebar).getByRole('link', { name: /Documents/ })
+    expect(link.getAttribute('href')).toBe('/documents')
+    expect(link.getAttribute('aria-current')).toBe('page')
   })
 })

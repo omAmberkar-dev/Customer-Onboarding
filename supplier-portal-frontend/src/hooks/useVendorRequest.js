@@ -7,7 +7,7 @@ import { toFormValues } from '../api/vendorApi'
 import { PAN_TAKEN_MESSAGE } from '../utils/constants'
 
 const defaults = {
-  vendorLegalName: '', vendorPhoneCode: DEFAULT_COUNTRY_CODE, vendorPhone: '', vendorEmail: '', vendorType: '', yearEstablished: '', currency: 'INR', registrationNumber: '', msmeStatus: 'Not registered', assignedRm: '', udyamNumber: '',
+  vendorLegalName: '', vendorPhoneCode: DEFAULT_COUNTRY_CODE, vendorPhone: '', vendorEmail: '', vendorType: '', dateOfBirth: '', yearEstablished: '', currency: 'INR', registrationNumber: '', msmeStatus: 'Not registered', assignedRm: '', udyamNumber: '',
   registeredAddress1: '', registeredCity: '', registeredDistrict: '', registeredState: '', registeredPostalCode: '',
   pan: '', gstin: '', aadhaar: '', cin: '',
   dematId: '', dpId: '', boId: '', depository: '',

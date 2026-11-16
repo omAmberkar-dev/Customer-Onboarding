@@ -10,11 +10,17 @@ import { displayValue, maskAadhaar, maskAccountNumber } from '../../utils/format
 import TermsPolicyModal from './TermsPolicyModal'
 import FormSection from './FormSection'
 import { useFlags } from '../../context/flags-context'
-import { cinApplies } from '../../data/vendorTypes'
+import { cinApplies, isIndividual, isOrganization, udyamApplies } from '../../data/vendorTypes'
 
-// Udyam applies to a registered MSME, CIN to every other (or one that already has a value): no empty rows for the rest.
+// Udyam applies to a registered MSME and CIN to every other status, whatever the customer type (2026-11-16: only the one the
+// status calls for is submitted); the date of birth to an Individual and the year of establishment to an Organization (LAS's
+// review): no empty rows for the rest.
 const appliesToVendor = (key, values) =>
-  (key !== 'udyamNumber' || values.msmeStatus === 'Registered') && (key !== 'cin' || cinApplies(values.msmeStatus) || Boolean(values.cin))
+  (key !== 'udyamNumber' || udyamApplies(values.msmeStatus)) &&
+  (key !== 'cin' || cinApplies(values.msmeStatus)) &&
+  (key !== 'dateOfBirth' || isIndividual(values.vendorType)) &&
+  (key !== 'yearEstablished' || isOrganization(values.vendorType))
+const shownDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : iso)
 
 const sections = [
   {
@@ -23,6 +29,7 @@ const sections = [
     fields: [
       ['GSTIN', 'gstin'], ['Legal name', 'vendorLegalName'], ['PAN / Tax ID', 'pan'], ['Aadhaar number', 'aadhaar', 'aadhaar'],
       ['Phone number', 'vendorPhone'], ['Email address', 'vendorEmail'], ['Customer type', 'vendorType'],
+      ['Date of birth', 'dateOfBirth'], ['Year of establishment', 'yearEstablished'],
       ['Currency', 'currency'],
       ['Registration no.', 'registrationNumber'], ['MSME status', 'msmeStatus'], ['CIN', 'cin'], ['Relationship manager', 'assignedRm'], ['Udyam no.', 'udyamNumber'],
     ],
@@ -55,7 +62,7 @@ const sections = [
 // session, which replace it. unresolvedCount is how many flagged items of a returned application are still open.
 // Laid out as LAS's review step: one card per section with Edit in its header, the values three to a row, then the
 // declarations with Back and the submit button.
-export default function ReviewRequest({ values, documents = {}, existingDocuments = {}, onPreview, register, setValue, errors, onEdit, onBack, submitting, declarationsComplete, isResubmission = false, unresolvedCount = 0 }) {
+export default function ReviewRequest({ values, documents = {}, existingDocuments = {}, onPreview, register, setValue, errors, onEdit, onBack, submitting, declarationsComplete, isResubmission = false, unresolvedCount = 0, requiredDocuments = [] }) {
   const [termsOpen, setTermsOpen] = useState(false)
   // A value sent back for correction and still not dealt with is marked here too.
   const { flags } = useFlags()
@@ -86,7 +93,7 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
               <div key={key} className={`${key.includes('Address') ? 'wide' : ''} ${flags[key]?.status === 'open' ? 'flagged' : ''}`}>
                 <dt>{label}{flags[key]?.status === 'open' && <span className="sr-only"> (to correct)</span>}</dt>
                 <dd>
-                  {masked ? (masked === 'aadhaar' ? maskAadhaar(values[key]) : maskAccountNumber(values[key])) : displayValue(key === 'vendorPhone' ? joinPhone(values.vendorPhoneCode, values.vendorPhone) : values[key])}
+                  {masked ? (masked === 'aadhaar' ? maskAadhaar(values[key]) : maskAccountNumber(values[key])) : displayValue(key === 'vendorPhone' ? joinPhone(values.vendorPhoneCode, values.vendorPhone) : key === 'dateOfBirth' ? shownDate(values[key]) : values[key])}
                 </dd>
               </div>
             ))}
@@ -97,7 +104,7 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
         <dl className="vr-review-docs">
           {documentTypes.map(({ key, label, max }) => (
             <div key={key} className="min-w-0">
-              <dt className="mb-0.5 text-[11px] text-slate-500">{label}</dt>
+              <dt className="mb-0.5 text-[11px] text-slate-500">{label}{requiredDocuments.includes(key) && <span className="ml-1 text-red-600" aria-label="mandatory">*</span>}</dt>
               <dd className="m-0 min-w-0 text-xs font-semibold text-slate-800">
                 {documents[key]?.length || existingDocuments[key]?.length ? (
                   <ul className="flex flex-col gap-1">
@@ -118,7 +125,7 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
                       </li>
                     ))}
                   </ul>
-                ) : '—'}
+                ) : requiredDocuments.includes(key) ? <span className="text-red-600">Mandatory: not uploaded</span> : '—'}
               </dd>
             </div>
           ))}

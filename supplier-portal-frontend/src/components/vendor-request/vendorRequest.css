@@ -42,19 +42,19 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 4px 16px;
-  padding: 10px 16px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--vr-line);
 }
 .vr-head h1 {
   margin: 0;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 750;
   line-height: 1.3;
   letter-spacing: -0.01em;
   color: var(--text);
 }
 .vr-head p {
-  margin: 2px 0 0;
+  margin: 1px 0 0;
   font-size: 12px;
   color: var(--vr-muted);
 }
@@ -73,7 +73,7 @@
 
 /* Step indicator */
 .vr-steps-wrap {
-  padding: 8px 16px;
+  padding: 6px 16px;
   border-bottom: 1px solid var(--vr-line);
 }
 .vr-steps {
@@ -111,13 +111,13 @@
 .vr-steps i {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   flex: none;
   border: 1px solid var(--border-strong);
   border-radius: 50%;
   background: var(--surface);
-  font-size: 11px;
+  font-size: 10.5px;
   font-style: normal;
   font-weight: 700;
 }
@@ -155,7 +155,7 @@
   flex-direction: column;
   gap: 8px;
   min-height: 0;
-  padding: 10px 16px 12px;
+  padding: 8px 12px 10px;
   overflow-x: hidden;
   overflow-y: auto;
   background: var(--vr-canvas);
@@ -174,7 +174,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 14px;
+  min-height: 36px;
+  padding: 6px 12px;
   border-bottom: 1px solid #dfe7f6;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--vr-head-tint);
@@ -184,37 +185,39 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
+  line-height: 1.3;
   color: var(--text);
 }
 .vr-section-head h2::before {
   content: "";
   width: 4px;
-  height: 16px;
+  height: 14px;
   flex-shrink: 0;
   border-radius: 2px;
   background: var(--vr-blue);
 }
 .vr-section-head p {
-  margin: 2px 0 0;
+  margin: 1px 0 0;
   padding-left: 12px;
   font-size: 11px;
-  line-height: 1.45;
+  line-height: 1.4;
   color: var(--vr-muted);
 }
 .vr-section-head > :last-child:not(:first-child) {
   flex-shrink: 0;
 }
 .vr-section-body {
-  padding: 10px 14px 12px;
+  padding: 8px 12px 10px;
 }
 
-/* Fields: three even columns, two on a tablet, one on a phone. */
+/* Fields: three even columns, two on a tablet, one on a phone. LAS's 16px between columns; rows a little closer
+   than LAS's 8px, since the portal keeps each field's hint as a line under it rather than a tooltip. */
 .vr-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 16px;
+  gap: 6px 16px;
   align-items: start;
   min-width: 0;
   margin: 0;
@@ -240,12 +243,12 @@
   min-width: 0;
 }
 .vr-field > label {
-  margin-bottom: 3px;
+  margin-bottom: 2px;
   overflow: hidden;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 650;
   letter-spacing: 0.01em;
-  line-height: 1.35;
+  line-height: 16px;
   text-overflow: ellipsis;
   text-transform: none;
   white-space: nowrap;
@@ -264,13 +267,19 @@
 .vr-field:has(.app-field--flagged) > label > span[aria-hidden="true"] {
   color: var(--vr-danger);
 }
+/* The hint or message under a field (and the flag status line): 2px under the input, LAS's caption size. */
+.vr-field > p {
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 15px;
+}
 /* A message under a field: a red marker before the words. */
 .vr-field > p[id$="-error"]::before {
   content: "!";
   display: inline-grid;
   place-items: center;
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   margin-right: 5px;
   border-radius: 50%;
   background: var(--vr-danger);
@@ -292,10 +301,10 @@
   flex: none;
   align-items: center;
   gap: 5px;
-  min-height: 40px;
-  padding: 0 12px;
+  min-height: var(--vr-control-h, 32px);
+  padding: 0 10px;
   border-radius: var(--radius-sm);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 650;
   white-space: nowrap;
 }
@@ -324,8 +333,8 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin: 0 0 10px;
-  padding: 7px 12px;
+  margin: 0 0 8px;
+  padding: 5px 10px;
   border: 1px solid var(--vr-warn-border);
   border-radius: var(--radius-sm);
   background: var(--vr-warn-soft);
@@ -350,14 +359,14 @@
   align-items: flex-start;
   gap: 10px;
   margin: 0;
-  padding: 8px 12px;
+  padding: 6px 10px;
   border: 1px solid var(--vr-danger-border);
   border-left: 4px solid var(--vr-danger);
   border-radius: var(--radius-md);
   background: var(--vr-danger-soft);
   color: var(--text);
-  font-size: 12.5px;
-  line-height: 1.5;
+  font-size: 12px;
+  line-height: 1.45;
 }
 .vr-alert svg {
   flex: none;
@@ -369,8 +378,8 @@
 .vr-return {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 14px;
+  gap: 6px;
+  padding: 8px 12px;
   border: 1px solid var(--vr-warn-border);
   border-left: 4px solid var(--vr-warn);
   border-radius: var(--radius-md);
@@ -459,7 +468,7 @@
   flex: none;
   align-items: center;
   gap: 3px;
-  min-height: 40px;
+  min-height: var(--vr-control-h, 32px);
   margin: -6px 0;
   padding: 0 10px;
   border-radius: var(--radius-sm);
@@ -539,7 +548,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 16px;
+  padding: 6px 16px;
   border-top: 1px solid var(--vr-line);
   background: var(--surface);
   box-shadow: 0 -4px 14px rgb(11 55 104 / 0.07);
@@ -549,18 +558,20 @@
   display: flex;
   gap: 8px;
 }
+/* LAS .button: one height with the inputs, 14px sides. */
 .vr-btn {
-  min-height: 40px;
+  min-height: var(--vr-control-h, 32px);
   gap: 6px;
-  padding: 0 16px;
+  padding: 0 14px;
   border-radius: var(--radius-sm);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 650;
+  line-height: 1;
   box-shadow: none;
 }
 .vr-btn svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 
 /* Review: label / value groups, three to a row. */
@@ -568,7 +579,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 32px;
+  min-height: 28px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -585,11 +596,11 @@
 .vr-review {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 22px;
+  gap: 6px 22px;
   margin: 0;
 }
 .vr-review dt {
-  margin-bottom: 2px;
+  margin-bottom: 1px;
   font-size: 11px;
   color: var(--vr-muted);
 }
@@ -672,20 +683,67 @@
   color: var(--text-muted);
 }
 
-/* Fine pointers on a wide screen take LAS's denser controls; touch keeps 40px targets. */
-@media (min-width: 1024px) and (pointer: fine) {
-  .vr-screen .app-field {
-    min-height: 36px;
-    padding-top: 0.45rem;
-    padding-bottom: 0.45rem;
+/* Compact controls (LAS components.css "Compact form inputs": 28px controls, 12px type). Here one step taller,
+   32px (LAS's --control-height, its button height), so inputs, pick lists, the phone code, Verify and the footer
+   buttons all share one height; a touch screen gets 36px. Only the height, vertical padding and type change:
+   each input's own horizontal padding (room for an eye or a chevron) is left alone. The pick lists' option
+   popovers render outside the form and are not affected. */
+.vr-screen {
+  --vr-control-h: 32px;
+}
+@media (pointer: coarse) {
+  .vr-screen {
+    --vr-control-h: 36px;
   }
-  .vr-screen .vr-verify-btn,
-  .vr-screen .vr-verified {
-    min-height: 36px;
-  }
-  .vr-btn {
-    min-height: 36px;
-  }
+}
+.vr-screen .app-field {
+  min-height: var(--vr-control-h, 32px);
+  padding-top: 5px;
+  padding-bottom: 5px;
+  padding-left: 10px;
+  font-size: 12.5px;
+  line-height: 20px;
+}
+/* Focus as LAS's .field: the blue border and ring, plus a blue bar on the input's leading edge. */
+.vr-screen .app-field:focus:not([aria-invalid="true"], .app-field--flagged, .app-field--locked) {
+  box-shadow: inset 3px 0 0 var(--primary), 0 0 0 3px var(--focus);
+}
+/* The eye inside the Aadhaar and account number inputs: fits inside the 32px input instead of overhanging it. */
+.vr-screen .vr-field .relative > button,
+.vr-screen .vr-field .interactive-icon {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+}
+/* Supporting documents: LAS's slim drop zone (the screen's 32px), the file rows a touch closer. */
+.vr-screen .vr-docs > [id^="doc-"] > button {
+  min-height: var(--vr-control-h, 32px);
+}
+.vr-screen .vr-docs > [id^="doc-"] > div:first-child {
+  margin-bottom: 4px;
+}
+.vr-screen .vr-docs > [id^="doc-"] > ul {
+  margin-bottom: 6px;
+  gap: 4px;
+}
+.vr-screen .vr-docs > [id^="doc-"] > ul > li {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+/* Declarations (the shared Checkbox): a slim row instead of a 64px tile, LAS's 12.5px .vr-check type. */
+.vr-screen .vr-declare-checks label {
+  min-height: 0;
+  padding: 6px 10px;
+}
+.vr-screen .vr-declare-checks label > span {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.vr-screen .vr-declare-checks input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
 }
 
 @media (max-width: 1100px) {

@@ -6,6 +6,7 @@ import Loader from '../components/common/Loader'
 import AgreementPdfViewer from '../components/agreement/AgreementPdfViewer'
 import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
 import { card } from '../components/finance/FinanceUi'
+import KycDocuments from '../components/documents/KycDocuments'
 import { downloadLoanDocument, downloadStatement, fetchLoanDocumentUrl, getMyLoans } from '../api/vendorApi'
 import { DOCUMENTS } from '../utils/loans'
 import { formatDate, formatMoney } from '../utils/finance'
@@ -169,7 +170,7 @@ export default function DocumentsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-base font-extrabold text-[#000000]">Documents</h1>
-            <p className="text-xs text-[#5f5f5f]">The PDFs sent with your approval emails, all in one place. Open one to read it, or download it.</p>
+            <p className="text-xs text-[#5f5f5f]">Your KYC documents and the PDFs sent with your approval emails, all in one place. Open one to read it, or download it.</p>
           </div>
           {journey?.onboarded && (
             <button type="button" onClick={load} disabled={loading} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c2cdda] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eef2fb] disabled:opacity-50">
@@ -178,6 +179,7 @@ export default function DocumentsPage() {
           )}
         </div>
         {error && journey && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">{error}</p>}
+        <KycDocuments />
         {body}
       </PageContainer>
       <LoanDocumentDialog document={phoneDoc} onClose={closePhone} />

@@ -51,10 +51,12 @@ def _dumps(value):
     return None if value is None else json.dumps(value, default=_plain)
 
 
-def audit(cursor, vendor_id, action, actor, before=None, after=None):
+def audit(cursor, vendor_id, action, actor, before=None, after=None, entity_type="vendor"):
+    """One audit_log row. `vendor_id` is the entity's id: the vendor's, or (with entity_type) a loan application's or a
+    change request's."""
     cursor.execute(
-        "INSERT INTO audit_log (entity_type, entity_id, action, actor, before_value, after_value) VALUES ('vendor', %s, %s, %s, %s, %s)",
-        (str(vendor_id), action, actor, _dumps(before), _dumps(after)),
+        "INSERT INTO audit_log (entity_type, entity_id, action, actor, before_value, after_value) VALUES (%s, %s, %s, %s, %s, %s)",
+        (entity_type, str(vendor_id), action, actor, _dumps(before), _dumps(after)),
     )
 
 

@@ -1,0 +1,98 @@
+import React, { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import { Illustration } from "./Illustration.jsx";
+import { X } from "lucide-react";
+/* Open dialogs, innermost last. A dialog opened over another (an error over the
+   application under review) is the only one that answers Esc and keeps Tab. */
+const open = [];
+/* The dialog widths a Modal takes by name (wide="…"). */
+const KINDS = ["full", "review", "preview", "form", "narrow", "compact", "deal", "memo"];
+/*
+ * Every dialog is drawn at the end of <body> (a portal), not where it is declared. A dialog
+ * opened from inside another one (the Sanction / Drawdown Memo from an application's footer)
+ * was otherwise nested in that footer, whose sticky stacking context put the outer dialog's
+ * header and its close button over the inner dialog: two close buttons, the outer one
+ * closing the wrong dialog. React events still bubble through the component tree.
+ */
+/* `band`: the blue header band (white type), for the workflow dialogs — an application,
+   a customer, a form. The small outcome and confirmation dialogs pass band={false}. */
+export function Modal({ title, subtitle, onClose, children, wide = false, band = true, art }) {
+  const ref = useRef();
+  useEffect(() => {
+    const old = document.activeElement;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    open.push(ref);
+    const timer = setTimeout(
+      () => ref.current?.querySelector("input,select,button")?.focus(),
+      0,
+    );
+    function key(e) {
+      if (open.at(-1) !== ref) return;
+      if (e.key === "Escape") onClose();
+      if (e.key === "Tab") {
+        const nodes = [
+          ...ref.current.querySelectorAll(
+            "button,input,select,textarea,a[href]",
+          ),
+        ].filter((x) => !x.disabled);
+        const first = nodes[0],
+          last = nodes.at(-1);
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last?.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first?.focus();
+        }
+      }
+    }
+    document.addEventListener("keydown", key);
+    return () => {
+      clearTimeout(timer);
+      open.splice(open.indexOf(ref), 1);
+      document.body.style.overflow = overflow;
+      document.removeEventListener("keydown", key);
+      old?.focus();
+    };
+  }, []);
+  return createPortal(
+    <div
+      className="overlay las-scope"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        ref={ref}
+        // wide: true for a detail view; "review" a little narrower (the application under
+        // review); "preview" a record's preview at the shared preview width and "form" a
+        // data-entry form at the sanction form's width (human, 2026-10-29); "full" for a form
+        // whose table needs every inch. Sized to their content (human, 2026-11-03; styles/uniform.css):
+        // "narrow" a reason or remark, "compact" a short form or a partner, "deal" SAP's deal and
+        // facility displays, "memo" a PDF memo.
+        className={"modal " + (wide ? "wide " : "") + (KINDS.includes(wide) ? wide : "")}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        <header className={"modal-head" + (band ? " band" : "") + (art ? " has-art" : "")}>
+          {/* `art`: a small picture beside the heading (human, 2026-10-29), decorative. */}
+          {art && <Illustration name={art} size={56} className="modal-art" />}
+          <div className="modal-titles">
+            <h2>{title}</h2>
+            {subtitle && <p>{subtitle}</p>}
+          </div>
+          <button
+            className="icon-button"
+            aria-label="Close dialog"
+            data-tip="Close (Esc)"
+            onClick={onClose}
+          >
+            <X size={21} />
+          </button>
+        </header>
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
+}

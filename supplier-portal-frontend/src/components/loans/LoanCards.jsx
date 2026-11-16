@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Download, Eye } from 'lucide-react'
 import Loader from '../common/Loader'
+import { CollateralTable } from './Collateral'
 import { downloadLoanDocument } from '../../api/vendorApi'
 import { DOCUMENTS, formatLoanDate, formatMoney, formatRate, statusTone } from '../../utils/loans'
 
@@ -27,7 +28,7 @@ function DocumentActions({ doc, onView }) {
 }
 
 // One sanction, drawdown or invoice: its title and status, its facts as label / value pairs, and its PDF when issued.
-function LoanCard({ eyebrow, title, status, statusLabel, facts, doc, onView }) {
+function LoanCard({ eyebrow, title, status, statusLabel, facts, doc, onView, children }) {
   return (
     <article className="min-w-0 rounded-xl border border-[#d8e0e9] bg-white px-3.5 py-3 shadow-[0_4px_16px_rgba(40,83,130,0.04)]">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -45,6 +46,7 @@ function LoanCard({ eyebrow, title, status, statusLabel, facts, doc, onView }) {
           </div>
         ))}
       </dl>
+      {children}
       {doc && <DocumentActions doc={doc} onView={onView} />}
     </article>
   )
@@ -66,7 +68,9 @@ export function SanctionCard({ sanction: s, onView }) {
       ]}
       doc={s.hasDocument ? DOCUMENTS.sanction(s) : null}
       onView={onView}
-    />
+    >
+      <CollateralTable items={s.collateral} label="Collateral" />
+    </LoanCard>
   )
 }
 

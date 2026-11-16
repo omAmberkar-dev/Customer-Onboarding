@@ -145,6 +145,9 @@ def get_application(vendor_id):
     except Exception:  # noqa: BLE001 - storage being unreachable must not hide the application itself
         documents = None
     details = {key: _plain(value) for key, value in row.items() if key not in ("password", "correction_fields")}
+    # Details kept outside the vendor row (app.demat_fallback: the demat values while the table has no demat columns).
+    for key, value in (deps.get("extra_details", lambda _id: {})(vendor_id) or {}).items():
+        details.setdefault(key, value)
     try:
         history = application_history.las_history(vendor_id, row["submission_round"])
     except MySQLError as err:  # the application itself still shows; the history says why it is missing

@@ -4,10 +4,15 @@ import { AUTH_EXPIRED_EVENT, getVendorProfile } from '../api/vendorApi'
 
 const AUTH_KEY = 'vendor-onboarding-auth'
 
+// The session lives in this browser tab only (sessionStorage, 2026-11-16): closing the tab or the browser ends it, so every
+// new visit signs in again through the security check. A session kept by an earlier version in localStorage (which
+// survived closing the browser and skipped the login page) is removed and no longer counts.
+try { localStorage.removeItem(AUTH_KEY) } catch { /* storage blocked: nothing kept there */ }
+
 // A stored session without a token is from before vendor sign-in was token based, so it no longer counts.
 function readStoredUser() {
   try {
-    const stored = JSON.parse(localStorage.getItem(AUTH_KEY))
+    const stored = JSON.parse(sessionStorage.getItem(AUTH_KEY))
     return stored?.token ? stored : null
   } catch { return null }
 }
@@ -20,7 +25,7 @@ export function AuthProvider({ children }) {
   const [profileLoading, setProfileLoading] = useState(() => Boolean(readStoredUser()))
 
   const logout = useCallback(() => {
-    localStorage.removeItem(AUTH_KEY)
+    try { sessionStorage.removeItem(AUTH_KEY) } catch { /* storage blocked */ }
     setUser(null)
     setProfile(null)
     setProfileLoading(false)
@@ -28,7 +33,7 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(({ email, vendorId, token, profile: vendorProfile = null }) => {
     const nextUser = { email, role: 'user', vendor_id: vendorId, token }
-    localStorage.setItem(AUTH_KEY, JSON.stringify(nextUser))
+    try { sessionStorage.setItem(AUTH_KEY, JSON.stringify(nextUser)) } catch { /* storage blocked: signed in until reload */ }
     setUser(nextUser)
     setProfile(vendorProfile)
     setProfileLoading(false)

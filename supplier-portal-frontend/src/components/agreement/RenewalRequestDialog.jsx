@@ -52,7 +52,7 @@ export default function RenewalRequestDialog({ open, renewal, onClose, onDone })
 
   return createPortal(
     <div className="fixed inset-0 z-50 grid place-items-center bg-navy-950/55 p-4 backdrop-blur-[2px]" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !busy && onClose()}>
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white px-6 pb-6 pt-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="renewal-title">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white px-4 pb-6 pt-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="renewal-title">
         <div className="flex items-center justify-between">
           <div className="grid size-10 place-items-center rounded-full bg-brand-50 text-brand-700">{sent ? <CheckCircle2 size={20} /> : <CalendarClock size={20} />}</div>
           <button type="button" onClick={onClose} disabled={busy} aria-label="Close dialog" className="interactive-icon -mr-2 !min-h-9 !min-w-9"><X size={18} /></button>
@@ -62,7 +62,7 @@ export default function RenewalRequestDialog({ open, renewal, onClose, onDone })
           <>
             <h2 id="renewal-title" className="mt-4 text-lg font-bold leading-6 text-navy-900">We have told our team</h2>
             <p className="mt-2 text-[13px] leading-5 text-slate-600">Your renewal request is with our team. You will get an email when your new agreement is ready to sign.</p>
-            <div className="mt-6 flex justify-end"><Button className="min-h-10! px-4! py-2! text-[13px]!" onClick={onClose}>Done</Button></div>
+            <div className="mt-4 flex justify-end"><Button className="min-h-8! px-4! py-2! text-[13px]!" onClick={onClose}>Done</Button></div>
           </>
         ) : (
           <>
@@ -94,9 +94,9 @@ export default function RenewalRequestDialog({ open, renewal, onClose, onDone })
             </div>
 
             {error && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">{error}</p>}
-            <div className="mt-5 flex flex-col-reverse gap-2.5 text-[13px] sm:flex-row sm:justify-end">
-              <Button variant="secondary" className="min-h-10! px-4! py-2!" onClick={onClose} disabled={busy}>Cancel</Button>
-              <Button className="min-h-10! px-4! py-2!" onClick={submit} disabled={!valid || busy} aria-busy={busy}>{busy ? <><Loader /> Sending…</> : 'Send request'}</Button>
+            <div className="mt-3 flex flex-col-reverse gap-2.5 text-[13px] sm:flex-row sm:justify-end">
+              <Button variant="secondary" className="min-h-8! px-4! py-2!" onClick={onClose} disabled={busy}>Cancel</Button>
+              <Button className="min-h-8! px-4! py-2!" onClick={submit} disabled={!valid || busy} aria-busy={busy}>{busy ? <><Loader /> Sending…</> : 'Send request'}</Button>
             </div>
           </>
         )}

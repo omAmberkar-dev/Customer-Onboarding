@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertCircle, ArrowRight, CheckCheck, ChevronDown, Download, Eye, FileSignature, FileText, Inbox, Mail, Paperclip, Receipt, RefreshCw } from 'lucide-react'
+import { AlertCircle, ArrowRight, CheckCheck, ChevronDown, Download, Eye, FileSignature, FileText, Mail, Paperclip, Receipt, RefreshCw } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
+import { Illustration } from '../components/common/Illustration'
 import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/common/Button'
 import Loader from '../components/common/Loader'
@@ -11,11 +12,11 @@ import { downloadLoanDocument, getNotificationCenter, getNotificationCenterItem,
 import { DOCUMENTS } from '../utils/loans'
 import { formatServerDateTime } from '../utils/serverTime'
 
-const card = 'rounded-xl border border-[#d8e0e9] bg-white shadow-[0_4px_16px_rgba(40,83,130,0.04)]'
+const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
 
 const TYPES = {
   email: { label: 'Email', plural: 'Emails', icon: Mail, tone: 'bg-slate-100 text-slate-700' },
-  memo: { label: 'Memo', plural: 'Memos', icon: FileText, tone: 'bg-[#eef2fb] text-brand-700' },
+  memo: { label: 'Memo', plural: 'Memos', icon: FileText, tone: 'bg-[#eaf3ff] text-brand-700' },
   invoice: { label: 'Invoice', plural: 'Invoices', icon: Receipt, tone: 'bg-violet-50 text-violet-700' },
   agreement: { label: 'Agreement', plural: 'Agreements', icon: FileSignature, tone: 'bg-emerald-50 text-emerald-700' },
 }
@@ -34,7 +35,7 @@ function references(item) {
   return [['Application', item.applicationRef], ['Sanction', item.sanctionNo], ['Drawdown', item.drawdownNo]].filter(([, value]) => value)
 }
 const RefChip = ({ label, value }) => (
-  <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[#e3e8ef] bg-[#f7f9fc] px-1.5 text-[10.5px] leading-4 text-slate-600">
+  <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[#e3e8ef] bg-[#f7fafd] px-1.5 text-[10.5px] leading-4 text-slate-600">
     <span className="text-slate-400">{label}</span><b className="font-semibold text-navy-900">{value}</b>
   </span>
 )
@@ -73,7 +74,7 @@ function Expanded({ item, detail, onView }) {
   const facts = [['Sent to', item.sentTo], ['From', item.source]].filter(([, value]) => value)
 
   return (
-    <div id={`nc-item-${item.id}`} className="border-t border-[#eef1f5] bg-[#fbfcfe] px-4 pb-3 pl-9 pt-2">
+    <div id={`nc-item-${item.id}`} className="border-t border-[#edf0f4] bg-[#fafcfe] px-4 pb-3 pl-9 pt-2">
       <div className="max-h-80 overflow-y-auto pr-1"><Content item={item} detail={detail} /></div>
       {facts.length > 0 && (
         <p className="mt-1.5 flex flex-wrap gap-x-3 text-[11px] text-slate-500">
@@ -168,7 +169,7 @@ export default function NotificationCenterPage() {
   const counts = data?.counts || {}
   const total = Object.values(counts).reduce((sum, n) => sum + (Number(n) || 0), 0)
   const items = data?.items || []
-  const chip = (active) => `inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs transition ${active ? 'border-[#0046dc] bg-[#0046dc] font-bold text-white' : 'border-[#c2cdda] bg-white font-medium text-[#5f5f5f] hover:border-[#0046dc] hover:text-[#0046dc]'}`
+  const chip = (active) => `inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs transition ${active ? 'border-[#1265c8] bg-[#1265c8] font-bold text-white' : 'border-[#c5d5e5] bg-white font-medium text-[#637690] hover:border-[#1265c8] hover:text-[#1265c8]'}`
   const count = (active, n) => <span className={active ? 'text-white/85' : 'text-[#8a94a6]'}>{n}</span>
 
   return (
@@ -176,14 +177,14 @@ export default function NotificationCenterPage() {
       <PageContainer className="pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-base font-extrabold text-[#000000]">Notification Center</h1>
-            <p className="text-xs text-[#5f5f5f]">Every email, memo, invoice and agreement update sent to you, in one place.</p>
+            <h1 className="text-base font-extrabold text-[#22354c]">Notification Center</h1>
+            <p className="text-xs text-[#637690]">Every email, memo, invoice and agreement update sent to you, in one place.</p>
           </div>
           <div className="flex items-center gap-2">
             {data?.readState && data.unread > 0 && (
-              <Button variant="secondary" className="min-h-9! px-3! text-[12.5px]!" onClick={() => markRead('all')}><CheckCheck size={16} /> Mark all read</Button>
+              <Button variant="secondary" className="min-h-8! px-3! text-[12.5px]!" onClick={() => markRead('all')}><CheckCheck size={16} /> Mark all read</Button>
             )}
-            <Button variant="secondary" className="min-h-9! px-3! text-[12.5px]!" onClick={load} disabled={loading}>{loading ? <Loader /> : <RefreshCw size={16} />} Refresh</Button>
+            <Button variant="secondary" className="min-h-8! px-3! text-[12.5px]!" onClick={load} disabled={loading}>{loading ? <Loader /> : <RefreshCw size={16} />} Refresh</Button>
           </div>
         </div>
 
@@ -193,7 +194,7 @@ export default function NotificationCenterPage() {
               {label}{data && count(filter === key, key === 'all' ? total : Number(counts[key]) || 0)}
             </button>
           ))}
-          <span className="mx-1 hidden h-5 w-px bg-[#d8e0e9] sm:block" aria-hidden="true" />
+          <span className="mx-1 hidden h-5 w-px bg-[#e6ebf2] sm:block" aria-hidden="true" />
           <button type="button" aria-pressed={unreadOnly} onClick={() => setUnreadOnly((v) => !v)} className={chip(unreadOnly)}>
             Unread{data && count(unreadOnly, data.unread)}
           </button>
@@ -208,29 +209,29 @@ export default function NotificationCenterPage() {
 
         <section className={`${card} mt-2 overflow-hidden`} aria-label="Notifications">
           {loading && !data ? (
-            <p role="status" className="flex items-center justify-center gap-2 px-4 py-8 text-sm font-semibold text-slate-600"><Loader /> Loading your notifications…</p>
+            <p role="status" className="flex items-center justify-center gap-2 px-4 py-5 text-sm font-semibold text-slate-600"><Loader /> Loading your notifications…</p>
           ) : error && !data ? (
-            <div className="px-4 py-8 text-center">
+            <div className="px-4 py-5 text-center">
               <p role="alert" className="flex items-center justify-center gap-1.5 text-sm font-semibold text-red-700"><AlertCircle size={16} /> {error}</p>
-              <Button variant="secondary" className="mt-3 min-h-9! text-[12.5px]!" onClick={load}><RefreshCw size={15} /> Try again</Button>
+              <Button variant="secondary" className="mt-3 min-h-8! text-[12.5px]!" onClick={load}><RefreshCw size={15} /> Try again</Button>
             </div>
           ) : items.length === 0 ? (
-            <div className="flex flex-col items-center gap-1.5 px-4 py-6 text-center">
-              <span className="grid size-9 place-items-center rounded-full bg-[#eef2fb] text-[#8a94a6]"><Inbox size={17} /></span>
-              <p className="text-sm font-bold text-[#000000]">{filter !== 'all' || unreadOnly ? 'Nothing in this view' : 'No notifications yet'}</p>
+            <div className="flex flex-col items-center gap-1.5 px-4 py-4 text-center">
+              <Illustration name="empty" size={110} />
+              <p className="text-sm font-bold text-[#22354c]">{filter !== 'all' || unreadOnly ? 'Nothing in this view' : 'No notifications yet'}</p>
               <p className="max-w-md text-xs text-slate-500">{filter !== 'all' || unreadOnly ? 'Try another filter to see your other notifications.' : 'Emails, memos, invoices and agreement updates sent to you will appear here.'}</p>
             </div>
           ) : (
             <>
               {error && <p role="alert" className="border-b border-red-100 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700">{error}</p>}
-              <ul className="divide-y divide-[#f1f4f8]">
+              <ul className="divide-y divide-[#f4f7fb]">
                 {items.map((item) => {
                   const open = openId === item.id
                   const refs = references(item)
                   return (
                     <li key={item.id} data-testid="nc-item">
                       <button type="button" onClick={() => toggle(item)} aria-expanded={open} aria-controls={open ? `nc-item-${item.id}` : undefined}
-                        className={`flex w-full items-start gap-2.5 px-4 py-2 text-left transition hover:bg-[#f2f5fd] focus-visible:bg-[#f2f5fd] focus-visible:outline-none ${item.read ? '' : 'bg-[#f7f9ff]'}`}>
+                        className={`flex w-full items-start gap-2.5 px-4 py-2 text-left transition hover:bg-[#f0f6fd] focus-visible:bg-[#f0f6fd] focus-visible:outline-none ${item.read ? '' : 'bg-[#f7fafd]'}`}>
                         <i className={`mt-1.5 size-2 shrink-0 rounded-full ${item.read ? 'bg-transparent' : 'bg-brand-600'}`} aria-hidden="true" />
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">

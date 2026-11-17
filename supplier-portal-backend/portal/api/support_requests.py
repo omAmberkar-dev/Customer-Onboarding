@@ -25,9 +25,9 @@ from hashlib import sha256
 from flask import Blueprint, g, jsonify, request
 from mysql.connector import Error as MySQLError
 
-import auth
-import support_email
-from db import get_connection
+from portal.core import auth
+from portal.integrations import support_email
+from portal.core.db import get_connection
 
 log = logging.getLogger(__name__)
 

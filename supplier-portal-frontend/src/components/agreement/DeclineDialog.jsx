@@ -44,16 +44,16 @@ export default function DeclineDialog({ open, agreementId, title = 'Request chan
   // The same look as the "Request changes" dialog: a tinted header and footer band around the form.
   return createPortal(
     <div className="fixed inset-0 z-50 grid place-items-center bg-navy-950/55 p-4 backdrop-blur-[2px]" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !busy && onClose()}>
-      <div className="w-full max-w-md overflow-hidden rounded-xl border border-[#b3c3e4]/80 bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="decline-title">
-        <header className="flex items-start justify-between gap-3 border-b border-[#b3c3e4]/80 bg-[#eef2fb] px-5 py-3">
+      <div className="w-full max-w-md overflow-hidden rounded-xl border border-[#b7d4f5]/80 bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="decline-title">
+        <header className="flex items-start justify-between gap-3 border-b border-[#b7d4f5]/80 bg-[#eaf3ff] px-5 py-3">
           <div className="flex items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-amber-700 shadow-sm ring-1 ring-[#dce6ff]"><MessageSquareWarning size={19} /></span>
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-amber-700 shadow-sm ring-1 ring-[#d3e7fa]"><MessageSquareWarning size={19} /></span>
             <div>
               <p className="eyebrow">Customer agreement</p>
               <h2 id="decline-title" className="mt-0.5 text-xl font-extrabold tracking-[-0.02em] text-navy-950">{title}</h2>
             </div>
           </div>
-          <button type="button" onClick={onClose} disabled={busy} aria-label="Close dialog" className="interactive-icon -mr-2 min-h-9! min-w-9!"><X size={18} /></button>
+          <button type="button" onClick={onClose} disabled={busy} aria-label="Close dialog" className="interactive-icon -mr-2 min-h-8! min-w-9!"><X size={18} /></button>
         </header>
 
         <div className="px-5 py-4">
@@ -64,9 +64,9 @@ export default function DeclineDialog({ open, agreementId, title = 'Request chan
           {error && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">{error}</p>}
         </div>
 
-        <footer className="flex items-center justify-end gap-2 border-t border-[#b3c3e4]/80 bg-[#eef2fb] px-5 py-2.5 text-[13px]">
-          <Button variant="secondary" className="min-h-9! px-4! py-1.5! text-[13px]!" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button className="min-h-9! px-4! py-1.5! text-[13px]!" onClick={submit} disabled={!valid || busy} aria-busy={busy}>
+        <footer className="flex items-center justify-end gap-2 border-t border-[#b7d4f5]/80 bg-[#eaf3ff] px-5 py-2.5 text-[13px]">
+          <Button variant="secondary" className="min-h-8! px-4! py-1.5! text-[13px]!" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button className="min-h-8! px-4! py-1.5! text-[13px]!" onClick={submit} disabled={!valid || busy} aria-busy={busy}>
             {busy ? <><Loader /> Sending…</> : confirmLabel}
           </Button>
         </footer>

@@ -7,7 +7,7 @@ import { fetchMyDocumentBlob } from '../../api/vendorApi'
 import { formatFileSize } from '../../utils/formatters'
 import { isImageName } from '../../utils/documentPreview'
 
-const SMALL = 'min-h-9! px-4! py-1.5! text-[13px]!'
+const SMALL = 'min-h-8! px-4! py-1.5! text-[13px]!'
 // Zoom steps relative to the image's fit-to-window size (1 = fit).
 const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4]
 const FIT = ZOOM_STEPS.indexOf(1)
@@ -134,9 +134,9 @@ export default function DocumentPreview({ items, activeId, onChange, onClose }) 
         aria-labelledby="doc-preview-title"
         className="flex h-[min(760px,90vh)] w-[min(980px,94vw)] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl outline-none"
       >
-        <header className="flex items-start justify-between gap-3 border-b border-[#b3c3e4] bg-[#eef2fb] px-4 py-2.5">
+        <header className="flex items-start justify-between gap-3 border-b border-[#b7d4f5] bg-[#eaf3ff] px-4 py-2.5">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#474747]">{item.typeLabel}</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#3d5068]">{item.typeLabel}</p>
             <h2 id="doc-preview-title" className="truncate text-sm font-extrabold text-navy-950" title={item.name}>{item.name}</h2>
           </div>
           <div className="flex shrink-0 items-center gap-2">

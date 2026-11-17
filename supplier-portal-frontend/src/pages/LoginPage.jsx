@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AlertCircle, ArrowRight, BadgeCheck, Building2, Check, Eye, EyeOff, Landmark, RefreshCw, ShieldCheck } from 'lucide-react'
 import AppLogo from '../components/common/AppLogo'
+import { Illustration } from '../components/common/Illustration'
 import Loader from '../components/common/Loader'
 import SignupModal from '../components/auth/SignupModal'
 import useAuth from '../hooks/useAuth'
@@ -123,6 +124,7 @@ export default function LoginPage() {
         <AppLogo light />
 
         <div className="vendor-login__welcome-body">
+          <div className="vendor-login__art"><Illustration name="onboarding" size={200} /></div>
           <span className="vendor-login__kicker">Customer self-onboarding</span>
           <h1>Become a customer.<br />Start here.</h1>
           <p>

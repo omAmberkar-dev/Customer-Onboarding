@@ -13,8 +13,8 @@ from decimal import Decimal, InvalidOperation
 from flask import Blueprint, g, jsonify
 from mysql.connector import Error as MySQLError
 
-import auth
-from db import get_connection
+from portal.core import auth
+from portal.core.db import error_response, get_connection
 
 log = logging.getLogger(__name__)
 bp = Blueprint("invoice_versions", __name__)
@@ -268,7 +268,7 @@ def _open(handler):
     except MySQLError as err:
         if getattr(err, "errno", None) in MISSING_SCHEMA_ERRNOS:
             return None
-        return jsonify({"error": str(err)}), 500
+        return error_response(err)
     finally:
         if cursor is not None:
             cursor.close()

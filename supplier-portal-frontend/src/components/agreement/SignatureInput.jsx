@@ -101,7 +101,7 @@ export default function SignatureInput({ defaultText = '', onChange }) {
         {mode === 'type' && (
           <div>
             <label htmlFor="typed-signature" className="mb-1 block text-[11px] font-bold uppercase tracking-[0.04em] text-navy-900">Type your signature</label>
-            <input id="typed-signature" className="app-field min-h-9! h-9 py-1!" value={typedText} placeholder={defaultText || 'Your full name'} maxLength={60} onChange={(event) => setTypedText(event.target.value)} />
+            <input id="typed-signature" className="app-field min-h-8! h-9 py-1!" value={typedText} placeholder={defaultText || 'Your full name'} maxLength={60} onChange={(event) => setTypedText(event.target.value)} />
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Signature style">
               {FONTS.map((item) => (
                 <button

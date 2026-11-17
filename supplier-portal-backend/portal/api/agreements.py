@@ -20,10 +20,10 @@ from azure.storage.blob import ContentSettings
 from flask import Blueprint, Response, g, jsonify, request
 from mysql.connector import Error as MySQLError
 
-import agreement_hold
-import agreement_pdf
-import auth
-from db import get_connection
+from portal.services import agreement_hold
+from portal.services import agreement_pdf
+from portal.core import auth
+from portal.core.db import get_connection
 
 log = logging.getLogger(__name__)
 bp = Blueprint("agreements", __name__)

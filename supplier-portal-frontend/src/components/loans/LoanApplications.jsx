@@ -10,14 +10,14 @@ import { formatServerDate } from '../../utils/serverTime'
 import { loanTypeText } from '../../utils/collateral'
 import { CollateralTable } from './Collateral'
 
-const card = 'rounded-xl border border-[#d8e0e9] bg-white shadow-[0_4px_16px_rgba(40,83,130,0.04)]'
+const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
 
 // Each step's dot and the words a screen reader hears.
 const STEP_LOOK = {
   done: { dot: 'bg-emerald-500 text-white', icon: Check, words: 'Done' },
-  current: { dot: 'bg-[#0046dc] text-white ring-4 ring-[#0046dc]/15', icon: Clock, words: 'In progress' },
+  current: { dot: 'bg-[#1265c8] text-white ring-4 ring-[#1265c8]/15', icon: Clock, words: 'In progress' },
   stopped: { dot: 'bg-red-500 text-white', icon: X, words: 'Rejected' },
-  upcoming: { dot: 'border border-[#c2cdda] bg-white text-[#a7b4c8]', icon: null, words: 'Not started' },
+  upcoming: { dot: 'border border-[#c5d5e5] bg-white text-[#9aaabd]', icon: null, words: 'Not started' },
 }
 
 // Submitted to LAS -> Decision, as a compact stepper.
@@ -30,10 +30,10 @@ function Tracker({ app }) {
         const Icon = look.icon
         return (
           <li key={step.key} data-state={step.state} className="relative flex min-w-0 flex-col items-center px-0.5 text-center">
-            {index > 0 && <span className={`absolute right-1/2 top-3 h-0.5 w-full -translate-y-1/2 ${steps[index - 1].state === 'done' ? 'bg-emerald-400' : 'bg-[#d8e0e9]'}`} aria-hidden="true" />}
+            {index > 0 && <span className={`absolute right-1/2 top-3 h-0.5 w-full -translate-y-1/2 ${steps[index - 1].state === 'done' ? 'bg-emerald-400' : 'bg-[#e6ebf2]'}`} aria-hidden="true" />}
             <span className={`relative z-10 grid size-6 place-items-center rounded-full text-[11px] font-bold ${look.dot}`} aria-hidden="true">{Icon ? <Icon size={12} strokeWidth={3} /> : index + 1}</span>
-            <p className={`mt-1 text-[11.5px] font-bold leading-4 ${step.state === 'upcoming' ? 'text-[#8a94a6]' : 'text-[#000000]'}`}>{step.label} <span className="sr-only">({look.words})</span></p>
-            {step.note && <p className="text-[10.5px] leading-4 text-[#5f5f5f]">{step.note}</p>}
+            <p className={`mt-1 text-[11.5px] font-bold leading-4 ${step.state === 'upcoming' ? 'text-[#8a94a6]' : 'text-[#22354c]'}`}>{step.label} <span className="sr-only">({look.words})</span></p>
+            {step.note && <p className="text-[10.5px] leading-4 text-[#637690]">{step.note}</p>}
             {step.at && <p className="text-[10.5px] leading-4 text-[#8a94a6]">{formatServerDate(step.at)}</p>}
           </li>
         )
@@ -59,7 +59,7 @@ function ApplicationCard({ app }) {
     ['Penal interest', formatRate(app.penalInterest)],
   ].filter(([, value]) => value && value !== '—')
   return (
-    <article className="min-w-0 rounded-lg border border-[#d8e0e9] bg-white px-3 py-2.5" aria-labelledby={`loan-app-${app.id}`}>
+    <article className="min-w-0 rounded-lg border border-[#e6ebf2] bg-white px-3 py-2.5" aria-labelledby={`loan-app-${app.id}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 id={`loan-app-${app.id}`} className="text-[13px] font-extrabold text-navy-950">LAS application {app.id}</h3>
@@ -139,9 +139,9 @@ export default function LoanApplications() {
     <section className={`${card} min-w-0 px-3.5 py-3`} aria-labelledby="loan-applications-title">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 id="loan-applications-title" className="flex items-center gap-2 text-[13px] font-extrabold text-[#000000]">
+          <h2 id="loan-applications-title" className="flex items-center gap-2 text-[13px] font-extrabold text-[#22354c]">
             <ClipboardList size={16} className="text-brand-600" aria-hidden="true" /> My loan applications
-            {items.length > 0 && <span className="rounded-full bg-[#eef2fb] px-2 py-0.5 text-[11px] font-bold text-brand-700">{items.length}</span>}
+            {items.length > 0 && <span className="rounded-full bg-[#eaf3ff] px-2 py-0.5 text-[11px] font-bold text-brand-700">{items.length}</span>}
           </h2>
           <p className="text-[11.5px] text-slate-500">
             {open

@@ -3,7 +3,7 @@ import { formatLoanDate, formatMoney } from '../../utils/loans'
 import { formatServerDate } from '../../utils/serverTime'
 import { collateralHealth, formatPct, formatQuantity, healthTone, lines, pledgeTone, requestStatus } from '../../utils/collateral'
 
-const card = 'rounded-xl border border-[#d8e0e9] bg-white shadow-[0_4px_16px_rgba(40,83,130,0.04)]'
+const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
 const PILL = 'inline-flex shrink-0 whitespace-nowrap rounded-full border px-2 py-px text-[10.5px] font-bold'
 const TH = 'px-1.5 py-1 text-left text-[9.5px] font-bold uppercase tracking-[0.06em] text-slate-500'
 const TD = 'px-1.5 py-1 align-top text-[11.5px] font-semibold text-navy-900'
@@ -15,7 +15,7 @@ export function CollateralTable({ items, label = 'Collateral', note = '' }) {
   return (
     <div className="mt-2 border-t border-[#eef0f3] pt-1.5">
       <p className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-500">
-        {label}{note && <span className="rounded-full bg-[#eef2fb] px-1.5 py-px text-[9.5px] normal-case tracking-normal text-brand-700">{note}</span>}
+        {label}{note && <span className="rounded-full bg-[#eaf3ff] px-1.5 py-px text-[9.5px] normal-case tracking-normal text-brand-700">{note}</span>}
       </p>
       <div className="mt-1 overflow-x-auto">
         <table className="w-full min-w-[34rem] border-collapse" aria-label={note ? `${label} (${note})` : label}>
@@ -94,7 +94,7 @@ export function CollateralHealth({ journey }) {
   return (
     <section aria-labelledby="collateral-health-title" className={`${card} min-w-0 px-3.5 py-2.5`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="collateral-health-title" className="flex items-center gap-2 text-[13px] font-extrabold text-[#000000]">
+        <h2 id="collateral-health-title" className="flex items-center gap-2 text-[13px] font-extrabold text-[#22354c]">
           <ShieldCheck size={16} className="text-brand-600" aria-hidden="true" /> Collateral health
         </h2>
         {summary && (

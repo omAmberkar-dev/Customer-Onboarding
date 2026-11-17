@@ -9,11 +9,11 @@
 // All Status, where it can be retried or removed.
 export function statusDetails(invoice) {
   const status = String(invoice.extractionStatus ?? invoice.status ?? '').toLowerCase()
-  if (status === 'returned to vendor') return { label: 'Returned for correction', tone: 'bg-[#fff0f1] text-[#bf4252]', filter: 'correction' }
+  if (status === 'returned to vendor') return { label: 'Returned for correction', tone: 'bg-[#fff0f1] text-[#c53b3b]', filter: 'correction' }
   if (status === 'rejected') return { label: 'Rejected', tone: 'bg-red-50 text-red-700', filter: 'rejected' }
   if (status === 'approved') return { label: 'Approved', tone: 'bg-emerald-50 text-emerald-700', filter: 'approved' }
   if (status === 'failed') return { label: 'Failed', tone: 'bg-red-50 text-red-700', filter: 'failed' }
-  if (invoice.source === 'local' || status === 'ready') return { label: 'Draft', tone: 'bg-[#eef2fb] text-[#0046dc]', filter: 'ready' }
+  if (invoice.source === 'local' || status === 'ready') return { label: 'Draft', tone: 'bg-[#eaf3ff] text-[#1265c8]', filter: 'ready' }
   return { label: 'Under review', tone: 'bg-amber-50 text-amber-700', filter: 'processing' }
 }
 

@@ -8,8 +8,10 @@ import sqlite3
 import pytest
 
 import app as portal
-import las_integration
-import sqlite_db
+from portal.api import onboarding  # noqa: E402
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
+from portal.api import las_integration
+from portal.core import sqlite_db
 
 KEY = "test-las-key"
 # The vendor table as on the dev database today: no demat_id / dp_id / bo_id / depository.
@@ -30,12 +32,12 @@ def db(tmp_path, monkeypatch):
     con.executescript(SCHEMA)
     con.close()
     connect = lambda: sqlite_db.Connection(path)  # noqa: E731
-    monkeypatch.setattr(portal, "get_connection", connect)
+    patch_app(monkeypatch, "get_connection", connect)
     monkeypatch.setattr(las_integration, "get_connection", connect)
-    monkeypatch.setattr(portal, "_demat_columns", ())  # the table has no demat columns
+    patch_app(monkeypatch, "_demat_columns", ())  # the table has no demat columns
     monkeypatch.setitem(las_integration.deps, "profile_fields", lambda: ["vendor_id", "email", "vendor_legal_name", "pan", "gstin", "status", "submission_round", "submitted_at"])
     monkeypatch.setitem(las_integration.deps, "documents", lambda vendor_id: [])
-    monkeypatch.setitem(las_integration.deps, "extra_details", portal.demat_fallback)
+    monkeypatch.setitem(las_integration.deps, "extra_details", onboarding.demat_fallback)
     monkeypatch.setenv("LAS_INTEGRATION_KEY", KEY)
     return path
 
@@ -45,31 +47,31 @@ def rows(path):
 
 
 def test_values_are_normalised_and_kept_in_audit_log(db):
-    portal._save_demat_fallback(84, portal._demat_payload({"demat_id": " 12081600 00123456 ", "dp_id": "12081600",
+    onboarding._save_demat_fallback(84, onboarding._demat_payload({"demat_id": " 12081600 00123456 ", "dp_id": "12081600",
                                                             "bo_id": "1208160000123456", "depository": "cdsl", "pan": "X"}))
     [(entity, action, after)] = rows(db)
-    assert entity == "84" and action == portal.DEMAT_FALLBACK_ACTION
+    assert entity == "84" and action == onboarding.DEMAT_FALLBACK_ACTION
     assert json.loads(after) == DEMAT  # spaces removed, capitals, nothing but the four demat fields
 
 
 def test_later_saves_win_field_by_field(db):
-    portal._save_demat_fallback(84, {"demat_id": "OLD0000000000001", "dp_id": "12081600"})
-    portal._save_demat_fallback(84, {"demat_id": DEMAT["demat_id"], "bo_id": DEMAT["bo_id"], "depository": "CDSL"})
-    assert portal.demat_fallback(84) == DEMAT
+    onboarding._save_demat_fallback(84, {"demat_id": "OLD0000000000001", "dp_id": "12081600"})
+    onboarding._save_demat_fallback(84, {"demat_id": DEMAT["demat_id"], "bo_id": DEMAT["bo_id"], "depository": "CDSL"})
+    assert onboarding.demat_fallback(84) == DEMAT
 
 
 def test_las_receives_the_demat_details(db):
-    portal._save_demat_fallback(84, DEMAT)
+    onboarding._save_demat_fallback(84, DEMAT)
     body = portal.app.test_client().get("/las/applications/84", headers={"X-LAS-Key": KEY}).get_json()
     assert {k: body["details"][k] for k in DEMAT} == DEMAT
 
 
 def test_nothing_is_written_or_read_once_the_columns_exist(db, monkeypatch):
-    monkeypatch.setattr(portal, "_demat_columns", tuple(DEMAT))
-    portal._save_demat_fallback(84, DEMAT)
-    assert rows(db) == [] and portal.demat_fallback(84) == {}
+    patch_app(monkeypatch, "_demat_columns", tuple(DEMAT))
+    onboarding._save_demat_fallback(84, DEMAT)
+    assert rows(db) == [] and onboarding.demat_fallback(84) == {}
 
 
 def test_an_unreadable_audit_log_gives_no_demat_rather_than_an_error(db, monkeypatch):
     sqlite3.connect(db).execute("DROP TABLE audit_log")
-    assert portal.demat_fallback(84) == {}
+    assert onboarding.demat_fallback(84) == {}

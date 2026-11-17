@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, FileSpreadsheet, RefreshCw, Search, X } from 'lucide-react'
 import Loader from '../common/Loader'
+import { EmptyState } from '../common/Illustration'
 import { downloadStatement } from '../../api/vendorApi'
 import { label, toneOf } from '../../utils/finance'
 
-export const card = 'rounded-xl border border-[#d8e0e9] bg-white shadow-[0_4px_16px_rgba(40,83,130,0.04)]'
+export const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
 // A row of four KPI cards: two across on a phone (compact, less scrolling), four on a wide screen.
 export const KPI_GRID = 'grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4'
 
@@ -14,7 +15,7 @@ const KPI_TONE = {
   green: ['bg-emerald-600', 'bg-emerald-50 text-emerald-700'],
   amber: ['bg-amber-500', 'bg-amber-50 text-amber-700'],
   red: ['bg-red-600', 'bg-red-50 text-red-700'],
-  navy: ['bg-[#002880]', 'bg-[#e6edff] text-[#002880]'],
+  navy: ['bg-[#173a65]', 'bg-[#eaf3ff] text-[#173a65]'],
 }
 export function KpiCard({ label: name, value, caption, icon: Icon, tone = 'blue', unavailable = false }) {
   const [accent, tile] = KPI_TONE[tone] || KPI_TONE.blue
@@ -98,13 +99,13 @@ export function PageHeader({ title, subtitle, onRefresh, loading, children }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-base font-extrabold text-[#000000]">{title}</h1>
-        {subtitle && <p className="text-xs text-[#5f5f5f]">{subtitle}</p>}
+        <h1 className="text-base font-extrabold text-[#22354c]">{title}</h1>
+        {subtitle && <p className="text-xs text-[#637690]">{subtitle}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {children}
         {onRefresh && (
-          <button type="button" onClick={onRefresh} disabled={loading} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c2cdda] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eef2fb] disabled:opacity-50">
+          <button type="button" onClick={onRefresh} disabled={loading} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eaf3ff] disabled:opacity-50">
             {loading ? <Loader /> : <RefreshCw size={14} />} Refresh
           </button>
         )}
@@ -116,17 +117,19 @@ export function PageHeader({ title, subtitle, onRefresh, loading, children }) {
 // What a screen shows before or instead of its figures.
 export function LoadState({ finance, children }) {
   const { data, error, loading, reload } = finance
-  if (loading && !data) return <div role="status" className="flex items-center gap-2 px-1 py-6 text-sm font-semibold text-slate-600"><Loader /> Loading your loan figures…</div>
+  if (loading && !data) return <section role="status" className={card}><EmptyState art="processing" title="Loading your loan figures…" detail="Fetching the latest position from Loans Against Securities." /></section>
   if (error && !data) {
     return (
-      <section className={`${card} px-5 py-8 text-center`}>
-        <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>
-        <button type="button" onClick={reload} className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c2cdda] bg-white px-3 text-xs font-semibold text-navy-900 hover:bg-[#eef2fb]"><RefreshCw size={14} /> Try again</button>
+      <section className={card}>
+        <EmptyState art="error" title="We couldn’t load this screen">
+        <p role="alert" className="text-xs font-semibold text-red-700">{error}</p>
+        <button type="button" onClick={reload} className="mt-1 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-xs font-semibold text-navy-900 hover:bg-[#eaf3ff]"><RefreshCw size={14} /> Try again</button>
+        </EmptyState>
       </section>
     )
   }
   if (!data?.onboarded) {
-    return <section className={`${card} px-5 py-8 text-center text-sm text-slate-600`}>Your loan account is being set up. Your facilities and transactions will appear here once it is ready.</section>
+    return <section className={card}><EmptyState art="onboarding" title="Your loan account is being set up." detail="Your facilities and transactions will appear here once it is ready." /></section>
   }
   return children(data)
 }
@@ -138,7 +141,7 @@ export const Unavailable = ({ what }) => (
 // The filter row above a table: date range, the selects each screen needs, and a search box.
 export function FilterBar({ filters, onChange, selects = [], search = true, dateLabel = 'Date' }) {
   const set = (key) => (e) => onChange({ ...filters, [key]: e.target.value })
-  const field = 'h-9 rounded-lg border border-[#c2cdda] bg-white px-2.5 text-xs text-navy-900 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20'
+  const field = 'h-9 rounded-lg border border-[#c5d5e5] bg-white px-2.5 text-xs text-navy-900 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20'
   const active = Object.values(filters).some(Boolean)
   return (
     <div className="flex flex-wrap items-end gap-2" role="group" aria-label="Filters">
@@ -173,7 +176,7 @@ export function StatementButtons({ section, filters, disabled }) {
     setError('')
     try { await downloadStatement(section, format, statementFilters) } catch (err) { setError(err.message) } finally { setBusy('') }
   }
-  const btn = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c2cdda] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eef2fb] disabled:opacity-50'
+  const btn = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eaf3ff] disabled:opacity-50'
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className={btn} disabled={disabled || !!busy} onClick={() => get('pdf')}>{busy === 'pdf' ? <Loader /> : <Download size={14} />} PDF statement</button>
@@ -200,14 +203,14 @@ export function DataTable({ columns, rows, empty, initialSort, rowKey = (r) => r
   const pages = Math.max(1, Math.ceil(sorted.length / PAGE))
   const current = Math.min(page, pages - 1)
   const shown = sorted.slice(current * PAGE, current * PAGE + PAGE)
-  if (!rows.length) return <p className="rounded-lg bg-[#f7f9fc] px-3 py-4 text-center text-xs text-slate-500">{empty}</p>
+  if (!rows.length) return <div className="rounded-lg bg-[#f7fafd]"><EmptyState compact size={96} art="empty" detail={empty} /></div>
   return (
     <div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-[12.5px]" style={{ minWidth }}>
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead>
-            <tr className="border-b border-[#e5eaf1] bg-[#f7f9fc] text-[10.5px] font-bold uppercase tracking-[0.03em] text-slate-500">
+            <tr className="border-b border-[#e9eff6] bg-[#f7fafd] text-[10.5px] font-bold uppercase tracking-[0.03em] text-slate-500">
               {columns.map((c) => {
                 const on = sort.key === c.key
                 return (
@@ -222,7 +225,7 @@ export function DataTable({ columns, rows, empty, initialSort, rowKey = (r) => r
           </thead>
           <tbody>
             {shown.map((r) => (
-              <tr key={rowKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} className={`border-b border-[#f0f3f7] last:border-0 ${onRowClick ? 'cursor-pointer hover:bg-[#eef2fb]/50' : ''}`}>
+              <tr key={rowKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} className={`border-b border-[#eef3f8] last:border-0 ${onRowClick ? 'cursor-pointer hover:bg-[#eaf3ff]/50' : ''}`}>
                 {columns.map((c) => (
                   <td key={c.key} className={`px-2.5 py-1.5 align-middle ${c.align === 'right' ? 'text-right tabular-nums' : ''} ${c.nowrap !== false ? 'whitespace-nowrap' : ''}`}>{c.render ? c.render(r) : (r[c.key] ?? '—')}</td>
                 ))}
@@ -232,11 +235,11 @@ export function DataTable({ columns, rows, empty, initialSort, rowKey = (r) => r
         </table>
       </div>
       {pages > 1 && (
-        <div className="flex items-center justify-between gap-2 border-t border-[#eef1f5] pt-2 text-xs text-slate-600">
+        <div className="flex items-center justify-between gap-2 border-t border-[#edf0f4] pt-2 text-xs text-slate-600">
           <span>{current * PAGE + 1}–{Math.min(sorted.length, current * PAGE + PAGE)} of {sorted.length}</span>
           <span className="flex gap-1">
-            <button type="button" aria-label="Previous page" disabled={current === 0} onClick={() => setPage(current - 1)} className="grid size-8 place-items-center rounded-md border border-[#d8e0e9] disabled:opacity-40"><ChevronLeft size={14} /></button>
-            <button type="button" aria-label="Next page" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="grid size-8 place-items-center rounded-md border border-[#d8e0e9] disabled:opacity-40"><ChevronRight size={14} /></button>
+            <button type="button" aria-label="Previous page" disabled={current === 0} onClick={() => setPage(current - 1)} className="grid size-8 place-items-center rounded-md border border-[#e6ebf2] disabled:opacity-40"><ChevronLeft size={14} /></button>
+            <button type="button" aria-label="Next page" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="grid size-8 place-items-center rounded-md border border-[#e6ebf2] disabled:opacity-40"><ChevronRight size={14} /></button>
           </span>
         </div>
       )}

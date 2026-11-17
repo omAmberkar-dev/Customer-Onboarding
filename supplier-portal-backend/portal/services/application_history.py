@@ -22,7 +22,7 @@ from decimal import Decimal
 
 from mysql.connector import Error as MySQLError
 
-from db import get_connection
+from portal.core.db import get_connection
 
 log = logging.getLogger(__name__)
 

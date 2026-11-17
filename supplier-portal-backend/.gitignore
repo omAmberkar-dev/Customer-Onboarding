@@ -6,3 +6,6 @@ venv/
 *.egg-info/
 local.db
 *.building
+.env_backend
+.env.*
+!.env.example

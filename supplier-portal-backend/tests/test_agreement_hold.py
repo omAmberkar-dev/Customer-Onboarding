@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 from flask import g
 
-import agreement_hold
+from portal.services import agreement_hold
 import app as portal
 
 TODAY = date(2026, 10, 20)

@@ -5,7 +5,8 @@ import re
 import pytest
 
 import app as portal
-import auth
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
+from portal.core import auth
 
 
 def sha(text):
@@ -51,7 +52,7 @@ class PasswordConn:
 @pytest.fixture
 def pw(env, monkeypatch):
     env.store = {"password": sha("Emailed#123")}
-    monkeypatch.setattr(portal, "get_connection", lambda: PasswordConn(env.store))
+    patch_app(monkeypatch, "get_connection", lambda: PasswordConn(env.store))
     auth._failures.clear()
     yield env
     auth._failures.clear()

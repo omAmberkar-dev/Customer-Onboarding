@@ -25,7 +25,7 @@ from flask import Blueprint, jsonify
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-import auth
+from portal.core import auth
 
 bp = Blueprint("login_captcha", __name__)
 

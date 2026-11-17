@@ -27,12 +27,12 @@ from datetime import datetime
 from flask import Blueprint, g, jsonify, request
 from mysql.connector import Error as MySQLError
 
-import application_history
-import auth
-import las_integration
-import notifications_feed
-import update_requests
-from db import get_connection
+from portal.services import application_history
+from portal.core import auth
+from portal.api import las_integration
+from portal.api import notifications_feed
+from portal.services import update_requests
+from portal.core.db import error_response, get_connection
 
 log = logging.getLogger(__name__)
 
@@ -257,7 +257,7 @@ def las_act(request_id):
             conn.commit()
         except MySQLError as err:
             conn.rollback()
-            return jsonify({"error": str(err)}), 500
+            return error_response(err)
         row = _read(cursor, request_id)
     log.info("CHANGE_REQUEST_%s_%s request=%s by=%s", role.upper(), action.upper(), request_id, by)
     return jsonify(_summary(row)), 200

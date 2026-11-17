@@ -19,7 +19,7 @@ import requests
 from flask import Blueprint, jsonify, request
 from mysql.connector import Error as MySQLError
 
-from db import get_connection
+from portal.core.db import get_connection
 
 log = logging.getLogger(__name__)
 bp = Blueprint("phone_verification", __name__)

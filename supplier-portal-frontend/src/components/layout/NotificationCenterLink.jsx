@@ -41,7 +41,7 @@ export default function NotificationCenterLink() {
       title="Notification Center"
       aria-label={unread ? `Notification Center: ${unread} unread` : 'Notification Center'}
       aria-current={here ? 'page' : undefined}
-      className={`interactive-icon relative ${here ? 'bg-[#eef2fb] text-brand-700' : ''}`}
+      className={`interactive-icon relative ${here ? 'bg-[#eaf3ff] text-brand-700' : ''}`}
     >
       <Inbox size={17} />
       {unread > 0 && <b className="absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[9.5px] font-bold leading-4 text-white" aria-hidden="true">{unread > 99 ? '99+' : unread}</b>}

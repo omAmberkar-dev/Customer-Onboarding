@@ -12,7 +12,7 @@ import re
 
 import requests
 
-from verification import TIMEOUT_SECONDS, UNAVAILABLE_MESSAGE, VerificationUnavailable, _endpoint
+from portal.integrations.verification import TIMEOUT_SECONDS, UNAVAILABLE_MESSAGE, VerificationUnavailable, _endpoint
 
 DEPOSITORIES = ("CDSL", "NSDL")
 ID_FIELDS = ("demat_id", "dp_id", "bo_id")

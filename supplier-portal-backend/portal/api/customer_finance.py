@@ -19,8 +19,8 @@ from xml.sax.saxutils import escape
 
 from flask import Blueprint, Response, g, jsonify, request
 
-import auth
-import customer_journey
+from portal.core import auth
+from portal.api import customer_journey
 
 log = logging.getLogger(__name__)
 

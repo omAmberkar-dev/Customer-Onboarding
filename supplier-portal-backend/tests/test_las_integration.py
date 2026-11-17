@@ -4,8 +4,8 @@ import sqlite3
 import pytest
 
 import app as portal
-import las_integration
-import sqlite_db
+from portal.api import las_integration
+from portal.core import sqlite_db
 
 KEY = "test-las-key"
 SCHEMA = """

@@ -55,8 +55,8 @@ function Attachment({ row, selected, onOpen }) {
   }
   return (
     <li>
-      <div className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 transition ${selected ? 'border-brand-600 bg-[#eef2fb]' : 'border-[#e5eaf1] bg-white hover:border-[#c2cdda] hover:bg-[#f7f9fc]'}`}>
-        <button type="button" onClick={() => onOpen(row)} aria-current={selected ? 'true' : undefined} aria-label={`Open ${doc.title} ${doc.subtitle}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40">
+      <div className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 transition ${selected ? 'border-brand-600 bg-[#eaf3ff]' : 'border-[#e9eff6] bg-white hover:border-[#c5d5e5] hover:bg-[#f7fafd]'}`}>
+        <button type="button" onClick={() => onOpen(row)} aria-current={selected ? 'true' : undefined} aria-label={`Open ${doc.title} ${doc.subtitle}`} className="flex min-h-9 min-w-0 flex-1 items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40">
           <span className="relative grid h-11 w-9 shrink-0 place-items-end rounded-[5px] border border-red-200 bg-red-50 pb-1 text-red-700" aria-hidden="true">
             <FileText size={18} className="absolute left-1/2 top-1.5 -translate-x-1/2" />
             <b className="w-full text-center text-[8.5px] font-extrabold tracking-wide">PDF</b>
@@ -85,7 +85,7 @@ function StatementRow({ section, name }) {
     setError('')
     try { await downloadStatement(section, format, {}) } catch (err) { setError(err.message) } finally { setBusy('') }
   }
-  const btn = 'inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#c2cdda] bg-white px-2.5 text-[12px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eef2fb] disabled:opacity-50 sm:min-h-8'
+  const btn = 'inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-2.5 text-[12px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eaf3ff] disabled:opacity-50 sm:min-h-8'
   return (
     <li className="py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -127,30 +127,30 @@ export default function DocumentsPage() {
 
   const { journey, error, loading } = state
   let body
-  if (loading && !journey) body = <div role="status" className="flex items-center gap-2 px-1 py-6 text-sm font-semibold text-slate-600"><Loader /> Loading your documents…</div>
+  if (loading && !journey) body = <div role="status" className="flex items-center gap-2 px-1 py-4 text-sm font-semibold text-slate-600"><Loader /> Loading your documents…</div>
   else if (error && !journey) {
     body = (
-      <section className={`${card} px-5 py-8 text-center`}>
+      <section className={`${card} px-5 py-5 text-center`}>
         <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>
-        <button type="button" onClick={load} className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#c2cdda] bg-white px-3 text-xs font-semibold text-navy-900 hover:bg-[#eef2fb]"><RefreshCw size={14} /> Try again</button>
+        <button type="button" onClick={load} className="mt-3 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-xs font-semibold text-navy-900 hover:bg-[#eaf3ff]"><RefreshCw size={14} /> Try again</button>
       </section>
     )
   } else if (!journey?.onboarded) {
-    body = <section className={`${card} px-5 py-8 text-center text-sm text-slate-600`}>Your loan account is being set up. Your sanction and drawdown memos and invoices will appear here as soon as they are issued.</section>
+    body = <section className={`${card} px-5 py-5 text-center text-sm text-slate-600`}>Your loan account is being set up. Your sanction and drawdown memos and invoices will appear here as soon as they are issued.</section>
   } else {
     body = (
       <div className="grid gap-3 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] lg:items-start">
         <div className="grid min-w-0 gap-3">
           <section className={`${card} px-3 py-3`} aria-labelledby="docs-list">
-            <h2 id="docs-list" className="mb-2 px-1 text-sm font-extrabold text-navy-950">Your documents <span className="ml-1 rounded-full bg-[#eef2fb] px-2 py-0.5 text-[11px] font-bold text-brand-700">{rows.length}</span></h2>
+            <h2 id="docs-list" className="mb-2 px-1 text-sm font-extrabold text-navy-950">Your documents <span className="ml-1 rounded-full bg-[#eaf3ff] px-2 py-0.5 text-[11px] font-bold text-brand-700">{rows.length}</span></h2>
             {journey.invoicesAvailable === false && <p role="status" className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Your invoices can’t be shown right now. Please check again later.</p>}
             {rows.length
               ? <ul className="grid gap-1.5" aria-label="Documents">{rows.map((r) => <Attachment key={r.key} row={r} selected={wide && selected?.key === r.key} onOpen={open} />)}</ul>
-              : <p className="rounded-lg bg-[#f7f9fc] px-3 py-6 text-center text-xs text-slate-500">No documents yet. Your Sanction Memo appears here once your sanction is approved, then each Drawdown Memo and invoice as it is issued.</p>}
+              : <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">No documents yet. Your Sanction Memo appears here once your sanction is approved, then each Drawdown Memo and invoice as it is issued.</p>}
           </section>
           <section className={`${card} px-3.5 py-2`} aria-labelledby="docs-statements">
             <h2 id="docs-statements" className="pt-1 text-sm font-extrabold text-navy-950">Statements</h2>
-            <ul className="divide-y divide-[#eef1f5]">{STATEMENTS.map(([section, name]) => <StatementRow key={section} section={section} name={name} />)}</ul>
+            <ul className="divide-y divide-[#edf0f4]">{STATEMENTS.map(([section, name]) => <StatementRow key={section} section={section} name={name} />)}</ul>
           </section>
         </div>
         {wide && (
@@ -169,11 +169,11 @@ export default function DocumentsPage() {
       <PageContainer className="grid gap-3 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-base font-extrabold text-[#000000]">Documents</h1>
-            <p className="text-xs text-[#5f5f5f]">Your KYC documents and the PDFs sent with your approval emails, all in one place. Open one to read it, or download it.</p>
+            <h1 className="text-base font-extrabold text-[#22354c]">Documents</h1>
+            <p className="text-xs text-[#637690]">Your KYC documents and the PDFs sent with your approval emails, all in one place. Open one to read it, or download it.</p>
           </div>
           {journey?.onboarded && (
-            <button type="button" onClick={load} disabled={loading} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c2cdda] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eef2fb] disabled:opacity-50">
+            <button type="button" onClick={load} disabled={loading} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eaf3ff] disabled:opacity-50">
               {loading ? <Loader /> : <RefreshCw size={14} />} Refresh
             </button>
           )}

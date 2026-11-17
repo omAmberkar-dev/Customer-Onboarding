@@ -16,59 +16,41 @@ Only the journey itself is passed on as LAS gave it (LAS already words it for th
 with its reason and answered in plain words.
 """
 import logging
-import os
 import re
 
-import requests
 from flask import Blueprint, Response, g, jsonify, request, stream_with_context
 
-import auth
+from portal.core import auth
+from portal.integrations import las_client
 
 log = logging.getLogger(__name__)
 
 bp = Blueprint("customer_journey", __name__)
 
-TIMEOUT_SECONDS = 30
 DOCUMENT_KINDS = ("sanction", "drawdown", "invoice")
 _DOC_ID = re.compile(r"^[\w-]{1,200}$")
 UNAVAILABLE = "Your loan details can't be loaded right now. Please try again in a little while."
 NOT_FOUND = "We couldn't find that document."
 
 
-class LasUnavailable(Exception):
-    """LAS is not set up, did not answer, or refused this backend; the reason is for the log, not the customer."""
+# The LAS client lives in portal/integrations/las_client.py (deployed LAS first, LAS_API_URL_FALLBACK next); these
+# names are kept for the routes that call LAS through this module.
+LasUnavailable = las_client.LasUnavailable
 
 
 def _las(path, **kwargs):
-    """GET {LAS_API_URL}/api/customer-portal<path> with the shared key."""
-    return _call("get", path, **kwargs)
+    """GET {LAS}/api/customer-portal<path> with the shared key."""
+    return las_client.get(path, **kwargs)
 
 
 def _las_post(path, **kwargs):
-    """POST {LAS_API_URL}/api/customer-portal<path> with the shared key (e.g. json=...), as _las."""
-    return _call("post", path, **kwargs)
+    """POST {LAS}/api/customer-portal<path> with the shared key (e.g. json=...)."""
+    return las_client.post(path, **kwargs)
 
 
 def _las_put(path, **kwargs):
-    """PUT {LAS_API_URL}/api/customer-portal<path> with the shared key (e.g. json=...), as _las."""
-    return _call("put", path, **kwargs)
-
-
-def _call(method, path, **kwargs):
-    base = os.getenv("LAS_API_URL", "").rstrip("/")
-    key = os.getenv("PORTAL_JOURNEY_KEY", "")
-    if not base or not key:
-        raise LasUnavailable("My loans is not set up: LAS_API_URL and PORTAL_JOURNEY_KEY must both be in the backend's .env.")
-    try:
-        send = getattr(requests, method)
-        response = send(f"{base}/api/customer-portal{path}", headers={"X-Portal-Key": key}, timeout=TIMEOUT_SECONDS, **kwargs)
-    except requests.RequestException as err:
-        raise LasUnavailable(f"LAS did not answer at {base}: {err}") from err
-    if response.status_code == 401:
-        raise LasUnavailable("LAS refused the key: PORTAL_JOURNEY_KEY must be the same in LAS's .env and this backend's.")
-    if response.status_code == 503 and "PORTAL_JOURNEY_KEY" in response.text:
-        raise LasUnavailable("LAS is not set up for My loans: PORTAL_JOURNEY_KEY is missing from LAS's .env.")
-    return response
+    """PUT {LAS}/api/customer-portal<path> with the shared key (e.g. json=...)."""
+    return las_client.put(path, **kwargs)
 
 
 def _unavailable(err):

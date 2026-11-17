@@ -15,14 +15,15 @@ from types import SimpleNamespace
 
 import pytest
 
-import agreement_hold
+from portal.services import agreement_hold
 import app as portal
-import auth
-import change_requests_review
-import document_sync
-import notifications_feed
-import sqlite_db
-from customer_journey import LasUnavailable
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
+from portal.core import auth
+from portal.api import change_requests_review
+from portal.api import document_sync
+from portal.api import notifications_feed
+from portal.core import sqlite_db
+from portal.api.customer_journey import LasUnavailable
 
 KEY = "test-las-key"
 SCHEMA = """
@@ -100,7 +101,7 @@ def client(tmp_path, monkeypatch):
     container.put("vendor_84/gstin_c3.pdf", LEGACY, doc_type="gstin", original_name="gst.pdf")  # no hash kept
     container.put("vendor_84/agreement_AGR-1_signed.pdf", b"%PDF agreement", doc_type="agreement")
     container.put("vendor_86/pan_d4.pdf", b"%PDF-1.4 Kestrel PAN", doc_type="pan", original_name="pan.pdf")
-    monkeypatch.setattr(portal, "_docs_container", lambda: container)
+    patch_app(monkeypatch, "_docs_container", lambda: container)
     c = portal.app.test_client()
     c.path, c.container = path, container
     c.journey = {84: NOT_DISBURSED, 86: NOT_DISBURSED}

@@ -39,7 +39,7 @@ export default function EmailVerificationPanel({ email, verification, message, I
   }
 
   return (
-    <div className="col-span-full rounded-lg border border-[#dce6ff] bg-[#f7f9fc] px-3 py-3" aria-live="polite">
+    <div className="col-span-full rounded-lg border border-[#d3e7fa] bg-[#f7fafd] px-3 py-3" aria-live="polite">
       {pending && (
         <>
           <p className="flex items-start gap-2 text-xs leading-5 text-slate-700">
@@ -72,11 +72,11 @@ export default function EmailVerificationPanel({ email, verification, message, I
               {busy ? <><Loader /> Checking...</> : 'Confirm code'}
             </Button>
           </div>
-          <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#dce6ff] pt-2.5">
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#d3e7fa] pt-2.5">
             <span className="text-xs text-slate-500">Didn&rsquo;t get the code?</span>
             <button
               type="button"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#b3c3e4] bg-white px-3 py-1 text-xs font-semibold text-brand-700 transition hover:border-brand-600 hover:bg-[#eef2fb] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#b7d4f5] bg-white px-3 py-1 text-xs font-semibold text-brand-700 transition hover:border-brand-600 hover:bg-[#eaf3ff] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400"
               onClick={resend}
               disabled={busy || waitSeconds > 0}
             >

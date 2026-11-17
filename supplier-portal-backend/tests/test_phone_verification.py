@@ -4,8 +4,9 @@ from datetime import datetime, timedelta
 
 import pytest
 
-import phone_verification as pv
+from portal.api import phone_verification as pv
 import app as portal
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
 from conftest import FakeResponse
 
 PHONE = "+919998832823"
@@ -248,8 +249,8 @@ def test_verified_phone_error_needs_a_verified_code_for_this_exact_number(env):
 
 
 def test_signup_needs_the_phone_verified(env, monkeypatch):
-    monkeypatch.setattr(portal, "_verified_email_error", lambda vid, email: None)
-    monkeypatch.setattr(portal, "_find_duplicate_identity", lambda fields: True)  # reaching it means the gate passed
+    patch_app(monkeypatch, "_verified_email_error", lambda vid, email: None)
+    patch_app(monkeypatch, "_find_duplicate_identity", lambda fields: True)  # reaching it means the gate passed
     body = {"email": "v@vendor.test", "contact_no": PHONE, "verification_id": "email-vid"}
 
     r = env.client.post("/vendors/signup", json=body)

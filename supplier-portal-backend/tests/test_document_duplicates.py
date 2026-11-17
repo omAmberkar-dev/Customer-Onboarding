@@ -8,6 +8,8 @@ from types import SimpleNamespace
 import pytest
 
 import app as portal
+from portal.services import rejections  # noqa: E402
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
 
 PAN = b"%PDF-1.4 pan scan"
 BANK = b"%PDF-1.4 bank statement"
@@ -41,8 +43,8 @@ def on_file(doc_type, content, original="scan.pdf"):
 @pytest.fixture
 def up(env, monkeypatch):
     env.container = Container()
-    monkeypatch.setattr(portal, "_docs_container", lambda: env.container)
-    monkeypatch.setattr(portal.rejections, "mark_fixed", lambda *a, **k: None)
+    patch_app(monkeypatch, "_docs_container", lambda: env.container)
+    monkeypatch.setattr(rejections, "mark_fixed", lambda *a, **k: None)
 
     class Cursor:
         def execute(self, *args): pass
@@ -53,7 +55,7 @@ def up(env, monkeypatch):
         def cursor(self, **kwargs): return Cursor()
         def close(self): pass
 
-    monkeypatch.setattr(portal, "get_connection", lambda: Conn())
+    patch_app(monkeypatch, "get_connection", lambda: Conn())
     env.state.vendors[7]["status"] = "registered"
     env.db.commit_now()
     return env

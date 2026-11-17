@@ -47,14 +47,14 @@ from azure.storage.blob import ContentSettings
 from flask import Blueprint, Response, g, jsonify, request
 from mysql.connector import Error as MySQLError
 
-import agreement_hold
-import application_history
-import auth
-import change_requests_review
-import las_integration
-import update_requests
-from customer_journey import LasUnavailable, _las
-from db import get_connection
+from portal.services import agreement_hold
+from portal.services import application_history
+from portal.core import auth
+from portal.api import change_requests_review
+from portal.api import las_integration
+from portal.services import update_requests
+from portal.api.customer_journey import LasUnavailable, _las
+from portal.core.db import get_connection
 
 log = logging.getLogger(__name__)
 

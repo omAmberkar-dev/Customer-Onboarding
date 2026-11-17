@@ -2,6 +2,8 @@
 import pytest
 
 import app as portal
+from portal.services import rejections  # noqa: E402
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
 
 
 class Blob:
@@ -31,7 +33,7 @@ def docs(env, monkeypatch):
         Blob("vendor_7/pan_aaa111.pdf", "pan"), Blob("vendor_7/bank_bbb222.pdf", "bank", "bank.pdf"),
         Blob("vendor_7/agreement_ccc.pdf", "agreement"), Blob("vendor_8/pan_ddd444.pdf", "pan"),
     )
-    monkeypatch.setattr(portal, "_docs_container", lambda: env.container)
+    patch_app(monkeypatch, "_docs_container", lambda: env.container)
     return env
 
 
@@ -69,7 +71,7 @@ def test_wrong_type_for_the_file_and_unknown_type(docs):
 
 
 def test_storage_not_configured(docs, monkeypatch):
-    monkeypatch.setattr(portal, "_docs_container", lambda: None)
+    patch_app(monkeypatch, "_docs_container", lambda: None)
     r = remove(docs, doc_type="pan", blob_name="vendor_7/pan_aaa111.pdf")
     assert r.status_code == 503 and r.get_json()["error"] == "Document storage is not configured."
 
@@ -129,7 +131,7 @@ def test_content_other_vendor_agreement_traversal_missing_are_404(docs, blob):
 
 
 def test_content_storage_missing_and_token(docs, monkeypatch):
-    monkeypatch.setattr(portal, "_docs_container", lambda: None)
+    patch_app(monkeypatch, "_docs_container", lambda: None)
     r = content(docs, "vendor_7/pan_aaa111.pdf")
     assert r.status_code == 503 and r.get_json()["error"] == "Document storage is not configured."
     assert docs.client.get("/vendors/me/documents/content?blob_name=vendor_7/pan_aaa111.pdf").status_code == 401
@@ -154,8 +156,8 @@ def upload(env, doc_type, count, query=""):
 @pytest.fixture
 def up(docs, monkeypatch):
     docs.container = UploadContainer(Blob("vendor_7/pan_aaa111.pdf", "pan"), Blob("vendor_7/other_o1.pdf", "other"), Blob("vendor_7/other_o2.pdf", "other"))
-    monkeypatch.setattr(portal, "_docs_container", lambda: docs.container)
-    monkeypatch.setattr(portal.rejections, "mark_fixed", lambda *a, **k: None)
+    patch_app(monkeypatch, "_docs_container", lambda: docs.container)
+    monkeypatch.setattr(rejections, "mark_fixed", lambda *a, **k: None)
 
     class VendorCursor:
         def execute(self, sql, params=()):
@@ -174,7 +176,7 @@ def up(docs, monkeypatch):
         def close(self):
             pass
 
-    monkeypatch.setattr(portal, "get_connection", lambda: VendorConn())
+    patch_app(monkeypatch, "get_connection", lambda: VendorConn())
     return docs
 
 

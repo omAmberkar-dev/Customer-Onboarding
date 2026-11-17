@@ -29,12 +29,12 @@ from datetime import date, datetime, timezone
 from flask import Blueprint, g, jsonify, request
 from mysql.connector import Error as MySQLError
 
-import auth
-import customer_home
-import las_integration
-import notifications_feed
-import safe_html
-from db import get_connection
+from portal.core import auth
+from portal.api import customer_home
+from portal.api import las_integration
+from portal.api import notifications_feed
+from portal.core import safe_html
+from portal.core.db import get_connection
 
 log = logging.getLogger(__name__)
 

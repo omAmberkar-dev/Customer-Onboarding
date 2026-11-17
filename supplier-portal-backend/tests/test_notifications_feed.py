@@ -9,11 +9,11 @@ from datetime import date, timedelta
 import pytest
 
 import app as portal
-import auth
-import customer_finance
-import customer_home
-import notifications_feed
-import sqlite_db
+from portal.core import auth
+from portal.api import customer_finance
+from portal.api import customer_home
+from portal.api import notifications_feed
+from portal.core import sqlite_db
 
 TODAY = date(2026, 11, 2)
 FINANCE = {

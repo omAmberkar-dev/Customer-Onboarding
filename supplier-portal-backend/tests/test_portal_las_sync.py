@@ -17,22 +17,25 @@ from types import SimpleNamespace
 import pytest
 import requests
 
-import agreement_hold
+from portal.services import agreement_hold
 import app as portal
-import auth
-import change_requests_review
-import customer_home
-import customer_journey
-import las_integration
-import loan_applications
-import notification_center
-import notifications_feed
-import sqlite_db
-import update_requests
+from portal.api import profile  # noqa: E402
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
+from portal.core import auth
+from portal.api import change_requests_review
+from portal.api import customer_home
+from portal.api import customer_journey
+from portal.integrations import las_client
+from portal.api import las_integration
+from portal.api import loan_applications
+from portal.api import notification_center
+from portal.api import notifications_feed
+from portal.core import sqlite_db
+from portal.services import update_requests
 
 KEY = "test-las-key"
 JOURNEY_KEY = "test-journey-key"
-PROFILE = ", ".join(f"{f} TEXT" for f in portal.PROFILE_FIELDS if f not in ("vendor_legal_name",))
+PROFILE = ", ".join(f"{f} TEXT" for f in profile.PROFILE_FIELDS if f not in ("vendor_legal_name",))
 # No loan_application table: the portal must not touch one.
 SCHEMA = f"""
 CREATE TABLE vendor (vendor_id INTEGER PRIMARY KEY, email TEXT, name TEXT, vendor_legal_name TEXT, status TEXT, submission_round INTEGER,
@@ -76,7 +79,7 @@ def client(tmp_path, monkeypatch):
         return sqlite_db.Connection(path)
 
     for module in (auth, agreement_hold, customer_home, notifications_feed, loan_applications, change_requests_review,
-                   notification_center, update_requests, portal):
+                   notification_center, update_requests, *APP_MODULES):
         monkeypatch.setattr(module, "get_connection", connect)
     monkeypatch.setitem(las_integration.deps, "profile_fields", lambda: ["vendor_id", "email", "vendor_legal_name"])
     monkeypatch.setenv("LAS_INTEGRATION_KEY", KEY)
@@ -84,7 +87,7 @@ def client(tmp_path, monkeypatch):
     c.path = path
     c.journey = {84: NOT_DISBURSED, 86: NOT_DISBURSED}
     monkeypatch.setattr(notifications_feed, "_journey", lambda vendor_id: c.journey.get(int(vendor_id)))
-    monkeypatch.setattr(portal, "_send_email", lambda *a, **k: None)
+    patch_app(monkeypatch, "_send_email", lambda *a, **k: None)
     return c
 
 
@@ -150,8 +153,8 @@ def las_api(monkeypatch):
             return reply
         return call
 
-    monkeypatch.setattr(customer_journey.requests, "get", answer("get"))
-    monkeypatch.setattr(customer_journey.requests, "post", answer("post"))
+    monkeypatch.setattr(las_client.requests, "get", answer("get"))
+    monkeypatch.setattr(las_client.requests, "post", answer("post"))
     return fake
 
 
@@ -179,7 +182,7 @@ def test_submit_passes_the_application_to_las_for_the_signed_in_customer_only(cl
     assert r.get_json() == {"application": {**LAS_APP, "statusText": "Pending"}}
     [call] = las_api.calls
     assert call["method"] == "post" and call["url"] == "http://las.test/api/customer-portal/loan-applications"
-    assert call["headers"] == {"X-Portal-Key": JOURNEY_KEY} and call["timeout"] == customer_journey.TIMEOUT_SECONDS
+    assert call["headers"] == {"X-Portal-Key": JOURNEY_KEY} and call["timeout"] == las_client.TIMEOUT_SECONDS
     assert call["json"] == {
         "portalId": 84, "requestedAmount": 2500000.0, "currency": "INR", "tenureMonths": 12, "startDate": "2099-01-31",
         "purpose": "Working capital for the season",

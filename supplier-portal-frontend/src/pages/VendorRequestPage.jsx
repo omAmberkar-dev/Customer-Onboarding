@@ -7,6 +7,7 @@ import Button from '../components/common/Button'
 import Loader from '../components/common/Loader'
 import Modal from '../components/common/Modal'
 import FormProgress from '../components/vendor-request/FormProgress'
+import StepAside from '../components/vendor-request/StepAside'
 import ContactDetails from '../components/vendor-request/ContactDetails'
 import VendorInformation from '../components/vendor-request/VendorInformation'
 import DematDetails from '../components/vendor-request/DematDetails'
@@ -490,6 +491,8 @@ export default function VendorRequestPage() {
             </header>
 
             <FormProgress currentStep={step} flaggedSteps={flaggedSteps} />
+            <div className="vr-layout">
+            <StepAside step={step} returned={returned} />
             <form className="vr-form" onSubmit={submitRequest} noValidate>
               <div ref={bodyRef} className="vr-body">
                 {rejection && <ReturnedBanner rejection={rejection} items={flaggedItems} onGo={(item) => goToItem(item)} history={correctionHistory} />}
@@ -534,6 +537,7 @@ export default function VendorRequestPage() {
                 </footer>
               )}
             </form>
+            </div>
           </section>
         </PageContainer>
         <Modal

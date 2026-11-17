@@ -1,109 +1,178 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertCircle, Banknote, CheckCircle2, MessageSquareWarning, PencilLine, Plus, RefreshCw, XCircle } from 'lucide-react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { AlertCircle, MessageSquareWarning, PencilLine, Plus, RefreshCw, Search, XCircle } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/common/Button'
-import Loader from '../components/common/Loader'
+import { EmptyState } from '../components/common/Illustration'
 import { LasForm } from '../las/LasForms'
-import { PageHeader, Panel, card } from '../components/finance/FinanceUi'
+import { PageHeader, card } from '../components/finance/FinanceUi'
 import { getDrawdownOptions, getMyDrawdowns } from '../api/vendorApi'
 import { DRAWDOWN_STATUS, isReturned, sourceText, stageHint, statusOf } from '../utils/drawdowns'
 import { formatLoanDate, formatMoney } from '../utils/loans'
 import { formatServerDate } from '../utils/serverTime'
 
 const OPEN_ENDED = '2999-12-31'
-const windowText = (s) => `${formatLoanDate(s.startDate)} – ${s.endDate && s.endDate < OPEN_ENDED ? formatLoanDate(s.endDate) : 'Open-ended'}`
+const endText = (end) => (end && end < OPEN_ENDED ? formatLoanDate(end) : 'Open-ended')
 const pct = (part, whole) => (Number(whole) > 0 ? Math.min(100, Math.max(0, (Number(part) / Number(whole)) * 100)) : 0)
 
-// One approved sanction: sanctioned, drawn and available (with how much is used), its dates and Request drawdown.
-function SanctionCard({ sanction: s, onRequest, disabled }) {
-  const used = pct(s.drawnAmount, s.sanctionedAmount)
-  const blocked = s.drawable === false
-  const titleId = `sanction-${s.id}`
+/* LAS's table (components.css): a pale blue header row of 11px bold captions, 12px rows on a divider, amounts right
+   aligned in tabular figures, the table scrolling sideways inside its frame on a narrow screen. */
+const TH = 'sticky top-0 z-[1] whitespace-nowrap border-b border-[#e6ebf2] bg-[#edf4fc] px-3 py-[7px] text-left align-bottom text-[11px] font-bold text-navy-950 first:pl-3 last:pr-3'
+const TD = 'whitespace-nowrap border-b border-[#e9eff6] px-3 py-1.5 align-middle text-xs text-navy-950 tabular-nums'
+const NUM = 'text-right'
+const SMALL_BTN = 'min-h-7! px-2.5! py-0.5! text-xs!'
+
+function Section({ title, subtitle, id, toolbar, children }) {
   return (
-    <article className="min-w-0 rounded-lg border border-[#d8e0e9] bg-white px-3 py-2.5" aria-labelledby={titleId}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <section className={`${card} min-w-0 overflow-hidden`} aria-labelledby={id}>
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e6ebf2] px-3 py-2">
         <div className="min-w-0">
-          <h3 id={titleId} className="text-[13px] font-extrabold text-navy-950">Sanction {s.sanctionNo || s.id}</h3>
-          <p className="text-[11px] text-slate-500">{[s.productType?.label, windowText(s)].filter(Boolean).join(' · ')}</p>
+          <h2 id={id} className="text-[13px] font-bold text-navy-950">{title}</h2>
+          {subtitle && <p className="text-[11px] text-slate-600">{subtitle}</p>}
         </div>
-        <Button className="min-h-8! px-3! py-1! text-[12px]!" onClick={() => onRequest(s)} disabled={blocked || disabled} title={blocked ? s.blockReason || 'This sanction cannot be drawn right now.' : undefined} aria-label={`Request drawdown on sanction ${s.sanctionNo || s.id}`}>
-          <Plus size={14} /> Request drawdown
-        </Button>
-      </div>
-      <dl className="mt-1.5 grid grid-cols-3 gap-x-3 text-[12px]">
-        {[['Sanctioned', s.sanctionedAmount], ['Drawn', s.drawnAmount], ['Available', s.availableAmount]].map(([term, value]) => (
-          <div key={term} className="min-w-0">
-            <dt className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500">{term}</dt>
-            <dd className={`truncate font-semibold tabular-nums ${term === 'Available' ? 'text-emerald-700' : 'text-navy-900'}`}>{formatMoney(value, s.currency || 'INR')}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#e8edf4]" role="progressbar" aria-label={`Sanction ${s.sanctionNo || s.id} drawn`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)}>
-        <span className="block h-full rounded-full bg-brand-600" style={{ width: `${used}%` }} />
-      </div>
-      {blocked && s.blockReason && <p className="mt-1.5 text-[11px] font-semibold text-slate-600">{s.blockReason}</p>}
-    </article>
+        {toolbar}
+      </header>
+      {children}
+    </section>
   )
 }
 
-// One drawdown request: its figures, LAS status, where it is, and what the customer can do.
-function DrawdownRow({ drawdown: d, onCorrect }) {
-  const status = statusOf(d)
-  const hint = stageHint(d)
-  const facts = [
-    ['Sanction No.', d.sanctionNo || d.sanctionId],
-    ['Start', formatLoanDate(d.startDate)],
-    ['End', formatLoanDate(d.endDate)],
-    ['Submitted', d.submittedAt ? formatServerDate(d.submittedAt) : ''],
-    ['Transaction No.', d.transactionNo || ''],
-  ].filter(([, v]) => v && v !== '—')
+// The approved sanctions: one row each, with what is drawn and left, and Request drawdown.
+function SanctionsTable({ sanctions, onRequest, disabled }) {
   return (
-    <li className="min-w-0 rounded-lg border border-[#d8e0e9] bg-white px-3 py-2" aria-labelledby={`dd-${d.id}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <h3 id={`dd-${d.id}`} className="text-[13px] font-extrabold text-navy-950">{formatMoney(d.amount, d.currency || 'INR')} <span className="font-semibold text-slate-500">· Request {d.id}</span></h3>
-          <span data-status={status.code} className={`inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${status.tone}`}>{status.text}</span>
-          {hint && <span className="text-[11px] font-semibold text-slate-600">{hint}</span>}
-          {Number(d.round) > 1 && <span className="text-[11px] text-slate-500">Resubmitted (round {d.round})</span>}
-        </div>
-        <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-bold ${d.source === 'las' ? 'bg-slate-100 text-slate-600' : 'bg-[#eef2fb] text-brand-700'}`}>{sourceText(d)}</span>
-      </div>
-      <dl className="mt-1 flex flex-wrap gap-x-5 gap-y-0.5 text-[12px]">
-        {facts.map(([term, value]) => (
-          <div key={term} className="flex min-w-0 gap-1"><dt className="text-slate-500">{term}:</dt><dd className="font-semibold text-navy-900">{value}</dd></div>
-        ))}
-      </dl>
-      {isReturned(d) && (
-        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs text-orange-900">
-          <p className="flex min-w-0 items-start gap-1.5"><MessageSquareWarning size={14} className="mt-px shrink-0" aria-hidden="true" /> <span><b>Returned by the LAS maker.</b>{d.returnRemark ? ` ${d.returnRemark}` : ' Please check the details and resubmit.'}</span></p>
-          <Button className="min-h-8! px-3! py-1! text-[12px]!" onClick={() => onCorrect(d)}><PencilLine size={14} /> Correct & resubmit</Button>
-        </div>
-      )}
-      {status.code === '03' && (
-        <p className="mt-1.5 flex items-start gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-800">
-          <XCircle size={14} className="mt-px shrink-0" aria-hidden="true" /> <span><b>Rejected.</b>{d.decisionRemark ? ` Reason: ${d.decisionRemark}` : ''}</span>
-        </p>
-      )}
-      {status.code === '02' && (
-        <p className="mt-1.5 flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800">
-          <CheckCircle2 size={14} aria-hidden="true" /> Approved by LAS{d.transactionNo ? ` · Transaction No. ${d.transactionNo}` : ''}.
-        </p>
-      )}
-    </li>
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[920px] border-separate border-spacing-0" aria-label="Your sanctions">
+        <thead>
+          <tr>
+            <th scope="col" className={TH}>Sanction No.</th>
+            <th scope="col" className={TH}>Product type</th>
+            <th scope="col" className={TH}>Start date</th>
+            <th scope="col" className={TH}>End date</th>
+            <th scope="col" className={`${TH} ${NUM}`}>Sanctioned</th>
+            <th scope="col" className={`${TH} ${NUM}`}>Drawn</th>
+            <th scope="col" className={`${TH} ${NUM}`}>Available</th>
+            <th scope="col" className={TH}>Utilised</th>
+            <th scope="col" className={`${TH} ${NUM}`}>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sanctions.map((s) => {
+            const used = pct(s.drawnAmount, s.sanctionedAmount)
+            const blocked = s.drawable === false
+            const currency = s.currency || 'INR'
+            return (
+              <tr key={s.id} className="hover:bg-[#f0f6fd]">
+                <td className={`${TD} font-semibold`}>{s.sanctionNo || s.id}</td>
+                <td className={TD}>{s.productType?.label || '—'}</td>
+                <td className={TD}>{formatLoanDate(s.startDate)}</td>
+                <td className={TD}>{endText(s.endDate)}</td>
+                <td className={`${TD} ${NUM}`}>{formatMoney(s.sanctionedAmount, currency)}</td>
+                <td className={`${TD} ${NUM}`}>{formatMoney(s.drawnAmount, currency)}</td>
+                <td className={`${TD} ${NUM} font-semibold text-emerald-700`}>{formatMoney(s.availableAmount, currency)}</td>
+                <td className={TD}>
+                  <span className="flex items-center gap-2">
+                    <span className="block h-1.5 w-20 overflow-hidden rounded-full bg-[#e6ecf3]" role="progressbar" aria-label={`Sanction ${s.sanctionNo || s.id} drawn`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)}>
+                      <span className="block h-full rounded-full bg-brand-600" style={{ width: `${used}%` }} />
+                    </span>
+                    <span className="text-[11px] text-slate-600">{Math.round(used)}%</span>
+                  </span>
+                </td>
+                <td className={`${TD} ${NUM}`}>
+                  {blocked ? (
+                    <span className="inline-block max-w-56 whitespace-normal text-left text-[11px] font-semibold leading-4 text-slate-600">{s.blockReason || 'This sanction cannot be drawn right now.'}</span>
+                  ) : (
+                    <Button className={SMALL_BTN} onClick={() => onRequest(s)} disabled={disabled} aria-label={`Request drawdown on sanction ${s.sanctionNo || s.id}`}>
+                      <Plus size={13} /> Request drawdown
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+const DD_COLUMNS = ['Request No.', 'Sanction No.', 'Amount', 'Start date', 'End date', 'Submitted', 'Status', 'Source', 'Transaction No.', 'Action']
+
+// Every drawdown on the customer's sanctions: one row each; a remark from LAS goes on a line under its row.
+function DrawdownsTable({ drawdowns, onCorrect }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[1040px] border-separate border-spacing-0" aria-label="Drawdown requests">
+        <thead>
+          <tr>
+            {DD_COLUMNS.map((c) => <th key={c} scope="col" className={`${TH} ${c === 'Amount' || c === 'Action' ? NUM : ''}`}>{c}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {drawdowns.map((d) => {
+            const status = statusOf(d)
+            const hint = stageHint(d)
+            const returned = isReturned(d)
+            const remark = returned
+              ? { tone: 'border-orange-200 bg-orange-50 text-orange-900', icon: MessageSquareWarning, lead: 'Returned by the LAS maker.', text: d.returnRemark || 'Please check the details and resubmit.' }
+              : status.code === '03' && d.decisionRemark
+                ? { tone: 'border-red-200 bg-red-50 text-red-800', icon: XCircle, lead: 'Rejected.', text: `Reason: ${d.decisionRemark}` }
+                : null
+            return (
+              <Fragment key={d.id}>
+                <tr className="hover:bg-[#f0f6fd]">
+                  <td className={`${TD} font-semibold`}>{d.id}</td>
+                  <td className={TD}>{d.sanctionNo || d.sanctionId || '—'}</td>
+                  <td className={`${TD} ${NUM} font-semibold`}>{formatMoney(d.amount, d.currency || 'INR')}</td>
+                  <td className={TD}>{formatLoanDate(d.startDate)}</td>
+                  <td className={TD}>{formatLoanDate(d.endDate)}</td>
+                  <td className={TD}>{d.submittedAt ? formatServerDate(d.submittedAt) : '—'}</td>
+                  <td className={TD}>
+                    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <span data-status={status.code} className={`inline-flex whitespace-nowrap rounded border px-1.5 py-px text-[10.5px] font-bold ${status.tone}`}>{status.text}</span>
+                      {hint && <small className="text-[11px] text-slate-600">{hint}</small>}
+                      {Number(d.round) > 1 && <small className="text-[11px] text-slate-500">Round {d.round}</small>}
+                    </span>
+                  </td>
+                  <td className={TD}>
+                    <span className={`inline-flex whitespace-nowrap rounded px-1.5 py-px text-[10.5px] font-bold ${d.source === 'las' ? 'bg-slate-100 text-slate-600' : 'bg-[#eaf3ff] text-brand-700'}`}>{sourceText(d)}</span>
+                  </td>
+                  <td className={TD}>{d.transactionNo || '—'}</td>
+                  <td className={`${TD} ${NUM}`}>
+                    {returned ? (
+                      <Button className={SMALL_BTN} onClick={() => onCorrect(d)} aria-label={`Correct and resubmit drawdown request ${d.id}`}><PencilLine size={13} /> Correct & resubmit</Button>
+                    ) : <span className="text-slate-400">—</span>}
+                  </td>
+                </tr>
+                {remark && (
+                  <tr>
+                    <td colSpan={DD_COLUMNS.length} className="border-b border-[#e9eff6] px-3 pb-2 pt-0">
+                      <p className={`flex items-start gap-1.5 rounded-md border px-2.5 py-1 text-xs ${remark.tone}`}>
+                        <remark.icon size={13} className="mt-px shrink-0" aria-hidden="true" /> <span><b>{remark.lead}</b> {remark.text}</span>
+                      </p>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
 const FILTERS = [['', 'All'], ...Object.entries(DRAWDOWN_STATUS).map(([code, s]) => [code, s.text])]
 
 // Loans & Drawdown: the customer's approved sanctions, drawdown requests against them (to LAS's maker, then checker), and
-// every drawdown with its LAS status. A request LAS's maker returns is corrected and resubmitted as the same request.
+// every drawdown with its LAS status, as LAS's own tables. A request LAS's maker returns is corrected and resubmitted as
+// the same request.
 export default function LoansDrawdownPage() {
   const [options, setOptions] = useState(null)
   const [list, setList] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('')
+  const [query, setQuery] = useState('')
   const [form, setForm] = useState(null) // { sanction, drawdown }
   const [notice, setNotice] = useState('')
 
@@ -123,7 +192,10 @@ export default function LoansDrawdownPage() {
 
   const sanctions = useMemo(() => (Array.isArray(options?.sanctions) ? options.sanctions : []), [options])
   const items = useMemo(() => [...(list?.items || [])].sort((a, b) => String(b.submittedAt || '').localeCompare(String(a.submittedAt || ''))), [list])
-  const shown = filter ? items.filter((d) => statusOf(d).code === filter) : items
+  const needle = query.trim().toLowerCase()
+  const shown = items
+    .filter((d) => !filter || statusOf(d).code === filter)
+    .filter((d) => !needle || [d.id, d.sanctionNo, d.sanctionId, d.transactionNo].some((v) => String(v || '').toLowerCase().includes(needle)))
   const count = (code) => items.filter((d) => statusOf(d).code === code).length
   const lasDown = Boolean(options?.lasUnavailable || list?.lasUnavailable)
 
@@ -136,6 +208,24 @@ export default function LoansDrawdownPage() {
   const correct = (d) => { setNotice(''); setForm({ drawdown: d, sanction: sanctions.find((s) => s.id === d.sanctionId) || null }) }
   const request = (s) => { setNotice(''); setForm({ sanction: s, drawdown: null }) }
 
+  const toolbar = items.length > 0 && (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap gap-1" role="group" aria-label="Filter by status">
+        {FILTERS.map(([code, text]) => (
+          <button key={code || 'all'} type="button" onClick={() => setFilter(code)} aria-pressed={filter === code}
+            className={`min-h-7 rounded-md border px-2.5 text-[11px] font-semibold transition ${filter === code ? 'border-brand-600 bg-brand-600 text-white' : 'border-[#c5d5e5] bg-white text-navy-900 hover:border-brand-600 hover:bg-[#eaf3ff]'}`}>
+            {text} ({code ? count(code) : items.length})
+          </button>
+        ))}
+      </div>
+      <label className="relative">
+        <span className="sr-only">Search drawdowns</span>
+        <Search size={13} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Request, sanction or transaction no." className="h-7 w-56 rounded-md border border-[#c5d5e5] bg-white pl-7 pr-2 text-xs text-navy-950 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20" />
+      </label>
+    </div>
+  )
+
   return (
     <AppShell breadcrumb="Loans & Drawdown">
       <PageContainer className="grid gap-3 pb-4">
@@ -144,7 +234,7 @@ export default function LoansDrawdownPage() {
         {lasDown && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">LAS can’t be reached right now, so some of your sanctions or drawdowns can’t be shown. Please try again in a little while.</p>}
 
         {loading && !options ? (
-          <div role="status" className="flex items-center gap-2 px-1 py-6 text-sm font-semibold text-slate-600"><Loader /> Loading your sanctions and drawdowns…</div>
+          <section role="status" className={card}><EmptyState art="processing" title="Loading your sanctions and drawdowns…" /></section>
         ) : error && !options ? (
           <section className={`${card} flex flex-wrap items-center justify-between gap-2 px-4 py-3`}>
             <p role="alert" className="flex items-center gap-1.5 text-sm font-semibold text-red-700"><AlertCircle size={15} aria-hidden="true" /> {error}</p>
@@ -153,35 +243,21 @@ export default function LoansDrawdownPage() {
         ) : (
           <>
             {error && <p role="alert" className="text-xs font-semibold text-red-700">{error}</p>}
-            <Panel title="Your sanctions" id="dd-sanctions" subtitle="Draw against an approved sanction up to what it may still draw.">
+            <Section title="Your sanctions" id="dd-sanctions" subtitle="Draw against an approved sanction up to what it may still draw.">
               {sanctions.length ? (
-                <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-                  {sanctions.map((s) => <SanctionCard key={s.id} sanction={s} onRequest={request} disabled={!options?.fields?.length} />)}
-                </div>
+                <SanctionsTable sanctions={sanctions} onRequest={request} disabled={!options?.fields?.length} />
               ) : (
-                !options?.lasUnavailable && <p className="text-xs text-slate-500">You have no approved sanctions to draw from yet. They appear here once LAS approves your loan.</p>
+                !options?.lasUnavailable && <EmptyState compact art="approval" detail="You have no approved sanctions to draw from yet. They appear here once LAS approves your loan." />
               )}
-            </Panel>
+            </Section>
 
-            <Panel title="Drawdown requests" id="dd-requests" subtitle="Every drawdown on your sanctions, whether you requested it or LAS raised it."
-              action={items.length > 0 && (
-                <div className="flex flex-wrap gap-1" role="group" aria-label="Filter by status">
-                  {FILTERS.map(([code, text]) => (
-                    <button key={code || 'all'} type="button" onClick={() => setFilter(code)} aria-pressed={filter === code}
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${filter === code ? 'border-brand-600 bg-brand-600 text-white' : 'border-[#c2cdda] bg-white text-navy-900 hover:border-brand-600'}`}>
-                      {text}{code ? ` (${count(code)})` : ` (${items.length})`}
-                    </button>
-                  ))}
-                </div>
-              )}>
+            <Section title="Drawdown requests" id="dd-requests" subtitle="Every drawdown on your sanctions, whether you requested it or LAS raised it." toolbar={toolbar}>
               {shown.length ? (
-                <ul className="grid gap-2" aria-label="Drawdown requests">
-                  {shown.map((d) => <DrawdownRow key={d.id} drawdown={d} onCorrect={correct} />)}
-                </ul>
+                <DrawdownsTable drawdowns={shown} onCorrect={correct} />
               ) : list?.lasUnavailable ? null : (
-                <p className="flex items-center gap-1.5 text-xs text-slate-500"><Banknote size={14} aria-hidden="true" /> {items.length ? 'No drawdowns with this status.' : 'No drawdown requests yet. Choose Request drawdown on a sanction to raise one.'}</p>
+                <EmptyState compact art={items.length ? 'search' : 'drawdown'} detail={items.length ? 'No drawdowns match this filter.' : 'No drawdown requests yet. Choose Request drawdown on a sanction to raise one.'} />
               )}
-            </Panel>
+            </Section>
           </>
         )}
       </PageContainer>

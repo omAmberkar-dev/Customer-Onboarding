@@ -7,7 +7,6 @@ import {
   Columns2,
   Eye,
   FileText,
-  Inbox,
   LoaderCircle,
   RotateCcw,
   Search,
@@ -22,6 +21,7 @@ import useAuth from '../../hooks/useAuth'
 import { displayProfileValue } from '../layout/profileFields'
 import { invoiceProgress, statusDetails } from '../../utils/invoiceStatus'
 import ReplaceInvoiceModal from './ReplaceInvoiceModal'
+import { Illustration } from '../common/Illustration'
 import VendorDocumentsTab from './VendorDocumentsTab'
 import useAgreementHold, { HOLD_TOOLTIP } from '../../hooks/useAgreementHold'
 import useInvoiceVersions from '../../hooks/useInvoiceVersions'
@@ -257,48 +257,48 @@ export default function InvoiceList({ invoices, isLoading = false, error = '', u
 
   return (
     <>
-      <section className={`shrink-0 overflow-hidden rounded-xl border border-[#d8e0e9] bg-white shadow-[0_4px_16px_rgba(40,83,130,0.04)] ${filterOpen ? 'min-h-[440px]' : ''}`}>
+      <section className={`shrink-0 overflow-hidden rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)] ${filterOpen ? 'min-h-[440px]' : ''}`}>
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-0 pt-3 sm:px-5">
           <div className="flex items-center gap-2">
-            <h2 className="text-[13px] font-extrabold text-[#000000]">Invoice Inbox</h2>
-            <span className="grid min-w-5 place-items-center rounded-full bg-[#f1f4f8] px-1.5 py-0.5 text-[11px] font-bold text-[#0046dc]">{invoices.length}</span>
+            <h2 className="text-[13px] font-extrabold text-[#22354c]">Invoice Inbox</h2>
+            <span className="grid min-w-5 place-items-center rounded-full bg-[#f4f7fb] px-1.5 py-0.5 text-[11px] font-bold text-[#1265c8]">{invoices.length}</span>
           </div>
         </div>
 
         {/* Buttons/inputs get `font: inherit` from index.css, so size is set on the parent and weight on an inner span. */}
         <div className="mt-2 flex gap-2 overflow-x-auto px-4 text-xs sm:px-5" role="tablist" aria-label="Uploaded by">
           {SOURCE_TABS.map(([value, label]) => (
-            <button key={value} type="button" role="tab" aria-selected={sourceFilter === value} onClick={() => setSourceFilter(value)} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 transition ${sourceFilter === value ? 'border-[#0046dc] bg-[#0046dc] text-white' : 'border-[#c2cdda] bg-white text-[#5f5f5f] hover:border-[#0046dc] hover:text-[#0046dc]'}`}>
+            <button key={value} type="button" role="tab" aria-selected={sourceFilter === value} onClick={() => setSourceFilter(value)} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 transition ${sourceFilter === value ? 'border-[#1265c8] bg-[#1265c8] text-white' : 'border-[#c5d5e5] bg-white text-[#637690] hover:border-[#1265c8] hover:text-[#1265c8]'}`}>
               <span className={sourceFilter === value ? 'font-bold' : 'font-medium'}>{label}</span>
-              <span className={`rounded-full px-1.5 text-[10px] font-bold ${sourceFilter === value ? 'bg-white/20 text-white' : 'bg-[#f1f4f8] text-[#0046dc]'}`}>{sourceCounts[value]}</span>
+              <span className={`rounded-full px-1.5 text-[10px] font-bold ${sourceFilter === value ? 'bg-white/20 text-white' : 'bg-[#f4f7fb] text-[#1265c8]'}`}>{sourceCounts[value]}</span>
             </button>
           ))}
         </div>
 
-        <div className="mt-1 flex gap-5 overflow-x-auto border-b border-[#d8e0e9] px-4 text-xs sm:px-5">
+        <div className="mt-1 flex gap-3 overflow-x-auto border-b border-[#e6ebf2] px-4 text-xs sm:px-5">
           {filters.map(([value, label]) => (
-            <button key={value} type="button" onClick={() => setFilter(value)} className={`shrink-0 border-b-2 px-0.5 py-2 transition ${filter === value ? 'border-[#0046dc] text-[#0046dc]' : 'border-transparent text-[#5f5f5f] hover:text-[#0046dc]'}`}>
+            <button key={value} type="button" onClick={() => setFilter(value)} className={`shrink-0 border-b-2 px-0.5 py-2 transition ${filter === value ? 'border-[#1265c8] text-[#1265c8]' : 'border-transparent text-[#637690] hover:text-[#1265c8]'}`}>
               <span className={filter === value ? 'font-bold' : 'font-medium'}>{label}</span>
-              {value === 'correction' && correctionCount > 0 && <span className="ml-1.5 inline-block min-w-[17px] rounded-full bg-[#bf4252] px-[5px] text-center align-middle text-[10.5px] font-bold leading-[17px] text-white">{correctionCount}</span>}
+              {value === 'correction' && correctionCount > 0 && <span className="ml-1.5 inline-block min-w-[17px] rounded-full bg-[#c53b3b] px-[5px] text-center align-middle text-[10.5px] font-bold leading-[17px] text-white">{correctionCount}</span>}
             </button>
           ))}
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-b border-[#d8e0e9] bg-[#fbfcfe] px-4 py-2 sm:px-5">
+        <div className="flex items-center justify-between gap-3 border-b border-[#e6ebf2] bg-[#fafcfe] px-4 py-2 sm:px-5">
           <label className="relative block w-full max-w-[340px] text-xs">
-            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5f5f5f]" />
+            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#637690]" />
             <span className="sr-only">Search invoices</span>
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by customer, invoice no. or id..." className="h-8 w-full rounded-full border border-[#c2cdda] bg-white pl-9 pr-3 text-xs text-[#474747] outline-none transition placeholder:text-[#5f5f5f] focus:border-[#0046dc] focus:ring-2 focus:ring-[#dce6ff]" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by customer, invoice no. or id..." className="h-8 w-full rounded-full border border-[#c5d5e5] bg-white pl-9 pr-3 text-xs text-[#3d5068] outline-none transition placeholder:text-[#637690] focus:border-[#1265c8] focus:ring-2 focus:ring-[#d3e7fa]" />
           </label>
           <div className="flex h-8 items-center gap-2">
-            <span className="rounded-md border border-[#b3c3e4] bg-white px-2.5 py-1.5 text-[10px] font-bold text-[#474747]">{filtered.length} total</span>
+            <span className="rounded-md border border-[#b7d4f5] bg-white px-2.5 py-1.5 text-[10px] font-bold text-[#3d5068]">{filtered.length} total</span>
             <div ref={filterRef} className="relative text-xs">
-              <button type="button" title="Filter invoices" aria-label="Filter invoices" aria-expanded={filterOpen} onClick={() => setFilterOpen((open) => !open)} className={`relative grid size-8 place-items-center rounded-md border text-[#0046dc] transition ${filterOpen || activeAdvancedCount ? 'border-[#0046dc] bg-[#eef2fb]' : 'border-[#b3c3e4] bg-white hover:bg-[#eef2fb]'}`}>
+              <button type="button" title="Filter invoices" aria-label="Filter invoices" aria-expanded={filterOpen} onClick={() => setFilterOpen((open) => !open)} className={`relative grid size-8 place-items-center rounded-md border text-[#1265c8] transition ${filterOpen || activeAdvancedCount ? 'border-[#1265c8] bg-[#eaf3ff]' : 'border-[#b7d4f5] bg-white hover:bg-[#eaf3ff]'}`}>
                 <SlidersHorizontal size={14} />
-                {activeAdvancedCount > 0 && <span className="absolute -right-1.5 -top-1.5 grid size-4 place-items-center rounded-full bg-[#0046dc] text-[9px] font-bold text-white">{activeAdvancedCount}</span>}
+                {activeAdvancedCount > 0 && <span className="absolute -right-1.5 -top-1.5 grid size-4 place-items-center rounded-full bg-[#1265c8] text-[9px] font-bold text-white">{activeAdvancedCount}</span>}
               </button>
               {filterOpen && (
-                <div role="dialog" aria-label="Filter invoices" className="absolute right-0 top-10 z-20 w-72 rounded-xl border border-[#d8e0e9] bg-white p-4 shadow-[0_12px_32px_rgba(40,83,130,0.16)]">
+                <div role="dialog" aria-label="Filter invoices" className="absolute right-0 top-10 z-20 w-72 rounded-[10px] border border-[#e6ebf2] bg-white p-4 shadow-[0_12px_32px_rgba(40,83,130,0.16)]">
                   <FilterGroup title="Invoice date">
                     <FilterInput label="From" type="date" value={advanced.dateFrom} max={advanced.dateTo || undefined} onChange={(value) => setAdvanced((current) => ({ ...current, dateFrom: value }))} />
                     <FilterInput label="To" type="date" value={advanced.dateTo} min={advanced.dateFrom || undefined} onChange={(value) => setAdvanced((current) => ({ ...current, dateTo: value }))} />
@@ -308,14 +308,14 @@ export default function InvoiceList({ invoices, isLoading = false, error = '', u
                     <FilterInput label="Max" type="number" min="0" placeholder="Any" value={advanced.maxAmount} onChange={(value) => setAdvanced((current) => ({ ...current, maxAmount: value }))} />
                   </FilterGroup>
                   <div className="mt-3 flex items-center justify-between">
-                    <button type="button" disabled={!activeAdvancedCount} onClick={() => setAdvanced(EMPTY_ADVANCED)} className="text-[#0046dc] disabled:text-slate-300"><span className="font-bold">Clear all</span></button>
-                    <button type="button" onClick={() => setFilterOpen(false)} className="rounded-md bg-[#0046dc] px-3 py-1.5 text-white hover:bg-[#052e86]"><span className="font-bold">Done</span></button>
+                    <button type="button" disabled={!activeAdvancedCount} onClick={() => setAdvanced(EMPTY_ADVANCED)} className="text-[#1265c8] disabled:text-slate-300"><span className="font-bold">Clear all</span></button>
+                    <button type="button" onClick={() => setFilterOpen(false)} className="rounded-md bg-[#1265c8] px-3 py-1.5 text-white hover:bg-[#0e50a1]"><span className="font-bold">Done</span></button>
                   </div>
                 </div>
               )}
             </div>
             {hasCriteria && (
-              <button type="button" onClick={resetFilters} title="Reset search, filters and sorting" className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[#b3c3e4] bg-white px-2.5 py-[5px] text-[#474747] transition hover:bg-[#eef2fb]">
+              <button type="button" onClick={resetFilters} title="Reset search, filters and sorting" className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[#b7d4f5] bg-white px-2.5 py-[5px] text-[#3d5068] transition hover:bg-[#eaf3ff]">
                 <RotateCcw size={12} />
                 <span className="text-[11px] font-semibold">Reset</span>
               </button>
@@ -324,7 +324,7 @@ export default function InvoiceList({ invoices, isLoading = false, error = '', u
         </div>
 
         {isLoading ? (
-          <div className="flex items-center justify-center gap-2 px-6 py-10 text-sm font-semibold text-slate-600"><LoaderCircle size={18} className="animate-spin text-brand-600" /> Loading invoices...</div>
+          <div className="flex items-center justify-center gap-2 px-4 py-10 text-sm font-semibold text-slate-600"><LoaderCircle size={18} className="animate-spin text-brand-600" /> Loading invoices...</div>
         ) : error ? (
           <div role="alert" className="m-5 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-4 text-sm font-semibold text-red-800"><AlertCircle size={18} /> {error}</div>
         ) : invoices.length === 0 ? (
@@ -333,7 +333,7 @@ export default function InvoiceList({ invoices, isLoading = false, error = '', u
           <>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1280px] border-collapse text-left">
-                <thead className="bg-[#f7f9fc] text-[9px] font-extrabold uppercase tracking-[0.04em] text-[#5f5f5f]">
+                <thead className="bg-[#f7fafd] text-[9px] font-extrabold uppercase tracking-[0.04em] text-[#637690]">
                   <tr>
                     {sortHeader('vendor', 'Customer', 'px-5 py-2')}
                     {sortHeader('uploadedBy', 'Uploaded By', 'px-4 py-2')}
@@ -346,35 +346,35 @@ export default function InvoiceList({ invoices, isLoading = false, error = '', u
                     <th className="px-5 py-2 text-center">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#f1f4f8]">
+                <tbody className="divide-y divide-[#f4f7fb]">
                   {visible.map((invoice) => {
                     const status = statusDetails(invoice)
                     const canPreview = invoice.source === 'api' || Boolean(invoice.url)
                     return (
-                      <tr key={invoice.id} className="transition hover:bg-[#eef2fb]/35">
+                      <tr key={invoice.id} className="transition hover:bg-[#eaf3ff]/35">
                         <td className="px-5 py-2 align-middle">
-                          <button type="button" title="View customer details" onClick={() => setVendorInfo(invoice)} className="block max-w-64 truncate text-left text-xs font-bold text-[#474747] transition hover:text-[#0046dc] hover:underline" style={LINK_XS_BOLD}>{vendorName(invoice)}</button>
+                          <button type="button" title="View customer details" onClick={() => setVendorInfo(invoice)} className="block max-w-64 truncate text-left text-xs font-bold text-[#3d5068] transition hover:text-[#1265c8] hover:underline" style={LINK_XS_BOLD}>{vendorName(invoice)}</button>
                           {vendorGstin(invoice) && (
-                            <p className="mt-1 flex items-center gap-1 text-[9px] font-medium tracking-[0.04em] text-[#5f5f5f]">
+                            <p className="mt-1 flex items-center gap-1 text-[9px] font-medium tracking-[0.04em] text-[#637690]">
                               GST: {vendorGstin(invoice)}
                               {vendorGstinVerified(invoice) && <ShieldCheck size={11} className="text-emerald-600" />}
                             </p>
                           )}
                         </td>
-                        <td className="max-w-40 truncate px-4 py-2 text-xs text-[#000000]">{uploadedByLabel(invoice, uploadedBy)}</td>
-                        <td className="px-4 py-2 text-xs text-[#000000]">
+                        <td className="max-w-40 truncate px-4 py-2 text-xs text-[#22354c]">{uploadedByLabel(invoice, uploadedBy)}</td>
+                        <td className="px-4 py-2 text-xs text-[#22354c]">
                           {canPreview
-                            ? <button type="button" title="View invoice" onClick={() => openPreview(invoice)} className="text-left text-xs text-[#000000] transition hover:text-[#0046dc] hover:underline" style={LINK_XS}>{display(invoiceNumber(invoice))}</button>
+                            ? <button type="button" title="View invoice" onClick={() => openPreview(invoice)} className="text-left text-xs text-[#22354c] transition hover:text-[#1265c8] hover:underline" style={LINK_XS}>{display(invoiceNumber(invoice))}</button>
                             : display(invoiceNumber(invoice))}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-2 text-xs text-[#000000]">{dateValue(pick(invoice, ['invoice_date']))}</td>
-                        <td className="whitespace-nowrap px-4 py-2 text-xs text-[#000000]">{dateValue(pick(invoice, ['due_date']))}</td>
-                        <td className="px-4 py-2 text-xs text-[#000000]">{display(pick(invoice, ['payment_term', 'payment_terms']))}</td>
-                        <td className="whitespace-nowrap px-4 py-2 text-right text-xs font-extrabold text-[#000000]">{amount(totalValue(invoice), pick(invoice, ['currency'], 'INR'))}</td>
+                        <td className="whitespace-nowrap px-4 py-2 text-xs text-[#22354c]">{dateValue(pick(invoice, ['invoice_date']))}</td>
+                        <td className="whitespace-nowrap px-4 py-2 text-xs text-[#22354c]">{dateValue(pick(invoice, ['due_date']))}</td>
+                        <td className="px-4 py-2 text-xs text-[#22354c]">{display(pick(invoice, ['payment_term', 'payment_terms']))}</td>
+                        <td className="whitespace-nowrap px-4 py-2 text-right text-xs font-extrabold text-[#22354c]">{amount(totalValue(invoice), pick(invoice, ['currency'], 'INR'))}</td>
                         <td className="px-4 py-2">
                           <span className={`inline-flex rounded-md px-2.5 py-1 text-[10px] font-bold ${status.tone}`}>•&nbsp; {status.label}</span>
                           {Number(invoice.submission_round) > 0 && (
-                            <span title={`Replaced ${invoice.submission_round} ${Number(invoice.submission_round) === 1 ? 'time' : 'times'}. Open the invoice to see the earlier versions.`} className="ml-1.5 inline-flex rounded-md border border-[#b3c3e4] bg-[#eef2fb] px-1.5 py-0.5 text-[10px] font-bold text-[#052e86]">v{Number(invoice.submission_round) + 1}</span>
+                            <span title={`Replaced ${invoice.submission_round} ${Number(invoice.submission_round) === 1 ? 'time' : 'times'}. Open the invoice to see the earlier versions.`} className="ml-1.5 inline-flex rounded-md border border-[#b7d4f5] bg-[#eaf3ff] px-1.5 py-0.5 text-[10px] font-bold text-[#0e50a1]">v{Number(invoice.submission_round) + 1}</span>
                           )}
                         </td>
                         <td className="px-5 py-2">
@@ -411,7 +411,7 @@ export default function InvoiceList({ invoices, isLoading = false, error = '', u
 function FilterGroup({ title, children }) {
   return (
     <fieldset className="mb-3 last:mb-0">
-      <legend className="mb-1.5 text-[10px] font-extrabold uppercase tracking-[0.04em] text-[#5f5f5f]">{title}</legend>
+      <legend className="mb-1.5 text-[10px] font-extrabold uppercase tracking-[0.04em] text-[#637690]">{title}</legend>
       <div className="grid grid-cols-2 gap-2">{children}</div>
     </fieldset>
   )
@@ -419,9 +419,9 @@ function FilterGroup({ title, children }) {
 
 function FilterInput({ label, onChange, ...props }) {
   return (
-    <label className="block text-[11px] font-medium text-[#5f5f5f]">
+    <label className="block text-[11px] font-medium text-[#637690]">
       {label}
-      <input {...props} onChange={(event) => onChange(event.target.value)} className="mt-1 h-8 w-full rounded-md border border-[#c2cdda] bg-white px-2 text-xs text-[#474747] outline-none transition focus:border-[#0046dc] focus:ring-2 focus:ring-[#dce6ff]" />
+      <input {...props} onChange={(event) => onChange(event.target.value)} className="mt-1 h-8 w-full rounded-md border border-[#c5d5e5] bg-white px-2 text-xs text-[#3d5068] outline-none transition focus:border-[#1265c8] focus:ring-2 focus:ring-[#d3e7fa]" />
     </label>
   )
 }
@@ -431,33 +431,33 @@ function ExtractionProgressModal({ invoice }) {
   const progress = Math.round(invoice.extractionProgress ?? 0)
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]" role="presentation">
-      <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 text-center shadow-2xl" role="alertdialog" aria-modal="true" aria-labelledby="extraction-progress-title">
-        <div className="mx-auto grid size-14 place-items-center rounded-full bg-[#eef2fb] text-[#0046dc]">
+      <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-4 text-center shadow-2xl" role="alertdialog" aria-modal="true" aria-labelledby="extraction-progress-title">
+        <div className="mx-auto grid size-14 place-items-center rounded-full bg-[#eaf3ff] text-[#1265c8]">
           <LoaderCircle size={26} className="animate-spin" />
         </div>
-        <h2 id="extraction-progress-title" className="mt-4 text-base font-extrabold text-[#000000]">Extracting invoice data…</h2>
-        <p className="mt-1 truncate text-xs text-[#5f5f5f]">{invoice.name}</p>
-        <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-[#dce6ff]">
-          <div className="h-full rounded-full bg-[#0046dc] transition-[width] duration-300 ease-out" style={{ width: `${progress}%` }} />
+        <h2 id="extraction-progress-title" className="mt-4 text-base font-extrabold text-[#22354c]">Extracting invoice data…</h2>
+        <p className="mt-1 truncate text-xs text-[#637690]">{invoice.name}</p>
+        <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-[#d3e7fa]">
+          <div className="h-full rounded-full bg-[#1265c8] transition-[width] duration-300 ease-out" style={{ width: `${progress}%` }} />
         </div>
-        <p className="mt-2 text-sm font-bold tabular-nums text-[#0046dc]">{progress}%</p>
-        <p className="mt-3 text-[11px] text-[#5f5f5f]">This can take up to a minute. Please don&apos;t close this page.</p>
+        <p className="mt-2 text-sm font-bold tabular-nums text-[#1265c8]">{progress}%</p>
+        <p className="mt-3 text-[11px] text-[#637690]">This can take up to a minute. Please don&apos;t close this page.</p>
       </div>
     </div>
   )
 }
 
 function ActionButton({ children, title, onClick, disabled = false, danger = false }) {
-  return <button type="button" title={title} aria-label={title} disabled={disabled} onClick={onClick} className={`grid size-7 place-items-center rounded-md border bg-white transition disabled:cursor-not-allowed disabled:border-[#d8e0e9] disabled:text-[#a7b4c8] disabled:opacity-60 disabled:hover:bg-white ${danger ? 'border-red-200 text-red-500 hover:bg-red-50' : 'border-[#b3c3e4] text-[#0046dc] hover:bg-[#eef2fb]'}`}>{children}</button>
+  return <button type="button" title={title} aria-label={title} disabled={disabled} onClick={onClick} className={`grid size-7 place-items-center rounded-md border bg-white transition disabled:cursor-not-allowed disabled:border-[#e6ebf2] disabled:text-[#9aaabd] disabled:opacity-60 disabled:hover:bg-white ${danger ? 'border-red-200 text-red-500 hover:bg-red-50' : 'border-[#b7d4f5] text-[#1265c8] hover:bg-[#eaf3ff]'}`}>{children}</button>
 }
 
 // The same empty state as the enterprise tables: an inbox icon with a title and a line of detail.
 function EmptyState({ title, detail }) {
   return (
-    <div className="flex min-h-[140px] flex-col items-center justify-center gap-2 px-6 py-5 text-center text-[#8a94a6]">
-      <Inbox size={26} strokeWidth={1.5} />
-      <p className="text-[13px] font-bold text-[#5f5f5f]">{title}</p>
-      <p className="max-w-[360px] text-xs text-[#5f5f5f]">{detail}</p>
+    <div className="empty-state flex min-h-[140px] flex-col items-center justify-center gap-1.5 px-4 py-4 text-center text-[#8a94a6]">
+      <Illustration name="empty" size={110} />
+      <p className="text-[13px] font-bold text-[#637690]">{title}</p>
+      <p className="max-w-[360px] text-xs text-[#637690]">{detail}</p>
     </div>
   )
 }
@@ -523,16 +523,16 @@ function InvoiceDetailModal({ preview, onClose, onReplace, replaceBusy = false, 
   return createPortal(
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/50 p-2 sm:p-4" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section className="relative flex h-[86dvh] max-h-[calc(100dvh-1rem)] w-full max-w-[1200px] flex-col overflow-hidden rounded-xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="invoice-detail-title">
-        <header className="flex shrink-0 items-center justify-between gap-4 border-b-2 border-[#2566ff] bg-[#eef2fb] px-5 py-3.5">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b-2 border-[#3f8fe0] bg-[#eaf3ff] px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#dce6ff] text-[#5f5f5f]"><FileText size={18} /></span>
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#d3e7fa] text-[#637690]"><FileText size={18} /></span>
             <div className="min-w-0">
-              <h2 id="invoice-detail-title" className="text-[17px] font-bold text-[#000000]">Invoice Detail</h2>
-              <div className="mt-1 flex items-center gap-2 text-xs text-[#5f5f5f]"><span>{display(invoiceNumber(shown))}</span><span>•</span>{viewing ? <VersionLabel versions={versions} /> : <span className={`rounded px-2 py-0.5 font-bold ${status.tone}`}>{status.label}</span>}<VersionPill versions={versions} /></div>
+              <h2 id="invoice-detail-title" className="text-[17px] font-bold text-[#22354c]">Invoice Detail</h2>
+              <div className="mt-1 flex items-center gap-2 text-xs text-[#637690]"><span>{display(invoiceNumber(shown))}</span><span>•</span>{viewing ? <VersionLabel versions={versions} /> : <span className={`rounded px-2 py-0.5 font-bold ${status.tone}`}>{status.label}</span>}<VersionPill versions={versions} /></div>
             </div>
           </div>
           {viewing && <VersionHeaderActions versions={versions} />}
-          <button type="button" onClick={onClose} aria-label="Close invoice detail" className="grid size-8 place-items-center rounded-full bg-white/80 text-[#5f5f5f] transition hover:bg-white hover:text-[#000000]"><X size={18} /></button>
+          <button type="button" onClick={onClose} aria-label="Close invoice detail" className="grid size-8 place-items-center rounded-full bg-white/80 text-[#637690] transition hover:bg-white hover:text-[#22354c]"><X size={18} /></button>
         </header>
 
         {!viewing && returnInfo && (returnInfo.items?.length > 0 || returnInfo.overall_remark) && (() => {
@@ -547,7 +547,7 @@ function InvoiceDetailModal({ preview, onClose, onReplace, replaceBusy = false, 
                 {pending.map((item) => (
                   <div key={item.item_id ?? item.reason_label} className="flex items-baseline gap-2.5 py-0.5">
                     <p className="min-w-0 flex-1"><strong>{item.field_label}:</strong> {item.reason_label}{item.remark ? ` (${item.remark})` : ''}</p>
-                    {!rejected && tabOfField(item.field_key) && <button type="button" onClick={() => viewField(item.field_key)} className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full border border-[#b3c3e4] bg-white px-[9px] text-[11px] font-semibold text-[#052e86] transition hover:border-[#052e86] hover:bg-[#eef2fb]" style={BTN_11_SEMI}><Eye size={12} />View</button>}
+                    {!rejected && tabOfField(item.field_key) && <button type="button" onClick={() => viewField(item.field_key)} className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full border border-[#b7d4f5] bg-white px-[9px] text-[11px] font-semibold text-[#0e50a1] transition hover:border-[#0e50a1] hover:bg-[#eaf3ff]" style={BTN_11_SEMI}><Eye size={12} />View</button>}
                   </div>
                 ))}
                 {returnInfo.overall_remark && <p className="whitespace-pre-wrap py-0.5">{returnInfo.overall_remark}</p>}
@@ -557,69 +557,69 @@ function InvoiceDetailModal({ preview, onClose, onReplace, replaceBusy = false, 
         })()}
         {!viewing && <InvoiceProgress invoice={shown} />}
         <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[58%_42%] lg:grid-rows-1 lg:overflow-hidden">
-          <div className="flex min-h-[420px] flex-col border-b lg:min-h-0 border-[#d8e0e9] lg:border-b-0 lg:border-r">
-            <div className="flex shrink-0 gap-5 border-b border-[#d8e0e9] px-5 text-xs" role="tablist">
-              {[['overview', 'Overview'], ['amounts', 'Amounts & Line Items']].map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={activeTab === value} onClick={() => setActiveTab(value)} className={`-mb-px border-b-2 py-3 transition ${activeTab === value ? 'border-[#0046dc] text-[#0046dc]' : 'border-transparent text-[#5f5f5f] hover:text-[#0046dc]'}`}><span className={activeTab === value ? 'font-bold' : 'font-medium'}>{label}</span>{[...flaggedFields].some((field) => tabOfField(field) === value) && <span role="img" aria-label="Needs correction" title="Needs correction" className="ml-1.5 inline-block size-[7px] rounded-full bg-red-500 align-middle" />}</button>)}
+          <div className="flex min-h-[420px] flex-col border-b lg:min-h-0 border-[#e6ebf2] lg:border-b-0 lg:border-r">
+            <div className="flex shrink-0 gap-3 border-b border-[#e6ebf2] px-5 text-xs" role="tablist">
+              {[['overview', 'Overview'], ['amounts', 'Amounts & Line Items']].map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={activeTab === value} onClick={() => setActiveTab(value)} className={`-mb-px border-b-2 py-3 transition ${activeTab === value ? 'border-[#1265c8] text-[#1265c8]' : 'border-transparent text-[#637690] hover:text-[#1265c8]'}`}><span className={activeTab === value ? 'font-bold' : 'font-medium'}>{label}</span>{[...flaggedFields].some((field) => tabOfField(field) === value) && <span role="img" aria-label="Needs correction" title="Needs correction" className="ml-1.5 inline-block size-[7px] rounded-full bg-red-500 align-middle" />}</button>)}
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-3.5">
               <FlaggedContext.Provider value={viewing ? NO_FLAGS : flaggedFields}>
-                {viewing && loading ? <PreviewMessage icon={<LoaderCircle size={28} className="animate-spin text-[#0046dc]" />} title="Loading this version..." detail="Fetching the earlier details." />
+                {viewing && loading ? <PreviewMessage icon={<LoaderCircle size={28} className="animate-spin text-[#1265c8]" />} title="Loading this version..." detail="Fetching the earlier details." />
                   : viewing && !shown ? <PreviewMessage icon={<AlertCircle className="text-red-500" />} title="Version unavailable" detail={error} />
                     : activeTab === 'overview' ? <Overview invoice={shown} /> : <Amounts invoice={shown} />}
               </FlaggedContext.Provider>
             </div>
           </div>
 
-          <div className="flex min-h-[520px] flex-col bg-[#fbfcfe] lg:min-h-0">
+          <div className="flex min-h-[520px] flex-col bg-[#fafcfe] lg:min-h-0">
             <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-4">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#5f5f5f]">Original Document</p>
-                <p className="mt-1 break-words text-xs text-[#5f5f5f]">File: {shown.name}</p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#637690]">Original Document</p>
+                <p className="mt-1 break-words text-xs text-[#637690]">File: {shown.name}</p>
               </div>
               {url && !loading && !error && (
-                <a href={url} target="_blank" rel="noopener noreferrer" title="Open in new tab" aria-label="Open in new tab" className="grid size-8 shrink-0 place-items-center rounded-md border border-[#b3c3e4] bg-white text-[#0046dc] transition hover:bg-[#eef2fb]">
+                <a href={url} target="_blank" rel="noopener noreferrer" title="Open in new tab" aria-label="Open in new tab" className="grid size-8 shrink-0 place-items-center rounded-md border border-[#b7d4f5] bg-white text-[#1265c8] transition hover:bg-[#eaf3ff]">
                   <ExternalLink size={15} />
                 </a>
               )}
             </div>
-            <div className="relative mx-5 mb-4 min-h-0 flex-1 overflow-hidden rounded-lg border border-[#d8e0e9] bg-white">
-              {loading ? <PreviewMessage icon={<LoaderCircle size={28} className="animate-spin text-[#0046dc]" />} title="Loading preview..." detail="Fetching the original document." />
+            <div className="relative mx-5 mb-4 min-h-0 flex-1 overflow-hidden rounded-lg border border-[#e6ebf2] bg-white">
+              {loading ? <PreviewMessage icon={<LoaderCircle size={28} className="animate-spin text-[#1265c8]" />} title="Loading preview..." detail="Fetching the original document." />
                 : error ? <PreviewMessage icon={<AlertCircle className="text-red-500" />} title="Preview unavailable" detail={error} />
                   : (
                     <>
                       <iframe src={pdfSrc(url)} title={`Preview of ${shown.name}`} onLoad={() => setFrameLoaded(true)} className="h-full min-h-[400px] w-full border-0 bg-white" />
-                      {!frameLoaded && <div className="absolute inset-0 bg-white"><PreviewMessage icon={<LoaderCircle size={28} className="animate-spin text-[#0046dc]" />} title="Loading preview..." detail="Rendering the document, this may take a moment." /></div>}
+                      {!frameLoaded && <div className="absolute inset-0 bg-white"><PreviewMessage icon={<LoaderCircle size={28} className="animate-spin text-[#1265c8]" />} title="Loading preview..." detail="Rendering the document, this may take a moment." /></div>}
                     </>
                   )}
             </div>
           </div>
         </div>
         {canReplaceHere && (
-          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#d8e0e9] bg-[#fbfcfe] px-5 py-3">
+          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#e6ebf2] bg-[#fafcfe] px-5 py-3">
             <input ref={replaceInput} type="file" accept=".pdf,.png,.jpg,.jpeg" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; setStageError(''); if (file) stageFile(file) }} />
             {staged ? (
               <>
                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[#dce6ff] text-[#5f5f5f]"><FileText size={17} /></span>
+                  <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[#d3e7fa] text-[#637690]"><FileText size={17} /></span>
                   <div className="min-w-0">
-                    <button type="button" title="Open the new file in a new tab" onClick={() => window.open(URL.createObjectURL(staged), '_blank', 'noopener')} className="block max-w-full truncate text-left text-xs font-semibold text-[#052e86] hover:underline" style={BTN_XS_BOLD}>{staged.name}</button>
-                    <p className="mt-0.5 text-[11px] text-[#5f5f5f]">{staged.size >= 1048576 ? `${(staged.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(staged.size / 1024))} KB`} · Overwriting will replace this invoice&apos;s details with the new file.</p>
+                    <button type="button" title="Open the new file in a new tab" onClick={() => window.open(URL.createObjectURL(staged), '_blank', 'noopener')} className="block max-w-full truncate text-left text-xs font-semibold text-[#0e50a1] hover:underline" style={BTN_XS_BOLD}>{staged.name}</button>
+                    <p className="mt-0.5 text-[11px] text-[#637690]">{staged.size >= 1048576 ? `${(staged.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(staged.size / 1024))} KB`} · Overwriting will replace this invoice&apos;s details with the new file.</p>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <button type="button" onClick={() => setCompareOpen(true)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#b3c3e4] bg-white px-3 text-xs font-semibold text-[#052e86] transition hover:bg-[#eef2fb]" style={BTN_XS_BOLD}><Columns2 size={14} /> Compare</button>
-                  <button type="button" onClick={() => replaceInput.current?.click()} className="inline-flex h-8 items-center rounded-md border border-[#b3c3e4] bg-white px-3 text-xs font-semibold text-[#052e86] transition hover:bg-[#eef2fb]" style={BTN_XS_BOLD}>Change</button>
-                  <button type="button" onClick={() => { setStaged(null); setStageError('') }} title="Remove file" aria-label="Remove file" className="grid size-8 place-items-center rounded-md border border-[#c2cdda] bg-white text-[#bf4252] transition hover:bg-[#eef2fb]"><Trash2 size={14} /></button>
-                  <button type="button" onClick={() => { const file = staged; onReplace(preview.invoice, file) }} className="inline-flex h-8 items-center gap-2 rounded-md bg-[#052e86] px-3.5 text-xs font-semibold text-white transition hover:bg-[#052e86]" style={BTN_XS_BOLD}><Upload size={14} /> Overwrite invoice</button>
+                  <button type="button" onClick={() => setCompareOpen(true)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#b7d4f5] bg-white px-3 text-xs font-semibold text-[#0e50a1] transition hover:bg-[#eaf3ff]" style={BTN_XS_BOLD}><Columns2 size={14} /> Compare</button>
+                  <button type="button" onClick={() => replaceInput.current?.click()} className="inline-flex h-8 items-center rounded-md border border-[#b7d4f5] bg-white px-3 text-xs font-semibold text-[#0e50a1] transition hover:bg-[#eaf3ff]" style={BTN_XS_BOLD}>Change</button>
+                  <button type="button" onClick={() => { setStaged(null); setStageError('') }} title="Remove file" aria-label="Remove file" className="grid size-8 place-items-center rounded-md border border-[#c5d5e5] bg-white text-[#c53b3b] transition hover:bg-[#eaf3ff]"><Trash2 size={14} /></button>
+                  <button type="button" onClick={() => { const file = staged; onReplace(preview.invoice, file) }} className="inline-flex h-8 items-center gap-2 rounded-md bg-[#0e50a1] px-3.5 text-xs font-semibold text-white transition hover:bg-[#0e50a1]" style={BTN_XS_BOLD}><Upload size={14} /> Overwrite invoice</button>
                 </div>
               </>
             ) : (
               <>
                 <div className="min-w-0 text-xs">
-                  <p className="font-bold text-[#474747]">Fixed what was asked? Upload the corrected invoice.</p>
-                  <p className="mt-0.5 text-[11px] text-[#5f5f5f]">You can check the file before it replaces this invoice. PDF, PNG or JPG up to 10 MB.</p>
+                  <p className="font-bold text-[#3d5068]">Fixed what was asked? Upload the corrected invoice.</p>
+                  <p className="mt-0.5 text-[11px] text-[#637690]">You can check the file before it replaces this invoice. PDF, PNG or JPG up to 10 MB.</p>
                 </div>
-                <button type="button" disabled={onHold} title={onHold ? HOLD_TOOLTIP : undefined} onClick={() => { clearReplaceError(); setStageError(''); replaceInput.current?.click() }} className="inline-flex h-8 shrink-0 items-center gap-2 rounded-md bg-[#052e86] px-3.5 text-xs font-semibold text-white transition hover:bg-[#052e86] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[#052e86]" style={BTN_XS_BOLD}><Upload size={14} /> Choose new invoice</button>
+                <button type="button" disabled={onHold} title={onHold ? HOLD_TOOLTIP : undefined} onClick={() => { clearReplaceError(); setStageError(''); replaceInput.current?.click() }} className="inline-flex h-8 shrink-0 items-center gap-2 rounded-md bg-[#0e50a1] px-3.5 text-xs font-semibold text-white transition hover:bg-[#0e50a1] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[#0e50a1]" style={BTN_XS_BOLD}><Upload size={14} /> Choose new invoice</button>
               </>
             )}
             {(replaceError || stageError) && <p className="w-full text-xs font-semibold text-red-600">{replaceError || stageError}</p>}
@@ -628,19 +628,19 @@ function InvoiceDetailModal({ preview, onClose, onReplace, replaceBusy = false, 
         {compareOpen && staged && <CompareOverlay invoice={preview.invoice} currentUrl={url} loading={loading} file={staged} invoiceNumber={display(invoiceNumber(preview.invoice))} onClose={() => setCompareOpen(false)} onOverwrite={() => { setCompareOpen(false); onReplace(preview.invoice, staged) }} />}
         {replaceBusy && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white/85 backdrop-blur-[1px]" role="status" aria-live="polite">
-            <LoaderCircle size={34} className="animate-spin text-[#0046dc]" />
-            <p className="text-sm font-bold text-[#000000]">Replacing your invoice…</p>
-            <p className="max-w-xs text-center text-xs text-[#5f5f5f]">The new file is being read and the invoice details are being updated. Please keep this window open.</p>
+            <LoaderCircle size={34} className="animate-spin text-[#1265c8]" />
+            <p className="text-sm font-bold text-[#22354c]">Replacing your invoice…</p>
+            <p className="max-w-xs text-center text-xs text-[#637690]">The new file is being read and the invoice details are being updated. Please keep this window open.</p>
           </div>
         )}
         {replaceDone && !replaceBusy && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white px-6 text-center" role="status" aria-live="polite">
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white px-4 text-center" role="status" aria-live="polite">
             <span className="grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-600"><CheckCircle2 size={34} /></span>
-            <p className="text-base font-bold text-[#000000]">Invoice replaced successfully</p>
-            <p className="max-w-sm text-xs leading-5 text-[#5f5f5f]">We have read your new file and updated this invoice&apos;s details. It has been sent back for approval, so it no longer needs correction.</p>
+            <p className="text-base font-bold text-[#22354c]">Invoice replaced successfully</p>
+            <p className="max-w-sm text-xs leading-5 text-[#637690]">We have read your new file and updated this invoice&apos;s details. It has been sent back for approval, so it no longer needs correction.</p>
             <div className="mt-2 flex items-center gap-2.5">
-              <button type="button" onClick={onViewReplaced} className="inline-flex h-8 items-center rounded-md border border-[#b3c3e4] bg-white px-3.5 text-xs font-semibold text-[#052e86] transition hover:bg-[#eef2fb]" style={BTN_XS_BOLD}>View updated invoice</button>
-              <button type="button" onClick={onFinishReplace} className="inline-flex h-8 items-center rounded-md bg-[#052e86] px-3.5 text-xs font-semibold text-white transition hover:bg-[#052e86]" style={BTN_XS_BOLD}>Done</button>
+              <button type="button" onClick={onViewReplaced} className="inline-flex h-8 items-center rounded-md border border-[#b7d4f5] bg-white px-3.5 text-xs font-semibold text-[#0e50a1] transition hover:bg-[#eaf3ff]" style={BTN_XS_BOLD}>View updated invoice</button>
+              <button type="button" onClick={onFinishReplace} className="inline-flex h-8 items-center rounded-md bg-[#0e50a1] px-3.5 text-xs font-semibold text-white transition hover:bg-[#0e50a1]" style={BTN_XS_BOLD}>Done</button>
             </div>
           </div>
         )}
@@ -652,7 +652,7 @@ function InvoiceDetailModal({ preview, onClose, onReplace, replaceBusy = false, 
 
 
 function PreviewMessage({ icon, title, detail }) {
-  return <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-2 px-6 text-center text-[#5f5f5f]">{icon}<p className="text-xs font-semibold text-[#052e86]">{title}</p><p className="max-w-xs text-[11px]">{detail}</p></div>
+  return <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-2 px-4 text-center text-[#637690]">{icon}<p className="text-xs font-semibold text-[#0e50a1]">{title}</p><p className="max-w-xs text-[11px]">{detail}</p></div>
 }
 
 // The vendor record behind an invoice, laid out like the vendor details popup in the enterprise app: avatar and chips in the header,
@@ -674,7 +674,7 @@ const VENDOR_TABS = [
   { label: 'Supporting Documents', documents: true },
 ]
 const WIDE_VENDOR_KEYS = new Set(['street'])
-const HEADER_CHIP = 'hidden rounded-md border border-[#c2cdda] bg-[#f7f9fc] px-2.5 py-1 text-[11px] font-medium text-[#5f5f5f] sm:inline'
+const HEADER_CHIP = 'hidden rounded-md border border-[#c5d5e5] bg-[#f7fafd] px-2.5 py-1 text-[11px] font-medium text-[#637690] sm:inline'
 
 function VendorInfoModal({ invoice, onClose }) {
   const { profile } = useAuth()
@@ -705,42 +705,42 @@ function VendorInfoModal({ invoice, onClose }) {
   return createPortal(
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/50 p-4" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="vendor-info-title">
-        <header className="flex items-center justify-between gap-4 border-b-2 border-[#2566ff] bg-[#eef2fb] px-5 py-4">
+        <header className="flex items-center justify-between gap-3 border-b-2 border-[#3f8fe0] bg-[#eaf3ff] px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#d8e0e9] text-sm font-bold text-[#5f5f5f]">{initials}</span>
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#e6ebf2] text-sm font-bold text-[#637690]">{initials}</span>
             <div className="min-w-0">
-              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#5f5f5f]">Customer record</p>
-              <h2 id="vendor-info-title" className="truncate text-[17px] font-bold text-[#000000]">{name}</h2>
+              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#637690]">Customer record</p>
+              <h2 id="vendor-info-title" className="truncate text-[17px] font-bold text-[#22354c]">{name}</h2>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {profile?.assigned_rm && <span className={HEADER_CHIP}>RM: {profile.assigned_rm}</span>}
             {profile?.sap_vendor && <span className={HEADER_CHIP}>SAP Customer {profile.sap_vendor}</span>}
             {status && <span className="rounded-full border border-[#cdbff5] bg-[#f4f0ff] px-2.5 py-1 text-[11px] font-semibold capitalize text-[#5b3fb5]">&bull; {status}</span>}
-            <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 shrink-0 place-items-center rounded-full bg-white/80 text-[#5f5f5f] transition hover:bg-white hover:text-[#000000]"><X size={18} /></button>
+            <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 shrink-0 place-items-center rounded-full bg-white/80 text-[#637690] transition hover:bg-white hover:text-[#22354c]"><X size={18} /></button>
           </div>
         </header>
-        <nav className="flex shrink-0 gap-5 overflow-x-auto border-b border-[#d8e0e9] px-5 pt-3">
+        <nav className="flex shrink-0 gap-3 overflow-x-auto border-b border-[#e6ebf2] px-5 pt-3">
           {VENDOR_TABS.map((candidate, index) => (
-            <button key={candidate.label} type="button" onClick={() => setActiveTab(index)} style={index === activeTab ? BTN_XS_BOLD : LINK_XS} className={`shrink-0 whitespace-nowrap border-b-2 py-2.5 transition ${index === activeTab ? 'border-[#052e86] text-[#052e86]' : 'border-transparent text-[#5f5f5f] hover:text-[#000000]'}`}>{candidate.label}</button>
+            <button key={candidate.label} type="button" onClick={() => setActiveTab(index)} style={index === activeTab ? BTN_XS_BOLD : LINK_XS} className={`shrink-0 whitespace-nowrap border-b-2 py-2.5 transition ${index === activeTab ? 'border-[#0e50a1] text-[#0e50a1]' : 'border-transparent text-[#637690] hover:text-[#22354c]'}`}>{candidate.label}</button>
           ))}
         </nav>
         <div className="h-[440px] max-h-full overflow-y-auto px-5 py-4">
           {tab.documents ? <VendorDocumentsTab /> : tab.sections.map((section) => (
             <DetailSection key={section.title} title={section.title}>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-3">
                 {section.keys.map(([key, label]) => (
                   <div key={key} className={WIDE_VENDOR_KEYS.has(key) ? 'sm:col-span-3' : ''}>
-                    <p className="text-[11px] font-semibold tracking-[0.02em] text-[#5f5f5f]">{label}</p>
-                    <p className="mt-1.5 min-h-5 break-words text-[13px] font-medium leading-5 tabular-nums text-[#000000]">{display(valueOf(key))}</p>
+                    <p className="text-[11px] font-semibold tracking-[0.02em] text-[#637690]">{label}</p>
+                    <p className="mt-1.5 min-h-5 break-words text-[13px] font-medium leading-5 tabular-nums text-[#22354c]">{display(valueOf(key))}</p>
                   </div>
                 ))}
               </div>
             </DetailSection>
           ))}
         </div>
-        <footer className="flex justify-end border-t border-[#d8e0e9] bg-[#fbfcfe] px-5 py-3">
-          <button type="button" onClick={onClose} className="inline-flex h-8 items-center rounded-md border border-[#b3c3e4] bg-white px-3.5 text-xs font-semibold text-[#052e86] transition hover:bg-[#eef2fb]" style={BTN_XS_BOLD}>Close</button>
+        <footer className="flex justify-end border-t border-[#e6ebf2] bg-[#fafcfe] px-5 py-3">
+          <button type="button" onClick={onClose} className="inline-flex h-8 items-center rounded-md border border-[#b7d4f5] bg-white px-3.5 text-xs font-semibold text-[#0e50a1] transition hover:bg-[#eaf3ff]" style={BTN_XS_BOLD}>Close</button>
         </footer>
       </section>
     </div>,
@@ -751,16 +751,16 @@ function VendorInfoModal({ invoice, onClose }) {
 // The invoice's journey in one line: Submitted, Verification, Approval, Processed (utils/invoiceStatus invoiceProgress).
 const STEP_TONE = {
   done: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-  current: 'border-[#0046dc] bg-[#eef2fb] text-[#0046dc]',
-  upcoming: 'border-[#d8e0e9] bg-white text-[#8a94a3]',
+  current: 'border-[#1265c8] bg-[#eaf3ff] text-[#1265c8]',
+  upcoming: 'border-[#e6ebf2] bg-white text-[#8a94a3]',
   stopped: 'border-red-200 bg-red-50 text-red-700',
 }
 function InvoiceProgress({ invoice }) {
   return (
-    <ol className="flex shrink-0 flex-wrap items-center gap-1 border-b border-[#d8e0e9] px-5 py-2" aria-label="Invoice progress">
+    <ol className="flex shrink-0 flex-wrap items-center gap-1 border-b border-[#e6ebf2] px-5 py-2" aria-label="Invoice progress">
       {invoiceProgress(invoice).map((step, i) => (
         <li key={step.key} className="flex items-center gap-1">
-          {i > 0 && <span className="h-px w-3 bg-[#c2cdda] sm:w-5" aria-hidden="true" />}
+          {i > 0 && <span className="h-px w-3 bg-[#c5d5e5] sm:w-5" aria-hidden="true" />}
           <span className={`rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${STEP_TONE[step.state]}`} aria-current={step.state === 'current' ? 'step' : undefined}>{step.label}</span>
         </li>
       ))}

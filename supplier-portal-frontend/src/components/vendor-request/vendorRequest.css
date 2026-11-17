@@ -11,8 +11,8 @@
   --vr-line: var(--border);
   --vr-muted: var(--text-muted);
   /* The tinted ground the white cards sit on, and the tint of each card's title bar (the portal's brand blue, soft). */
-  --vr-canvas: #e6edfb;
-  --vr-head-tint: #f2f6fe;
+  --vr-canvas: #eef3f9;
+  --vr-head-tint: var(--surface-head, #edf4fc);
   --vr-danger: var(--danger);
   --vr-danger-soft: #fdf0ef;
   --vr-danger-border: #f3c4bf;
@@ -25,7 +25,7 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 1200px;
+  max-width: 1520px;
   margin: 0 auto;
   border: 1px solid var(--vr-line);
   border-radius: var(--radius-lg);
@@ -153,9 +153,9 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-height: 0;
-  padding: 8px 12px 10px;
+  padding: 6px 8px 8px;
   overflow-x: hidden;
   overflow-y: auto;
   background: var(--vr-canvas);
@@ -174,9 +174,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 36px;
-  padding: 6px 12px;
-  border-bottom: 1px solid #dfe7f6;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--vr-line);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--vr-head-tint);
 }
@@ -185,7 +185,7 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1.3;
   color: var(--text);
@@ -198,9 +198,15 @@
   border-radius: 2px;
   background: var(--vr-blue);
 }
+.vr-section-head > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
 .vr-section-head p {
-  margin: 1px 0 0;
-  padding-left: 12px;
+  margin: 0;
+  padding-left: 0;
   font-size: 11px;
   line-height: 1.4;
   color: var(--vr-muted);
@@ -209,15 +215,15 @@
   flex-shrink: 0;
 }
 .vr-section-body {
-  padding: 8px 12px 10px;
+  padding: 6px 10px 8px;
 }
 
 /* Fields: three even columns, two on a tablet, one on a phone. LAS's 16px between columns; rows a little closer
    than LAS's 8px, since the portal keeps each field's hint as a line under it rather than a tooltip. */
 .vr-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px 12px;
   align-items: start;
   min-width: 0;
   margin: 0;
@@ -243,9 +249,9 @@
   min-width: 0;
 }
 .vr-field > label {
-  margin-bottom: 2px;
+  margin-bottom: 1px;
   overflow: hidden;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 650;
   letter-spacing: 0.01em;
   line-height: 16px;
@@ -345,7 +351,7 @@
 }
 .vr-note.info {
   border-color: #c9d6f2;
-  background: var(--color-brand-50, #eef2fb);
+  background: var(--color-brand-50, #eaf3ff);
   color: var(--primary-dark);
 }
 .vr-note svg {
@@ -595,8 +601,8 @@
 }
 .vr-review {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px 22px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px 18px;
   margin: 0;
 }
 .vr-review dt {
@@ -689,19 +695,19 @@
    each input's own horizontal padding (room for an eye or a chevron) is left alone. The pick lists' option
    popovers render outside the form and are not affected. */
 .vr-screen {
-  --vr-control-h: 32px;
+  --vr-control-h: 28px;
 }
 @media (pointer: coarse) {
   .vr-screen {
-    --vr-control-h: 36px;
+    --vr-control-h: 34px;
   }
 }
 .vr-screen .app-field {
   min-height: var(--vr-control-h, 32px);
-  padding-top: 5px;
-  padding-bottom: 5px;
-  padding-left: 10px;
-  font-size: 12.5px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+  padding-left: 8px;
+  font-size: 12px;
   line-height: 20px;
 }
 /* Focus as LAS's .field: the blue border and ring, plus a blue bar on the input's leading edge. */
@@ -711,10 +717,10 @@
 /* The eye inside the Aadhaar and account number inputs: fits inside the 32px input instead of overhanging it. */
 .vr-screen .vr-field .relative > button,
 .vr-screen .vr-field .interactive-icon {
-  width: 26px;
-  min-width: 26px;
-  height: 26px;
-  min-height: 26px;
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+  min-height: 22px;
 }
 /* Supporting documents: LAS's slim drop zone (the screen's 32px), the file rows a touch closer. */
 .vr-screen .vr-docs > [id^="doc-"] > button {
@@ -746,15 +752,30 @@
   margin-top: 1px;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1180px) {
+  .vr-review {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
   .vr-review {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
+@media (max-width: 1180px) {
+  .vr-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 @media (max-width: 900px) {
   .vr-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1600px) {
+  .vr-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
@@ -813,5 +834,78 @@
   }
   .vr-actions > * {
     flex: 1;
+  }
+}
+
+/* The step and its side panel (StepAside): a LAS spot illustration with what the step asks for, on the left of the
+   cards. The panel gives way to the form on narrower screens. */
+.vr-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.vr-layout > .vr-form {
+  min-width: 0;
+}
+.vr-aside {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 236px;
+  padding: 14px 14px 12px;
+  overflow-y: auto;
+  border-right: 1px solid var(--vr-line);
+  background: var(--surface);
+}
+.vr-aside .illo {
+  align-self: center;
+  margin-bottom: 8px;
+  animation: float 4.5s ease-in-out infinite;
+}
+.vr-aside-step {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--vr-blue);
+}
+.vr-aside h2 {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 750;
+  line-height: 1.3;
+  color: var(--text);
+}
+.vr-aside-lead {
+  margin: 3px 0 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--vr-muted);
+}
+.vr-aside ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--vr-line);
+  list-style: none;
+}
+.vr-aside li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text);
+}
+.vr-aside li svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--status-success, #2e9b5b);
+}
+@media (max-width: 1100px) {
+  .vr-aside {
+    display: none;
   }
 }

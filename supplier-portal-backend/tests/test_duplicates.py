@@ -4,8 +4,11 @@ import re
 import pytest
 
 import app as portal
-import auth
-import verification
+from portal.api import onboarding  # noqa: E402
+from portal.services import vendors  # noqa: E402
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
+from portal.core import auth
+from portal.integrations import verification
 
 CLAIMING = ["Pending", "01", "agreement_sent", "agreement_signed", "02", "active", "returned", "returned_to_maker", "change_req_maker", "change_req_checker"]
 
@@ -55,9 +58,9 @@ class DupConn:
 @pytest.fixture
 def rows(monkeypatch):
     data = []
-    monkeypatch.setattr(portal, "get_connection", lambda: DupConn(data))
-    monkeypatch.setattr(portal, "_demat_columns", ())  # this fake only answers the duplicate queries, not the schema check
-    monkeypatch.setattr(portal, "demat_fallback", lambda vendor_id: {})  # nor the audit_log demat fallback
+    patch_app(monkeypatch, "get_connection", lambda: DupConn(data))
+    patch_app(monkeypatch, "_demat_columns", ())  # this fake only answers the duplicate queries, not the schema check
+    patch_app(monkeypatch, "demat_fallback", lambda vendor_id: {})  # nor the audit_log demat fallback
     return data
 
 
@@ -77,33 +80,33 @@ def add(rows, vendor_id=50, pan="ABCDE1234F", email="x@y.test", status="Pending"
 @pytest.mark.parametrize("status", CLAIMING)
 def test_every_claiming_status_blocks_the_pan(rows, status):
     add(rows, status=status)
-    assert portal._find_duplicate_identity({"pan": " abcde1234f "}) == "A customer with this PAN already exists."
+    assert vendors._find_duplicate_identity({"pan": " abcde1234f "}) == "A customer with this PAN already exists."
 
 
 @pytest.mark.parametrize("status,is_draft", [("Pending", 1), ("registered", 0), ("Registered", 0), ("Rejected", 0), ("rejected", 1)])
 def test_drafts_signups_and_rejected_do_not_claim_the_pan(rows, status, is_draft):
     add(rows, status=status, is_draft=is_draft)
-    assert portal._find_duplicate_identity({"pan": "ABCDE1234F"}) is None
+    assert vendors._find_duplicate_identity({"pan": "ABCDE1234F"}) is None
 
 
 def test_email_is_held_by_a_signed_up_account_but_not_by_a_draft_or_rejected(rows):
     add(rows, status="registered")
-    assert portal._find_duplicate_identity({"email": "X@Y.test"}) == "A customer with this email already exists."
+    assert vendors._find_duplicate_identity({"email": "X@Y.test"}) == "A customer with this email already exists."
     rows.clear()
     add(rows, status="Pending", is_draft=1)
-    assert portal._find_duplicate_identity({"email": "x@y.test"}) is None
+    assert vendors._find_duplicate_identity({"email": "x@y.test"}) is None
     rows.clear()
     add(rows, status="Rejected")
-    assert portal._find_duplicate_identity({"email": "x@y.test"}) is None
+    assert vendors._find_duplicate_identity({"email": "x@y.test"}) is None
     rows.clear()
     add(rows, status="active")
-    assert portal._find_duplicate_identity({"email": "x@y.test"}) is not None
+    assert vendors._find_duplicate_identity({"email": "x@y.test"}) is not None
 
 
 def test_own_row_is_excluded(rows):
     add(rows, vendor_id=7, status="Pending")
-    assert portal._find_duplicate_identity({"pan": "ABCDE1234F"}, exclude_vendor_id=7) is None
-    assert portal._find_duplicate_identity({"pan": "ABCDE1234F"}, exclude_vendor_id=8) is not None
+    assert vendors._find_duplicate_identity({"pan": "ABCDE1234F"}, exclude_vendor_id=7) is None
+    assert vendors._find_duplicate_identity({"pan": "ABCDE1234F"}, exclude_vendor_id=8) is not None
 
 
 # --- routes --------------------------------------------------------------------------------------------------
@@ -132,10 +135,10 @@ def test_check_email_route(rows, env):
 def test_submit_is_strict_but_ignores_drafts(rows, env, monkeypatch):
     env.state.vendors[7]["status"] = "registered"
     env.db.commit_now()
-    full = {field: "x" for field in portal.ONBOARDING_FIELDS}
+    full = {field: "x" for field in onboarding.ONBOARDING_FIELDS}
     full.update(pan="ABCDE1234F", email="v@vendor.test")
-    monkeypatch.setattr(portal, "_load_vendor_row", lambda vendor_id: dict(full))
-    monkeypatch.setattr(portal, "_validate_vendor_values", lambda values, **kwargs: None)
+    patch_app(monkeypatch, "_load_vendor_row", lambda vendor_id: dict(full))
+    patch_app(monkeypatch, "_validate_vendor_values", lambda values, **kwargs: None)
     monkeypatch.setattr(verification, "enforce_on_submit", lambda values: ("stopped here", 418))
 
     add(rows, vendor_id=50, status="Pending", is_draft=1)
@@ -153,19 +156,19 @@ def test_submit_is_strict_but_ignores_drafts(rows, env, monkeypatch):
 @pytest.mark.parametrize("value,expected", [("true", True), ("1", True), ("Yes", True), ("ON", True), ("false", False), ("", False), ("0", False)])
 def test_the_switch_is_parsed(monkeypatch, value, expected):
     monkeypatch.setenv("VENDOR_PAN_DUPLICATE_CHECK", value)
-    assert portal.pan_duplicate_check_enabled() is expected
+    assert vendors.pan_duplicate_check_enabled() is expected
 
 
 def test_the_switch_is_off_by_default(monkeypatch):
     monkeypatch.delenv("VENDOR_PAN_DUPLICATE_CHECK", raising=False)
-    assert portal.pan_duplicate_check_enabled() is False
+    assert vendors.pan_duplicate_check_enabled() is False
 
 
 def test_with_the_switch_off_a_used_pan_is_not_refused_but_the_email_still_is(rows, monkeypatch):
     monkeypatch.delenv("VENDOR_PAN_DUPLICATE_CHECK", raising=False)
     add(rows, status="active")
-    assert portal._find_duplicate_identity({"pan": "ABCDE1234F"}) is None
-    assert portal._find_duplicate_identity({"pan": "ABCDE1234F", "email": "x@y.test"}) == "A customer with this email already exists."
+    assert vendors._find_duplicate_identity({"pan": "ABCDE1234F"}) is None
+    assert vendors._find_duplicate_identity({"pan": "ABCDE1234F", "email": "x@y.test"}) == "A customer with this email already exists."
 
 
 def test_with_the_switch_off_check_pan_reports_no_duplicate(rows, env, monkeypatch):
@@ -179,10 +182,10 @@ def test_with_the_switch_off_submit_passes_the_duplicate_step_even_when_a_submit
     monkeypatch.delenv("VENDOR_PAN_DUPLICATE_CHECK", raising=False)
     env.state.vendors[7]["status"] = "registered"
     env.db.commit_now()
-    full = {field: "x" for field in portal.ONBOARDING_FIELDS}
+    full = {field: "x" for field in onboarding.ONBOARDING_FIELDS}
     full.update(pan="ABCDE1234F", email="v@vendor.test")
-    monkeypatch.setattr(portal, "_load_vendor_row", lambda vendor_id: dict(full))
-    monkeypatch.setattr(portal, "_validate_vendor_values", lambda values, **kwargs: None)
+    patch_app(monkeypatch, "_load_vendor_row", lambda vendor_id: dict(full))
+    patch_app(monkeypatch, "_validate_vendor_values", lambda values, **kwargs: None)
     monkeypatch.setattr(verification, "enforce_on_submit", lambda values: ("stopped here", 418))
     add(rows, vendor_id=52, status="Pending")
     r = env.client.post("/vendors/me/submit", headers=env.headers, json={"details": {}})

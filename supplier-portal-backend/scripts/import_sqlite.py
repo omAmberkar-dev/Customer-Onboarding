@@ -1,16 +1,18 @@
 """Build the local SQLite database (sqlite_db.py) from a MySQL / HeidiSQL dump of the portal database.
 
-    python import_sqlite.py <dump.sql> [--force]
+    python scripts/import_sqlite.py <dump.sql> [--force]      (from supplier-portal-backend)
 
 Creates every table of the dump with its indexes and rows, then adds the demat columns (demat_account.sql) to `vendor`.
-The file is written next to this script as local.db (or SQLITE_PATH); --force replaces an existing one.
+The file is written at supplier-portal-backend/local.db (or SQLITE_PATH); --force replaces an existing one.
 """
 import re
 import sqlite3
 import sys
 from pathlib import Path
 
-import sqlite_db
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the backend root, so the portal package imports
+
+from portal.core import sqlite_db  # noqa: E402
 
 COLUMN = re.compile(r"^`(\w+)` (\w+)(\([^)]*\))?(.*?),?$")
 INDEX = re.compile(r"^(UNIQUE )?KEY `(\w+)` \((.+)\),?$")

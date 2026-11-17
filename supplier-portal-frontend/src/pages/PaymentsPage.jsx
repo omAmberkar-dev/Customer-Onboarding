@@ -27,7 +27,7 @@ function ReceiptDetail({ receipt: p, onClose }) {
       ]} />
       <SubHeading>Allocation history</SubHeading>
       {p.allocations?.length ? (
-        <ul className="divide-y divide-[#eef1f5] rounded-lg border border-[#e5eaf1] text-[12.5px]" aria-label="Allocation history">
+        <ul className="divide-y divide-[#edf0f4] rounded-lg border border-[#e9eff6] text-[12.5px]" aria-label="Allocation history">
           {p.allocations.map((a, i) => (
             <li key={i} className="flex items-center justify-between gap-3 px-2.5 py-1.5">
               <span className="min-w-0">
@@ -83,7 +83,7 @@ function Body({ data, filters, setFilters, onOpen }) {
         <KpiCard label="Allocated to dues" value={formatMoney(total(confirmed, (p) => p.applied))} caption="Principal, interest and charges paid" icon={ListChecks} unavailable={!data.available.allocations} />
         <KpiCard label="Unallocated" value={formatMoney(total(confirmed, (p) => p.unapplied))} caption="Held for your next dues" icon={Wallet} tone="navy" />
       </div>
-      <p className="flex items-start gap-2 rounded-lg border border-[#d8e0e9] bg-white px-3 py-2 text-xs text-slate-600">
+      <p className="flex items-start gap-2 rounded-lg border border-[#e6ebf2] bg-white px-3 py-2 text-xs text-slate-600">
         <Info size={14} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
         <span>The bank records each payment when it reaches its account, approves it, then allocates it to your dues. To tell us about a payment you have made, <Link to="/support" className="font-semibold text-brand-700 hover:underline">contact support</Link>.</span>
       </p>

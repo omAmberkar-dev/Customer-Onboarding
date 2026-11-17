@@ -1,14 +1,15 @@
 """Withdrawing a change request raised by "Something is wrong" at the agreement's details review restores that very agreement."""
 import pytest
 
-import agreements
+from portal.api import agreements
 import app as portal
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
 
 
 @pytest.fixture
 def cr(env, monkeypatch):
-    monkeypatch.setattr(portal, "get_connection", env.db.connect)
-    monkeypatch.setattr(portal, "_vendor_with_progress", lambda vendor_id: {"vendor_id": vendor_id})
+    patch_app(monkeypatch, "get_connection", env.db.connect)
+    patch_app(monkeypatch, "_vendor_with_progress", lambda vendor_id: {"vendor_id": vendor_id})
     env.state.vendors[7].update(status="change_req_checker", correction_fields="pan,gstin")
     env.db.commit_now()
     return env

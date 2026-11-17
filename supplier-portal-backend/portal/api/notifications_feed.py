@@ -47,11 +47,11 @@ from datetime import date, timedelta
 from flask import Blueprint, g, jsonify, request
 from mysql.connector import Error as MySQLError
 
-import auth
-import customer_finance
-import customer_home
-import customer_journey
-from db import get_connection
+from portal.core import auth
+from portal.api import customer_finance
+from portal.api import customer_home
+from portal.api import customer_journey
+from portal.core.db import get_connection
 
 log = logging.getLogger(__name__)
 

@@ -5,8 +5,8 @@ import smtplib
 
 import pytest
 
-import support_email
-import support_requests
+from portal.integrations import support_email
+from portal.api import support_requests
 from tests.test_support_requests import BODY, env  # noqa: F401 - the Support endpoint fixture
 
 PARAMS = {

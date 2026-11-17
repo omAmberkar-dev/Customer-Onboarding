@@ -17,9 +17,9 @@ from datetime import date, datetime
 from flask import Blueprint, g, jsonify, request
 from mysql.connector import Error as MySQLError
 
-import auth
-import update_requests
-from db import get_connection
+from portal.core import auth
+from portal.services import update_requests
+from portal.core.db import get_connection
 
 log = logging.getLogger(__name__)
 

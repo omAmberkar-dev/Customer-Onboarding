@@ -16,7 +16,7 @@ const labelClass = 'flex h-4 items-center gap-1.5 text-[10px] font-semibold uppe
 
 function SectionHeading({ icon: Icon, title }) {
   return (
-    <h3 className="flex items-center gap-2 border-b border-[#d8e0e9] bg-[#f7f9fc] px-6 py-2 text-[13px] font-bold text-navy-900">
+    <h3 className="flex items-center gap-2 border-b border-[#e6ebf2] bg-[#f7fafd] px-4 py-2 text-[13px] font-bold text-navy-900">
       <Icon size={15} className="text-brand-600" /> {title}
     </h3>
   )
@@ -137,25 +137,25 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-2 sm:p-4" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !saving && onClose()}>
       <form onSubmit={submit} className="flex h-[90dvh] max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label="Edit details">
-        <header className="flex shrink-0 items-start justify-between gap-4 border-b-2 border-[#2566ff] bg-[#eef2fb] px-6 py-3.5">
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b-2 border-[#3f8fe0] bg-[#eaf3ff] px-4 py-3.5">
           <div>
-            <h2 className="text-[17px] font-bold text-[#000000]">Edit details</h2>
-            <p className="mt-1 text-xs text-[#5f5f5f]">Update the details on the right. Your changes are sent for approval, and your current details stay active until then.</p>
+            <h2 className="text-[17px] font-bold text-[#22354c]">Edit details</h2>
+            <p className="mt-1 text-xs text-[#637690]">Update the details on the right. Your changes are sent for approval, and your current details stay active until then.</p>
           </div>
-          <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="grid size-8 shrink-0 place-items-center rounded-full bg-white/80 text-[#5f5f5f] transition hover:bg-white hover:text-[#000000]"><X size={18} /></button>
+          <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="grid size-8 shrink-0 place-items-center rounded-full bg-white/80 text-[#637690] transition hover:bg-white hover:text-[#22354c]"><X size={18} /></button>
         </header>
 
         {lockReason && (
-          <p role="alert" className="flex shrink-0 items-start gap-2 border-b border-amber-200 bg-amber-50 px-6 py-2 text-xs font-semibold text-amber-900">
+          <p role="alert" className="flex shrink-0 items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900">
             <Lock size={14} className="mt-px shrink-0" aria-hidden="true" /> {lockReason}
           </p>
         )}
         <div className="min-h-0 flex-1 overflow-y-auto text-[13px]">
-          <div className="sticky top-0 z-10 hidden grid-cols-2 border-b border-[#d8e0e9] bg-white md:grid">
-            <div className="bg-white px-6 py-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#5f5f5f]">
+          <div className="sticky top-0 z-10 hidden grid-cols-2 border-b border-[#e6ebf2] bg-white md:grid">
+            <div className="bg-white px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#637690]">
               Current details <span className="ml-1 font-medium normal-case tracking-normal text-[#8a94a6]">(read only)</span>
             </div>
-            <div className="border-l-2 border-[#b3c3e4] px-6 py-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#0046dc]">
+            <div className="border-l-2 border-[#b7d4f5] px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#1265c8]">
               New details <span className="ml-1 font-medium normal-case tracking-normal text-[#8a94a6]">(<span className="text-red-600">*</span> required)</span>
             </div>
           </div>
@@ -172,13 +172,13 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
                 <div className="grid md:grid-cols-2">
                   <div>
                     <SectionHeading icon={Icon} title={title} />
-                    <div className="grid grid-cols-2 content-start gap-x-3 gap-y-2.5 px-6 py-3.5">
+                    <div className="grid grid-cols-2 content-start gap-x-3 gap-y-2.5 px-4 py-3.5">
                     {visible.map(([key, label]) => {
                       const changed = changedKeys.has(key)
                       return (
                         <div key={key} className={wideKeys.has(key) ? 'col-span-2' : ''} data-changed={changed || undefined}>
                           <p className={labelClass}>{label}</p>
-                          <p title={displayProfileValue(key, profile[key])} className="mt-1 flex h-8 items-center truncate rounded-md border border-[#d8e0e9] bg-[#f6f8fb] px-2.5 text-[13px] font-semibold leading-5 text-navy-900">
+                          <p title={displayProfileValue(key, profile[key])} className="mt-1 flex h-8 items-center truncate rounded-md border border-[#e6ebf2] bg-[#f6f8fb] px-2.5 text-[13px] font-semibold leading-5 text-navy-900">
                             <span className="truncate">{displayProfileValue(key, profile[key]) || '—'}</span>
                           </p>
                         </div>
@@ -186,19 +186,19 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
                     })}
                     </div>
                   </div>
-                  <div className="border-t border-[#d8e0e9] md:border-l-2 md:border-t-0 md:border-[#b3c3e4]">
+                  <div className="border-t border-[#e6ebf2] md:border-l-2 md:border-t-0 md:border-[#b7d4f5]">
                     <SectionHeading icon={Icon} title={title} />
-                    <div className="grid grid-cols-2 content-start gap-x-3 gap-y-2.5 px-6 py-3.5">
+                    <div className="grid grid-cols-2 content-start gap-x-3 gap-y-2.5 px-4 py-3.5">
                     {visible.map(([key, label, type = 'text', options]) => {
                       const changed = changedKeys.has(key)
                       const locked = LOCKED_KEYS.has(key) && String(profile[key] ?? '').trim() !== ''
                       const required = requiredKeys.has(key) || (key === 'udyam_number' && udyamApplies(draft.msme_status)) || (key === 'cin' && cinApplies(draft.msme_status))
-                      const highlight = changed ? ' border-[#0046dc]! bg-[#eef2fb]! ring-2 ring-[#0046dc]/15' : ''
+                      const highlight = changed ? ' border-[#1265c8]! bg-[#eaf3ff]! ring-2 ring-[#1265c8]/15' : ''
                       return (
                         <div key={key} className={wideKeys.has(key) ? 'col-span-2' : ''}>
                           <label htmlFor={`edit-${key}`} className={labelClass}>
                             <span>{label}{required && <span className="ml-1 text-red-600" aria-hidden="true">*</span>}</span>
-                            {changed && <span className="rounded-full bg-[#0046dc] px-1.5 text-[9px] font-bold normal-case leading-4 tracking-normal text-white">Changed</span>}
+                            {changed && <span className="rounded-full bg-[#1265c8] px-1.5 text-[9px] font-bold normal-case leading-4 tracking-normal text-white">Changed</span>}
                           </label>
                           {locked ? (
                             <input id={`edit-${key}`} className={`app-field app-field--locked ${fieldBox}`} value={String(profile[key])} readOnly disabled aria-readonly="true" title="This detail can't be changed" />
@@ -246,17 +246,17 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
           })}
         </div>
 
-        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-6 py-3 text-[13px]">
+        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3 text-[13px]">
           <div className="min-w-0 text-xs">
             {error ? (
               <p role="alert" className="flex items-center gap-1.5 font-semibold text-red-700"><AlertCircle size={14} /> {error}</p>
             ) : (
-              <p className="text-[#5f5f5f]">{changedKeys.size === 0 ? 'No changes yet.' : `${changedKeys.size} detail${changedKeys.size === 1 ? '' : 's'} changed.`}</p>
+              <p className="text-[#637690]">{changedKeys.size === 0 ? 'No changes yet.' : `${changedKeys.size} detail${changedKeys.size === 1 ? '' : 's'} changed.`}</p>
             )}
           </div>
           <div className="flex gap-2">
-            <Button className="min-h-9! px-4! py-1.5!" type="button" variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button>
-            <Button className="min-h-9! px-4! py-1.5!" type="submit" disabled={saving || changedKeys.size === 0 || Boolean(lockReason)} title={lockReason || undefined}>
+            <Button className="min-h-8! px-4! py-1.5!" type="button" variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button>
+            <Button className="min-h-8! px-4! py-1.5!" type="submit" disabled={saving || changedKeys.size === 0 || Boolean(lockReason)} title={lockReason || undefined}>
               {saving ? <><Loader /> Sending...</> : <><Send size={16} /> Send request</>}
             </Button>
           </div>

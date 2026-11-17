@@ -2,9 +2,11 @@ from datetime import timedelta
 
 import pytest
 
-import agreements
+from portal.api import agreements
 import app as portal
-import auth
+from portal.services import rejections  # noqa: E402
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
+from portal.core import auth
 from conftest import FakeResponse
 
 
@@ -712,7 +714,7 @@ def test_my_documents_list_leaves_out_agreements(env, monkeypatch):
         "vendor_7/pan_abc.pdf": {"doc_type": "pan", "original_name": "pan.pdf"},
         "vendor_7/agreement_AGR-2026-00001_signed.pdf": {"doc_type": "agreement", "original_name": "AGR-2026-00001_signed.pdf"},
     })
-    monkeypatch.setattr(portal, "_docs_container", lambda: folder)
+    patch_app(monkeypatch, "_docs_container", lambda: folder)
     r = env.client.get("/vendors/me/documents", headers=env.headers)
     assert r.status_code == 200
     assert [d["type"] for d in r.get_json()["documents"]] == ["pan"]
@@ -724,7 +726,7 @@ def test_agreements_do_not_count_against_the_upload_cap(env, monkeypatch):
     blobs = {f"vendor_7/other_{i}.pdf": {"doc_type": "other"} for i in range(15)}
     blobs.update({f"vendor_7/agreement_AGR-2026-0000{i}_signed.pdf": {"doc_type": "agreement"} for i in range(1, 4)})
     folder = _FolderContainer(blobs)
-    monkeypatch.setattr(portal, "_docs_container", lambda: folder)
+    patch_app(monkeypatch, "_docs_container", lambda: folder)
     env.state.vendors[7]["status"] = "returned"
 
     class _Cursor:
@@ -736,8 +738,8 @@ def test_agreements_do_not_count_against_the_upload_cap(env, monkeypatch):
         def cursor(self, **kwargs): return _Cursor()
         def close(self): pass
 
-    monkeypatch.setattr(portal, "get_connection", lambda: _Conn())
-    monkeypatch.setattr(portal.rejections, "mark_fixed", lambda *args: None)
+    patch_app(monkeypatch, "get_connection", lambda: _Conn())
+    monkeypatch.setattr(rejections, "mark_fixed", lambda *args: None)
     r = env.client.post("/vendors/7/documents", headers=env.headers,
                         data={"pan": (io.BytesIO(b"%PDF-1.4 pan"), "pan.pdf")}, content_type="multipart/form-data")
     assert r.status_code == 201, r.get_json()

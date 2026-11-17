@@ -13,7 +13,9 @@ import sqlite3
 import pytest
 
 import app as portal
-import verification
+from portal.api import onboarding  # noqa: E402
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
+from portal.integrations import verification
 from test_application_lifecycle import DETAILS, DUMP, build_database, life, submit  # noqa: F401 - `life` is the fixture
 from test_documents import Blob, Container
 
@@ -29,7 +31,7 @@ def signed_in(life, email="rules@example.test"):
 @pytest.fixture(autouse=True)
 def no_birth_date_column(monkeypatch):
     # Worked out from each test's database (the lifecycle's has no date_of_birth column), and put back afterwards.
-    monkeypatch.setattr(portal, "_birth_date_columns", ())
+    patch_app(monkeypatch, "_birth_date_columns", ())
 
 
 def test_an_organization_needs_its_gstin_and_year(life):
@@ -98,7 +100,7 @@ def test_an_individual_needs_an_aadhaar_number_and_a_date_of_birth_21_years_ago(
 def test_the_mandatory_documents_must_be_uploaded(life, monkeypatch):
     vid, headers = signed_in(life)
     container = Container(Blob(f"vendor_{vid}/bank_a.pdf", "bank"))
-    monkeypatch.setattr(portal, "_docs_container", lambda: container)
+    patch_app(monkeypatch, "_docs_container", lambda: container)
     r = submit(life, headers, **PERSON)
     assert r.status_code == 400
     assert r.get_json() == {"error": "Attach the PAN card and the Aadhaar card before submitting: they are mandatory.", "field": "documents"}
@@ -113,7 +115,7 @@ def test_the_mandatory_documents_must_be_uploaded(life, monkeypatch):
 def test_switching_from_organization_to_individual_makes_the_aadhaar_card_mandatory_again(life, monkeypatch):
     vid, headers = signed_in(life)
     container = Container(Blob(f"vendor_{vid}/pan_a.pdf", "pan"))
-    monkeypatch.setattr(portal, "_docs_container", lambda: container)
+    patch_app(monkeypatch, "_docs_container", lambda: container)
     # Saved as an Organization (no Aadhaar card needed), then submitted as an Individual: the type sent is the one that counts.
     assert life.client.put("/vendors/me/draft", headers=headers, json={"vendor_type": "Organization"}).status_code == 200
     r = submit(life, headers, **PERSON)
@@ -134,7 +136,7 @@ def test_storage_that_cannot_be_read_does_not_stop_the_submit(life, monkeypatch)
         def list_blobs(self, **_):
             raise RuntimeError("storage down")
 
-    monkeypatch.setattr(portal, "_docs_container", lambda: Down())
+    patch_app(monkeypatch, "_docs_container", lambda: Down())
     assert submit(life, headers, **PERSON).status_code == 200
 
 
@@ -144,17 +146,17 @@ def life_with_birth_dates(tmp_path, monkeypatch, life):
     dump = DUMP.replace("`year_established` varchar(4) DEFAULT NULL,", "`year_established` varchar(4) DEFAULT NULL,\n  `date_of_birth` date DEFAULT NULL,")
     assert dump != DUMP
     life.path.unlink()
-    import import_sqlite
+    from scripts import import_sqlite
     (tmp_path / "dob.sql").write_text(dump, encoding="utf-8")
     import_sqlite.build(tmp_path / "dob.sql", life.path)
-    monkeypatch.setattr(portal, "_demat_columns", None)
+    patch_app(monkeypatch, "_demat_columns", None)
     return life
 
 
 def test_with_the_column_the_date_of_birth_is_saved_returned_and_shown_to_las(life_with_birth_dates):
     life = life_with_birth_dates
     vid, headers = signed_in(life)
-    assert portal._birth_date_fields() == ("date_of_birth",)
+    assert onboarding._birth_date_fields() == ("date_of_birth",)
     r = life.client.put("/vendors/me/draft", headers=headers, json={"vendor_type": "Individual", "date_of_birth": "12/04/1990"})
     assert r.status_code == 200 and r.get_json()["date_of_birth"] == "1990-04-12"
     r = life.client.put("/vendors/me/draft", headers=headers, json={"date_of_birth": "31-02-1990"})
@@ -196,7 +198,7 @@ def test_the_submit_refuses_a_date_of_birth_that_is_not_the_aadhaar_records(monk
 def test_the_resubmit_is_held_to_the_mandatory_documents_but_a_draft_never_is(life, monkeypatch):
     vid, headers = signed_in(life)
     container = Container(Blob(f"vendor_{vid}/pan_a.pdf", "pan"), Blob(f"vendor_{vid}/aadhaar_a.pdf", "aadhaar"))
-    monkeypatch.setattr(portal, "_docs_container", lambda: container)
+    patch_app(monkeypatch, "_docs_container", lambda: container)
     assert submit(life, headers, **PERSON).status_code == 200
     r = life.act(vid, role="maker", action="return", by="Maker Mia", remark="Please upload a clearer Aadhaar card.",
                  items=[{"reason_code": "PAN_INVALID", "remark": "Unreadable"}])

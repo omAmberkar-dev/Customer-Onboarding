@@ -28,10 +28,10 @@ function TransactionDetail({ tx, all, onClose }) {
         ['Payment reference / UTR', tx.paymentReference || '—'],
       ]} />
       {tx.status !== 'posted' && <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-xs text-brand-800">Not counted in your totals until it is posted.</p>}
-      {tx.charged > 0 && <p className="mt-3 rounded-lg bg-[#f7f9fc] px-3 py-2 text-xs text-slate-600">A charge the bank has billed on your loan. It is paid from your receipts and is not counted as money moved.</p>}
+      {tx.charged > 0 && <p className="mt-3 rounded-lg bg-[#f7fafd] px-3 py-2 text-xs text-slate-600">A charge the bank has billed on your loan. It is paid from your receipts and is not counted as money moved.</p>}
       <SubHeading>{tx.disbursementNo ? `History of drawdown ${tx.disbursementNo}` : `History of receipt ${tx.reference}`}</SubHeading>
       {related.length ? (
-        <ul className="max-h-56 divide-y divide-[#eef1f5] overflow-y-auto rounded-lg border border-[#e5eaf1] text-[12.5px]" aria-label="Related transactions">
+        <ul className="max-h-56 divide-y divide-[#edf0f4] overflow-y-auto rounded-lg border border-[#e9eff6] text-[12.5px]" aria-label="Related transactions">
           {[...related].sort((a, b) => b.date.localeCompare(a.date)).map((t) => (
             <li key={t.id} className="flex items-center justify-between gap-3 px-2.5 py-1.5">
               <span className="min-w-0"><b className="block text-navy-900">{label(t.type)}</b><span className="block truncate text-[11px] text-slate-500">{formatDate(t.date)} · {t.description}</span></span>
@@ -109,7 +109,7 @@ function Body({ data, filters, setFilters, view, setView, onOpen }) {
       <Panel title="Transaction history" subtitle="Open a row for its drawdown's history. Pending and scheduled items, and charges billed, are never counted in the money totals." action={<StatementButtons section="transactions" filters={{ ...filters, status: filters.status || (view === 'posted' ? 'posted' : '') }} />}>
         <div className="mb-2 flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Which transactions">
           {VIEWS.map(([value, text]) => (
-            <button key={value} type="button" role="tab" aria-selected={view === value} onClick={() => setView(value)} className={`rounded-full border px-3 py-1 text-xs transition ${view === value ? 'border-brand-600 bg-brand-600 font-bold text-white' : 'border-[#c2cdda] bg-white font-medium text-navy-900 hover:bg-brand-50'}`}>{text}</button>
+            <button key={value} type="button" role="tab" aria-selected={view === value} onClick={() => setView(value)} className={`rounded-full border px-3 py-1 text-xs transition ${view === value ? 'border-brand-600 bg-brand-600 font-bold text-white' : 'border-[#c5d5e5] bg-white font-medium text-navy-900 hover:bg-brand-50'}`}>{text}</button>
           ))}
         </div>
         <div className="mb-2">

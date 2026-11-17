@@ -12,9 +12,9 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 import app as portal
-import auth
-import customer_finance
-import sqlite_db
+from portal.core import auth
+from portal.api import customer_finance
+from portal.core import sqlite_db
 
 KEY = "test-finance-key"
 FINANCE = {

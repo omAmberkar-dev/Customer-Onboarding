@@ -27,21 +27,21 @@ export default function VerifyAgreementPage() {
   const rows = valid ? [['Agreement number', state.result.agreement_no], ['Customer', state.result.vendor_name], ['Signed on', formatDate(state.result.signed_at)]] : []
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#f1f4f8]">
-      <div className="pointer-events-none absolute -right-28 top-20 size-96 rounded-full border-[60px] border-[#dce6ff]/50" aria-hidden="true" />
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#f4f7fb]">
+      <div className="pointer-events-none absolute -right-28 top-20 size-96 rounded-full border-[60px] border-[#d3e7fa]/50" aria-hidden="true" />
       <header className="relative z-10 border-b border-slate-200 bg-white px-5 py-3 sm:px-8"><AppLogo compact /></header>
       <main className="relative z-10 grid flex-1 place-items-center py-12">
         <PageContainer className="max-w-xl">
-          <section className="overflow-hidden rounded-2xl border border-[#b3c3e4]/80 bg-white shadow-[0_22px_60px_rgba(40,83,130,0.1)]" aria-live="polite">
+          <section className="overflow-hidden rounded-xl border border-[#b7d4f5]/80 bg-white shadow-[0_6px_18px_rgb(11_55_104/0.12)]" aria-live="polite">
             {state.loading ? (
-              <div className="flex items-center justify-center gap-2 px-6 py-14 text-sm font-semibold text-slate-600"><Loader /> Checking the agreement…</div>
+              <div className="flex items-center justify-center gap-2 px-4 py-14 text-sm font-semibold text-slate-600"><Loader /> Checking the agreement…</div>
             ) : (
               <>
-                <div className={`px-6 py-7 sm:px-9 ${valid ? 'bg-emerald-50' : 'bg-red-50'}`}>
+                <div className={`px-4 py-7 sm:px-9 ${valid ? 'bg-emerald-50' : 'bg-red-50'}`}>
                   <span className={`grid size-12 place-items-center rounded-full ${valid ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
                     {valid ? <BadgeCheck size={26} /> : <ShieldAlert size={26} />}
                   </span>
-                  <p className="eyebrow mt-5">Agreement verification</p>
+                  <p className="eyebrow mt-3">Agreement verification</p>
                   <h1 className="mt-2 text-2xl font-extrabold tracking-[-0.03em] text-navy-950">{valid ? 'Valid agreement' : 'Not valid'}</h1>
                   <p className="mt-2 text-sm leading-6 text-slate-600">
                     {valid
@@ -50,9 +50,9 @@ export default function VerifyAgreementPage() {
                   </p>
                 </div>
                 {valid && (
-                  <dl className="divide-y divide-slate-100 px-6 py-2 sm:px-9">
+                  <dl className="divide-y divide-slate-100 px-4 py-2 sm:px-9">
                     {rows.map(([label, value]) => (
-                      <div key={label} className="flex items-center justify-between gap-4 py-3">
+                      <div key={label} className="flex items-center justify-between gap-3 py-3">
                         <dt className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">{label}</dt>
                         <dd className="min-w-0 break-words text-right text-sm font-bold text-navy-900">{value || '—'}</dd>
                       </div>

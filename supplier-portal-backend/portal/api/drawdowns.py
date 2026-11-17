@@ -31,12 +31,12 @@ from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, g, jsonify, request
 
-import agreement_hold
-import application_history
-import auth
-import customer_journey
-from customer_journey import LasUnavailable
-from db import get_connection
+from portal.services import agreement_hold
+from portal.services import application_history
+from portal.core import auth
+from portal.api import customer_journey
+from portal.api.customer_journey import LasUnavailable
+from portal.core.db import get_connection
 
 log = logging.getLogger(__name__)
 

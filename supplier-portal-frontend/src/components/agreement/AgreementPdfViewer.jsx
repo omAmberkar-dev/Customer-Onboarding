@@ -51,8 +51,8 @@ export default function AgreementPdfViewer({ agreementId, agreementNo, className
         </div>
       )}
       {/* The stage keeps the PDF off the edges of its card, dialog, header strip and footer. */}
-      <div className={`flex flex-col rounded-lg bg-[#f1f4f8] p-4 ${className}`}>
-        <div className="relative mx-auto min-h-0 w-full max-w-[820px] flex-1 overflow-hidden rounded-[10px] border border-[#c2cdda] bg-white shadow-[0_1px_3px_rgba(16,42,76,0.12)]">
+      <div className={`flex flex-col rounded-lg bg-[#f4f7fb] p-4 ${className}`}>
+        <div className="relative mx-auto min-h-0 w-full max-w-[820px] flex-1 overflow-hidden rounded-[10px] border border-[#c5d5e5] bg-white shadow-[0_1px_3px_rgba(16,42,76,0.12)]">
           {url && <iframe src={pdfSrc(url)} title={label} className="absolute inset-0 size-full border-0" />}
           {!url && !error && <div className="absolute inset-0 flex items-center justify-center gap-2 text-sm font-semibold text-slate-600"><Loader /> Loading {what}…</div>}
           {error && (

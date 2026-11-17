@@ -15,7 +15,11 @@ function lookup(path, ttl) {
   const now = Date.now()
   const hit = kept.get(path)
   if (hit && now - hit.at < ttl) return hit.promise
-  const promise = getLasLookup(path)
+  // A list the server could not answer just now (503: the database or LAS briefly unreachable, 2026-11-17) is asked
+  // once more a moment later before the form shows it as unavailable.
+  const promise = getLasLookup(path).catch((err) =>
+    err?.status === 503 ? new Promise((resolve) => setTimeout(resolve, 1500)).then(() => getLasLookup(path)) : Promise.reject(err),
+  )
   kept.set(path, { at: now, promise })
   promise.catch(() => {
     if (kept.get(path)?.promise === promise) kept.delete(path)

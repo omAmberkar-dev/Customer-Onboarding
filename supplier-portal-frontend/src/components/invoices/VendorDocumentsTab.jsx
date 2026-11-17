@@ -57,14 +57,14 @@ export default function VendorDocumentsTab() {
               <button
                 type="button"
                 onClick={() => setSelectedId(item.id)}
-                className={`flex w-full items-start gap-2.5 rounded-lg border px-3 py-2.5 text-left transition ${active ? 'border-[#052e86] bg-[#f1f4f8]' : 'border-[#d8e0e9] bg-white hover:bg-[#f7f9fc]'}`}
+                className={`flex w-full items-start gap-2.5 rounded-lg border px-3 py-2.5 text-left transition ${active ? 'border-[#0e50a1] bg-[#f4f7fb]' : 'border-[#e6ebf2] bg-white hover:bg-[#f7fafd]'}`}
               >
-                <Icon size={16} className={`mt-0.5 shrink-0 ${active ? 'text-[#052e86]' : 'text-[#5f5f5f]'}`} />
+                <Icon size={16} className={`mt-0.5 shrink-0 ${active ? 'text-[#0e50a1]' : 'text-[#637690]'}`} />
                 <span className="min-w-0">
-                  <span className="block text-[13px] font-semibold text-[#000000]">{item.typeLabel}</span>
-                  <span className="block truncate text-xs text-[#5f5f5f]" title={item.name}>{item.name}</span>
-                  {item.size ? <span className="block text-[11px] text-[#5f5f5f]">{formatFileSize(item.size)}</span> : null}
-                  {item.heldBy === 'LAS' && <span className="mt-1 inline-block rounded-full bg-[#eef2fb] px-2 py-0.5 text-[10.5px] font-bold text-[#052e86]">Held by LAS</span>}
+                  <span className="block text-[13px] font-semibold text-[#22354c]">{item.typeLabel}</span>
+                  <span className="block truncate text-xs text-[#637690]" title={item.name}>{item.name}</span>
+                  {item.size ? <span className="block text-[11px] text-[#637690]">{formatFileSize(item.size)}</span> : null}
+                  {item.heldBy === 'LAS' && <span className="mt-1 inline-block rounded-full bg-[#eaf3ff] px-2 py-0.5 text-[10.5px] font-bold text-[#0e50a1]">Held by LAS</span>}
                 </span>
               </button>
             </li>
@@ -98,10 +98,10 @@ function NoPreview({ item }) {
   const [error, setError] = useState('')
   const save = () => { setError(''); downloadLas(item).catch((err) => setError(err?.message || 'Unable to download the document.')) }
   return (
-    <div className="flex min-h-[260px] flex-col items-center justify-center gap-2 rounded-lg border border-[#d8e0e9] px-6 text-center text-xs text-[#5f5f5f]">
-      <p className="text-[13px] font-semibold text-[#000000]">{item.typeLabel} — {item.name}</p>
+    <div className="flex min-h-[260px] flex-col items-center justify-center gap-2 rounded-lg border border-[#e6ebf2] px-4 text-center text-xs text-[#637690]">
+      <p className="text-[13px] font-semibold text-[#22354c]">{item.typeLabel} — {item.name}</p>
       <p>This file can’t be previewed here.</p>
-      <button type="button" onClick={save} className="inline-flex items-center gap-1.5 font-semibold text-[#052e86] hover:underline"><Download size={13} /> Download</button>
+      <button type="button" onClick={save} className="inline-flex items-center gap-1.5 font-semibold text-[#0e50a1] hover:underline"><Download size={13} /> Download</button>
       {error && <p role="alert" className="font-semibold text-red-700">{error}</p>}
     </div>
   )
@@ -127,18 +127,18 @@ function FilePreview({ item }) {
   }, [item.blobName, item.lasId])
 
   return (
-    <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-[#d8e0e9]">
-      <div className="flex items-center justify-between gap-3 border-b border-[#d8e0e9] px-3.5 py-2.5">
-        <p className="min-w-0 truncate text-[13px] font-semibold text-[#000000]">{item.typeLabel} — {item.name}</p>
+    <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-[#e6ebf2]">
+      <div className="flex items-center justify-between gap-3 border-b border-[#e6ebf2] px-3.5 py-2.5">
+        <p className="min-w-0 truncate text-[13px] font-semibold text-[#22354c]">{item.typeLabel} — {item.name}</p>
         {state.url && (
-          <a href={state.url} target="_blank" rel="noreferrer" style={LINK_XS_BOLD} className="inline-flex shrink-0 items-center gap-1.5 text-[#052e86] hover:underline">
+          <a href={state.url} target="_blank" rel="noreferrer" style={LINK_XS_BOLD} className="inline-flex shrink-0 items-center gap-1.5 text-[#0e50a1] hover:underline">
             <ExternalLink size={13} /> Open in new tab
           </a>
         )}
       </div>
-      <div className="flex min-h-[260px] flex-1 items-center justify-center bg-[#f7f9fc]">
+      <div className="flex min-h-[260px] flex-1 items-center justify-center bg-[#f7fafd]">
         {state.loading ? <Loader /> : state.error ? (
-          <p className="px-6 text-center text-xs text-[#5f5f5f]">{state.error}</p>
+          <p className="px-4 text-center text-xs text-[#637690]">{state.error}</p>
         ) : isImageName(item.name) ? (
           <img src={state.url} alt={item.name} className="max-h-full max-w-full object-contain" />
         ) : (
@@ -151,9 +151,9 @@ function FilePreview({ item }) {
 
 function Message({ icon, title, detail }) {
   return (
-    <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-2 px-6 text-center text-[#5f5f5f]">
+    <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-2 px-4 text-center text-[#637690]">
       {icon}
-      <p className="text-[13px] font-semibold text-[#000000]">{title}</p>
+      <p className="text-[13px] font-semibold text-[#22354c]">{title}</p>
       {detail && <p className="max-w-xs text-xs">{detail}</p>}
     </div>
   )

@@ -27,7 +27,7 @@ export function Legend({ items }) {
 function Tooltip({ tip }) {
   if (!tip) return null
   return (
-    <div role="tooltip" className="pointer-events-none absolute z-10 min-w-36 -translate-x-1/2 -translate-y-full rounded-lg border border-[#d8e0e9] bg-white px-2.5 py-1.5 text-[11px] shadow-[0_8px_24px_rgba(11,55,104,0.14)]" style={{ left: tip.x, top: tip.y - 6 }}>
+    <div role="tooltip" className="pointer-events-none absolute z-10 min-w-36 -translate-x-1/2 -translate-y-full rounded-lg border border-[#e6ebf2] bg-white px-2.5 py-1.5 text-[11px] shadow-[0_8px_24px_rgba(11,55,104,0.14)]" style={{ left: tip.x, top: tip.y - 6 }}>
       <p className="mb-0.5 font-bold text-navy-950">{tip.title}</p>
       {tip.rows.map(([name, value, color]) => (
         <p key={name} className="flex items-center justify-between gap-3 text-slate-600">
@@ -42,7 +42,7 @@ function Tooltip({ tip }) {
 // Loan utilisation: one bar per facility, utilised then available, on a track to the sanctioned limit.
 export function UtilisationChart({ facilities }) {
   const [tip, setTip] = useState(null)
-  if (!facilities.length) return <p className="rounded-lg bg-[#f7f9fc] px-3 py-4 text-center text-xs text-slate-500">No approved facility yet.</p>
+  if (!facilities.length) return <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">No approved facility yet.</p>
   return (
     <div className="relative">
       <Legend items={[['Utilised', SERIES.utilised], ['Available to draw', SERIES.available], ['Rest of sanctioned limit', SERIES.track]]} />
@@ -61,7 +61,7 @@ export function UtilisationChart({ facilities }) {
           return (
             <li key={f.id} className="grid gap-1 sm:grid-cols-[120px_minmax(0,1fr)_auto] sm:items-center sm:gap-3">
               <span className="text-[12px] font-bold text-navy-900">Sanction {f.sanctionNo}</span>
-              <div className="flex h-3 w-full gap-[2px] overflow-hidden rounded bg-[#e5eaf1]" onMouseEnter={show} onMouseLeave={() => setTip(null)} onFocus={show} onBlur={() => setTip(null)} tabIndex={0}
+              <div className="flex h-3 w-full gap-[2px] overflow-hidden rounded bg-[#e9eff6]" onMouseEnter={show} onMouseLeave={() => setTip(null)} onFocus={show} onBlur={() => setTip(null)} tabIndex={0}
                 aria-label={`Sanction ${f.sanctionNo}: utilised ${formatMoney(f.utilised, f.currency)}, available ${formatMoney(f.available, f.currency)} of ${formatMoney(f.sanctionedAmount, f.currency)}`}>
                 {used > 0 && <i className="h-full rounded-l" style={{ width: `${used}%`, background: SERIES.utilised }} />}
                 {free > 0 && <i className="h-full" style={{ width: `${free}%`, background: SERIES.available }} />}
@@ -90,7 +90,7 @@ export function MonthlyChart({ monthly, height = 180 }) {
   const [ref, width] = useWidth()
   const [hover, setHover] = useState(null)
   const months = monthly.slice(-12)
-  if (!months.length) return <p className="rounded-lg bg-[#f7f9fc] px-3 py-4 text-center text-xs text-slate-500">No posted money movements yet.</p>
+  if (!months.length) return <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">No posted money movements yet.</p>
   const pad = { l: 52, r: 8, t: 8, b: 22 }
   const ticks = ticksFor(Math.max(...months.flatMap((m) => [m.inflow, m.outflow])))
   const top = ticks.at(-1) || 1
@@ -112,7 +112,7 @@ export function MonthlyChart({ monthly, height = 180 }) {
       <svg width={width} height={height} className="mt-1 block" role="img" aria-label="Monthly inflow and outflow">
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#c2cdda' : SERIES.grid} />
+            <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#c5d5e5' : SERIES.grid} />
             <text x={pad.l - 6} y={y(t) + 3} textAnchor="end" fontSize="10" fill={INK.muted}>{compactMoney(t)}</text>
           </g>
         ))}
@@ -120,7 +120,7 @@ export function MonthlyChart({ monthly, height = 180 }) {
           const x0 = pad.l + i * band + (band - (barW * 2 + 2)) / 2
           return (
             <g key={mo.month}>
-              {hover === i && <rect x={pad.l + i * band} y={pad.t} width={band} height={plotH} fill="#eef2fb" opacity="0.6" />}
+              {hover === i && <rect x={pad.l + i * band} y={pad.t} width={band} height={plotH} fill="#eaf3ff" opacity="0.6" />}
               {bar(x0, mo.inflow, SERIES.inflow)}
               {bar(x0 + barW + 2, mo.outflow, SERIES.outflow)}
               <text x={pad.l + i * band + band / 2} y={height - 6} textAnchor="middle" fontSize="10" fill={INK.secondary}>{monthLabel(mo.month)}</text>
@@ -139,7 +139,7 @@ export function NetTrendChart({ monthly, height = 150 }) {
   const [ref, width] = useWidth()
   const [hover, setHover] = useState(null)
   const months = monthly.slice(-12)
-  if (months.length < 2) return <p className="rounded-lg bg-[#f7f9fc] px-3 py-4 text-center text-xs text-slate-500">A trend shows once there are two months of posted movements.</p>
+  if (months.length < 2) return <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">A trend shows once there are two months of posted movements.</p>
   const pad = { l: 52, r: 12, t: 10, b: 22 }
   const values = months.map((m) => m.net)
   const lo = Math.min(0, ...values), hi = Math.max(0, ...values)
@@ -154,11 +154,11 @@ export function NetTrendChart({ monthly, height = 150 }) {
       <svg width={width} height={height} className="block" role="img" aria-label="Net cashflow by month">
         {[hi, 0, lo].filter((v, i, a) => a.indexOf(v) === i).map((t) => (
           <g key={t}>
-            <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#c2cdda' : SERIES.grid} />
+            <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#c5d5e5' : SERIES.grid} />
             <text x={pad.l - 6} y={y(t) + 3} textAnchor="end" fontSize="10" fill={INK.muted}>{compactMoney(t)}</text>
           </g>
         ))}
-        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={pad.t + plotH} stroke="#c2cdda" strokeDasharray="3 3" />}
+        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={pad.t + plotH} stroke="#c5d5e5" strokeDasharray="3 3" />}
         <polyline points={points} fill="none" stroke={SERIES.inflow} strokeWidth="2" strokeLinejoin="round" />
         {months.map((mo, i) => (
           <g key={mo.month}>
@@ -176,14 +176,14 @@ export function NetTrendChart({ monthly, height = 150 }) {
 // A breakdown by category: one horizontal bar each, single hue, its amount written beside it.
 export function CategoryBars({ rows, color = SERIES.inflow }) {
   const shown = rows.filter((r) => r.value > 0)
-  if (!shown.length) return <p className="rounded-lg bg-[#f7f9fc] px-3 py-4 text-center text-xs text-slate-500">Nothing to break down yet.</p>
+  if (!shown.length) return <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">Nothing to break down yet.</p>
   const max = Math.max(...shown.map((r) => r.value))
   return (
     <ul className="grid gap-2" aria-label="Breakdown by category">
       {shown.map((r) => (
         <li key={r.label} className="grid grid-cols-[minmax(0,140px)_minmax(0,1fr)_auto] items-center gap-2 text-[11.5px]" title={`${r.label}: ${formatMoney(r.value)}`}>
           <span className="truncate text-slate-600">{r.label}</span>
-          <span className="h-2.5 rounded bg-[#f1f4f8]"><i className="block h-full rounded" style={{ width: `${(r.value / max) * 100}%`, background: color }} /></span>
+          <span className="h-2.5 rounded bg-[#f4f7fb]"><i className="block h-full rounded" style={{ width: `${(r.value / max) * 100}%`, background: color }} /></span>
           <b className="tabular-nums text-navy-950">{compactMoney(r.value)}</b>
         </li>
       ))}

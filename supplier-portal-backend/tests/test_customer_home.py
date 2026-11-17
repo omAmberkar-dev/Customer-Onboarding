@@ -8,9 +8,9 @@ import sqlite3
 import pytest
 
 import app as portal
-import auth
-import customer_home
-import sqlite_db
+from portal.core import auth
+from portal.api import customer_home
+from portal.core import sqlite_db
 
 SCHEMA = """
     CREATE TABLE vendor (vendor_id INTEGER PRIMARY KEY, email TEXT, status TEXT, submission_round INTEGER, gstin TEXT);

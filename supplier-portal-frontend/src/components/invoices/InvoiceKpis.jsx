@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { statusDetails } from '../../utils/invoiceStatus'
 
 // The same dot colours as the status summary in the enterprise app (approved green, in-progress amber, problems red, other blue).
-const DOT = { Approved: '#1f7c64', 'Under review': '#936716', 'Returned for correction': '#bf4252', Failed: '#bf4252', Rejected: '#bf4252', Draft: '#0046dc' }
+const DOT = { Approved: '#2e9b5b', 'Under review': '#936716', 'Returned for correction': '#c53b3b', Failed: '#c53b3b', Rejected: '#c53b3b', Draft: '#1265c8' }
 
 // Total first, then what needs the vendor to act (correct, retry, submit), then what is in progress, then the outcomes,
 // with Rejected last. A status that is not listed goes after these, biggest first.
@@ -22,12 +22,12 @@ export default function InvoiceKpis({ invoices }) {
 
   if (!invoices.length) return null
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-[#5f5f5f]" aria-label="Invoice summary">
-      <span><b className="font-bold text-[#000000]">{invoices.length}</b> Total Invoices</span>
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-[#637690]" aria-label="Invoice summary">
+      <span><b className="font-bold text-[#22354c]">{invoices.length}</b> Total Invoices</span>
       {summary.map(([label, count]) => (
         <span key={label} className="inline-flex items-center gap-1.5">
-          <i className="size-1.5 rounded-full" style={{ backgroundColor: DOT[label] || '#0046dc' }} />
-          <span><b className="font-bold text-[#000000]">{count}</b> {label}</span>
+          <i className="size-1.5 rounded-full" style={{ backgroundColor: DOT[label] || '#1265c8' }} />
+          <span><b className="font-bold text-[#22354c]">{count}</b> {label}</span>
         </span>
       ))}
     </div>

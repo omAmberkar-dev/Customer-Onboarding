@@ -33,7 +33,7 @@ function Details({ agreement }) {
   ].filter(Boolean)
   const label = STATE_LABEL[agreement.derived_state]
   return (
-    <section className="mb-3 rounded-lg border border-[#d8e0e9] bg-[#f7f9fc] px-3.5 py-2.5" aria-label="Agreement details">
+    <section className="mb-3 rounded-lg border border-[#e6ebf2] bg-[#f7fafd] px-3.5 py-2.5" aria-label="Agreement details">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <span className="text-[13px] font-extrabold text-navy-900">{agreement.agreement_no}</span>
         {agreement.version && <span className="text-xs font-semibold text-slate-500">Version {agreement.version}</span>}
@@ -63,9 +63,9 @@ export default function AgreementViewDialog({ agreement, onClose, onSign = null 
 
   if (!agreement) return null
   return createPortal(
-    <div className="fixed inset-0 z-50 grid place-items-center bg-navy-950/55 p-3 backdrop-blur-[2px] sm:p-6" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-navy-950/55 p-3 backdrop-blur-[2px] sm:p-4" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div className="flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="agreement-view-title">
-        <header className="flex items-center justify-between gap-3 border-b border-[#b3c3e4] bg-[#eef2fb] px-5 py-3">
+        <header className="flex items-center justify-between gap-3 border-b border-[#b7d4f5] bg-[#eaf3ff] px-5 py-3">
           <div className="min-w-0">
             <p className="eyebrow">Customer agreement</p>
             <h2 id="agreement-view-title" className="mt-0.5 truncate text-base font-extrabold text-navy-950">{agreement.agreement_no}{agreement.version ? ` · Version ${agreement.version}` : ''}</h2>
@@ -78,10 +78,10 @@ export default function AgreementViewDialog({ agreement, onClose, onSign = null 
           <AgreementPdfViewer agreementId={agreement.agreement_id} agreementNo={agreement.agreement_no} className="h-[72vh] min-h-[360px]" />
         </div>
         {onSign && (
-          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#b3c3e4] bg-[#eef2fb] px-5 py-2.5">
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#b7d4f5] bg-[#eaf3ff] px-5 py-2.5">
             <p className="text-xs text-slate-600">Read it through, then sign when you are ready.</p>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={onClose} className="inline-flex h-9 items-center rounded-lg! border border-[#c2cdda] bg-white px-3.5 text-[13px]! font-semibold! text-navy-900 transition hover:border-brand-600 hover:bg-[#eef2fb] hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40">Close</button>
+              <button type="button" onClick={onClose} className="inline-flex h-9 items-center rounded-lg! border border-[#c5d5e5] bg-white px-3.5 text-[13px]! font-semibold! text-navy-900 transition hover:border-brand-600 hover:bg-[#eaf3ff] hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40">Close</button>
               <button type="button" onClick={onSign} className="inline-flex h-9 items-center gap-2 rounded-lg! border border-brand-600 bg-brand-600 px-3.5 text-[13px]! font-semibold! text-white transition hover:border-brand-700 hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"><PenLine size={15} /> Review and sign</button>
             </div>
           </footer>

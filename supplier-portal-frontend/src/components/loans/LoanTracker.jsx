@@ -3,14 +3,14 @@ import { Check, ChevronRight, Circle, CircleDot, FileCheck2, GitBranch, HandCoin
 import { currentPhaseOf, sameSanction, trackerOf } from '../../utils/loanTracker'
 import { formatLoanDate, formatMoney } from '../../utils/loans'
 
-const card = 'rounded-xl border border-[#d8e0e9] bg-white shadow-[0_4px_16px_rgba(40,83,130,0.04)]'
+const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
 const PHASE_ICON = { origination: Users, sanction: ShieldCheck, disbursement: WalletCards, servicing: HandCoins }
 
 // Each state's marker, colours and words (for the badge and for screen readers).
 const LOOK = {
   done: { icon: Check, mark: 'border-emerald-600 bg-emerald-600 text-white', badge: 'border-emerald-200 bg-emerald-50 text-emerald-800', words: 'Done' },
   current: { icon: CircleDot, mark: 'border-brand-600 bg-white text-brand-600 ring-4 ring-brand-100', badge: 'border-brand-100 bg-brand-50 text-brand-700', words: 'In progress' },
-  upcoming: { icon: Circle, mark: 'border-[#d8e0e9] bg-white text-slate-300', badge: 'border-slate-200 bg-slate-50 text-slate-600', words: 'Not started' },
+  upcoming: { icon: Circle, mark: 'border-[#e6ebf2] bg-white text-slate-300', badge: 'border-slate-200 bg-slate-50 text-slate-600', words: 'Not started' },
   stopped: { icon: XCircle, mark: 'border-slate-300 bg-slate-100 text-slate-500', badge: 'border-slate-300 bg-slate-100 text-slate-700', words: 'Not approved' },
   unknown: { icon: HelpCircle, mark: 'border-amber-300 bg-amber-50 text-amber-700', badge: 'border-amber-200 bg-amber-50 text-amber-800', words: 'Can’t be checked now' },
 }
@@ -25,7 +25,7 @@ function Totals({ totals }) {
     [WalletCards, 'Disbursed', money(totals.disbursed)],
   ]
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-[#d8e0e9] bg-[#d8e0e9] sm:grid-cols-4 lg:shrink-0">
+    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-[#e6ebf2] bg-[#e6ebf2] sm:grid-cols-4 lg:shrink-0">
       {items.map(([Icon, term, value]) => (
         <div key={term} className="min-w-0 bg-white/90 px-3 py-1.5">
           <dt className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500"><Icon size={13} aria-hidden="true" /> {term}</dt>
@@ -43,8 +43,8 @@ function Phase({ phase, index, current, last }) {
     <li className="relative min-w-0" aria-current={current ? 'step' : undefined}>
       {/* The numbered node and the line to the next phase, as on LAS's Lifecycle map. */}
       <div className="mb-1.5 flex items-center gap-2" aria-hidden="true">
-        <span className={`grid h-6 min-w-8 place-items-center rounded-full border px-2 text-[10.5px] font-extrabold ${current ? 'border-brand-600 bg-brand-600 text-white' : phase.state === 'done' ? 'border-emerald-600 bg-emerald-50 text-emerald-800' : 'border-[#d8e0e9] bg-white text-slate-500'}`}>{String(index + 1).padStart(2, '0')}</span>
-        {!last && <span className={`hidden h-0.5 flex-1 rounded xl:block ${phase.state === 'done' ? 'bg-emerald-500' : 'bg-[#d8e0e9]'}`} />}
+        <span className={`grid h-6 min-w-8 place-items-center rounded-full border px-2 text-[10.5px] font-extrabold ${current ? 'border-brand-600 bg-brand-600 text-white' : phase.state === 'done' ? 'border-emerald-600 bg-emerald-50 text-emerald-800' : 'border-[#e6ebf2] bg-white text-slate-500'}`}>{String(index + 1).padStart(2, '0')}</span>
+        {!last && <span className={`hidden h-0.5 flex-1 rounded xl:block ${phase.state === 'done' ? 'bg-emerald-500' : 'bg-[#e6ebf2]'}`} />}
         {!last && <ChevronRight size={14} className="hidden text-slate-400 xl:block" />}
       </div>
       <article className={`${card} flex h-full flex-col px-3 py-2.5 ${current ? 'border-brand-600 ring-2 ring-brand-600/15' : ''}`}>
@@ -54,7 +54,7 @@ function Phase({ phase, index, current, last }) {
         </div>
         <h3 className="mt-2 text-sm font-extrabold text-navy-950">{phase.title}</h3>
         <p className="text-[11.5px] leading-4 text-slate-600">{phase.description}</p>
-        <ol className="mb-2 mt-2 grid gap-1.5 border-t border-[#eef1f5] pt-2" aria-label={`${phase.title} steps`}>
+        <ol className="mb-2 mt-2 grid gap-1.5 border-t border-[#edf0f4] pt-2" aria-label={`${phase.title} steps`}>
           {phase.steps.map((s) => {
             const step = LOOK[s.state]
             return (
@@ -69,7 +69,7 @@ function Phase({ phase, index, current, last }) {
             )
           })}
         </ol>
-        <p className="mt-auto flex items-center gap-1.5 border-t border-[#eef1f5] pt-2 text-[11px] font-medium text-slate-500"><Users size={12} aria-hidden="true" /> {phase.owner}</p>
+        <p className="mt-auto flex items-center gap-1.5 border-t border-[#edf0f4] pt-2 text-[11px] font-medium text-slate-500"><Users size={12} aria-hidden="true" /> {phase.owner}</p>
       </article>
     </li>
   )
@@ -85,7 +85,7 @@ function Register({ journey, focus, onFocus }) {
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-left text-[12.5px]">
           <thead>
-            <tr className="border-b border-[#e5eaf1] text-[11px] text-slate-500">
+            <tr className="border-b border-[#e9eff6] text-[11px] text-slate-500">
               {['Request No.', 'Sanction No.', 'Product', 'Current phase', 'Limit', 'Applied on', 'Drawdowns'].map((h) => <th key={h} className="py-1.5 pr-3 font-semibold">{h}</th>)}
             </tr>
           </thead>
@@ -95,7 +95,7 @@ function Register({ journey, focus, onFocus }) {
               const selected = focus === s.id
               const draws = journey.drawdowns.filter((d) => sameSanction(s.sanctionNo, d.sanctionNo)).length
               return (
-                <tr key={s.id} className={`border-b border-[#f0f3f7] last:border-0 ${selected ? 'bg-brand-50/60' : ''}`}>
+                <tr key={s.id} className={`border-b border-[#eef3f8] last:border-0 ${selected ? 'bg-brand-50/60' : ''}`}>
                   <td className="py-1 pr-3">
                     <button type="button" onClick={() => onFocus(selected ? 'all' : s.id)} aria-pressed={selected} className="inline-flex min-h-8 items-center gap-1 font-bold text-brand-700 hover:underline">
                       {s.requestNo || s.id} <span className="sr-only">{selected ? '(shown in the tracker, choose to show all)' : '(show in the tracker)'}</span>
@@ -123,10 +123,10 @@ export default function LoanTracker({ journey }) {
   const [focus, setFocus] = useState('all')
   const tracker = useMemo(() => trackerOf(journey, { sanctionId: focus }), [journey, focus])
   const chosen = journey.sanctions.find((s) => s.id === focus)
-  const chip = (active) => `inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${active ? 'border-brand-600 bg-brand-600 text-white' : 'border-[#c2cdda] bg-white text-navy-900 hover:border-brand-600 hover:bg-brand-50'}`
+  const chip = (active) => `inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${active ? 'border-brand-600 bg-brand-600 text-white' : 'border-[#c5d5e5] bg-white text-navy-900 hover:border-brand-600 hover:bg-brand-50'}`
   return (
     <div className="grid gap-3">
-      <section className="flex flex-col gap-3 rounded-xl border border-[#c9d7f5] bg-gradient-to-r from-[#f4f7ff] to-[#eaf0ff] px-4 py-3 lg:flex-row lg:items-center lg:justify-between" aria-labelledby="tracker-title">
+      <section className="flex flex-col gap-3 rounded-xl border border-[#c9d7f5] bg-gradient-to-r from-[#f0f6fd] to-[#eaf0ff] px-4 py-3 lg:flex-row lg:items-center lg:justify-between" aria-labelledby="tracker-title">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-[11px] font-bold text-brand-700"><GitBranch size={13} aria-hidden="true" /> Loan against securities</p>
           <h2 id="tracker-title" className="mt-0.5 text-base font-extrabold text-navy-950">From application to closure</h2>

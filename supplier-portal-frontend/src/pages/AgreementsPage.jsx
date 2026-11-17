@@ -15,9 +15,9 @@ import { STAGES } from '../utils/stages'
 const EXPIRY_WARNING_DAYS = 60
 const BTN = 'inline-flex h-9 items-center justify-center gap-2 rounded-lg! px-3.5 text-[13px]! font-semibold! leading-none! transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:opacity-50 border'
 const BTN_PRIMARY = 'border-brand-600 bg-brand-600 text-white hover:border-brand-700 hover:bg-brand-700'
-const BTN_SECONDARY = 'border-[#c2cdda] bg-white text-navy-900 hover:border-brand-600 hover:bg-[#eef2fb] hover:text-brand-700'
-const card = 'shrink-0 overflow-hidden rounded-xl border border-[#d8e0e9] bg-white shadow-[0_4px_16px_rgba(40,83,130,0.04)]'
-const cardHeading = 'flex items-center gap-2 border-b border-[#d8e0e9] bg-[#fbfcfe] px-4 py-3 text-[13px] font-extrabold text-[#000000] sm:px-5'
+const BTN_SECONDARY = 'border-[#c5d5e5] bg-white text-navy-900 hover:border-brand-600 hover:bg-[#eaf3ff] hover:text-brand-700'
+const card = 'shrink-0 overflow-hidden rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
+const cardHeading = 'flex items-center gap-2 border-b border-[#e6ebf2] bg-[#fafcfe] px-4 py-3 text-[13px] font-extrabold text-[#22354c] sm:px-5'
 
 function StateBadge({ state }) {
   const [text, style] = STATE_BADGES[state] || [state || '—', STATE_BADGES.replaced[1]]
@@ -109,18 +109,18 @@ export default function AgreementsPage() {
   const remaining = hero && !heroScheduled ? daysLeft(hero) : null
   const expired = hero && !heroScheduled ? hero.derived_state === 'expired' || (remaining !== null && remaining < 0) : false
   const expiring = !expired && remaining !== null && remaining < EXPIRY_WARNING_DAYS
-  const accent = heroScheduled ? 'bg-[#474747]' : expired ? 'bg-red-500' : expiring ? 'bg-amber-500' : 'bg-emerald-500'
+  const accent = heroScheduled ? 'bg-[#3d5068]' : expired ? 'bg-red-500' : expiring ? 'bg-amber-500' : 'bg-emerald-500'
   const declinedCount = list.filter((item) => item.derived_state === 'declined').length
   const progress = hero && !heroScheduled ? termProgress(hero) : 0
   const due = hero ? renewalDue(hero) : null
   const startsIn = next?.start_iso ? Math.ceil((new Date(next.start_iso).getTime() - Date.now()) / 86400000) : 0
   // One line that answers the vendor's question: where does my agreement stand, and is anything needed from me?
   const standing = (() => {
-    if (heroScheduled) return { color: '#0046dc', title: `Your next agreement starts on ${formatDate(hero.start_iso)}`, detail: '' }
-    if (hero && expired) return { color: '#bf4252', title: `Your agreement ended on ${formatDate(hero.end_iso)}`, detail: 'Contact us to arrange a renewal' }
+    if (heroScheduled) return { color: '#1265c8', title: `Your next agreement starts on ${formatDate(hero.start_iso)}`, detail: '' }
+    if (hero && expired) return { color: '#c53b3b', title: `Your agreement ended on ${formatDate(hero.end_iso)}`, detail: 'Contact us to arrange a renewal' }
     if (hero && expiring) return { color: '#936716', title: `Your agreement ends on ${formatDate(hero.end_iso)}`, detail: `${remaining} ${remaining === 1 ? 'day' : 'days'} left · contact us to arrange a renewal` }
-    if (hero) return { color: '#1f7c64', title: 'Your agreement is in force', detail: `until ${formatDate(hero.end_iso)}${remaining !== null ? ` · ${remaining} days left` : ''}` }
-    return { color: '#5f5f5f', title: 'No signed agreement yet', detail: declinedCount > 0 ? 'Our team has been told and will review it' : '' }
+    if (hero) return { color: '#2e9b5b', title: 'Your agreement is in force', detail: `until ${formatDate(hero.end_iso)}${remaining !== null ? ` · ${remaining} days left` : ''}` }
+    return { color: '#637690', title: 'No signed agreement yet', detail: declinedCount > 0 ? 'Our team has been told and will review it' : '' }
   })()
 
   // Same two actions everywhere: read it on screen, or keep a PDF. In the history the download is an icon so the row stays light.
@@ -149,17 +149,17 @@ export default function AgreementsPage() {
   return (
     <AppShell breadcrumb="Agreement">
       <PageContainer wide className="vendor-workspace h-full">
-        <div className="mx-auto flex h-full max-w-[1820px] min-h-0 flex-col gap-4 overflow-y-auto px-1 pb-4 sm:px-2">
+        <div className="mx-auto flex h-full max-w-[1820px] min-h-0 flex-col gap-3 overflow-y-auto px-1 pb-4 sm:px-2">
           <div className="shrink-0 px-1">
             {!isActive && (
               <Link to="/application-status" className="mb-2 inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 transition hover:text-navy-900"><ArrowLeft size={15} /> Back to application status</Link>
             )}
-            <h1 className="text-lg font-extrabold text-[#000000]">Your agreement</h1>
-            <p className="mt-1 text-xs text-[#5f5f5f]">Your customer agreement with us: how long it runs, a copy to keep, and what happened with any earlier versions.</p>
+            <h1 className="text-lg font-extrabold text-[#22354c]">Your agreement</h1>
+            <p className="mt-1 text-xs text-[#637690]">Your customer agreement with us: how long it runs, a copy to keep, and what happened with any earlier versions.</p>
             {agreements !== null && list.length > 0 && (
-              <p className="mt-3 inline-flex items-center gap-2 text-xs text-[#5f5f5f]" aria-label="Where your agreement stands">
+              <p className="mt-3 inline-flex items-center gap-2 text-xs text-[#637690]" aria-label="Where your agreement stands">
                 <i className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: standing.color }} />
-                <span><b className="font-bold text-[#000000]">{standing.title}</b>{standing.detail ? ` · ${standing.detail}` : ''}</span>
+                <span><b className="font-bold text-[#22354c]">{standing.title}</b>{standing.detail ? ` · ${standing.detail}` : ''}</span>
               </p>
             )}
           </div>
@@ -175,9 +175,9 @@ export default function AgreementsPage() {
             <section className="shrink-0 overflow-hidden rounded-xl border border-brand-600/40 bg-white shadow-[0_8px_24px_rgba(23,105,232,0.12)]" aria-label="Renewed agreement ready for your signature">
               <div className="flex">
                 <span className="w-1.5 shrink-0 bg-brand-600" aria-hidden="true" />
-                <div className="flex min-w-0 flex-1 flex-col gap-4 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex min-w-0 flex-1 flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
                   <div className="flex min-w-0 items-start gap-3.5">
-                    <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700 ring-1 ring-[#b3c3e4]"><FilePenLine size={20} /></span>
+                    <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700 ring-1 ring-[#b7d4f5]"><FilePenLine size={20} /></span>
                     <div className="min-w-0">
                       <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-brand-700">Action needed</p>
                       <h2 className="mt-0.5 text-base font-extrabold text-navy-950">Your renewed agreement is ready to sign</h2>
@@ -202,7 +202,7 @@ export default function AgreementsPage() {
                 <div className="flex min-w-0 items-start gap-3">
                   <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700"><RenewalIcon size={18} /></span>
                   <div className="min-w-0 text-xs leading-5 text-slate-600">
-                    <h2 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#474747]">Renewal</h2>
+                    <h2 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#3d5068]">Renewal</h2>
                     {renewalInfo.open_request ? (
                       <>
                         <p className="mt-0.5 text-[13px] font-bold text-navy-900">Requested{renewalInfo.open_request.requested_at ? ` on ${formatDate(renewalInfo.open_request.requested_at)}` : ''}</p>
@@ -232,7 +232,7 @@ export default function AgreementsPage() {
           {agreements === null ? (
             <div className="flex items-center gap-2 px-1 text-sm font-semibold text-slate-600"><Loader /> Loading your agreements…</div>
           ) : list.length === 0 && !error ? (
-            <section className={`${card} px-6 py-14 text-center`}>
+            <section className={`${card} px-4 py-14 text-center`}>
               <span className="mx-auto grid size-12 place-items-center rounded-full bg-brand-50 text-brand-600"><FileSignature size={24} /></span>
               <p className="mt-3 text-sm font-bold text-navy-900">No agreement on file yet.</p>
               <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-slate-500">Once an agreement is issued and signed, it appears here with its dates and every version.</p>
@@ -241,13 +241,13 @@ export default function AgreementsPage() {
             <>
               {hero && (
                 <div>
-                  <div className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-3">
                   <section className={`${card} flex flex-1 flex-col`} aria-label="Current agreement">
                     <div className={`h-1.5 ${accent}`} aria-hidden="true" />
                     <div className="flex-1 px-5 py-4">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#474747]">{heroScheduled ? 'Your next agreement' : 'Your current agreement'}</p>
+                          <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#3d5068]">{heroScheduled ? 'Your next agreement' : 'Your current agreement'}</p>
                           <h2 className="mt-1 text-2xl font-extrabold tracking-[-0.02em] text-navy-950">{hero.agreement_no}</h2>
                           <p className="text-xs font-semibold text-slate-500">Version {hero.version}</p>
                         </div>
@@ -257,7 +257,7 @@ export default function AgreementsPage() {
                       <div className="mt-4">
                         <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
                           <span className="font-bold text-navy-900">{formatPeriod(hero)}</span>
-                          {heroScheduled && <span className="inline-flex items-center gap-1 font-bold text-[#474747]">Starts {formatDate(hero.start_iso)}</span>}
+                          {heroScheduled && <span className="inline-flex items-center gap-1 font-bold text-[#3d5068]">Starts {formatDate(hero.start_iso)}</span>}
                           {remaining !== null && (
                             <span className={`inline-flex items-center gap-1 font-bold ${expired ? 'text-red-700' : expiring ? 'text-amber-800' : 'text-emerald-700'}`}>
                               {(expired || expiring) && <AlertTriangle size={13} />}
@@ -276,7 +276,7 @@ export default function AgreementsPage() {
                           const current = !done && keyDates.find(([, , date]) => !passed(date))?.[1] === label
                           const away = value ? Math.ceil((new Date(value).getTime() - Date.now()) / 86400000) : null
                           return (
-                            <li key={label} className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 ${current ? 'border-brand-600 bg-[#eef2fb] shadow-[0_0_0_1px_var(--primary)]' : 'border-[#d8e0e9] bg-[#f7f9fc]'}`}>
+                            <li key={label} className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 ${current ? 'border-brand-600 bg-[#eaf3ff] shadow-[0_0_0_1px_var(--primary)]' : 'border-[#e6ebf2] bg-[#f7fafd]'}`}>
                               <span className={`grid size-8 shrink-0 place-items-center rounded-full ${done ? 'bg-brand-600 text-white' : current ? 'bg-white text-brand-700 ring-1 ring-brand-600' : 'bg-white text-slate-400 ring-1 ring-slate-200'}`}><Icon size={15} /></span>
                               <div className="min-w-0">
                                 <p className={`truncate text-[10px] font-bold uppercase tracking-[0.06em] ${current ? 'text-brand-700' : 'text-slate-500'}`}>{label}</p>
@@ -306,9 +306,9 @@ export default function AgreementsPage() {
 
                   {showNext && (
                     <section className={card} aria-label="Upcoming renewal">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dce6ff] bg-[#eef2fb] px-5 py-2.5">
-                        <h2 className="flex items-center gap-2 text-[13px] font-extrabold text-[#000000]"><CalendarPlus size={15} className="text-brand-600" aria-hidden="true" /> Upcoming renewal</h2>
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#b3c3e4] bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#052e86]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d3e7fa] bg-[#eaf3ff] px-5 py-2.5">
+                        <h2 className="flex items-center gap-2 text-[13px] font-extrabold text-[#22354c]"><CalendarPlus size={15} className="text-brand-600" aria-hidden="true" /> Upcoming renewal</h2>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#b7d4f5] bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#0e50a1]">
                           {startsIn > 0 ? `Starts in ${startsIn} ${startsIn === 1 ? 'day' : 'days'}` : `Starts ${formatDate(next.start_iso)}`}
                         </span>
                       </div>
@@ -327,12 +327,12 @@ export default function AgreementsPage() {
                         </div>
 
                         <ol className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-stretch" aria-label="How the renewal follows your current agreement">
-                          <li className="flex-1 rounded-lg border border-[#d8e0e9] bg-[#f7f9fc] px-3.5 py-2.5">
+                          <li className="flex-1 rounded-lg border border-[#e6ebf2] bg-[#f7fafd] px-3.5 py-2.5">
                             <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500">Your current agreement ends</p>
                             <p className="text-[13px] font-bold text-navy-900">{formatDate(hero.end_iso)}</p>
                           </li>
                           <li className="hidden items-center text-slate-300 sm:flex" aria-hidden="true"><ArrowRight size={18} /></li>
-                          <li className="flex-1 rounded-lg border border-brand-600 bg-[#eef2fb] px-3.5 py-2.5 shadow-[0_0_0_1px_var(--primary)]">
+                          <li className="flex-1 rounded-lg border border-brand-600 bg-[#eaf3ff] px-3.5 py-2.5 shadow-[0_0_0_1px_var(--primary)]">
                             <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-brand-700">Renewal runs</p>
                             <p className="text-[13px] font-bold text-navy-900">{formatPeriod(next)}</p>
                           </li>
@@ -359,18 +359,18 @@ export default function AgreementsPage() {
               )}
 
               <section className={card} aria-label="Agreement history">
-                <h2 className={cardHeading}>Agreement history <span className="grid min-w-5 place-items-center rounded-full bg-[#f1f4f8] px-1.5 py-0.5 text-[11px] font-bold text-[#0046dc]">{history.length}</span></h2>
+                <h2 className={cardHeading}>Agreement history <span className="grid min-w-5 place-items-center rounded-full bg-[#f4f7fb] px-1.5 py-0.5 text-[11px] font-bold text-[#1265c8]">{history.length}</span></h2>
                 {history.length === 0 ? (
-                  <p className="px-4 py-6 text-center text-xs font-medium text-slate-500">No earlier versions.</p>
+                  <p className="px-4 py-4 text-center text-xs font-medium text-slate-500">No earlier versions.</p>
                 ) : (
-                  <ol className="max-h-[440px] overflow-y-auto p-4 [scrollbar-width:thin] sm:p-5">
+                  <ol className="max-h-[440px] overflow-y-auto p-4 [scrollbar-width:thin] sm:p-3.5">
                     {history.map((item, index) => {
-                      const dot = { declined: 'bg-red-500', active: 'bg-emerald-500', scheduled: 'bg-[#0046dc]', awaiting: 'bg-amber-500' }[item.derived_state] || 'bg-slate-300'
+                      const dot = { declined: 'bg-red-500', active: 'bg-emerald-500', scheduled: 'bg-[#1265c8]', awaiting: 'bg-amber-500' }[item.derived_state] || 'bg-slate-300'
                       return (
                         <li key={item.agreement_id} className="relative pl-7">
                           {index < history.length - 1 && <span className="absolute left-[5px] top-4 -bottom-3 w-px bg-slate-200" aria-hidden="true" />}
                           <span className={`absolute left-0 top-[18px] size-[11px] rounded-full ring-4 ring-white ${dot}`} aria-hidden="true" />
-                          <div className="mb-3 flex flex-col gap-3 rounded-lg border border-[#d8e0e9] bg-white px-4 py-3 transition hover:border-[#c2cdda] hover:bg-[#f9fbfe] sm:flex-row sm:items-center sm:justify-between">
+                          <div className="mb-3 flex flex-col gap-3 rounded-lg border border-[#e6ebf2] bg-white px-4 py-3 transition hover:border-[#c5d5e5] hover:bg-[#f9fbfe] sm:flex-row sm:items-center sm:justify-between">
                             <div className="min-w-0">
                               <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                                 <span className="text-[13px] font-extrabold text-navy-900">{item.agreement_no}</span>

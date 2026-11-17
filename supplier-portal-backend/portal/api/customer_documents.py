@@ -17,8 +17,8 @@ import re
 
 from flask import Blueprint, Response, g, jsonify, request, stream_with_context
 
-import auth
-from customer_journey import LasUnavailable, _las
+from portal.core import auth
+from portal.api.customer_journey import LasUnavailable, _las
 
 log = logging.getLogger(__name__)
 

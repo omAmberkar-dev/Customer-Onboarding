@@ -17,7 +17,7 @@ import { instalmentsOf, useFinance } from '../utils/finance'
 import { daysFrom, inDays, upcomingItems } from '../utils/home'
 import { OPEN_PROFILE_EVENT } from '../utils/events'
 
-const card = 'rounded-xl border border-[#d8e0e9] bg-white shadow-[0_4px_16px_rgba(40,83,130,0.04)]'
+const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
 const openProfile = () => window.dispatchEvent(new Event(OPEN_PROFILE_EVENT))
 
 // One request's state: { data, error, loading }, with reload.
@@ -56,7 +56,7 @@ function KpiCard({ icon: Icon, tone, label, value, to, linkLabel, unavailable })
         <h2 className="truncate text-xs font-semibold text-slate-600">{label}</h2>
         {unavailable ? <p className="text-[13px] font-semibold text-slate-500">Unavailable</p> : <p className="break-words text-lg font-extrabold leading-6 text-navy-950">{value}</p>}
       </div>
-      <Link to={to} aria-label={linkLabel} title={linkLabel} className="grid size-8 shrink-0 place-items-center rounded-lg text-brand-700 transition hover:bg-[#eef2fb]"><ArrowRight size={15} /></Link>
+      <Link to={to} aria-label={linkLabel} title={linkLabel} className="grid size-8 shrink-0 place-items-center rounded-lg text-brand-700 transition hover:bg-[#eaf3ff]"><ArrowRight size={15} /></Link>
     </article>
   )
 }
@@ -91,11 +91,11 @@ function Obligations({ finance }) {
     <Panel title="Upcoming obligations" subtitle="Your next instalments">
       {!finance.data?.onboarded ? <p className="text-xs text-slate-500">Nothing scheduled yet.</p>
         : schedule === null ? <p className="text-xs text-slate-500">Your schedule can’t be shown right now.</p>
-          : rows.length === 0 ? <p className="rounded-lg bg-[#f7f9fc] px-3 py-3 text-center text-xs text-slate-500">No upcoming instalments.</p>
+          : rows.length === 0 ? <p className="rounded-lg bg-[#f7fafd] px-3 py-3 text-center text-xs text-slate-500">No upcoming instalments.</p>
             : (
               <ul className="grid gap-1.5">
                 {rows.map((r) => (
-                  <li key={r.id} className="rounded-lg border border-[#eef1f5] px-2.5 py-1.5">
+                  <li key={r.id} className="rounded-lg border border-[#edf0f4] px-2.5 py-1.5">
                     <div className="flex items-center justify-between gap-2 text-[12.5px]"><b className="text-navy-900">{formatLoanDate(r.dueDate)}</b><b className="tabular-nums text-navy-950">{formatMoney(r.outstanding)}</b></div>
                     <p className="truncate text-[11px] text-slate-500">{r.disbursementNo} · principal {formatMoney(r.principal)} · interest {formatMoney(r.interest)}{r.charges ? ` · charges ${formatMoney(r.charges)}` : ''}</p>
                   </li>
@@ -126,7 +126,7 @@ const CATEGORY = {
   change_request: { icon: Replace, label: 'Change request', tone: 'bg-violet-50 text-violet-700' },
   onboarding: { icon: BadgeCheck, label: 'Onboarding', tone: 'bg-amber-50 text-amber-700' },
   support: { icon: LifeBuoy, label: 'Support', tone: 'bg-sky-50 text-sky-700' },
-  loan: { icon: Banknote, label: 'Loan', tone: 'bg-[#e6edff] text-[#002880]' },
+  loan: { icon: Banknote, label: 'Loan', tone: 'bg-[#eaf3ff] text-[#173a65]' },
   payment: { icon: Wallet, label: 'Payment', tone: 'bg-emerald-50 text-emerald-700' },
 }
 
@@ -143,16 +143,16 @@ function RecentActivity({ finance }) {
       </div>
       {loading && !data ? <p className="flex items-center gap-2 text-xs text-slate-600"><Loader /> Loading your activity…</p>
         : error ? <Unavailable what="Your recent activity" onRetry={reload} />
-          : events.length === 0 ? <p className="rounded-lg bg-[#f7f9fc] px-4 py-4 text-center text-xs text-slate-500">No activity yet. Your uploads, agreements and requests will appear here.</p>
+          : events.length === 0 ? <p className="rounded-lg bg-[#f7fafd] px-4 py-4 text-center text-xs text-slate-500">No activity yet. Your uploads, agreements and requests will appear here.</p>
             : (
               <div className={`overflow-x-auto ${limit > 5 ? 'max-h-72 overflow-y-auto' : ''}`}>
                 <table className="w-full min-w-[520px] text-left text-[12.5px]">
-                  <thead><tr className="border-b border-[#e5eaf1] text-[11px] font-semibold text-slate-500"><th className="py-1.5 pr-3 font-semibold">Date &amp; time</th><th className="py-1.5 pr-3 font-semibold">Activity</th><th className="py-1.5 pr-3 font-semibold">Type</th><th className="py-1.5 font-semibold">Reference</th></tr></thead>
+                  <thead><tr className="border-b border-[#e9eff6] text-[11px] font-semibold text-slate-500"><th className="py-1.5 pr-3 font-semibold">Date &amp; time</th><th className="py-1.5 pr-3 font-semibold">Activity</th><th className="py-1.5 pr-3 font-semibold">Type</th><th className="py-1.5 font-semibold">Reference</th></tr></thead>
                   <tbody>
                     {events.map((e, index) => {
                       const c = CATEGORY[e.category] || CATEGORY.onboarding
                       return (
-                        <tr key={`${e.at}-${e.title}-${index}`} className="border-b border-[#f0f3f7] last:border-0">
+                        <tr key={`${e.at}-${e.title}-${index}`} className="border-b border-[#eef3f8] last:border-0">
                           <td className="whitespace-nowrap py-1.5 pr-3 text-slate-600"><span className="flex items-center gap-2"><span className={`grid size-6 place-items-center rounded-md ${c.tone}`}><c.icon size={13} aria-hidden="true" /></span>{dateTime(e.at)}</span></td>
                           <td className="py-1.5 pr-3 font-semibold text-navy-900">{e.title}</td>
                           <td className="py-1.5 pr-3"><span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-bold ${c.tone}`}>{c.label}</span></td>
@@ -177,14 +177,14 @@ function Upcoming({ home, loans }) {
     <section className={`${card} px-3.5 py-3`} aria-labelledby="home-upcoming">
       <h2 id="home-upcoming" className="mb-2 flex items-center gap-2 text-sm font-extrabold text-navy-950"><CalendarClock size={16} className="text-brand-600" /> Upcoming &amp; important</h2>
       {home.loading && !home.data ? <p className="flex items-center gap-2 text-xs text-slate-600"><Loader /> Loading…</p>
-        : items.length === 0 ? <p className="rounded-lg bg-[#f7f9fc] px-3 py-3 text-center text-xs text-slate-500">{home.error ? 'Some details can’t be checked right now.' : 'Nothing needs your attention right now.'}</p>
+        : items.length === 0 ? <p className="rounded-lg bg-[#f7fafd] px-3 py-3 text-center text-xs text-slate-500">{home.error ? 'Some details can’t be checked right now.' : 'Nothing needs your attention right now.'}</p>
           : (
             <ul className="grid gap-1.5">
               {items.map((item) => {
                 const Icon = UPCOMING_ICON[item.kind]
                 return (
                 <li key={`${item.title}-${item.detail}`}>
-                  <Link to={item.to} className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[#eef1f5] px-2.5 py-1.5 transition hover:border-brand-100 hover:bg-[#f7f9fc]">
+                  <Link to={item.to} className="flex min-h-9 items-center gap-2.5 rounded-lg border border-[#edf0f4] px-2.5 py-1.5 transition hover:border-brand-100 hover:bg-[#f7fafd]">
                     <span className="grid size-7 shrink-0 place-items-center rounded-md bg-brand-50 text-brand-700"><Icon size={14} aria-hidden="true" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[12.5px] font-bold text-navy-900">{item.title}</span>
@@ -221,7 +221,7 @@ function QuickActions() {
               <span className="min-w-0 flex-1 truncate text-[12.5px] font-bold text-navy-900">{a.title}</span>
             </>
           )
-          const cls = 'flex min-h-11 w-full items-center gap-2 rounded-lg border border-[#e5eaf1] px-2.5 py-1.5 text-left transition hover:border-brand-100 hover:bg-[#f7f9fc]'
+          const cls = 'flex min-h-9 w-full items-center gap-2 rounded-lg border border-[#e9eff6] px-2.5 py-1.5 text-left transition hover:border-brand-100 hover:bg-[#f7fafd]'
           return a.profile
             ? <button key={a.title} type="button" onClick={openProfile} title={a.text} className={cls}>{inner}</button>
             : <Link key={a.title} to={a.to} title={a.text} className={cls}>{inner}</Link>
@@ -244,7 +244,7 @@ export default function HomePage() {
     <AppShell>
       <PageContainer className="grid gap-3 pb-4">
         <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_400px]">
-          <section className="relative overflow-hidden rounded-xl border border-[#d8e0e9] bg-gradient-to-br from-[#f4f7ff] to-[#e8efff] px-5 py-4">
+          <section className="relative overflow-hidden rounded-[10px] border border-[#e6ebf2] bg-gradient-to-br from-[#f0f6fd] to-[#e8efff] px-5 py-4">
             <h1 className="break-words text-xl font-extrabold text-navy-950">Hello, {greetingName(profile, user)}!</h1>
             <p className="mt-1 max-w-xl text-[13px] leading-5 text-slate-700">Welcome to your Customer Central portal. Follow your loans, invoices and requests, all in one place.</p>
             <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800"><BadgeCheck size={15} aria-hidden="true" /> Your account is active.</p>

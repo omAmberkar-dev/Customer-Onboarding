@@ -29,7 +29,7 @@ export default function TermsPolicyModal({ open, onClose, onAccept }) {
 
   return (
     <div
-      className="fixed inset-0 z-[60] grid place-items-center bg-navy-950/60 p-3 backdrop-blur-[3px] sm:p-5"
+      className="fixed inset-0 z-[60] grid place-items-center bg-navy-950/60 p-3 backdrop-blur-[3px] sm:p-3.5"
       role="presentation"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
@@ -57,11 +57,11 @@ export default function TermsPolicyModal({ open, onClose, onAccept }) {
           className="min-h-0 flex-1 overflow-y-auto px-4 py-4 text-[13px] leading-6 text-slate-600 sm:px-5"
           tabIndex="0"
         >
-          <div className="rounded-xl border border-[#dce6ff] bg-brand-50 p-4 text-sm leading-6 text-navy-900">
+          <div className="rounded-xl border border-[#d3e7fa] bg-brand-50 p-4 text-sm leading-6 text-navy-900">
             By accepting these terms, you confirm that you are authorised to submit information on behalf of the supplier and that the information provided is complete and accurate.
           </div>
 
-          <div className="mt-5 space-y-5">
+          <div className="mt-3 space-y-3">
             <PolicySection number="1" title="Purpose and scope">
               These terms govern the use of this portal to apply for supplier registration, provide onboarding information, complete verification checks, and maintain an approved supplier profile. Submitting an application does not guarantee appointment, approval, purchase orders, or any minimum volume of business.
             </PolicySection>
@@ -91,7 +91,7 @@ export default function TermsPolicyModal({ open, onClose, onAccept }) {
             </PolicySection>
           </div>
 
-          <div className="mt-6 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
+          <div className="mt-4 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
             <LockKeyhole size={18} className="mt-0.5 shrink-0" />
             <p className="m-0 text-xs leading-5">
               You have reached the end of the supplier onboarding terms. You may now confirm your acceptance below.

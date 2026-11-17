@@ -33,7 +33,7 @@ function Note({ who, initial, tone, text }) {
       <div className="min-w-0 flex-1 text-[13px] leading-5 text-slate-700">
         <span className="font-bold text-navy-900">{who}: </span>
         <span className={open ? 'whitespace-pre-line' : 'line-clamp-2'}>{text}</span>
-        {long && <button type="button" onClick={() => setOpen((value) => !value)} className="ml-1 text-xs! font-bold! text-[#052e86] hover:underline">{open ? 'Show less' : 'Show full'}</button>}
+        {long && <button type="button" onClick={() => setOpen((value) => !value)} className="ml-1 text-xs! font-bold! text-[#0e50a1] hover:underline">{open ? 'Show less' : 'Show full'}</button>}
       </div>
     </li>
   )
@@ -62,7 +62,7 @@ export default function AgreementUpdated({ agreement, onStart, renewal = false }
 
   return (
     <div className="flex min-h-full w-full items-center justify-center py-2">
-      <section className="w-full max-w-[860px] rounded-2xl border border-[#b3c3e4]/80 bg-white px-6 py-8 shadow-[0_12px_36px_rgba(40,83,130,0.08)] sm:px-10" aria-label="Updated agreement">
+      <section className="w-full max-w-[860px] rounded-xl border border-[#b7d4f5]/80 bg-white px-4 py-5 shadow-[0_12px_36px_rgba(40,83,130,0.08)] sm:px-10" aria-label="Updated agreement">
         <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">Action needed</span>
         <h2 className="mt-3 text-3xl font-extrabold tracking-[-0.03em] text-navy-950">{renewal ? 'Your renewed agreement is ready' : 'Your agreement has been updated'}</h2>
         <p className="mt-1 text-sm text-slate-600">
@@ -71,9 +71,9 @@ export default function AgreementUpdated({ agreement, onStart, renewal = false }
             : `Version ${version} is ready for your review and signature.`}
         </p>
 
-        <dl className="mt-5 grid grid-cols-2 overflow-hidden rounded-xl border border-[#d8e0e9] bg-[#f7f9fc] sm:flex">
+        <dl className="mt-3 grid grid-cols-2 overflow-hidden rounded-[10px] border border-[#e6ebf2] bg-[#f7fafd] sm:flex">
           {facts.map(([label, value], index) => (
-            <div key={label} className={`min-w-0 px-4 py-3 sm:flex-1 ${index > 0 ? 'sm:border-l sm:border-[#d8e0e9]' : ''} ${index > 1 ? 'border-t border-[#d8e0e9] sm:border-t-0' : ''} ${index % 2 === 1 ? 'border-l border-[#d8e0e9] sm:border-l' : ''}`}>
+            <div key={label} className={`min-w-0 px-4 py-3 sm:flex-1 ${index > 0 ? 'sm:border-l sm:border-[#e6ebf2]' : ''} ${index > 1 ? 'border-t border-[#e6ebf2] sm:border-t-0' : ''} ${index % 2 === 1 ? 'border-l border-[#e6ebf2] sm:border-l' : ''}`}>
               <dt className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">{label}</dt>
               <dd className="mt-0.5 truncate text-sm font-extrabold text-navy-900">{value}</dd>
             </div>
@@ -83,23 +83,23 @@ export default function AgreementUpdated({ agreement, onStart, renewal = false }
         {changes.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-bold text-navy-900">Updated for you:</span>
-            {changes.map((change) => <span key={change.key || change.label} className="rounded-md border border-[#dce6ff] bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">{change.label}</span>)}
+            {changes.map((change) => <span key={change.key || change.label} className="rounded-md border border-[#d3e7fa] bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">{change.label}</span>)}
           </div>
         )}
 
         {(info.previous_decline_reason || info.issue_note) && (
-          <ul className="mt-4 space-y-2 rounded-lg border border-[#d8e0e9] bg-[#f7f9fc] px-3.5 py-3" aria-label="Notes">
+          <ul className="mt-4 space-y-2 rounded-lg border border-[#e6ebf2] bg-[#f7fafd] px-3.5 py-3" aria-label="Notes">
             {info.previous_decline_reason && <Note who={renewal ? 'You, on the earlier version' : 'You'} initial="Y" tone="bg-slate-200 text-slate-700" text={info.previous_decline_reason} />}
             {info.issue_note && <Note who="Our team" initial="T" tone="bg-brand-600 text-white" text={info.issue_note} />}
           </ul>
         )}
 
-        <div className="mt-6">
+        <div className="mt-4">
           <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">How it works</p>
           <ol className="flex flex-col gap-2 sm:flex-row sm:items-stretch" aria-label="How it works">
             {HOW_IT_WORKS.map(({ icon: Icon, title, text, time }, index) => (
               <li key={title} className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-stretch sm:gap-2">
-                <div className="flex flex-1 flex-col rounded-xl border border-[#d8e0e9] bg-[#f7f9fc] px-3.5 py-3">
+                <div className="flex flex-1 flex-col rounded-[10px] border border-[#e6ebf2] bg-[#f7fafd] px-3.5 py-3">
                   <span className="flex items-center justify-between">
                     <span className="grid size-8 place-items-center rounded-full bg-brand-600 text-white"><Icon size={16} /></span>
                     <span className="text-[11px] font-bold text-slate-400">{index + 1}</span>
@@ -114,8 +114,8 @@ export default function AgreementUpdated({ agreement, onStart, renewal = false }
           </ol>
         </div>
 
-        <div className="mt-6">
-          <Button className="min-h-10! w-full px-4! py-2! text-[13px]!" onClick={onStart}><PenLine size={15} /> Review and sign</Button>
+        <div className="mt-4">
+          <Button className="min-h-8! w-full px-4! py-2! text-[13px]!" onClick={onStart}><PenLine size={15} /> Review and sign</Button>
           <p className="mt-2 text-center text-xs text-slate-500">Takes about 2 minutes. Nothing is signed until you press Sign agreement.</p>
           <ul className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-1.5">
             {TRUST.map(({ icon: Icon, text }) => (
@@ -133,7 +133,7 @@ export default function AgreementUpdated({ agreement, onStart, renewal = false }
               <li className="relative flex gap-3 pb-4">
                 <span className="absolute left-[11px] top-6 h-[calc(100%-1.25rem)] w-px bg-slate-200" aria-hidden="true" />
                 <span className="relative z-[1] grid size-6 shrink-0 place-items-center rounded-full bg-brand-600 ring-4 ring-brand-100"><FileCheck2 size={12} className="text-white" /></span>
-                <div className="min-w-0 flex-1 rounded-lg border border-[#b3c3e4] bg-[#eef2fb]/60 px-3 py-2">
+                <div className="min-w-0 flex-1 rounded-lg border border-[#b7d4f5] bg-[#eaf3ff]/60 px-3 py-2">
                   <p className="flex flex-wrap items-center gap-2 text-[13px] font-extrabold text-navy-900">
                     Version {version}
                     <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Current</span>

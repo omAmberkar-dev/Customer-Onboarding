@@ -2,7 +2,7 @@
 import pytest
 import requests
 
-import demat
+from portal.services import demat
 
 
 class Answer:

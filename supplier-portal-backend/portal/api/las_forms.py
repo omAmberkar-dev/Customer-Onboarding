@@ -24,10 +24,10 @@ import logging
 
 from flask import Blueprint, g, jsonify, request
 
-import agreement_hold
-import auth
-import customer_journey
-from customer_journey import LasUnavailable
+from portal.services import agreement_hold
+from portal.core import auth
+from portal.api import customer_journey
+from portal.api.customer_journey import LasUnavailable
 
 log = logging.getLogger(__name__)
 

@@ -31,10 +31,10 @@ from decimal import Decimal
 from flask import Blueprint, jsonify, request
 from mysql.connector import Error as MySQLError
 
-import application_history
-import auth
-import demat
-from db import get_connection
+from portal.services import application_history
+from portal.core import auth
+from portal.services import demat
+from portal.core.db import error_response, get_connection
 
 bp = Blueprint("las_integration", __name__, url_prefix="/las")
 deps = {}
@@ -272,7 +272,7 @@ def act(vendor_id):
         conn.commit()
     except MySQLError as err:
         conn.rollback()
-        return jsonify({"error": str(err)}), 500
+        return error_response(err)
     finally:
         conn.close()
     return jsonify(_summary({**row, "status": new_status})), 200

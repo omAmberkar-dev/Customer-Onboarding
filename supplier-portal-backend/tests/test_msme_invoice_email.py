@@ -14,6 +14,9 @@ os.environ.setdefault("DB_PASSWORD", "x")
 os.environ.setdefault("DB_NAME", "x")
 
 import app as portal  # noqa: E402
+from portal.integrations import shared_services  # noqa: E402
+from portal.services import vendors  # noqa: E402
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
 
 VENDOR = {"vendor_legal_name": "Acme & Sons", "msme_status": "Registered", "udyam_number": "UDYAM-MH-12-0012345"}
 
@@ -26,13 +29,13 @@ def sent(monkeypatch):
         calls.append({"to": to, "subject": subject, "template": template_name, "params": params, "cc": cc})
         return True
 
-    monkeypatch.setattr(portal, "_send_email", fake_send)
-    monkeypatch.setattr(portal, "_msme_recipients", lambda: ["maker@x.test", "checker@x.test"])
+    patch_app(monkeypatch, "_send_email", fake_send)
+    patch_app(monkeypatch, "_msme_recipients", lambda: ["maker@x.test", "checker@x.test"])
     return calls
 
 
 def _send(vendor, **kwargs):
-    portal._send_invoice_emails(
+    shared_services._send_invoice_emails(
         "Acme & Sons", "vendor@x.test", "INV-2001", Decimal("4500000"), "INR", vendor=vendor, invoice_date=date(2026, 10, 22), **kwargs
     )
 
@@ -48,7 +51,7 @@ def _send(vendor, **kwargs):
     ],
 )
 def test_format_amount_groups_inr_in_lakhs_and_crores(value, currency, expected):
-    assert portal._format_amount(value, currency) == expected
+    assert shared_services._format_amount(value, currency) == expected
 
 
 @pytest.mark.parametrize(
@@ -56,7 +59,7 @@ def test_format_amount_groups_inr_in_lakhs_and_crores(value, currency, expected)
     [("Registered", "Not specified"), ("Small", "Small"), ("micro", "Micro"), ("Medium", "Medium"), ("Not registered", None), ("Not applicable", None), (None, None)],
 )
 def test_msme_category(status, expected):
-    assert portal._msme_category(status) == expected
+    assert shared_services._msme_category(status) == expected
 
 
 def test_an_msme_vendors_invoice_sends_the_msme_email_instead_of_the_generic_alert(sent):
@@ -90,7 +93,7 @@ def test_without_a_vendor_row_nothing_changes(sent):
 
 
 def test_if_the_msme_email_fails_the_maker_still_gets_the_generic_alert(monkeypatch, sent):
-    monkeypatch.setattr(portal, "_send_email", lambda to, subject, template_name, params, cc=None: sent.append(template_name) or template_name != "invoice_msme_received")
+    patch_app(monkeypatch, "_send_email", lambda to, subject, template_name, params, cc=None: sent.append(template_name) or template_name != "invoice_msme_received")
 
     _send(VENDOR)
 
@@ -98,13 +101,13 @@ def test_if_the_msme_email_fails_the_maker_still_gets_the_generic_alert(monkeypa
 
 
 def test_an_invoice_without_a_date_counts_the_deadline_from_today(sent, monkeypatch):
-    class FixedDatetime(portal.datetime):
+    class FixedDatetime(vendors.datetime):
         @classmethod
         def now(cls, tz=None):
             return cls(2026, 11, 1, 10, 0, tzinfo=tz)
 
-    monkeypatch.setattr(portal, "datetime", FixedDatetime)
-    portal._send_invoice_emails("Acme", "vendor@x.test", "INV-1", Decimal("100"), "INR", vendor=VENDOR, invoice_date=None)
+    patch_app(monkeypatch, "datetime", FixedDatetime)
+    shared_services._send_invoice_emails("Acme", "vendor@x.test", "INV-1", Decimal("100"), "INR", vendor=VENDOR, invoice_date=None)
 
     assert sent[1]["params"]["payment_due_date"] == "16 Dec 2026"
 
@@ -138,14 +141,14 @@ class _FakeConn:
 
 def test_recipients_come_from_the_configured_groups(monkeypatch):
     cursor = _FakeCursor(rows=[("checker@x.test",), ("maker@x.test",)])
-    monkeypatch.setattr(portal, "get_connection", lambda: _FakeConn(cursor))
+    patch_app(monkeypatch, "get_connection", lambda: _FakeConn(cursor))
 
-    assert portal._msme_recipients() == ["checker@x.test", "maker@x.test"]
+    assert shared_services._msme_recipients() == ["checker@x.test", "maker@x.test"]
     assert cursor.executed == [("INVOICE_MSME_RECEIVED",)]
 
 
 @pytest.mark.parametrize("cursor", [_FakeCursor(rows=[]), _FakeCursor(error=MySQLError("no such table"))])
 def test_recipients_fall_back_to_the_maker(monkeypatch, cursor):
-    monkeypatch.setattr(portal, "get_connection", lambda: _FakeConn(cursor))
+    patch_app(monkeypatch, "get_connection", lambda: _FakeConn(cursor))
 
-    assert portal._msme_recipients() == [portal.MAKER_EMAIL]
+    assert shared_services._msme_recipients() == [vendors.MAKER_EMAIL]

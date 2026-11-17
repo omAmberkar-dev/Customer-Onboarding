@@ -14,7 +14,7 @@ import { card } from '../finance/FinanceUi'
 const TONES = {
   amber: 'border-amber-200 bg-amber-50 text-amber-900',
   green: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-  blue: 'border-[#b3c3e4] bg-[#eef2fb] text-brand-700',
+  blue: 'border-[#b7d4f5] bg-[#eaf3ff] text-brand-700',
   red: 'border-red-200 bg-red-50 text-red-700',
 }
 export function Chip({ chip }) {
@@ -22,7 +22,7 @@ export function Chip({ chip }) {
 }
 
 export const LAS_UNAVAILABLE = 'The documents our loan system holds can’t be shown right now. Please try again later.'
-const btn = 'grid size-9 shrink-0 place-items-center rounded-lg text-brand-700 transition hover:bg-[#eef2fb] disabled:opacity-50'
+const btn = 'grid size-9 shrink-0 place-items-center rounded-lg text-brand-700 transition hover:bg-[#eaf3ff] disabled:opacity-50'
 
 // Opens a file in a new tab (view) or saves it under its name (download).
 function openBlob(blob, name, download) {
@@ -89,14 +89,14 @@ export default function KycDocuments() {
   const rows = useMemo(() => (state.loading ? [] : documentRows(state)), [state])
   const lasRows = rows.filter((r) => r.source === 'las')
 
-  if (state.loading) return <section className={`${card} px-5 py-6`}><p role="status" className="flex items-center gap-2 text-sm font-semibold text-slate-600"><Loader /> Loading your KYC documents…</p></section>
+  if (state.loading) return <section className={`${card} px-5 py-4`}><p role="status" className="flex items-center gap-2 text-sm font-semibold text-slate-600"><Loader /> Loading your KYC documents…</p></section>
 
   return (
     <section className={`${card} px-3 py-3`} aria-labelledby="kyc-docs">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
-        <h2 id="kyc-docs" className="text-sm font-extrabold text-navy-950">Your KYC documents <span className="ml-1 rounded-full bg-[#eef2fb] px-2 py-0.5 text-[11px] font-bold text-brand-700">{rows.length}</span></h2>
+        <h2 id="kyc-docs" className="text-sm font-extrabold text-navy-950">Your KYC documents <span className="ml-1 rounded-full bg-[#eaf3ff] px-2 py-0.5 text-[11px] font-bold text-brand-700">{rows.length}</span></h2>
         <button type="button" onClick={() => setDialog({})} disabled={!state.allowed} title={state.allowed ? undefined : state.reason}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c2cdda] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eef2fb] disabled:opacity-50">
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eaf3ff] disabled:opacity-50">
           <FilePlus2 size={14} /> Request document change
         </button>
       </div>
@@ -106,7 +106,7 @@ export default function KycDocuments() {
       {rows.length ? (
         <ul className="grid gap-1.5" aria-label="KYC documents">
           {rows.map((row) => (
-            <li key={row.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-[#e5eaf1] bg-white px-3 py-2">
+            <li key={row.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-[#e9eff6] bg-white px-3 py-2">
               <FileText size={17} className="shrink-0 text-brand-700" aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <b className="block truncate text-[13px] font-bold text-navy-950">{row.typeLabel}</b>
@@ -120,14 +120,14 @@ export default function KycDocuments() {
             </li>
           ))}
         </ul>
-      ) : <p className="rounded-lg bg-[#f7f9fc] px-3 py-6 text-center text-xs text-slate-500">No KYC documents yet.</p>}
+      ) : <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">No KYC documents yet.</p>}
 
       {state.requests.length > 0 && (
         <>
           <h3 className="mb-1.5 mt-4 px-1 text-[13px] font-extrabold text-navy-950">Your document requests</h3>
           <ul className="grid gap-1.5" aria-label="Document requests">
             {state.requests.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-[#e5eaf1] bg-white px-3 py-2">
+              <li key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-[#e9eff6] bg-white px-3 py-2">
                 <span className="min-w-0 flex-1">
                   <b className="block truncate text-[13px] font-bold text-navy-950">{r.kind === 'replace' ? 'Replace' : 'Add'} {r.type_label}</b>
                   <span className="block truncate text-[11.5px] text-slate-500">{[r.original_name, r.requested_at].filter(Boolean).join(' · ')}</span>

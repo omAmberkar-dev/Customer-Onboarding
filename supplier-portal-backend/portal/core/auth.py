@@ -18,7 +18,7 @@ from flask import g, jsonify, request
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from mysql.connector import Error as MySQLError
 
-from db import get_connection
+from portal.core.db import error_response, get_connection
 
 log = logging.getLogger(__name__)
 
@@ -141,7 +141,7 @@ def vendor_required(*allowed_stages):
                 )
                 vendor = cursor.fetchone()
             except MySQLError as err:
-                return jsonify({"error": str(err)}), 500
+                return error_response(err)
             finally:
                 if cursor is not None:
                     cursor.close()

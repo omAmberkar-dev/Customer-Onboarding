@@ -11,7 +11,7 @@ request). LAS's maker and checker move them (change_requests_review.py).
 import json
 from datetime import datetime
 
-from db import get_connection
+from portal.core.db import get_connection
 
 STATUS_REQUESTED = "update requested"
 STATUS_SENT = "sent for approval"

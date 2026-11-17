@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertCircle, Check, CheckCircle2, ChevronRight, Clock3, Eye, FileSignature, PencilLine, RefreshCw, Undo2 } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
+import { Illustration } from '../components/common/Illustration'
 import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/common/Button'
 import Loader from '../components/common/Loader'
@@ -166,10 +167,10 @@ export default function ApplicationStatusPage() {
     <AppShell breadcrumb="Application status">
       {/* The shell's main area does not scroll on a tall screen, so the page scrolls here and always ends with room below the card. */}
       <div className="h-full min-h-0 overflow-y-auto">
-      <div className="flex min-h-full items-center justify-center py-6">
+      <div className="flex min-h-full items-center justify-center py-4">
       <PageContainer className="max-w-4xl">
-        <section className="overflow-hidden rounded-2xl border border-[#b3c3e4]/80 bg-white shadow-[0_22px_60px_rgba(40,83,130,0.1)]">
-          <div className={`px-5 py-4 sm:px-7 ${rejected ? 'bg-red-50' : returned ? 'bg-amber-50' : 'bg-[#eef2fb]'}`}>
+        <section className="overflow-hidden rounded-xl border border-[#b7d4f5]/80 bg-white shadow-[0_6px_18px_rgb(11_55_104/0.12)]">
+          <div className={`relative px-5 py-4 sm:px-7 sm:pr-52 ${rejected ? 'bg-red-50' : returned ? 'bg-amber-50' : 'bg-[#eaf3ff]'}`}>
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 <span className={`grid size-9 shrink-0 place-items-center rounded-full ${rejected ? 'bg-red-100 text-red-700' : returned ? 'bg-amber-100 text-amber-800' : 'bg-brand-100 text-brand-700'}`}>
@@ -181,17 +182,22 @@ export default function ApplicationStatusPage() {
                 <p className="shrink-0 rounded-full border border-amber-300 bg-white px-3 py-1 text-xs font-bold text-amber-800">Correction Required</p>
               )}
               {round > 1 && !rejected && !returned && !changeRequested && !signed && (
-                <p className="shrink-0 rounded-full border border-[#b3c3e4] bg-white px-3 py-1 text-xs font-bold text-brand-700">Resubmitted · round {round}</p>
+                <p className="shrink-0 rounded-full border border-[#b7d4f5] bg-white px-3 py-1 text-xs font-bold text-brand-700">Resubmitted · round {round}</p>
               )}
             </div>
             <h1 className="mt-2 text-xl font-extrabold tracking-[-0.03em] text-navy-950 sm:text-2xl">{headline}</h1>
             <p className="mt-1 max-w-2xl text-sm leading-5 text-slate-600">{subline}</p>
+            <Illustration
+              name={rejected ? 'error' : returned ? 'search' : changeRequested ? 'onboarding' : signed ? 'success' : 'processing'}
+              size={170}
+              className="pointer-events-none absolute bottom-1 right-5 hidden sm:block"
+            />
           </div>
 
-          <div className="grid items-start gap-6 p-5 sm:p-6 md:grid-cols-[1.2fr_1fr]">
+          <div className="grid items-start gap-3 p-3.5 sm:p-4 md:grid-cols-[1.2fr_1fr]">
             {!rejected && (
               <div>
-              <ol className="space-y-5" aria-label="Review progress">
+              <ol className="space-y-3" aria-label="Review progress">
                 {steps.map((step, index) => {
                   const done = index < completed
                   const current = index === completed
@@ -230,9 +236,9 @@ export default function ApplicationStatusPage() {
                 ))}
               </dl>
               {changeRequested && (
-                <section className="mt-2.5 overflow-hidden rounded-lg border border-[#b3c3e4] bg-white" aria-label="Details you asked to change">
-                  <div className="flex items-center gap-2.5 border-b border-[#dce6ff] bg-[#eef2fb] px-3 py-2">
-                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-brand-700 ring-1 ring-[#dce6ff]"><PencilLine size={14} /></span>
+                <section className="mt-2.5 overflow-hidden rounded-lg border border-[#b7d4f5] bg-white" aria-label="Details you asked to change">
+                  <div className="flex items-center gap-2.5 border-b border-[#d3e7fa] bg-[#eaf3ff] px-3 py-2">
+                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-brand-700 ring-1 ring-[#d3e7fa]"><PencilLine size={14} /></span>
                     <div>
                       <h2 className="text-[13px] font-extrabold text-navy-900">Your change request</h2>
                       <p className="text-xs leading-4 text-slate-600">Waiting for our team to send your application back to you.</p>
@@ -243,7 +249,7 @@ export default function ApplicationStatusPage() {
                     <div className="mt-1.5 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
                       <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5">
                         {requestedFields.map((field) => (
-                          <li key={field.field_key} className="rounded-md border border-[#dce6ff] bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">{field.field_label}</li>
+                          <li key={field.field_key} className="rounded-md border border-[#d3e7fa] bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">{field.field_label}</li>
                         ))}
                       </ul>
                       <Button variant="danger" aria-label="Withdraw request" className="min-h-7! shrink-0 px-2.5! py-0.5! text-xs!" onClick={() => { setActionError(''); setCancelOpen(true) }}>
@@ -260,13 +266,13 @@ export default function ApplicationStatusPage() {
                   </h2>
                   <ul className="divide-y divide-slate-100">
                     {reasons.map((item) => (
-                      <li key={item.item_id} className="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4">
+                      <li key={item.item_id} className="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-3">
                         <span className="text-xs font-bold text-navy-900">{item.field_label}</span>
                         <span className="text-xs leading-5 text-slate-700">{item.reason_label}{item.remark && <span className="text-slate-500"> ({item.remark})</span>}</span>
                       </li>
                     ))}
                     {overallRemark && (
-                      <li className="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4">
+                      <li className="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-3">
                         <span className="text-xs font-bold text-navy-900">Note from our team</span>
                         <span className="whitespace-pre-line text-xs leading-5 text-slate-700">{overallRemark}</span>
                       </li>
@@ -284,13 +290,13 @@ export default function ApplicationStatusPage() {
                   </div>
                   <ul className="divide-y divide-slate-100">
                     {overallRemark && (
-                      <li className="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4">
+                      <li className="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-3">
                         <span className="text-xs font-bold text-navy-900">Note from our team</span>
                         <span className="whitespace-pre-line text-xs leading-5 text-slate-700">{overallRemark}</span>
                       </li>
                     )}
                     {reasons.map((item) => (
-                      <li key={item.item_id} className="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4">
+                      <li key={item.item_id} className="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-3">
                         <span className="text-xs font-bold text-navy-900">{item.field_label}</span>
                         <span className="text-xs leading-5 text-slate-700">
                           {item.reason_label}{item.remark && <span className="text-slate-500"> ({item.remark})</span>}
@@ -329,7 +335,7 @@ export default function ApplicationStatusPage() {
                   You declined the agreement on {formatDate(profile.declined_agreement.declined_at)}: “{profile.declined_agreement.reason}”. Our team will review it and send you an updated agreement.
                 </p>
               )}
-              <div className="mt-2.5 flex flex-col gap-2.5 rounded-lg border border-[#b3c3e4] bg-brand-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-2.5 flex flex-col gap-2.5 rounded-lg border border-[#b7d4f5] bg-brand-50 p-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs leading-5 text-slate-700">
                   <CheckCircle2 size={14} className="mr-1.5 inline -translate-y-px text-brand-600" />
                   {rejected
@@ -344,28 +350,28 @@ export default function ApplicationStatusPage() {
                 </p>
                 {rejected && <Button className="shrink-0" onClick={startNewApplication}>Start a new application</Button>}
                 {returned && (
-                  <Button className="min-h-9! shrink-0 px-4! py-1.5! text-[13px]!" onClick={() => navigate('/request-vendor')}>
+                  <Button className="min-h-8! shrink-0 px-4! py-1.5! text-[13px]!" onClick={() => navigate('/request-vendor')}>
                     <PencilLine size={15} /> Correct and resubmit
                   </Button>
                 )}
                 {!rejected && !returned && (
-                  <Button variant="secondary" className="min-h-9! shrink-0 px-4! py-1.5! text-[13px]!" onClick={refresh} disabled={refreshing}>
+                  <Button variant="secondary" className="min-h-8! shrink-0 px-4! py-1.5! text-[13px]!" onClick={refresh} disabled={refreshing}>
                     {refreshing ? <Loader /> : <RefreshCw size={15} />} Refresh status
                   </Button>
                 )}
               </div>
               {actionError && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">{actionError}</p>}
               <div className="mt-2.5 grid gap-2 sm:grid-cols-2 sm:[&>*:last-child:nth-child(odd)]:col-span-2">
-                <Button variant="secondary" className="min-h-9! w-full py-1.5! text-[13px]!" onClick={openProfile}>
+                <Button variant="secondary" className="min-h-8! w-full py-1.5! text-[13px]!" onClick={openProfile}>
                   <Eye size={15} /> View submitted details
                 </Button>
                 {(signed || profile?.declined_agreement) && (
-                  <Button variant="secondary" className="min-h-9! w-full py-1.5! text-[13px]!" onClick={() => navigate('/agreements')}>
+                  <Button variant="secondary" className="min-h-8! w-full py-1.5! text-[13px]!" onClick={() => navigate('/agreements')}>
                     <FileSignature size={15} /> {signed ? 'View agreement' : 'Agreement history'}
                   </Button>
                 )}
                 {!rejected && !returned && !changeRequested && !signed && (
-                  <Button variant="secondary" className="min-h-9! w-full py-1.5! text-[13px]!" onClick={() => { setActionError(''); setRequestOpen(true) }}>
+                  <Button variant="secondary" className="min-h-8! w-full py-1.5! text-[13px]!" onClick={() => { setActionError(''); setRequestOpen(true) }}>
                     <PencilLine size={15} /> Request changes
                   </Button>
                 )}

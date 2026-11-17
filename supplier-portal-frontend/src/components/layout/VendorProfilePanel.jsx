@@ -103,8 +103,8 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
         role="presentation"
         onMouseDown={(event) => event.target === event.currentTarget && onClose()}
       >
-        <aside className={`flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl ${readOnly ? 'pointer-events-auto border-l border-[#b3c3e4]' : ''}`} role="dialog" aria-modal="true" aria-labelledby="vendor-profile-title">
-          <header className={`flex items-start justify-between border-b px-5 py-4 sm:px-6 ${readOnly ? 'border-[#b3c3e4] bg-[#eef2fb]' : 'border-slate-200'}`}>
+        <aside className={`flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl ${readOnly ? 'pointer-events-auto border-l border-[#b7d4f5]' : ''}`} role="dialog" aria-modal="true" aria-labelledby="vendor-profile-title">
+          <header className={`flex items-start justify-between border-b px-5 py-4 sm:px-4 ${readOnly ? 'border-[#b7d4f5] bg-[#eaf3ff]' : 'border-slate-200'}`}>
             <div className="min-w-0">
               <p className="eyebrow">{readOnly ? 'Submitted application' : 'Customer profile'}</p>
               <h2 id="vendor-profile-title" className="mt-1 truncate text-xl font-extrabold text-navy-950">
@@ -123,7 +123,7 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
             <div className="flex flex-1 items-center justify-center gap-2 text-sm font-semibold text-slate-600"><Loader /> Loading customer details...</div>
           ) : (
             <>
-              <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-[13px] sm:px-6">
+              <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4 text-[13px] sm:px-4">
                 {pending && (
                   <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
                     <Clock size={15} className="mt-0.5 shrink-0" />
@@ -186,7 +186,7 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
                 )}
               </div>
 
-              <footer className={`flex items-center justify-between gap-2 border-t px-5 py-3 text-[13px] sm:px-6 ${readOnly ? 'border-[#b3c3e4] bg-[#eef2fb]' : 'border-slate-200 bg-white'}`}>
+              <footer className={`flex items-center justify-between gap-2 border-t px-5 py-3 text-[13px] sm:px-4 ${readOnly ? 'border-[#b7d4f5] bg-[#eaf3ff]' : 'border-slate-200 bg-white'}`}>
                 {readOnly ? (
                   profile?.stage === 'change_requested' ? (
                     <p className="text-xs text-slate-500">You have asked to change details. Our team will send your application back to you.</p>
@@ -195,7 +195,7 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
                       <p className="text-xs text-slate-500">Spotted a mistake? Our team can send the application back to you.</p>
                       <Button
                         variant="secondary"
-                        className="min-h-9! shrink-0 px-4! py-1.5! text-[13px]!"
+                        className="min-h-8! shrink-0 px-4! py-1.5! text-[13px]!"
                         onClick={() => { onClose(); window.dispatchEvent(new Event(OPEN_REQUEST_CHANGES_EVENT)) }}
                       >
                         <PencilLine size={15} /> Request changes
@@ -203,7 +203,7 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
                     </>
                   ) : null
                 ) : (
-                <Button className="min-h-9! px-4! py-1.5!" type="button" onClick={() => setEditOpen(true)} disabled={pending || onHold} title={onHold ? HOLD_TOOLTIP : pending ? 'An update request is already awaiting approval' : undefined}>
+                <Button className="min-h-8! px-4! py-1.5!" type="button" onClick={() => setEditOpen(true)} disabled={pending || onHold} title={onHold ? HOLD_TOOLTIP : pending ? 'An update request is already awaiting approval' : undefined}>
                   <Pencil size={16} /> Edit details
                 </Button>
                 )}

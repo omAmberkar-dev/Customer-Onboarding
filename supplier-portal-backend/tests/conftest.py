@@ -19,11 +19,11 @@ os.environ.setdefault("DB_PASSWORD", "x")
 os.environ.setdefault("DB_NAME", "x")
 os.environ["DB_ENGINE"] = "mysql"  # the tests fake the MySQL connection; never the local SQLite file a developer's .env may select
 
-import agreement_hold  # noqa: E402
-import agreement_pdf  # noqa: E402,F401
-import agreements  # noqa: E402
+from portal.services import agreement_hold  # noqa: E402
+from portal.services import agreement_pdf  # noqa: E402,F401
+from portal.api import agreements  # noqa: E402
 import app as portal  # noqa: E402
-import auth  # noqa: E402
+from portal.core import auth  # noqa: E402
 
 NOW = datetime(2026, 10, 20, 11, 42, 0)
 
@@ -338,3 +338,20 @@ def env(monkeypatch):
 
     e.send_code = send_code
     return e
+
+
+# What was app.py is now these modules (2026-11-17 restructure). A name the tests used to patch on app.py is patched on
+# every one of them that holds it, so it still reaches all the code that used to share app.py's globals.
+from portal.api import account, change_requests, documents, invoices, onboarding, profile  # noqa: E402
+from portal.integrations import shared_services  # noqa: E402
+from portal.services import vendors  # noqa: E402
+
+APP_MODULES = (vendors, shared_services, onboarding, change_requests, documents, profile, account, invoices)
+
+
+def patch_app(monkeypatch, name, value):
+    """monkeypatch.setattr(<former app.py>, name, value), on every module now holding `name`."""
+    holders = [module for module in APP_MODULES if hasattr(module, name)]
+    assert holders, f"no former app.py module holds {name!r}"
+    for module in holders:
+        monkeypatch.setattr(module, name, value)

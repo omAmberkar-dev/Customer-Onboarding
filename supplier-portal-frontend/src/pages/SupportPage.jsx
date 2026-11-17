@@ -8,7 +8,7 @@ import { sendSupportRequest } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
 import { OPEN_PROFILE_EVENT } from '../utils/events'
 
-const card = 'rounded-xl border border-[#d8e0e9] bg-white shadow-[0_4px_16px_rgba(40,83,130,0.04)]'
+const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
 const field = 'mt-1.5 w-full rounded-lg border bg-white px-3 text-[13px] text-navy-900 outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20'
 
 // The topics the backend accepts (support_requests.TOPICS).
@@ -67,13 +67,13 @@ function SupportForm({ customerId }) {
     )
   }
 
-  const border = (key) => (fieldErrors[key] ? 'border-red-400' : 'border-[#c2cdda]')
+  const border = (key) => (fieldErrors[key] ? 'border-red-400' : 'border-[#c5d5e5]')
   return (
     <form onSubmit={submit} noValidate className="mt-3 grid gap-2.5" aria-busy={sending || undefined}>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-xs font-semibold text-slate-700">
           What is it about? <span className="text-red-600" aria-hidden="true">*</span>
-          <select value={values.topic} onChange={set('topic')} required disabled={sending} aria-invalid={Boolean(fieldErrors.topic) || undefined} className={`${field} ${border('topic')} min-h-11 sm:min-h-9`}>
+          <select value={values.topic} onChange={set('topic')} required disabled={sending} aria-invalid={Boolean(fieldErrors.topic) || undefined} className={`${field} ${border('topic')} min-h-9 sm:min-h-9`}>
             <option value="">Choose a topic</option>
             {SUPPORT_TOPICS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
@@ -81,7 +81,7 @@ function SupportForm({ customerId }) {
         </label>
         <label className="text-xs font-semibold text-slate-700">
           Invoice, request or loan number <span className="font-normal text-slate-500">(optional)</span>
-          <input value={values.reference} onChange={set('reference')} maxLength={60} disabled={sending} placeholder="e.g. INV-2026-0043" aria-invalid={Boolean(fieldErrors.reference) || undefined} className={`${field} ${border('reference')} min-h-11 sm:min-h-9`} />
+          <input value={values.reference} onChange={set('reference')} maxLength={60} disabled={sending} placeholder="e.g. INV-2026-0043" aria-invalid={Boolean(fieldErrors.reference) || undefined} className={`${field} ${border('reference')} min-h-9 sm:min-h-9`} />
           {fieldErrors.reference && <span className="mt-1 block text-[11.5px] font-medium text-red-700">{fieldErrors.reference}</span>}
         </label>
       </div>
@@ -95,7 +95,7 @@ function SupportForm({ customerId }) {
       </label>
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">{error}</p>}
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={!ready || sending} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-600 px-4 text-[13px] sm:min-h-9 font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="submit" disabled={!ready || sending} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-brand-600 px-4 text-[13px] sm:min-h-9 font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50">
           {sending ? <Loader /> : <Send size={15} />} {sending ? 'Sending…' : 'Send message'}
         </button>
         <p className="text-[11.5px] text-slate-500">Sent with your customer ID{customerId ? ` (${customerId})` : ''}, name and email so we can reply.</p>
@@ -141,7 +141,7 @@ export default function SupportPage() {
                       <ChevronRight size={15} className="shrink-0 text-slate-400" aria-hidden="true" />
                     </>
                   )
-                  const cls = 'flex min-h-11 w-full items-center gap-2.5 rounded-lg border border-[#e5eaf1] px-2.5 py-2 text-left transition hover:border-brand-100 hover:bg-[#f7f9fc]'
+                  const cls = 'flex min-h-9 w-full items-center gap-2.5 rounded-lg border border-[#e9eff6] px-2.5 py-2 text-left transition hover:border-brand-100 hover:bg-[#f7fafd]'
                   return (
                     <li key={t.title}>
                       {t.profile

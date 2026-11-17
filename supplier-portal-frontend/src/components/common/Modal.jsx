@@ -48,7 +48,7 @@ export default function Modal({ open, onClose, onConfirm, title = DISCARD_TEXT.t
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-md rounded-xl border border-slate-200 bg-white px-6 pb-6 pt-5 shadow-2xl"
+        className="w-full max-w-md rounded-xl border border-slate-200 bg-white px-4 pb-6 pt-5 shadow-2xl"
         role="dialog"
         aria-modal="true"
         aria-labelledby="cancel-title"
@@ -65,9 +65,9 @@ export default function Modal({ open, onClose, onConfirm, title = DISCARD_TEXT.t
         <h2 id="cancel-title" className="mt-4 text-lg font-bold leading-6 text-navy-900">{title}</h2>
         <p id="cancel-description" className="mt-2 text-[13px] leading-5 text-slate-600">{description}</p>
         {/* Buttons take their text size from this wrapper (the global button reset ignores a size set on the button itself). */}
-        <div className="mt-6 flex flex-col-reverse gap-2.5 text-[13px] sm:flex-row sm:justify-end">
-          <Button ref={cancelRef} variant="secondary" className="min-h-10! px-4! py-2!" onClick={onClose} disabled={busy}>{cancelLabel}</Button>
-          <Button variant={confirmVariant} className="min-h-10! px-4! py-2!" onClick={onConfirm} disabled={busy} aria-busy={busy}>
+        <div className="mt-4 flex flex-col-reverse gap-2.5 text-[13px] sm:flex-row sm:justify-end">
+          <Button ref={cancelRef} variant="secondary" className="min-h-8! px-4! py-2!" onClick={onClose} disabled={busy}>{cancelLabel}</Button>
+          <Button variant={confirmVariant} className="min-h-8! px-4! py-2!" onClick={onConfirm} disabled={busy} aria-busy={busy}>
             {busy ? <><Loader /> {busyLabel}</> : confirmLabel}
           </Button>
         </div>

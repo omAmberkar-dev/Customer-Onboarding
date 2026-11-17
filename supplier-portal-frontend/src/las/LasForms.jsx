@@ -17,26 +17,32 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import './las-forms.css'
+import './las-forms-portal.css'
 import { Form } from './src/components/Form.jsx'
 import { Modal } from './src/components/Modal.jsx'
 import { TooltipLayer } from './src/components/Tooltip.jsx'
 import { workflowForms } from './src/forms/workflowForms.js'
 import { nf } from './src/forms/fields.js'
+import { CALC_METHODS } from './src/pages/loans/drawdownCodes.js'
 import { date } from './src/utils/format.js'
 import { getBusinessPartners } from './src/api/endpoints.js'
 import { getLasDrawdownContext, resubmitDrawdown, submitDrawdown, submitLasSanction } from '../api/vendorApi'
 
-/* A drawdown's tenor in the portal (human, 2026-11-16): its end date is 36 months from its start date; a day
-   the end month lacks falls to its last day (29 Feb → 28 Feb). */
+/* A drawdown's tenor in the portal (human, 2026-11-17): its end date is 36 months from its SANCTION's start date,
+   capped at the sanction's own end date (LAS refuses a drawdown ending after its sanction); a day the end month lacks
+   falls to its last day (29 Feb → 28 Feb). LAS works it out (src/utils/portalDrawdowns.js portalDrawdownEndDate) and
+   sends it as the sanction's drawdownEndDate; this is the same rule, used only if LAS has not sent it. */
 const DRAWDOWN_TENOR_MONTHS = 36
-function endDateFor(start, months = DRAWDOWN_TENOR_MONTHS) {
+function endDateFor(start, sanctionEnd = '', months = DRAWDOWN_TENOR_MONTHS) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(start || '').slice(0, 10))
   if (!m) return ''
   const total = Number(m[2]) - 1 + months
   const year = Number(m[1]) + Math.floor(total / 12)
   const month = total % 12
   const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
-  return `${year}-${String(month + 1).padStart(2, '0')}-${String(Math.min(Number(m[3]), last)).padStart(2, '0')}`
+  const end = `${year}-${String(month + 1).padStart(2, '0')}-${String(Math.min(Number(m[3]), last)).padStart(2, '0')}`
+  const cap = String(sanctionEnd || '').slice(0, 10)
+  return /^\d{4}-\d{2}-\d{2}$/.test(cap) && cap < '2999-12-31' && cap < end ? cap : end
 }
 
 /* LAS's ModalHost formSize: the sanction form's width for a data-entry form, small for a short one. */
@@ -62,19 +68,69 @@ const SUBMIT = {
    sends. The maker adds them in LAS (the application's Edit; the drawdown's own form). */
 const withoutFees = (fields) => fields.filter((f) => f.name !== 'fees')
 
-/* The drawdown form's fields, as LAS builds them, with the end date worked out from the start date. */
-function portalDrawdownFields(fields) {
-  return fields.map((f) =>
-    f.name === 'endDate'
-      ? {
-          ...f,
-          type: undefined,
-          compute: (v) => endDateFor(v.startDate) || null,
-          format: (d) => date(d),
-          tip: `${DRAWDOWN_TENOR_MONTHS} months from the drawdown start date. It cannot be edited.`,
-        }
-      : f,
-  )
+/*
+ * The drawdown form's fields, as LAS builds them, with what the customer may not choose fixed (human, 2026-11-17):
+ *   - Company code, Customer details, Sanction details: the sanction the request is on, shown as text, not dropdowns
+ *     (they are still sent: LAS checks them against the customer's own sanctions);
+ *   - Product category: left out of the portal's form (human, 2026-11-17); LAS takes it from the sanction;
+ *   - Interest rate, Interest calc. method: the LAS maker's alone (set at Verify & forward); shown, never sent;
+ *   - Drawdown end date: 36 months from the sanction's start date (LAS's figure), shown, sent, and recomputed by LAS.
+ * `sanction` is the drawable sanction (LAS's form context shape) and `data` the whole context, for the names.
+ */
+const unpadded = (n) => String(n ?? '').trim().replace(/^0+(?=\d)/, '')
+const READ_ONLY_TIP = 'Fixed for this drawdown request. It cannot be changed here.'
+function portalDrawdownFields(fields, { sanction: p, data } = {}) {
+  const customerName = (p?.customerId && (data?.customers || []).find((c) => c.id === p.customerId)?.name) || ''
+  const fixed = {
+    companyCode: { value: p?.companyCode || '', label: () => p?.companyCode || 'Not booked in SAP' },
+    customerId: {
+      value: p?.customerId || '',
+      label: () => (p?.partner ? `${unpadded(p.partner)} – ${p.partnerDesc || customerName}` : customerName),
+    },
+    proposalId: { value: p?.id || '', label: () => `${unpadded(p?.sanctionNo) || p?.id || ''} – ${p?.sanctionName || customerName}` },
+  }
+  const calcLabel = CALC_METHODS.find((o) => o.value === String(p?.interestCalc ?? ''))?.label || ''
+  const endDate = p?.drawdownEndDate || endDateFor(p?.startDate, p?.endDate)
+  return fields.filter((f) => f.name !== 'productId').map((f) => {
+    if (fixed[f.name]) {
+      const { value, label } = fixed[f.name]
+      return { ...f, type: undefined, options: undefined, then: undefined, compute: () => value || null, format: label, tip: READ_ONLY_TIP }
+    }
+    if (f.name === 'rate')
+      return {
+        ...f,
+        type: undefined,
+        check: undefined,
+        compute: () => (Number(p?.rate) > 0 ? Number(p.rate) : null),
+        format: (n) => (n ? `${n}% p.a.` : 'Set by the LAS maker'),
+        submit: false,
+        tip: 'Set by the LAS maker when your request is verified. You cannot enter or change it.',
+      }
+    if (f.name === 'interestCalc')
+      return {
+        ...f,
+        type: undefined,
+        options: undefined,
+        compute: () => calcLabel || null,
+        format: (v) => v || 'Set by the LAS maker',
+        submit: false,
+        tip: 'Chosen by the LAS maker. You cannot select or change it.',
+      }
+    // The two dates take the width of the fields beside them (LAS sizes a date "sm"), so their captions stay on one
+    // line and the inputs of the row line up.
+    if (f.name === 'startDate') return { ...f, size: 'md' }
+    if (f.name === 'endDate')
+      return {
+        ...f,
+        type: undefined,
+        size: 'md',
+        check: undefined,
+        compute: () => endDate || null,
+        format: (d) => date(d),
+        tip: `${DRAWDOWN_TENOR_MONTHS} months from the sanction's start date${p?.startDate ? ` (${date(p.startDate)})` : ''}, or the sanction's end date if that is earlier. It cannot be edited.`,
+      }
+    return f
+  })
 }
 
 /* The New loan application's fields, as LAS builds them, with the customer's Purpose of loan (human, 2026-11-16) in
@@ -130,6 +186,8 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
   const [modal, setModal] = useState(null)
   const [problem, setProblem] = useState('')
   const saving = useRef(false)
+  // The sanction the drawdown is on and LAS's context, for the fixed fields (portalDrawdownFields).
+  const drawdownCtx = useRef({})
 
   useEffect(() => {
     let live = true
@@ -139,7 +197,7 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
       setModal({
         title,
         action,
-        fields: withoutFees(action === 'drawdownRequest' ? portalDrawdownFields(fields) : action === 'proposalCreate' ? portalSanctionFields(fields) : fields),
+        fields: withoutFees(action === 'drawdownRequest' ? portalDrawdownFields(fields, drawdownCtx.current) : action === 'proposalCreate' ? portalSanctionFields(fields) : fields),
         initial,
         extra,
         after,
@@ -161,8 +219,14 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
           const forms = workflowForms(workspaceFor(data, form))
           // The portal names a sanction "<company code>-<SrNo>", LAS's workspace "<company code>/<SrNo>".
           const wanted = String(drawdown?.sanctionId || sanctionId || '')
-          const pid = wanted ? (data.proposals || []).find((p) => p.id === wanted || p.id.replace('/', '-') === wanted)?.id : ''
-          forms.drawdown(pid || '')
+          const open = (data.proposals || []).filter((p) => p.stage >= 31 && p.stage <= 80 && !p.returned)
+          // The request is always on one sanction (Customer, Company code and Sanction are fixed, not picked): the one
+          // asked for, or the customer's only drawable one.
+          const sanction = wanted ? open.find((p) => p.id === wanted || p.id.replace('/', '-') === wanted) : open.length === 1 ? open[0] : undefined
+          if (!sanction)
+            throw new Error(wanted ? 'This sanction cannot be drawn right now. Please refresh the page.' : 'Choose the sanction to draw on from the list of sanctions.')
+          drawdownCtx.current = { sanction, data }
+          forms.drawdown(sanction.id)
           // A returned request opens as it was sent, to be corrected (its own terms over the sanction's).
           if (drawdown?.terms && live)
             setModal((m) => (m ? { ...m, initial: { ...m.initial, ...Object.fromEntries(Object.entries(drawdown.terms).filter(([, v]) => v !== '' && v != null)) } } : m))

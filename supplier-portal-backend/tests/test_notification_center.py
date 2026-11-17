@@ -17,19 +17,21 @@ import threading
 import pytest
 import requests
 
-import agreement_hold
+from portal.services import agreement_hold
 import app as portal
-import auth
-import customer_home
-import customer_journey
-import notification_center
-import notifications_feed
-import safe_html
-import sqlite_db
+from portal.api import profile  # noqa: E402
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
+from portal.core import auth
+from portal.api import customer_home
+from portal.api import customer_journey
+from portal.api import notification_center
+from portal.api import notifications_feed
+from portal.core import safe_html
+from portal.core import sqlite_db
 
 KEY = "test-las-key"
 JOURNEY_KEY = "test-journey-key"
-PROFILE = ", ".join(f"{f} TEXT" for f in portal.PROFILE_FIELDS if f not in ("vendor_legal_name",))
+PROFILE = ", ".join(f"{f} TEXT" for f in profile.PROFILE_FIELDS if f not in ("vendor_legal_name",))
 NOTIFICATION_TABLE = """
 CREATE TABLE customer_notification (notification_id INTEGER PRIMARY KEY AUTOINCREMENT, vendor_id INTEGER NOT NULL, source_key TEXT NOT NULL,
   type TEXT NOT NULL, subject TEXT NOT NULL, summary TEXT, body TEXT, sent_to TEXT, application_ref TEXT, sanction_no TEXT, drawdown_no TEXT,
@@ -83,7 +85,7 @@ def client(tmp_path, monkeypatch):
     def connect():
         return sqlite_db.Connection(path)
 
-    for module in (auth, agreement_hold, customer_home, notifications_feed, notification_center, portal):
+    for module in (auth, agreement_hold, customer_home, notifications_feed, notification_center, *APP_MODULES):
         monkeypatch.setattr(module, "get_connection", connect)
     monkeypatch.setattr(notification_center, "_reported_missing", set())
     monkeypatch.setenv("LAS_INTEGRATION_KEY", KEY)
@@ -176,11 +178,11 @@ def test_concurrent_double_push_is_kept_once(client):
 
 def test_missing_table_answers_503_and_is_logged_once(client, caplog):
     execute(client, "DROP TABLE customer_notification;")
-    caplog.set_level(logging.DEBUG, logger="notification_center")
+    caplog.set_level(logging.DEBUG, logger=notification_center.log.name)
     for _ in range(3):
         r = push(client, EMAIL)
         assert r.status_code == 503 and "not set up" in r.get_json()["error"]
-    errors = [rec for rec in caplog.records if rec.name == "notification_center" and rec.levelno == logging.ERROR]
+    errors = [rec for rec in caplog.records if rec.name == notification_center.log.name and rec.levelno == logging.ERROR]
     assert len(errors) == 1 and "customer_notification.sql" in errors[0].getMessage()
     # The customer's list says the LAS messages are unavailable, not that there are none.
     mine = client.get("/vendors/me/notification-center", headers=customer(84))
@@ -402,10 +404,10 @@ def test_no_portal_route_uploads_edits_replaces_or_deletes_a_las_document():
     documents = [r for r in rules if "loans/documents" in r.rule or "las-documents" in r.rule]
     assert documents and all(not (r.methods & WRITES) for r in documents)
     # The portal's own invoice write routes never call LAS, and nothing calls LAS's document API with a write.
-    backend = pathlib.Path(portal.__file__).parent
-    sources = {p.name: p.read_text(encoding="utf-8") for p in backend.glob("*.py")}
+    package = pathlib.Path(portal.__file__).parent / "portal"
+    sources = {p.name: p.read_text(encoding="utf-8") for p in package.rglob("*.py")}
     for name, source in sources.items():
         assert not re.search(r"requests\.(post|put|patch|delete)\([^)]*documents", source), name
         assert not re.search(r"_las_(post|put)\(\s*f?[\"'][^\"']*(documents|invoice|memo)", source), name
-    assert "customer_journey" not in "".join(re.findall(r"def (?:replace_invoice|preview_replacement_invoice|upload_invoice_for_ocr)\(.*?\n(?=@app|\Z)",
-                                                        sources["app.py"], re.S))
+    assert "customer_journey" not in "".join(re.findall(r"def (?:replace_invoice|preview_replacement_invoice|upload_invoice_for_ocr)\(.*?\n(?=@bp|\Z)",
+                                                        sources["invoices.py"], re.S))

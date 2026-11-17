@@ -20,7 +20,7 @@ from functools import wraps
 from flask import g, jsonify
 from mysql.connector import Error as MySQLError
 
-from db import get_connection
+from portal.core.db import get_connection
 
 log = logging.getLogger(__name__)
 

@@ -130,7 +130,7 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
             <p className="eyebrow mt-5">Account created</p>
             <h2 id="signup-title" className="mt-1 text-xl font-extrabold tracking-tight text-navy-950">Your account is ready</h2>
             <p className="mt-2 text-[13px] leading-5 text-slate-600">We’ve emailed your login details to</p>
-            <p className="mt-2 inline-flex max-w-full items-center gap-2 rounded-full border border-[#dce6ff] bg-brand-50 px-4 py-2 text-[13px] font-bold text-navy-900">
+            <p className="mt-2 inline-flex max-w-full items-center gap-2 rounded-full border border-[#d3e7fa] bg-brand-50 px-4 py-2 text-[13px] font-bold text-navy-900">
               <MailCheck size={15} className="shrink-0 text-brand-600" aria-hidden="true" />
               <span className="min-w-0 break-all">{email.trim()}</span>
             </p>
@@ -181,7 +181,7 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
                     type="button"
                     onClick={sendCode}
                     disabled={!canVerify}
-                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-brand-100 bg-brand-50 px-3 text-xs font-bold text-brand-700 transition hover:border-brand-500 hover:bg-[#dce6ff] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-brand-100 bg-brand-50 px-3 text-xs font-bold text-brand-700 transition hover:border-brand-500 hover:bg-[#d3e7fa] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {checking || (verification.busy && !verification.pending) ? <Loader /> : <MailCheck size={14} />} Verify
                   </button>
@@ -219,7 +219,7 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
                     type="button"
                     onClick={phoneVerification.send}
                     disabled={!canVerifyPhone}
-                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-brand-100 bg-brand-50 px-3 text-xs font-bold text-brand-700 transition hover:border-brand-500 hover:bg-[#dce6ff] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-brand-100 bg-brand-50 px-3 text-xs font-bold text-brand-700 transition hover:border-brand-500 hover:bg-[#d3e7fa] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {phoneVerification.busy && !phoneVerification.pending ? <Loader /> : <MessageCircle size={14} />} Verify
                   </button>

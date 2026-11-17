@@ -7,7 +7,7 @@ import { SMALL_BUTTON, keyTermTiles, pdfReadSrc } from './agreementUtils'
 import { downloadAgreement } from '../../api/vendorApi'
 
 // The compact actions of the file card: rounded rectangles, not pills.
-const ACTION = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-slate-700 transition hover:border-[#b3c3e4] hover:bg-[#eef2fb] hover:text-[#0046dc] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-slate-200 disabled:hover:bg-slate-50 disabled:hover:text-slate-700'
+const ACTION = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-slate-700 transition hover:border-[#b7d4f5] hover:bg-[#eaf3ff] hover:text-[#1265c8] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-slate-200 disabled:hover:bg-slate-50 disabled:hover:text-slate-700'
 const ACTION_FONT = { fontSize: '13px', fontWeight: 500, lineHeight: '1.25rem' }
 
 const NEXT = [
@@ -43,13 +43,13 @@ export default function AgreementReadStep({ agreement, readOk, onReadChange, onB
           <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">Key terms at a glance</p>
           <ul className="flex gap-2 overflow-x-auto pb-1 lg:hidden">
             {tiles.map(([name, value]) => (
-              <li key={name} className="shrink-0 rounded-lg border border-[#d8e0e9] bg-[#f7f9fc] px-3 py-1.5">
+              <li key={name} className="shrink-0 rounded-lg border border-[#e6ebf2] bg-[#f7fafd] px-3 py-1.5">
                 <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500">{name}</p>
                 <p className="whitespace-nowrap text-[13px] font-bold text-navy-900">{value}</p>
               </li>
             ))}
           </ul>
-          <dl className="hidden divide-y divide-slate-100 overflow-hidden rounded-lg border border-[#d8e0e9] bg-white lg:block">
+          <dl className="hidden divide-y divide-slate-100 overflow-hidden rounded-lg border border-[#e6ebf2] bg-white lg:block">
             {tiles.map(([name, value]) => (
               <div key={name} className="flex items-baseline justify-between gap-3 px-3 py-2.5">
                 <dt className="shrink-0 text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500">{name}</dt>
@@ -61,7 +61,7 @@ export default function AgreementReadStep({ agreement, readOk, onReadChange, onB
 
         <section className="rounded-xl border border-slate-200 bg-white shadow-sm" aria-label="Agreement file">
           <div className="flex items-center gap-3 px-3.5 py-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#eef2fb] text-blue-600"><FileText size={20} /></span>
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#eaf3ff] text-blue-600"><FileText size={20} /></span>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-navy-900">Customer Services Agreement</p>
               <p className="truncate text-xs text-slate-500">{agreement.agreement_no} · Version {agreement.version}{pages ? ` · ${pages} ${pages === 1 ? 'page' : 'pages'}` : ''} · PDF</p>
@@ -125,9 +125,9 @@ export default function AgreementReadStep({ agreement, readOk, onReadChange, onB
         </div>
       </div>
 
-      <div className="sticky bottom-0 z-10 -mx-4 border-t border-slate-200 bg-white px-4 py-3 sm:-mx-6 sm:px-6 lg:static lg:col-start-1 lg:row-start-2 lg:mx-0 lg:self-start [@media(min-height:820px)]:lg:self-end lg:border-0 lg:p-0">
-        <div className="rounded-xl border border-[#d8e0e9] bg-[#f7f9fc] p-3 lg:shadow-sm">
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#d8e0e9] bg-white px-3 py-2.5 transition hover:border-slate-300">
+      <div className="sticky bottom-0 z-10 -mx-4 border-t border-slate-200 bg-white px-4 py-3 sm:-mx-6 sm:px-4 lg:static lg:col-start-1 lg:row-start-2 lg:mx-0 lg:self-start [@media(min-height:820px)]:lg:self-end lg:border-0 lg:p-0">
+        <div className="rounded-[10px] border border-[#e6ebf2] bg-[#f7fafd] p-3 lg:shadow-sm">
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#e6ebf2] bg-white px-3 py-2.5 transition hover:border-slate-300">
             <input type="checkbox" className="size-4.5 shrink-0 accent-brand-600" checked={readOk} onChange={(event) => onReadChange(event.target.checked)} />
             <span className="text-[13px] font-semibold leading-5 text-navy-900">I have read the agreement</span>
           </label>
@@ -139,7 +139,7 @@ export default function AgreementReadStep({ agreement, readOk, onReadChange, onB
             </Button>
           </div>
           {onDecline && (
-            <p className="mt-3 flex flex-wrap items-center justify-center gap-x-1.5 border-t border-[#d8e0e9] pt-2.5 text-center text-[11.5px] leading-5 text-slate-500">
+            <p className="mt-3 flex flex-wrap items-center justify-center gap-x-1.5 border-t border-[#e6ebf2] pt-2.5 text-center text-[11.5px] leading-5 text-slate-500">
               Not able to agree to these terms?
               <button type="button" onClick={onDecline} className="inline-flex items-center gap-1 rounded-md px-1 text-[11.5px]! font-bold! text-red-700 underline-offset-2 transition hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30">
                 <MessageSquareWarning size={13} aria-hidden="true" /> Decline agreement

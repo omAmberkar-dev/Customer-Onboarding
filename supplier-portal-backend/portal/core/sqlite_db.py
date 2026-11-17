@@ -16,7 +16,8 @@ from pathlib import Path
 
 from mysql.connector import errors
 
-DB_PATH = Path(os.getenv("SQLITE_PATH") or Path(__file__).with_name("local.db"))
+# The file sits at the backend root (supplier-portal-backend/local.db), not inside the package.
+DB_PATH = Path(os.getenv("SQLITE_PATH") or Path(__file__).resolve().parents[2] / "local.db")
 
 
 def _datetime(value):

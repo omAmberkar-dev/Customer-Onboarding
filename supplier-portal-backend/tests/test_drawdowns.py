@@ -11,12 +11,15 @@ from types import SimpleNamespace
 import pytest
 import requests
 
-import agreement_hold
+from portal.services import agreement_hold
 import app as portal
-import auth
-import customer_journey
-import drawdowns
-import sqlite_db
+from portal.integrations import shared_services  # noqa: E402
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
+from portal.core import auth
+from portal.api import customer_journey
+from portal.integrations import las_client
+from portal.api import drawdowns
+from portal.core import sqlite_db
 
 JOURNEY_KEY = "test-journey-key"
 SCHEMA = """
@@ -65,7 +68,7 @@ def client(tmp_path, monkeypatch):
     def connect():
         return sqlite_db.Connection(path)
 
-    for module in (auth, agreement_hold, drawdowns, portal):
+    for module in (auth, agreement_hold, drawdowns, *APP_MODULES):
         monkeypatch.setattr(module, "get_connection", connect)
     c = portal.app.test_client()
     c.path = path
@@ -103,7 +106,7 @@ def las_api(monkeypatch):
         return call
 
     for method in ("get", "post", "put"):
-        monkeypatch.setattr(customer_journey.requests, method, answer(method))
+        monkeypatch.setattr(las_client.requests, method, answer(method))
     return fake
 
 
@@ -251,7 +254,7 @@ def test_options_unreadable_on_submit_is_a_503_and_nothing_is_sent(client, las_a
 
 def test_submit_is_refused_while_the_agreement_is_on_hold(client, las_api, monkeypatch):
     monkeypatch.setattr(agreement_hold, "state_for", lambda vendor_id, status: ({"on_hold": True, "reason": "expired"}, None))
-    monkeypatch.setattr(agreement_hold, "hold_response", lambda hold: (portal.jsonify({"error": "on hold"}), 423))
+    monkeypatch.setattr(agreement_hold, "hold_response", lambda hold: (shared_services.jsonify({"error": "on hold"}), 423))
     assert client.post("/vendors/me/drawdowns", json=REQUEST, headers=customer(84)).status_code == 423
     assert client.put("/vendors/me/drawdowns/REQ-7", json=REQUEST, headers=customer(84)).status_code == 423
     assert las_api.calls == []

@@ -12,7 +12,7 @@ const pageCount = async (pdf) => {
   } catch { return null }
 }
 
-const PILL_BUTTON = 'inline-flex h-7! min-h-0! items-center gap-1.5 rounded-full border border-[#b3c3e4] bg-white px-2.5! py-0! text-[11px]! font-semibold! leading-none! text-brand-700 transition hover:border-brand-600 hover:bg-[#eef2fb] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:opacity-50'
+const PILL_BUTTON = 'inline-flex h-7! min-h-0! items-center gap-1.5 rounded-full border border-[#b7d4f5] bg-white px-2.5! py-0! text-[11px]! font-semibold! leading-none! text-brand-700 transition hover:border-brand-600 hover:bg-[#eaf3ff] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:opacity-50'
 
 const src = ({ url, page }) => `${url}#toolbar=0&navpanes=0&scrollbar=1&view=FitH&page=${page}`
 
@@ -65,10 +65,10 @@ export default function SignedPreviewPane({ agreementId, payload, final = false,
 
   const updating = !error && (incoming || !shown)
   return (
-    <div className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-xl border border-[#b3c3e4]/80 bg-[#f1f4f8]">
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#b3c3e4]/80 bg-[#eef2fb] px-3.5 py-2">
+    <div className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-xl border border-[#b7d4f5]/80 bg-[#f4f7fb]">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#b7d4f5]/80 bg-[#eaf3ff] px-3.5 py-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-brand-700 shadow-sm ring-1 ring-[#dce6ff]"><FileText size={16} /></span>
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-brand-700 shadow-sm ring-1 ring-[#d3e7fa]"><FileText size={16} /></span>
           <div className="min-w-0">
             <p className="text-[13px] font-bold leading-4 text-navy-900">{label}</p>
             {hint && <p className="truncate text-[11px] leading-4 text-slate-500">{hint}</p>}

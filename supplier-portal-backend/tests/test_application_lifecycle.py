@@ -11,12 +11,13 @@ import sqlite3
 import pytest
 
 import app as portal
-import customer_finance
-import import_sqlite
-import notifications_feed
-import phone_verification
-import sqlite_db
-import verification
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
+from portal.api import customer_finance
+from scripts import import_sqlite
+from portal.api import notifications_feed
+from portal.api import phone_verification
+from portal.core import sqlite_db
+from portal.integrations import verification
 
 KEY = "lifecycle-las-key"
 MAKER, CHECKER = "Maker Mia", "Checker Chandra"  # LAS usernames: internal, never shown to the customer
@@ -243,15 +244,15 @@ def life(tmp_path, monkeypatch):
     build_database(path, tmp_path / "dump.sql")
     monkeypatch.setenv("DB_ENGINE", "sqlite")
     monkeypatch.setattr(sqlite_db, "DB_PATH", path)
-    monkeypatch.setattr(portal, "_demat_columns", None)  # worked out again from this database (it has the demat columns)
+    patch_app(monkeypatch, "_demat_columns", None)  # worked out again from this database (it has the demat columns)
     monkeypatch.setenv("LAS_INTEGRATION_KEY", KEY)
     emails = []
     # The outside services only: email, the email / phone / PAN checks and document storage.
-    monkeypatch.setattr(portal, "_send_email", lambda to, subject, template, params, cc=None: emails.append((to, subject, template, params)) or True)
-    monkeypatch.setattr(portal, "_verified_email_error", lambda verification_id, email: None)
+    patch_app(monkeypatch, "_send_email", lambda to, subject, template, params, cc=None: emails.append((to, subject, template, params)) or True)
+    patch_app(monkeypatch, "_verified_email_error", lambda verification_id, email: None)
     monkeypatch.setattr(phone_verification, "verified_phone_error", lambda verification_id, phone: None)
     monkeypatch.setattr(verification, "enforce_on_submit", lambda values: None)
-    monkeypatch.setattr(portal, "_docs_container", lambda: None)
+    patch_app(monkeypatch, "_docs_container", lambda: None)
     # An approved customer's bell also asks LAS; not part of this lifecycle.
     monkeypatch.setattr(notifications_feed, "_journey", lambda vendor_id: None)
     monkeypatch.setattr(customer_finance, "_finance", lambda: ({"error": "not connected"}, 503))

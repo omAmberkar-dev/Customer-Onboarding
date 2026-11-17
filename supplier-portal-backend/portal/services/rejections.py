@@ -10,7 +10,7 @@ Flagged fields use the form's own keys (e.g. pan, ifsc_code) and doc_<type> for 
 """
 from datetime import datetime
 
-from db import get_connection
+from portal.core.db import get_connection
 
 
 def _iso(value):

@@ -18,8 +18,8 @@ export const daysLeft = (agreement) => {
 
 export const STATE_BADGES = {
   active: ['Active', 'border-emerald-200 bg-emerald-50 text-emerald-700'],
-  awaiting: ['Awaiting your signature', 'border-[#b3c3e4] bg-[#eef2fb] text-[#052e86]'],
-  scheduled: ['Scheduled', 'border-slate-300 bg-[#f1f4f8] text-[#474747]'],
+  awaiting: ['Awaiting your signature', 'border-[#b7d4f5] bg-[#eaf3ff] text-[#0e50a1]'],
+  scheduled: ['Scheduled', 'border-slate-300 bg-[#f4f7fb] text-[#3d5068]'],
   expired: ['Expired', 'border-amber-200 bg-amber-50 text-amber-800'],
   replaced: ['Replaced', 'border-slate-200 bg-slate-100 text-slate-600'],
   declined: ['Declined', 'border-red-200 bg-red-50 text-red-700'],
@@ -28,8 +28,8 @@ export const STATE_BADGES = {
 
 // Compact button sizing used across the agreement screens (Button's own size is larger; the global button font
 // reset means text size must be forced with !important).
-export const SMALL_BUTTON = 'min-h-9! px-4! py-1.5! text-[13px]!'
-export const CHECK_ROW = 'flex cursor-pointer items-start gap-2.5 rounded-lg border border-[#d8e0e9] bg-[#f7f9fc] px-3 py-2.5 transition hover:border-slate-300'
+export const SMALL_BUTTON = 'min-h-8! px-4! py-1.5! text-[13px]!'
+export const CHECK_ROW = 'flex cursor-pointer items-start gap-2.5 rounded-lg border border-[#e6ebf2] bg-[#f7fafd] px-3 py-2.5 transition hover:border-slate-300'
 
 // Hide the PDF viewer's thumbnail sidebar and fit the page to the viewer width (same trick as the invoice compare view).
 export const pdfSrc = (url) => (url ? `${url.split('#')[0]}#navpanes=0&pagemode=none&view=FitH` : url)

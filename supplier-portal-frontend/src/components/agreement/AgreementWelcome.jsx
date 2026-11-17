@@ -13,8 +13,8 @@ export default function AgreementWelcome({ vendorName, email, selfService, agree
   const months = agreement?.key_terms?.term_months
 
   return (
-    <div className="flex w-full flex-col gap-4">
-      <section className="flex flex-col gap-4 rounded-xl border border-[#dce6ff] bg-gradient-to-r from-[#eef2fb] to-white px-5 py-5 md:flex-row md:items-center md:justify-between">
+    <div className="flex w-full flex-col gap-3">
+      <section className="flex flex-col gap-3 rounded-xl border border-[#d3e7fa] bg-gradient-to-r from-[#eaf3ff] to-white px-5 py-5 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0 max-w-2xl">
           <span className="grid size-12 place-items-center rounded-full bg-brand-100 text-brand-700"><PartyPopper size={26} /></span>
           <p className="eyebrow mt-3">Final stage</p>
@@ -28,7 +28,7 @@ export default function AgreementWelcome({ vendorName, email, selfService, agree
           </p>
         </div>
         {agreement && (
-          <div className="w-full shrink-0 rounded-lg border border-[#d8e0e9] bg-white px-4 py-3 shadow-[0_1px_3px_rgba(16,42,76,0.08)] md:w-64">
+          <div className="w-full shrink-0 rounded-lg border border-[#e6ebf2] bg-white px-4 py-3 shadow-[0_1px_3px_rgba(16,42,76,0.08)] md:w-64">
             <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">Your agreement</p>
             <p className="mt-1 text-lg font-extrabold text-navy-950">{agreement.agreement_no}</p>
             <p className="text-xs font-semibold text-slate-500">Version {agreement.version}{months != null ? ` · Valid for ${months} ${Number(months) === 1 ? 'month' : 'months'}` : ''}</p>
@@ -38,7 +38,7 @@ export default function AgreementWelcome({ vendorName, email, selfService, agree
 
       <ol className="grid gap-3 md:grid-cols-3" aria-label="What happens next">
         {OVERVIEW.map(({ icon: Icon, title, text, hint }, index) => (
-          <li key={title} className="flex flex-col rounded-xl border border-[#d8e0e9] bg-[#f7f9fc] px-4 py-4">
+          <li key={title} className="flex flex-col rounded-[10px] border border-[#e6ebf2] bg-[#f7fafd] px-4 py-4">
             <span className="flex items-center justify-between">
               <span className="grid size-10 place-items-center rounded-full bg-brand-600 text-white"><Icon size={19} /></span>
               <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">Step {index + 1}</span>

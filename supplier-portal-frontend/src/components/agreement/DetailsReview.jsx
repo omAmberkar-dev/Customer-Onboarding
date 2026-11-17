@@ -35,8 +35,8 @@ export default function DetailsReview({ profile, updateInfo = null }) {
   return (
     <div className="space-y-2.5">
       {sections.map(({ title, icon: Icon, fields }) => (
-        <section key={title} className="overflow-hidden rounded-lg border border-[#d8e0e9] bg-white">
-          <h3 className="flex items-center gap-1.5 border-b border-[#d8e0e9] bg-[#eef2fb] px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.04em] text-[#474747]">
+        <section key={title} className="overflow-hidden rounded-lg border border-[#e6ebf2] bg-white">
+          <h3 className="flex items-center gap-1.5 border-b border-[#e6ebf2] bg-[#eaf3ff] px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.04em] text-[#3d5068]">
             <Icon size={13} className="text-brand-600" /> {title}
           </h3>
           <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 px-3 py-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -53,10 +53,10 @@ export default function DetailsReview({ profile, updateInfo = null }) {
           </div>
         </section>
       ))}
-      <section className="overflow-hidden rounded-lg border border-[#d8e0e9] bg-white">
-        <h3 className="flex items-center gap-1.5 border-b border-[#d8e0e9] bg-[#eef2fb] px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.04em] text-[#474747]">
+      <section className="overflow-hidden rounded-lg border border-[#e6ebf2] bg-white">
+        <h3 className="flex items-center gap-1.5 border-b border-[#e6ebf2] bg-[#eaf3ff] px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.04em] text-[#3d5068]">
           <Paperclip size={13} className="text-brand-600" /> Supporting documents
-          {documents !== null && <span className="ml-auto rounded-full bg-white px-2 py-px text-[10.5px] font-bold normal-case tracking-normal text-slate-600 ring-1 ring-[#d8e0e9]">{uploadedCount} of {documentTypes.length} uploaded</span>}
+          {documents !== null && <span className="ml-auto rounded-full bg-white px-2 py-px text-[10.5px] font-bold normal-case tracking-normal text-slate-600 ring-1 ring-[#e6ebf2]">{uploadedCount} of {documentTypes.length} uploaded</span>}
         </h3>
         {documents === null ? (
           <p className="px-3 py-2.5 text-xs text-slate-500">Loading documents…</p>

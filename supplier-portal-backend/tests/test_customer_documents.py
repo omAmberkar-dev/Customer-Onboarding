@@ -11,9 +11,9 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 import app as portal
-import auth
-import customer_documents
-import sqlite_db
+from portal.core import auth
+from portal.api import customer_documents
+from portal.core import sqlite_db
 
 KEY = "test-documents-key"
 PDF = b"%PDF-1.4\n" + b"x" * 150_000 + b"\n%%EOF"

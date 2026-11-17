@@ -10,7 +10,8 @@ import pytest
 from mysql.connector import Error as MySQLError
 
 import app as portal
-import invoice_versions
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
+from portal.api import invoice_versions
 
 
 # --- a small in-memory stand-in for the invoice tables ------------------------------------------------------
@@ -165,7 +166,7 @@ def idb(env, monkeypatch):
     ]
     db.returns.append({"return_id": 31, "invoice_id": 5, "returned_to": "vendor", "returned_at": datetime(2026, 10, 20), "resolved_at": None})
     db.commit()
-    for module in (portal, invoice_versions):
+    for module in (*APP_MODULES, invoice_versions):
         monkeypatch.setattr(module, "get_connection", db.connect)
     env.idb = db
     return env
@@ -236,8 +237,8 @@ def parsed_ok(number="A-2", total=Decimal("1250.50")):
 
 
 def replace(env, monkeypatch, parsed=None):
-    monkeypatch.setattr(portal, "_extract_invoice_from_ocr", lambda *a, **k: (parsed or parsed_ok(), None))
-    monkeypatch.setattr(portal, "_send_invoice_emails", lambda *a, **k: None)
+    patch_app(monkeypatch, "_extract_invoice_from_ocr", lambda *a, **k: (parsed or parsed_ok(), None))
+    patch_app(monkeypatch, "_send_invoice_emails", lambda *a, **k: None)
     return env.client.post("/invoices/5/replace", headers=env.headers, data={"invoices": (io.BytesIO(b"%PDF-1.4 x"), "b.pdf")},
                            content_type="multipart/form-data")
 

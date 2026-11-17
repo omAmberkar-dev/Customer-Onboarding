@@ -64,7 +64,7 @@ function Body({ data, filters, setFilters }) {
         {next ? (
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {[['Due date', formatDate(next.date)], ['Principal due', formatMoney(next.principal)], ['Interest due', formatMoney(next.interest)], ['Other charges', formatMoney(next.charges)], ['Total payable', formatMoney(next.total)]].map(([term, value]) => (
-              <div key={term} className="rounded-lg bg-[#f7f9fc] px-2.5 py-1.5"><dt className="text-[10.5px] font-semibold text-slate-500">{term}</dt><dd className="text-sm font-extrabold text-navy-950">{value}</dd></div>
+              <div key={term} className="rounded-lg bg-[#f7fafd] px-2.5 py-1.5"><dt className="text-[10.5px] font-semibold text-slate-500">{term}</dt><dd className="text-sm font-extrabold text-navy-950">{value}</dd></div>
             ))}
           </dl>
         ) : <p className="text-xs text-slate-500">No upcoming payment is scheduled.</p>}
@@ -78,19 +78,19 @@ function Body({ data, filters, setFilters }) {
           ]} />
         </div>
         {!loans.length ? (
-          <p className="rounded-lg bg-[#f7f9fc] px-3 py-4 text-center text-xs text-slate-500">{instalments.length ? 'No instalments match these filters.' : 'No repayment schedule yet. It appears once a drawdown is disbursed.'}</p>
+          <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">{instalments.length ? 'No instalments match these filters.' : 'No repayment schedule yet. It appears once a drawdown is disbursed.'}</p>
         ) : (
           <div className="grid gap-2.5">
             {loans.map((loan) => (
-              <section key={loan.sanctionNo || 'none'} aria-label={loan.sanctionNo ? `Sanction ${loan.sanctionNo}` : 'Sanction not known'} className="min-w-0 rounded-lg border border-[#e5eaf1]">
-                <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5eaf1] bg-[#f7f9fc] px-3 py-1.5">
+              <section key={loan.sanctionNo || 'none'} aria-label={loan.sanctionNo ? `Sanction ${loan.sanctionNo}` : 'Sanction not known'} className="min-w-0 rounded-lg border border-[#e9eff6]">
+                <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e9eff6] bg-[#f7fafd] px-3 py-1.5">
                   <h3 className="text-[13px] font-extrabold text-navy-950">{loan.sanctionNo ? `Sanction ${loan.sanctionNo}` : 'Sanction not known'}</h3>
                   <Totals g={loan} />
                 </header>
                 <div className="grid gap-1 p-1.5">
                   {loan.drawdowns.map((d) => (
                     <details key={d.disbursementNo} open={d.outstanding > 0} className="group min-w-0 rounded-md">
-                      <summary className="flex min-h-9 cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-md px-2 py-1 hover:bg-[#eef2fb]/60">
+                      <summary className="flex min-h-9 cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-md px-2 py-1 hover:bg-[#eaf3ff]/60">
                         <span className="flex items-center gap-1.5 text-[12.5px] font-bold text-navy-900"><ChevronDown size={14} className="-rotate-90 transition group-open:rotate-0" aria-hidden="true" />Drawdown {d.disbursementNo}<span className="font-medium text-slate-500">· {d.instalments.length} instalment{d.instalments.length === 1 ? '' : 's'}</span></span>
                         <Totals g={d} />
                       </summary>

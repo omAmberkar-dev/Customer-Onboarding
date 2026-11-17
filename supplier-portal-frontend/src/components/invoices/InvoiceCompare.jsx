@@ -92,7 +92,7 @@ export function CompareOverlay({ invoice, currentUrl, loading, file, invoiceNumb
   }, [])
 
   const switcher = (
-    <div className="inline-flex shrink-0 gap-0.5 rounded-lg bg-[#f1f4f8] p-1" role="tablist" aria-label="What to compare">
+    <div className="inline-flex shrink-0 gap-0.5 rounded-lg bg-[#f4f7fb] p-1" role="tablist" aria-label="What to compare">
       {[['details', 'Details', LayoutList], ['pdf', 'PDFs', FileText]].map(([value, label, Icon]) => (
         <button
           key={value}
@@ -100,7 +100,7 @@ export function CompareOverlay({ invoice, currentUrl, loading, file, invoiceNumb
           role="tab"
           aria-selected={mode === value}
           onClick={() => setMode(value)}
-          className={`inline-flex h-7 items-center gap-1.5 rounded-md px-3 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0046dc]/40 ${mode === value ? 'bg-white text-[#052e86] shadow-[0_1px_2px_rgba(16,42,76,0.15)]' : 'text-[#5f5f5f] hover:text-[#000000]'}`}
+          className={`inline-flex h-7 items-center gap-1.5 rounded-md px-3 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1265c8]/40 ${mode === value ? 'bg-white text-[#0e50a1] shadow-[0_1px_2px_rgba(16,42,76,0.15)]' : 'text-[#637690] hover:text-[#22354c]'}`}
           style={{ fontSize: '0.75rem', lineHeight: '1rem', fontWeight: 600 }}
         >
           <Icon size={14} /> {label}
@@ -110,11 +110,11 @@ export function CompareOverlay({ invoice, currentUrl, loading, file, invoiceNumb
   )
   const pane = (title, subtitle, accent, body) => (
     <div className="flex min-w-0 flex-1 flex-col">
-      <div className={`border-b border-[#d8e0e9] border-t-[3px] px-4 py-2 ${accent}`}>
-        <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#474747]">{title}</p>
-        <p className="truncate text-[11.5px] text-[#5f5f5f]" title={subtitle}>{subtitle}</p>
+      <div className={`border-b border-[#e6ebf2] border-t-[3px] px-4 py-2 ${accent}`}>
+        <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#3d5068]">{title}</p>
+        <p className="truncate text-[11.5px] text-[#637690]" title={subtitle}>{subtitle}</p>
       </div>
-      <div className="min-h-0 flex-1 overflow-hidden bg-[#f1f4f8]">{body}</div>
+      <div className="min-h-0 flex-1 overflow-hidden bg-[#f4f7fb]">{body}</div>
     </div>
   )
   const details = (side, data) => (
@@ -123,52 +123,52 @@ export function CompareOverlay({ invoice, currentUrl, loading, file, invoiceNumb
       <Amounts invoice={data} />
     </div>
   )
-  const message = (icon, text, tone = 'text-[#5f5f5f]') => (
-    <div className={`grid h-full place-items-center px-6 text-center text-xs ${tone}`}>
+  const message = (icon, text, tone = 'text-[#637690]') => (
+    <div className={`grid h-full place-items-center px-4 text-center text-xs ${tone}`}>
       <div className="flex flex-col items-center gap-2">{icon}<p className="max-w-xs">{text}</p></div>
     </div>
   )
 
   const currentBody = mode === 'pdf'
-    ? (loading ? message(<LoaderCircle size={24} className="animate-spin text-[#0046dc]" />, 'Loading the current invoice…')
+    ? (loading ? message(<LoaderCircle size={24} className="animate-spin text-[#1265c8]" />, 'Loading the current invoice…')
       : currentUrl ? <iframe src={pdfSrc(currentUrl)} title="Current invoice" className="h-full min-h-[300px] w-full border-0" />
         : message(null, 'The current file could not be shown.'))
     : details('current', invoice)
   const nextBody = mode === 'pdf'
     ? (!nextUrl ? null : nextIsImage ? <img src={nextUrl} alt="New invoice" className="h-full w-full object-contain" /> : <iframe src={pdfSrc(nextUrl)} title="New invoice" className="h-full min-h-[300px] w-full border-0" />)
-    : reading.state === 'loading' ? message(<LoaderCircle size={24} className="animate-spin text-[#0046dc]" />, 'Reading the new file…')
+    : reading.state === 'loading' ? message(<LoaderCircle size={24} className="animate-spin text-[#1265c8]" />, 'Reading the new file…')
       : reading.state === 'error' ? message(null, `${reading.error} You can still compare the PDFs, or overwrite the invoice.`, 'text-red-600')
         : details('next', reading.invoice)
 
   return createPortal(
-    <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-950/55 p-3 sm:p-5" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-950/55 p-3 sm:p-3.5" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div className="flex h-[94dvh] w-full max-w-[1600px] flex-col overflow-hidden rounded-xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label="Compare invoices">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b-2 border-[#2566ff] bg-[#eef2fb] px-5 py-2.5">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b-2 border-[#3f8fe0] bg-[#eaf3ff] px-5 py-2.5">
         <div>
-          <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#5f5f5f]">Compare invoices</p>
-          <p className="text-sm font-bold text-[#000000]">{invoiceNumber}</p>
+          <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#637690]">Compare invoices</p>
+          <p className="text-sm font-bold text-[#22354c]">{invoiceNumber}</p>
         </div>
         <div className="flex items-center gap-3">
           {switcher}
-          <button type="button" onClick={onClose} aria-label="Close" title="Close" className="inline-grid size-8 place-items-center rounded-md border border-[#b3c3e4] bg-white text-[#052e86] transition hover:bg-[#eef2fb]"><X size={16} /></button>
+          <button type="button" onClick={onClose} aria-label="Close" title="Close" className="inline-grid size-8 place-items-center rounded-md border border-[#b7d4f5] bg-white text-[#0e50a1] transition hover:bg-[#eaf3ff]"><X size={16} /></button>
         </div>
       </header>
       {mode === 'details' && (
-        <nav className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-[#d8e0e9] bg-white px-5 py-2" aria-label="Jump to a section">
-          <span className="mr-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#5f5f5f]">Jump to</span>
+        <nav className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-[#e6ebf2] bg-white px-5 py-2" aria-label="Jump to a section">
+          <span className="mr-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#637690]">Jump to</span>
           {SECTIONS.map(([anchor, label]) => (
-            <button key={anchor} type="button" onClick={() => jumpTo(anchor)} className="inline-flex h-6 items-center rounded-full border border-[#c2cdda] bg-white px-2.5 text-[#5f5f5f] transition hover:border-[#0046dc] hover:text-[#0046dc]" style={{ fontSize: '0.75rem', lineHeight: '1rem', fontWeight: 600 }}>{label}</button>
+            <button key={anchor} type="button" onClick={() => jumpTo(anchor)} className="inline-flex h-6 items-center rounded-full border border-[#c5d5e5] bg-white px-2.5 text-[#637690] transition hover:border-[#1265c8] hover:text-[#1265c8]" style={{ fontSize: '0.75rem', lineHeight: '1rem', fontWeight: 600 }}>{label}</button>
           ))}
         </nav>
       )}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        {pane('Current invoice', 'Will be replaced', 'border-t-[#a7b4c8]', currentBody)}
-        <div className="hidden w-px bg-[#d8e0e9] lg:block" />
-        {pane('New file', file.name, 'border-t-[#0046dc]', nextBody)}
+        {pane('Current invoice', 'Will be replaced', 'border-t-[#9aaabd]', currentBody)}
+        <div className="hidden w-px bg-[#e6ebf2] lg:block" />
+        {pane('New file', file.name, 'border-t-[#1265c8]', nextBody)}
       </div>
-      <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-[#d8e0e9] bg-[#fbfcfe] px-5 py-3">
-        <button type="button" onClick={onClose} className="inline-flex h-8 items-center rounded-md border border-[#b3c3e4] bg-white px-3.5 text-xs font-semibold text-[#052e86] transition hover:bg-[#eef2fb]" style={BTN}>Back</button>
-        {onOverwrite && <button type="button" onClick={onOverwrite} className="inline-flex h-8 items-center gap-2 rounded-md bg-[#052e86] px-3.5 text-xs font-semibold text-white transition hover:bg-[#052e86]" style={BTN}><Upload size={14} /> Overwrite invoice</button>}
+      <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-[#e6ebf2] bg-[#fafcfe] px-5 py-3">
+        <button type="button" onClick={onClose} className="inline-flex h-8 items-center rounded-md border border-[#b7d4f5] bg-white px-3.5 text-xs font-semibold text-[#0e50a1] transition hover:bg-[#eaf3ff]" style={BTN}>Back</button>
+        {onOverwrite && <button type="button" onClick={onOverwrite} className="inline-flex h-8 items-center gap-2 rounded-md bg-[#0e50a1] px-3.5 text-xs font-semibold text-white transition hover:bg-[#0e50a1]" style={BTN}><Upload size={14} /> Overwrite invoice</button>}
       </footer>
       </div>
     </div>,

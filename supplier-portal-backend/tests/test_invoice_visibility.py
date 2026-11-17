@@ -7,9 +7,10 @@ import sqlite3
 import pytest
 
 import app as portal
-import auth
-import customer_home
-import sqlite_db
+from conftest import APP_MODULES, patch_app  # noqa: E402,F401
+from portal.core import auth
+from portal.api import customer_home
+from portal.core import sqlite_db
 
 SCHEMA = """
     CREATE TABLE vendor (vendor_id INTEGER PRIMARY KEY, email TEXT, status TEXT, submission_round INTEGER, gstin TEXT);
@@ -47,7 +48,7 @@ def client(tmp_path, monkeypatch):
     db.commit()
     db.close()
     connect = lambda: sqlite_db.Connection(path)  # noqa: E731
-    for module in (auth, portal, customer_home):
+    for module in (auth, *APP_MODULES, customer_home):
         monkeypatch.setattr(module, "get_connection", connect)
     return portal.app.test_client()
 

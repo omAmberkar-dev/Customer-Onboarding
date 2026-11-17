@@ -186,7 +186,7 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
           onDragLeave={() => setDragActive(false)}
           onDrop={(event) => { event.preventDefault(); setDragActive(false); addFiles(event.dataTransfer.files) }}
           aria-label={`${files.length === 0 && existing.length === 0 ? 'Upload' : multiple ? 'Add another file to' : 'Replace'} ${type.label}`}
-          className={`mt-auto flex min-h-10 w-full items-center justify-center gap-2 rounded-md border border-dashed px-3 text-xs font-bold transition ${dragActive ? 'border-brand-500 bg-[#eef2fb] text-brand-700' : 'border-[#c2cdda] bg-[#fbfcfe] text-brand-600 hover:border-[#b3c3e4] hover:bg-[#eef2fb]/40'}`}
+          className={`mt-auto flex min-h-8 w-full items-center justify-center gap-2 rounded-md border border-dashed px-3 text-xs font-bold transition ${dragActive ? 'border-brand-500 bg-[#eaf3ff] text-brand-700' : 'border-[#c5d5e5] bg-[#fafcfe] text-brand-600 hover:border-[#b7d4f5] hover:bg-[#eaf3ff]/40'}`}
         >
           <UploadCloud size={16} aria-hidden="true" />
           {files.length === 0 && existing.length === 0 ? 'Click or drag a file' : multiple ? 'Add another file' : 'Replace file'}

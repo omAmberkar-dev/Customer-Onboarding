@@ -5,6 +5,7 @@ import App from './App'
 import '@fontsource-variable/inter'
 import './styles/index.css'
 import './styles/login.css'
+import './styles/illustration.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

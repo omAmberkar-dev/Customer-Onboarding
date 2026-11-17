@@ -167,7 +167,7 @@ export default function AgreementSignPanel({ agreement, vendorName = '', canSign
   const checks = [!!name.trim(), !!designation.trim(), !!signature, verified]
   const doneCount = checks.filter(Boolean).length
   const footer = (
-    <div className={`border-t border-slate-200 bg-white ${fill ? '-mx-4 -mb-3 shrink-0 px-4 sm:-mx-6 sm:px-6' : 'sticky bottom-0 z-10 mt-4 px-1'}`}>
+    <div className={`border-t border-slate-200 bg-white ${fill ? '-mx-4 -mb-3 shrink-0 px-4 sm:-mx-6 sm:px-4' : 'sticky bottom-0 z-10 mt-4 px-1'}`}>
       <div className={`flex w-full flex-wrap items-center gap-2 py-2 ${fill ? '' : 'mx-auto max-w-3xl'}`}>
         {footerStart}
         {onDecline && (
@@ -195,7 +195,7 @@ export default function AgreementSignPanel({ agreement, vendorName = '', canSign
       <div className="min-w-0 flex-1 space-y-3">
       <AgreementSummaryCard agreement={agreement} vendorName={vendorName} />
 
-      <section className="rounded-xl border border-[#d8e0e9] bg-white px-5 py-5">
+      <section className="rounded-[10px] border border-[#e6ebf2] bg-white px-5 py-5">
         <ol className="space-y-6">
           <Section number="1" title="Your details">
             <div className="space-y-3">
@@ -268,12 +268,12 @@ export default function AgreementSignPanel({ agreement, vendorName = '', canSign
       <div className={`flex flex-col ${fill ? 'min-h-0 flex-1' : ''}`}>
         <div className={`grid gap-3 ${fill ? 'min-h-0 flex-1 lg:grid-cols-[minmax(260px,300px)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(260px,300px)_minmax(0,1fr)]'}`}>
           <aside className="flex min-h-0 flex-col gap-3 overflow-y-auto pr-1 [scrollbar-width:thin]">
-            <section className="rounded-xl border border-[#b3c3e4] bg-[#eef2fb] px-3.5 py-3">
+            <section className="rounded-xl border border-[#b7d4f5] bg-[#eaf3ff] px-3.5 py-3">
               <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-brand-700"><CheckCircle2 size={14} /> One last check</p>
               <p className="mt-1 text-xs leading-5 text-slate-600">This is exactly what will be signed. Nothing is signed until you press <b className="text-navy-900">Confirm agreement</b>.</p>
             </section>
 
-            <section className="rounded-xl border border-[#d8e0e9] bg-white" aria-label="Your signing details">
+            <section className="rounded-[10px] border border-[#e6ebf2] bg-white" aria-label="Your signing details">
               <dl className="divide-y divide-slate-100">
                 {summary.map(([term, value]) => (
                   <div key={term} className="flex items-baseline justify-between gap-3 px-3.5 py-2">
@@ -319,7 +319,7 @@ export default function AgreementSignPanel({ agreement, vendorName = '', canSign
           </div>
         </div>
         {signError && <p role="alert" className="mt-2 shrink-0 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">{signError}</p>}
-        <div className={`mt-2 shrink-0 border-t border-slate-200 bg-white ${fill ? '-mx-4 -mb-3 px-4 sm:-mx-6 sm:px-6' : 'px-1'}`}>
+        <div className={`mt-2 shrink-0 border-t border-slate-200 bg-white ${fill ? '-mx-4 -mb-3 px-4 sm:-mx-6 sm:px-4' : 'px-1'}`}>
           <div className="flex w-full flex-wrap items-center gap-2 py-2">
             <Button variant="secondary" className={`${SMALL_BUTTON} whitespace-nowrap`} onClick={() => { setSignError(''); setReviewing(false) }} disabled={signing}><ArrowLeft size={15} /> Back to edit</Button>
             <div className="ml-auto">
@@ -337,7 +337,7 @@ export default function AgreementSignPanel({ agreement, vendorName = '', canSign
   // the footer bar stays put. The live agreement is left out on small screens; the final review shows it there.
   return fill ? (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(380px,460px)_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(380px,460px)_minmax(0,1fr)]">
         <div className="min-h-0 overflow-y-auto pr-1 [scrollbar-width:thin]">{body}</div>
         <div className="hidden min-h-0 pb-3 lg:block">
           <SignedPreviewPane agreementId={agreementId} payload={previewPayload} hint="Updates as you type and sign" />

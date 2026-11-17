@@ -308,9 +308,9 @@ export default function VendorRequestPage() {
         setSubmitError(`Verify your ${identity.pending.map((service) => ({ PAN: 'PAN', GSTIN: 'GSTIN', AADHAAR: 'Aadhaar number' })[service]).join(', ')} to continue.`)
         return
       }
-      // An Individual's date of birth must be the one on the Aadhaar record (LAS, 2026-11-02). Not yet checked with this date:
-      // the Aadhaar is checked again, quietly, with it.
-      if (identity.enabled && isIndividual(values.vendorType)) {
+      // An Individual's date of birth, when given (optional since 2026-11-17), must be the one on the Aadhaar record (LAS,
+      // 2026-11-02). Not yet checked with this date: the Aadhaar is checked again, quietly, with it.
+      if (identity.enabled && isIndividual(values.vendorType) && String(values.dateOfBirth || '').trim()) {
         let check = identity.birthDateCheck(values.dateOfBirth)
         if (check === 'unknown') {
           setCheckingDuplicates(true)

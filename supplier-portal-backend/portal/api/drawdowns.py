@@ -99,6 +99,9 @@ def _date(value, label):
         raise Invalid(f"Enter {label} as a date.") from None
 
 
+MAKER_ONLY = ("rate", "interestCalc")
+
+
 def validate(fields, data, new=True):
     """The values LAS is sent, checked for shape against LAS's own field list (types and required keys), or Invalid.
     LAS itself checks the limits, dates against the sanction and the product rules."""
@@ -114,7 +117,9 @@ def validate(fields, data, new=True):
         if not isinstance(field, dict) or not isinstance(field.get("key"), str) or not field["key"].strip():
             continue
         key = field["key"]
-        if key in ("portalId", "sanctionId"):
+        # The interest rate and calculation method are the LAS maker's (2026-11-17): never required from, nor taken
+        # from, the customer; LAS fills them in and the maker sets them at Verify & forward.
+        if key in ("portalId", "sanctionId") or key in MAKER_ONLY:
             continue
         label = field.get("label") or key
         kind = str(field.get("type") or "text").lower()

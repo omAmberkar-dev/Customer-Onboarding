@@ -12,21 +12,31 @@ Which ones the customer has read is kept in customer_notification_read, as for t
                                                     404 for an unknown portal_id; 503 while the table is missing (LAS retries)
     GET  /vendors/me/notification-center            {items, unread, counts, unavailable}; ?type=memo|invoice|email|agreement&unread=1
     GET  /vendors/me/notification-center/<id>       one of the customer's own communications with its content (body, sanitised)
+    GET  /vendors/me/notification-center/<id>/files/<n>   one of its PDFs as emailed; ?download=1 to save it
     POST /vendors/me/notification-center/read       {ids: [...]} or {all: true}
 
 LAS's push: {portal_id, source_key, type, subject, summary, body, sent_to, application_ref, sanction_no, drawdown_no, doc_kind,
-doc_id, attachment, sent_at, sent_by}. body is the email's content (plain text or HTML, kept as sent up to MAX_BODY characters);
-HTML is sanitised (safe_html.py, a strict allowlist) every time it is returned, never trusted as stored.
+doc_id, attachment, sent_at, sent_by, attachments}. body is the email's content (plain text or HTML, kept as sent up to MAX_BODY
+characters); HTML is sanitised (safe_html.py, a strict allowlist) every time it is returned, never trusted as stored.
+attachments (2026-11-17) is the PDFs the email carried, [{file_name, content_type, content_base64}], the very bytes the customer
+was sent: kept in customer_notification_attachment with the notification, in the same transaction, so a communication is never
+kept without its PDF (customer_notification_attachment.sql). Only PDFs, at most MAX_FILES, MAX_FILE_BYTES each and
+MAX_FILES_BYTES in all; anything else is refused (400), as LAS sends only what fits.
 
-A memo's or invoice's document opens through GET /vendors/me/loans/documents/<kind>/<id> (customer_journey.py), which asks LAS
-for it with the signed-in customer's own id, so a customer can only ever open their own documents. The portal has no route
-that uploads, edits, replaces or deletes a LAS memo or invoice: they are view and download only.
+A communication's PDFs open from the copy kept here. One pushed before files were sent (no attachments) still opens its memo
+or invoice through GET /vendors/me/loans/documents/<kind>/<id> (customer_journey.py), which asks LAS for it with the signed-in
+customer's own id. Either way a customer can only ever open their own documents. The portal has no route that uploads, edits,
+replaces or deletes a LAS memo or invoice: they are view and download only.
 """
+import base64
+import binascii
+import hashlib
 import logging
 import re
 from datetime import date, datetime, timezone
+from urllib.parse import quote
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, Response, g, jsonify, request
 from mysql.connector import Error as MySQLError
 
 from portal.core import auth
@@ -74,11 +84,48 @@ def _table_missing(err, where):
         return False
     if where not in _reported_missing:
         _reported_missing.add(where)
-        log.error("NOTIFICATION_CENTER_TABLE_MISSING (%s): %s. Run customer_notification.sql on the portal database; until then "
+        log.error("NOTIFICATION_CENTER_TABLE_MISSING (%s): %s. Run customer_notification.sql and customer_notification_attachment.sql "
+                  "on the portal database; until then "
                   "LAS's pushes are answered 503 so its outbox keeps them and retries.", where, err)
     else:
         log.debug("NOTIFICATION_CENTER_TABLE_MISSING (%s): %s", where, err)
     return True
+
+
+MAX_FILES = 10
+MAX_FILE_BYTES = 5 * 1024 * 1024
+MAX_FILES_BYTES = 15 * 1024 * 1024
+_UNSAFE_NAME = re.compile(r'[\\/\x00-\x1f\x7f"<>:|?*]+')
+
+
+def _files(value):
+    """The push's PDFs as [(file_name, content_type, bytes)], or raises ValueError saying what is wrong with them."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or len(value) > MAX_FILES:
+        raise ValueError(f"attachments must be a list of at most {MAX_FILES} files.")
+    files, total = [], 0
+    for item in value:
+        if not isinstance(item, dict):
+            raise ValueError("Each attachment is {file_name, content_type, content_base64}.")
+        name = _UNSAFE_NAME.sub("_", str(item.get("file_name") or "")).strip()[:255]
+        if not name:
+            raise ValueError("Each attachment needs its file_name.")
+        if str(item.get("content_type") or "").strip().lower() != "application/pdf":
+            raise ValueError("Only PDF attachments are kept (content_type application/pdf).")
+        try:
+            content = base64.b64decode(str(item.get("content_base64") or ""), validate=True)
+        except (binascii.Error, ValueError):
+            raise ValueError(f"{name}: content_base64 is not base64.") from None
+        if not content.startswith(b"%PDF-"):
+            raise ValueError(f"{name} is not a PDF.")
+        if len(content) > MAX_FILE_BYTES:
+            raise ValueError(f"{name} is over {MAX_FILE_BYTES // (1024 * 1024)} MB.")
+        total += len(content)
+        if total > MAX_FILES_BYTES:
+            raise ValueError(f"The attachments are over {MAX_FILES_BYTES // (1024 * 1024)} MB in all.")
+        files.append((name, "application/pdf", content))
+    return files
 
 
 def _body(value):
@@ -145,6 +192,10 @@ def receive():
     if raw_body is not None and not isinstance(raw_body, str):
         return jsonify({"error": "body must be the email's content as text or HTML."}), 400
     body = _body(raw_body)
+    try:
+        files = _files(data.get("attachments"))
+    except ValueError as err:
+        return jsonify({"error": str(err)}), 400
     if raw_body and len(raw_body.strip()) > MAX_BODY:
         log.warning("NOTIFICATION_BODY_CUT portal=%s key=%s: %s characters kept of %s", portal_id, source_key, MAX_BODY, len(raw_body))
     summary = _clip(data.get("summary"), 1000)
@@ -166,6 +217,13 @@ def receive():
                      doc_kind, doc_id, _clip(data.get("attachment"), 300), sent_at, _clip(data.get("sent_by"), 100)),
                 )
                 notification_id = cursor.lastrowid
+                # The PDFs with the notification, in its transaction: a communication is never kept without them.
+                for seq, (name, content_type, content) in enumerate(files, start=1):
+                    cursor.execute(
+                        "INSERT INTO customer_notification_attachment (notification_id, seq, file_name, content_type, size_bytes, "
+                        "sha256, content) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                        (notification_id, seq, name, content_type, len(content), hashlib.sha256(content).hexdigest(), content),
+                    )
                 conn.commit()
             except MySQLError as err:
                 conn.rollback()
@@ -178,7 +236,7 @@ def receive():
         # Anything else on the database is passing too (a lost connection, a lock): 503 so LAS's outbox retries it.
         log.error("NOTIFICATION_NOT_KEPT portal=%s key=%s: %s", portal_id, source_key, err)
         return jsonify({"error": "The communication could not be kept right now; LAS should send it again later."}), 503
-    log.info("NOTIFICATION_RECEIVED portal=%s type=%s key=%s", portal_id, kind, source_key)
+    log.info("NOTIFICATION_RECEIVED portal=%s type=%s key=%s files=%s", portal_id, kind, source_key, len(files))
     return jsonify({"id": f"comm-{notification_id}"}), 201
 
 
@@ -190,8 +248,28 @@ def _communication(row):
         "id": f"comm-{row['notification_id']}", "type": row["type"], "subject": row["subject"], "summary": row.get("summary"),
         "at": _iso(row["sent_at"]), "sentTo": row.get("sent_to"), "applicationRef": row.get("application_ref"),
         "sanctionNo": row.get("sanction_no"), "drawdownNo": row.get("drawdown_no"), "attachment": row.get("attachment"),
-        "document": document, "hasBody": bool(row.get("has_body")), "link": "/loans", "source": "LAS",
+        "document": document, "hasBody": bool(row.get("has_body")), "files": [], "link": "/loans", "source": "LAS",
     }
+
+
+def _files_of(vendor_id, notification_id=None):
+    """{notification_id: [{index, fileName, size}]} of this customer's kept PDFs (no content); {} when they can't be read,
+    so the list still loads (a communication then opens its document from LAS, as before files were kept)."""
+    def reader(cursor):
+        sql = ("SELECT a.notification_id, a.seq, a.file_name, a.size_bytes FROM customer_notification_attachment a "
+               "JOIN customer_notification n ON n.notification_id = a.notification_id WHERE n.vendor_id = %s")
+        params = [vendor_id]
+        if notification_id is not None:
+            sql += " AND a.notification_id = %s"
+            params.append(notification_id)
+        cursor.execute(sql + " ORDER BY a.notification_id, a.seq", tuple(params))
+        return cursor.fetchall()
+
+    rows, ok = customer_home._read("communication files", reader)
+    found = {}
+    for row in (rows or []) if ok else []:
+        found.setdefault(row["notification_id"], []).append({"index": row["seq"], "fileName": row["file_name"], "size": row["size_bytes"]})
+    return found
 
 
 def _agreement(row, stage):
@@ -239,7 +317,11 @@ def my_notifications():
 
     communications, ok = customer_home._read("communications", lambda cursor: _communications_reader(cursor, vendor_id))
     if ok:
-        items += [_communication(row) for row in communications]
+        files = _files_of(vendor_id) if communications else {}
+        for row in communications:
+            item = _communication(row)
+            item["files"] = files.get(row["notification_id"], [])
+            items.append(item)
     else:
         unavailable.append("communications")
 
@@ -288,10 +370,46 @@ def my_notification(item_id):
     if row is None:
         return jsonify({"error": "We couldn't find that notification."}), 404
     item = _communication(row)
+    item["files"] = _files_of(vendor_id, row["notification_id"]).get(row["notification_id"], [])
     item["body"], item["bodyFormat"] = _content(row.get("body"))
     read = notifications_feed._read_ids(vendor_id)
     item["read"] = read is not None and item["id"] in read
     return jsonify(item), 200
+
+
+@bp.get("/vendors/me/notification-center/<item_id>/files/<int:index>")
+@auth.vendor_required()
+def my_notification_file(item_id, index):
+    """One PDF LAS emailed with one of the customer's own communications, the very bytes sent; inline, or ?download=1."""
+    vendor_id = g.vendor["vendor_id"]
+    match = re.fullmatch(r"comm-(\d{1,18})", item_id or "")
+    if not match:
+        return jsonify({"error": "We couldn't find that document."}), 404
+
+    def reader(cursor):
+        # vendor_id in the WHERE: another customer's file answers exactly as one that does not exist.
+        cursor.execute(
+            "SELECT a.file_name, a.content_type, a.content FROM customer_notification_attachment a "
+            "JOIN customer_notification n ON n.notification_id = a.notification_id "
+            "WHERE a.notification_id = %s AND a.seq = %s AND n.vendor_id = %s",
+            (int(match.group(1)), index, vendor_id),
+        )
+        return cursor.fetchone()
+
+    row, ok = customer_home._read("communication files", reader)
+    if not ok:
+        return jsonify({"error": "This document can't be loaded right now. Please try again."}), 503
+    if row is None:
+        return jsonify({"error": "We couldn't find that document."}), 404
+    name = row["file_name"] or f"document-{index}.pdf"
+    ascii_name = re.sub(r"[^\w.-]+", "_", name)
+    disposition = "attachment" if request.args.get("download") in ("1", "true") else "inline"
+    log.info("NOTIFICATION_FILE_SERVED vendor=%s item=%s file=%s %s", vendor_id, item_id, index, disposition)
+    return Response(bytes(row["content"]), status=200, mimetype="application/pdf", headers={
+        "Content-Disposition": f"{disposition}; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}",
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 @bp.post("/vendors/me/notification-center/read")

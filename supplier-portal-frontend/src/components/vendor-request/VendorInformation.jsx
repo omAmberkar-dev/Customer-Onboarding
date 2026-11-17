@@ -20,10 +20,11 @@ const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 // What the date of birth says under it (LAS's birthHint): whether it matches the verified Aadhaar record.
 function birthHint(identity, dateOfBirth) {
   const check = identity.enabled ? identity.birthDateCheck(dateOfBirth) : 'unverified'
-  if (check === 'unverified') return `At least ${MIN_AGE} years old. Verify the Aadhaar number to confirm it.`
-  if (check === 'none') return 'The Aadhaar record gives no date of birth to compare with.'
+  if (!String(dateOfBirth || '').trim()) return `Optional. At least ${MIN_AGE} years old if given.`
+  if (check === 'unverified') return `Optional. At least ${MIN_AGE} years old; verify the Aadhaar number to confirm it.`
+  if (check === 'none') return 'Optional. The Aadhaar record gives no date of birth to compare with.'
   if (check === 'match') return 'Matches the Aadhaar record.'
-  return `At least ${MIN_AGE} years old; must match the Aadhaar record.`
+  return `Optional. At least ${MIN_AGE} years old; must match the Aadhaar record.`
 }
 
 export default function VendorInformation({ register, errors, watch, setValue, setError, clearErrors, lockedFields = [], disabled = false, gstLookup, setGstLookup, onGstLookupSuccess, onPanTakenChange, onPanCheckingChange, takenRef, identity }) {
@@ -258,14 +259,6 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           locked={lockedFields.includes('vendorLegalName')}
           required
         />
-        <Input
-          className="vr-field"
-          label="Company registration number"
-          name="registrationNumber"
-          register={register}
-          error={errors.registrationNumber}
-          required
-        />
         <SelectMenu
           className="vr-field"
           label="Customer type"
@@ -277,7 +270,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           options={VENDOR_TYPES}
           required
         />
-        {/* An Individual gives a date of birth, checked against the Aadhaar record; an Organization its year of establishment. */}
+        {/* An Individual may give a date of birth (optional since 2026-11-17), checked against the Aadhaar record when given; an Organization its year of establishment. */}
         {individual && (
           <Input
             className="vr-field vr-narrow"
@@ -288,7 +281,6 @@ export default function VendorInformation({ register, errors, watch, setValue, s
             register={register}
             error={errors.dateOfBirth}
             hint={birthHint(identity, watch('dateOfBirth'))}
-            required
           />
         )}
         {organization && (

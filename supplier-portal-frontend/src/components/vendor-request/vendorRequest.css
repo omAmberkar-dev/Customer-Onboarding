@@ -851,7 +851,7 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 236px;
+  width: 200px;
   padding: 14px 14px 12px;
   overflow-y: auto;
   border-right: 1px solid var(--vr-line);
@@ -859,7 +859,7 @@
 }
 .vr-aside .illo {
   align-self: center;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   animation: float 4.5s ease-in-out infinite;
 }
 .vr-aside-step {

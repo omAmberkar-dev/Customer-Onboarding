@@ -44,6 +44,9 @@ CREATE TABLE vendor (vendor_id INTEGER PRIMARY KEY, email TEXT, name TEXT, vendo
 CREATE TABLE audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, entity_type TEXT, entity_id TEXT, action TEXT, actor TEXT, before_value TEXT,
   after_value TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
 {NOTIFICATION_TABLE}
+CREATE TABLE customer_notification_attachment (attachment_id INTEGER PRIMARY KEY AUTOINCREMENT, notification_id INTEGER NOT NULL,
+  seq INTEGER NOT NULL, file_name TEXT NOT NULL, content_type TEXT NOT NULL, size_bytes INTEGER NOT NULL, sha256 TEXT NOT NULL,
+  content BLOB NOT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE (notification_id, seq));
 CREATE TABLE customer_notification_read (vendor_id INTEGER NOT NULL, notification_id TEXT NOT NULL,
   read_at DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (vendor_id, notification_id));
 CREATE TABLE vendor_agreement (agreement_id INTEGER PRIMARY KEY, agreement_no TEXT, vendor_id INTEGER, version INTEGER, status TEXT,
@@ -411,3 +414,81 @@ def test_no_portal_route_uploads_edits_replaces_or_deletes_a_las_document():
         assert not re.search(r"_las_(post|put)\(\s*f?[\"'][^\"']*(documents|invoice|memo)", source), name
     assert "customer_journey" not in "".join(re.findall(r"def (?:replace_invoice|preview_replacement_invoice|upload_invoice_for_ocr)\(.*?\n(?=@bp|\Z)",
                                                         sources["invoices.py"], re.S))
+
+
+# --- the PDFs as emailed (2026-11-17) -----------------------------------------------------------------------------------
+
+PDF = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"
+
+
+def pdf_file(name="Sanction_Memo_SN-77.pdf", content=PDF):
+    import base64
+    return {"file_name": name, "content_type": "application/pdf", "content_base64": base64.b64encode(content).decode()}
+
+
+def test_push_keeps_the_emailed_pdfs_with_the_notification(client):
+    import hashlib
+    r = push(client, {**MEMO, "attachments": [pdf_file(), pdf_file("Annex.pdf", PDF + b"annex")]})
+    assert r.status_code == 201
+    kept = rows(client, "SELECT * FROM customer_notification_attachment ORDER BY seq")
+    assert [(k["seq"], k["file_name"], k["size_bytes"]) for k in kept] == [(1, "Sanction_Memo_SN-77.pdf", len(PDF)), (2, "Annex.pdf", len(PDF) + 5)]
+    assert bytes(kept[0]["content"]) == PDF and kept[0]["sha256"] == hashlib.sha256(PDF).hexdigest()
+    item_id = r.get_json()["id"]
+
+    # The list and the item name the files (never their content); the file is the very bytes sent.
+    listed = client.get("/vendors/me/notification-center", headers=customer(84)).get_json()["items"]
+    memo = next(i for i in listed if i["id"] == item_id)
+    assert memo["files"] == [{"index": 1, "fileName": "Sanction_Memo_SN-77.pdf", "size": len(PDF)},
+                             {"index": 2, "fileName": "Annex.pdf", "size": len(PDF) + 5}]
+    assert client.get(f"/vendors/me/notification-center/{item_id}", headers=customer(84)).get_json()["files"] == memo["files"]
+    view = client.get(f"/vendors/me/notification-center/{item_id}/files/1", headers=customer(84))
+    assert view.status_code == 200 and view.data == PDF and view.mimetype == "application/pdf"
+    assert view.headers["Content-Disposition"].startswith('inline; filename="Sanction_Memo_SN-77.pdf"')
+    assert view.headers["Cache-Control"] == "private, no-store" and view.headers["X-Content-Type-Options"] == "nosniff"
+    saved = client.get(f"/vendors/me/notification-center/{item_id}/files/2?download=1", headers=customer(84))
+    assert saved.headers["Content-Disposition"].startswith('attachment; filename="Annex.pdf"')
+
+    # Another customer, a file that is not there, a signed-out caller: never the file.
+    assert client.get(f"/vendors/me/notification-center/{item_id}/files/1", headers=customer(86)).status_code == 404
+    assert client.get(f"/vendors/me/notification-center/{item_id}/files/3", headers=customer(84)).status_code == 404
+    assert client.get(f"/vendors/me/notification-center/agr-5/files/1", headers=customer(84)).status_code == 404
+    assert client.get(f"/vendors/me/notification-center/{item_id}/files/1").status_code == 401
+    # A push without files is as before: no files, and its memo opens from LAS (document).
+    assert push(client, EMAIL).status_code == 201
+    email = next(i for i in client.get("/vendors/me/notification-center", headers=customer(84)).get_json()["items"] if i["subject"] == EMAIL["subject"])
+    assert email["files"] == []
+
+
+def test_a_repeated_push_keeps_its_files_once(client):
+    assert push(client, {**MEMO, "attachments": [pdf_file()]}).status_code == 201
+    assert push(client, {**MEMO, "attachments": [pdf_file()]}).get_json() == {"duplicate": True}
+    assert len(rows(client, "SELECT * FROM customer_notification_attachment")) == 1
+
+
+@pytest.mark.parametrize("attachments", [
+    "x", [pdf_file()] * (notification_center.MAX_FILES + 1), ["x"], [{**pdf_file(), "file_name": ""}],
+    [{**pdf_file(), "content_type": "text/html"}], [{**pdf_file(), "content_base64": "not base64!"}],
+    [pdf_file(content=b"<html>not a pdf</html>")], [pdf_file(content=PDF + b"x" * notification_center.MAX_FILE_BYTES)],
+])
+def test_attachments_are_checked_and_nothing_is_kept_when_wrong(client, attachments):
+    r = push(client, {**MEMO, "attachments": attachments})
+    assert r.status_code == 400, r.get_json()
+    assert rows(client) == [] and rows(client, "SELECT * FROM customer_notification_attachment") == []
+
+
+def test_file_names_are_made_safe():
+    files = notification_center._files([pdf_file(r'..\..//evil"name<>.pdf')])
+    assert files[0][0] == ".._.._evil_name_.pdf"  # no path separator or quote is left
+
+
+def test_missing_attachment_table_answers_503_with_no_notification_kept(client, caplog):
+    execute(client, "DROP TABLE customer_notification_attachment;")
+    caplog.set_level(logging.DEBUG, logger=notification_center.log.name)
+    r = push(client, {**MEMO, "attachments": [pdf_file()]})
+    assert r.status_code == 503 and "not set up" in r.get_json()["error"]
+    assert rows(client) == [], "never a communication without its PDF: LAS's outbox sends it again"
+    assert "customer_notification_attachment.sql" in next(rec.getMessage() for rec in caplog.records if rec.levelno == logging.ERROR)
+    # A push without files still goes, and the list still loads (no files named).
+    assert push(client, EMAIL).status_code == 201
+    mine = client.get("/vendors/me/notification-center", headers=customer(84)).get_json()
+    assert mine["unavailable"] == [] and mine["items"][0]["files"] == []

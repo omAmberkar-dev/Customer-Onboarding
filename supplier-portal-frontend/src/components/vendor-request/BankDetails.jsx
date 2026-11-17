@@ -7,7 +7,7 @@ export default function BankDetails({ register, errors }) {
   const [showAccountNumber, setShowAccountNumber] = useState(false)
 
   return (
-    <FormSection title="Bank details" description="Used to pay your invoices. Your progress is saved to your account, not to this browser.">
+    <FormSection title="Bank details" description="Optional. Used to pay your invoices. Your progress is saved to your account, not to this browser.">
       <p className="vr-note info">
         <ShieldAlert size={16} aria-hidden="true" />
         <span>Double-check the account number and IFSC code: they must match your bank proof exactly.</span>
@@ -21,7 +21,6 @@ export default function BankDetails({ register, errors }) {
           register={register}
           error={errors.accountHolderName}
           autoComplete="off"
-          required
         />
         <Input
           className="vr-field"
@@ -30,7 +29,6 @@ export default function BankDetails({ register, errors }) {
           register={register}
           error={errors.bankName}
           autoComplete="off"
-          required
         />
         <Input
           className="vr-field"
@@ -39,7 +37,6 @@ export default function BankDetails({ register, errors }) {
           register={register}
           error={errors.ifsc}
           hint="11 characters"
-          required
         />
         <Input
           className="vr-field"
@@ -61,7 +58,6 @@ export default function BankDetails({ register, errors }) {
               {showAccountNumber ? <EyeOff size={17} /> : <Eye size={17} />}
             </button>
           )}
-          required
         />
         {/* Typed again, never pasted, so a slip in either entry shows up. Stays masked while the first one is. */}
         <Input
@@ -75,9 +71,8 @@ export default function BankDetails({ register, errors }) {
           autoComplete="new-password"
           onPaste={(event) => event.preventDefault()}
           onDrop={(event) => event.preventDefault()}
-          required
         />
-        <Input className="vr-field" label="Branch name" name="branchName" register={register} error={errors.branchName} required />
+        <Input className="vr-field" label="Branch name" name="branchName" register={register} error={errors.branchName} />
       </div>
     </FormSection>
   )

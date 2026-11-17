@@ -9,7 +9,7 @@ export const FORM_STEPS = [
 ]
 
 export const STEP_FIELDS = [
-  ['gstin', 'vendorLegalName', 'pan', 'aadhaar', 'vendorPhone', 'vendorEmail', 'vendorType', 'dateOfBirth', 'yearEstablished', 'currency', 'registrationNumber', 'msmeStatus', 'cin', 'assignedRm', 'udyamNumber', 'dematId', 'dpId', 'boId', 'depository'],
+  ['gstin', 'vendorLegalName', 'pan', 'aadhaar', 'vendorPhone', 'vendorEmail', 'vendorType', 'dateOfBirth', 'yearEstablished', 'currency', 'msmeStatus', 'cin', 'assignedRm', 'udyamNumber', 'dematId', 'dpId', 'boId', 'depository'],
   ['registeredAddress1', 'registeredDistrict', 'registeredCity', 'registeredState', 'registeredPostalCode'],
   ['accountHolderName', 'bankName', 'branchName', 'accountNumber', 'confirmAccountNumber', 'ifsc'],
 ]

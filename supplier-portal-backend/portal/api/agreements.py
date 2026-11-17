@@ -829,8 +829,11 @@ def sign_agreement(agreement_id):
 
     vendor_name, _ = _vendor_names(vendor_id)
     base = deps.get("frontend_url")
-    _notify("VENDOR_AGREEMENT_SIGNED_TEMPLATE", [email], f"Agreement {row['agreement_no']} signed",
-            {"vendor_name": vendor_name, "agreement_no": row["agreement_no"], "signed_at": now_text, "portal_url": base})
+    # The customer's copy in LAS's template (2026-11-17) when SMTP is set up; else the shared service's, if configured.
+    from portal.integrations import las_mail, shared_services
+    if shared_services._send_customer_email(email, las_mail.agreement_signed(vendor_name, row["agreement_no"], now_text, base)) is None:
+        _notify("VENDOR_AGREEMENT_SIGNED_TEMPLATE", [email], f"Agreement {row['agreement_no']} signed",
+                {"vendor_name": vendor_name, "agreement_no": row["agreement_no"], "signed_at": now_text, "portal_url": base})
     _notify("VENDOR_AGREEMENT_SIGNED_NOTICE_TEMPLATE", _checker_emails(), f"Customer signed agreement - {vendor_name}",
             {"vendor_name": vendor_name, "agreement_no": row["agreement_no"], "signed_at": now_text, "review_url": base})
     mine = next((item for item in signed_items if item["agreement_id"] == agreement_id), None)

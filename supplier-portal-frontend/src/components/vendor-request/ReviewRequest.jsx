@@ -31,7 +31,7 @@ const sections = [
       ['Phone number', 'vendorPhone'], ['Email address', 'vendorEmail'], ['Customer type', 'vendorType'],
       ['Date of birth', 'dateOfBirth'], ['Year of establishment', 'yearEstablished'],
       ['Currency', 'currency'],
-      ['Registration no.', 'registrationNumber'], ['MSME status', 'msmeStatus'], ['CIN', 'cin'], ['Relationship manager', 'assignedRm'], ['Udyam no.', 'udyamNumber'],
+      ['MSME status', 'msmeStatus'], ['CIN', 'cin'], ['Relationship manager', 'assignedRm'], ['Udyam no.', 'udyamNumber'],
     ],
   },
   {

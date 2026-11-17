@@ -150,10 +150,25 @@ const purposeField = nf('purpose', 'Purpose of loan', {
     return text.length < 3 ? 'Say a little more about what the loan is for (at least 3 characters).' : ''
   },
 })
+/* The Penal interest is LAS's (2026-11-17): 18% unless the LAS maker changes it in LAS (LAS
+   src/utils/penalInterest.js DEFAULT_PENAL_INTEREST). The customer sees it and never edits it; LAS ignores
+   any value sent from here (portal-las-forms.mjs formBody). */
+const DEFAULT_PENAL_INTEREST = 18
+const penalDisplay = (f) => ({
+  ...f,
+  type: undefined,
+  check: undefined,
+  default: undefined,
+  placeholder: undefined,
+  compute: () => `${DEFAULT_PENAL_INTEREST}%`,
+  submit: false,
+  tip: `Extra interest charged on overdue amounts: ${DEFAULT_PENAL_INTEREST}%, set by the lender. It cannot be edited here.`,
+})
 function portalSanctionFields(fields) {
-  const at = fields.findIndex((f) => f.name === 'penalCharges')
-  if (at === -1 || fields.some((f) => f.name === 'purpose')) return fields
-  return [...fields.slice(0, at + 1), purposeField, ...fields.slice(at + 1)]
+  const shown = fields.map((f) => (f.name === 'penalCharges' ? penalDisplay(f) : f))
+  const at = shown.findIndex((f) => f.name === 'penalCharges')
+  if (at === -1 || shown.some((f) => f.name === 'purpose')) return shown
+  return [...shown.slice(0, at + 1), purposeField, ...shown.slice(at + 1)]
 }
 
 /* The workspace LAS's workflowForms reads (src/state/workspaceModel.js), for this customer only. */

@@ -209,7 +209,7 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
 }
 
 // Supporting documents for the onboarding request: PAN, Aadhaar, GST certificate, bank proof, CIN, and others. `required` are the
-// mandatory types' keys (the PAN card, and the Aadhaar card unless an Organization: mandatoryDocumentKeys), the rest optional;
+// mandatory types' keys (an Individual's Aadhaar card, an Organization's PAN card: mandatoryDocumentKeys), the rest optional;
 // `missing` those still without an uploaded file once the customer tried to go on.
 // `documents` is { [typeKey]: File[] } and lives in the page, so it survives moving between steps. `existing` is what is
 // already uploaded ({ [typeKey]: [{ original_name, blob_name }] }); a new file replaces it, and `onDeleteExisting(type, file)` removes one. `flags` are the documents a returned

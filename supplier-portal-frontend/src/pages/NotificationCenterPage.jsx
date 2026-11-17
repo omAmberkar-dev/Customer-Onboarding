@@ -8,7 +8,10 @@ import Button from '../components/common/Button'
 import Loader from '../components/common/Loader'
 import SafeHtml from '../components/common/SafeHtml'
 import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
-import { downloadLoanDocument, getNotificationCenter, getNotificationCenterItem, markNotificationCenterRead } from '../api/vendorApi'
+import {
+  NOTIFICATION_CENTER_ARRIVED_EVENT, downloadLoanDocument, downloadNotificationFile, fetchNotificationFileUrl, getNotificationCenter,
+  getNotificationCenterItem, markNotificationCenterRead,
+} from '../api/vendorApi'
 import { DOCUMENTS } from '../utils/loans'
 import { formatServerDateTime } from '../utils/serverTime'
 
@@ -62,15 +65,33 @@ function Content({ item, detail }) {
   return item.summary ? <p className="whitespace-pre-line break-words text-[12.5px] leading-5 text-navy-900">{item.summary}</p> : null
 }
 
+// The PDFs kept with an item: the very copies LAS emailed (notification_center.py), for the document viewer.
+const sizeOf = (bytes) => (bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round((bytes || 0) / 1024))} KB`)
+function keptFilesOf(item) {
+  return (Array.isArray(item.files) ? item.files : []).map((f) => ({
+    key: `${item.id}/files/${f.index}`,
+    eyebrow: 'Notification Center',
+    title: f.fileName,
+    subtitle: item.subject,
+    fileName: f.fileName,
+    size: f.size,
+    load: () => fetchNotificationFileUrl(item.id, f.index),
+    download: () => downloadNotificationFile(item.id, f.index, f.fileName),
+  }))
+}
+
 function Expanded({ item, detail, onView }) {
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
-  const doc = documentOf(item)
-  const download = async () => {
-    setBusy(true)
+  const files = keptFilesOf(item)
+  // An item kept with its PDFs opens those; one from before LAS sent them opens its memo or invoice from LAS.
+  const doc = files.length ? null : documentOf(item)
+  const save = async (key, run) => {
+    setBusy(key)
     setError('')
-    try { await downloadLoanDocument(doc.kind, doc.id, doc.fileName) } catch (err) { setError(err?.message || 'Unable to download the document.') } finally { setBusy(false) }
+    try { await run() } catch (err) { setError(err?.message || 'Unable to download the document.') } finally { setBusy('') }
   }
+  const download = () => save('doc', () => downloadLoanDocument(doc.kind, doc.id, doc.fileName))
   const facts = [['Sent to', item.sentTo], ['From', item.source]].filter(([, value]) => value)
 
   return (
@@ -81,16 +102,31 @@ function Expanded({ item, detail, onView }) {
           {facts.map(([term, value]) => <span key={term}>{term}: <b className="font-semibold text-navy-900">{value}</b></span>)}
         </p>
       )}
-      {(doc || item.attachment || item.link) && (
+      {files.length > 0 && (
+        <ul className="mt-2 space-y-1.5" aria-label="Attachments">
+          {files.map((f) => (
+            <li key={f.key} className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex min-w-0 items-center gap-1 text-[11.5px] text-slate-600">
+                <Paperclip size={12} aria-hidden="true" /><span className="truncate">{f.fileName}</span><span className="text-slate-400">· {sizeOf(f.size)}</span>
+              </span>
+              <Button className="min-h-8! px-3! py-1! text-[12px]!" onClick={() => onView(f)} aria-label={`View ${f.fileName}`}><Eye size={14} /> View</Button>
+              <Button variant="secondary" className="min-h-8! px-3! py-1! text-[12px]!" onClick={() => save(f.key, f.download)} disabled={busy === f.key} aria-label={`Download ${f.fileName}`}>
+                {busy === f.key ? <Loader /> : <Download size={14} />} Download
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(doc || (!files.length && item.attachment) || item.link) && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          {item.attachment && <span className="inline-flex min-w-0 items-center gap-1 text-[11.5px] text-slate-600"><Paperclip size={12} aria-hidden="true" /><span className="truncate">{item.attachment}</span></span>}
+          {!files.length && item.attachment && <span className="inline-flex min-w-0 items-center gap-1 text-[11.5px] text-slate-600"><Paperclip size={12} aria-hidden="true" /><span className="truncate">{item.attachment}</span></span>}
           {doc && (
             <>
               <Button className="min-h-8! px-3! py-1! text-[12px]!" onClick={() => onView(doc)} aria-label={`View ${doc.title}`}><Eye size={14} /> View</Button>
-              <Button variant="secondary" className="min-h-8! px-3! py-1! text-[12px]!" onClick={download} disabled={busy} aria-label={`Download ${doc.title}`}>{busy ? <Loader /> : <Download size={14} />} Download</Button>
+              <Button variant="secondary" className="min-h-8! px-3! py-1! text-[12px]!" onClick={download} disabled={busy === 'doc'} aria-label={`Download ${doc.title}`}>{busy === 'doc' ? <Loader /> : <Download size={14} />} Download</Button>
             </>
           )}
-          {doc?.kind === 'invoice' && <span className="rounded bg-slate-100 px-1.5 text-[10.5px] font-semibold leading-4 text-slate-600">View only</span>}
+          {(doc?.kind === 'invoice' || (files.length > 0 && item.type === 'invoice')) && <span className="rounded bg-slate-100 px-1.5 text-[10.5px] font-semibold leading-4 text-slate-600">View only</span>}
           {item.link && (
             <Link to={item.link} className="ml-auto inline-flex items-center gap-1 text-[12px] font-semibold text-brand-700 hover:underline">
               Go to {PAGES[item.link] || 'the page'} <ArrowRight size={13} />
@@ -138,6 +174,11 @@ export default function NotificationCenterPage() {
     return () => { ignore = true }
   }, [filter, unreadOnly])
   useEffect(() => load(), [load])
+  // A message LAS sent while this page is open (the header icon saw it): shown at once, no Refresh needed.
+  useEffect(() => {
+    window.addEventListener(NOTIFICATION_CENTER_ARRIVED_EVENT, load)
+    return () => window.removeEventListener(NOTIFICATION_CENTER_ARRIVED_EVENT, load)
+  }, [load])
 
   // Marks items read here at once, then saves it; when saving fails, says so and reloads what the server holds.
   const markRead = (ids) => {
@@ -237,7 +278,7 @@ export default function NotificationCenterPage() {
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <TypeChip type={item.type} />
                             <b className={`min-w-0 break-words text-[12.5px] leading-5 text-navy-900 ${item.read ? 'font-semibold' : 'font-extrabold'}`}>{item.subject}{!item.read && <span className="sr-only"> (unread)</span>}</b>
-                            {(item.document || item.attachment) && <Paperclip size={12} className="text-slate-400" aria-label="Has an attachment" />}
+                            {(item.document || item.attachment || item.files?.length > 0) && <Paperclip size={12} className="text-slate-400" aria-label="Has an attachment" />}
                           </span>
                           {(refs.length > 0 || (!open && item.summary)) && (
                             <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1">

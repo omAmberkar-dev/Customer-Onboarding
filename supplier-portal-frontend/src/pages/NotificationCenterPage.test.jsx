@@ -18,6 +18,8 @@ vi.mock('../api/vendorApi', async (importOriginal) => (await import('../test/ven
   markNotificationCenterRead: vi.fn(async () => ({ marked: 1 })),
   fetchLoanDocumentUrl: vi.fn(async () => 'blob:memo'),
   downloadLoanDocument: vi.fn(async () => {}),
+  fetchNotificationFileUrl: vi.fn(async () => 'blob:kept'),
+  downloadNotificationFile: vi.fn(async () => {}),
 }))
 
 const EMAIL = {
@@ -57,7 +59,8 @@ function answer(overrides = {}) {
 }
 
 async function renderCenter() {
-  localStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 84, token: 't' }))
+  // The session lives in sessionStorage (context/AuthContext.jsx, 2026-11-16).
+  sessionStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 84, token: 't' }))
   await act(async () => { render(<MemoryRouter initialEntries={['/notifications']}><AppRoutes /></MemoryRouter>) })
 }
 const list = () => screen.getByRole('region', { name: 'Notifications' })
@@ -75,7 +78,7 @@ beforeEach(() => {
   api.getNotificationCenterItem.mockResolvedValue({ ...EMAIL, body: HOSTILE_BODY, bodyFormat: 'html' })
   api.markNotificationCenterRead.mockResolvedValue({ marked: 1 })
 })
-afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks() })
 
 describe('Notification Center', () => {
   it('lists every type, newest first, with its pill, references, date and unread mark, and the header icon’s count', async () => {
@@ -244,6 +247,48 @@ describe('Notification Center', () => {
     await renderCenter()
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Mark all read/ })) })
     expect(screen.getByText('Your notifications can’t be marked as read right now.')).toBeTruthy()
+  })
+
+  // The PDFs LAS emailed, kept with the message (2026-11-17): opened from the portal's copy, never rebuilt.
+  const KEPT = {
+    ...MEMO, id: 'comm-7', subject: 'Sanction SN-78 approved - Sanction Memo attached', sanctionNo: 'SN-78', attachment: 'Sanction_Memo_SN-78.pdf',
+    document: { kind: 'sanction', id: '1000-56' }, files: [{ index: 1, fileName: 'Sanction_Memo_SN-78.pdf', size: 48213 }], at: '2026-11-17T05:00:00',
+  }
+
+  it('opens the PDF kept with a message, the copy emailed, to view or download it', async () => {
+    answer({ items: [KEPT, ...ALL.items], unread: 3, counts: { ...ALL.counts, memo: 2 } })
+    await renderCenter()
+    await open(KEPT.subject)
+    const files = within(row(KEPT.subject)).getByRole('list', { name: 'Attachments' })
+    expect(files.textContent).toContain('Sanction_Memo_SN-78.pdf')
+    expect(files.textContent).toContain('47 KB')
+    await act(async () => { fireEvent.click(within(files).getByRole('button', { name: 'View Sanction_Memo_SN-78.pdf' })) })
+    expect(api.fetchNotificationFileUrl).toHaveBeenCalledWith('comm-7', 1)
+    expect(api.fetchLoanDocumentUrl).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog').textContent).toContain('Notification Center')
+    await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Close document/ })) })
+    await act(async () => { fireEvent.click(within(files).getByRole('button', { name: 'Download Sanction_Memo_SN-78.pdf' })) })
+    expect(api.downloadNotificationFile).toHaveBeenCalledWith('comm-7', 1, 'Sanction_Memo_SN-78.pdf')
+    expect(api.downloadLoanDocument).not.toHaveBeenCalled()
+  })
+
+  it('says at once when a new message arrives, with its PDF, and shows it in the open list', async () => {
+    await renderCenter()
+    // What was unread at sign-in is the count only, never an alert.
+    expect(screen.queryByTestId('nc-alert')).toBeNull()
+    answer({ items: [KEPT, ...ALL.items], unread: 3, counts: { ...ALL.counts, memo: 2 } })
+    await act(async () => { window.dispatchEvent(new Event(api.NOTIFICATION_CENTER_CHANGED_EVENT)) })
+    const alert = screen.getByTestId('nc-alert')
+    expect(alert.textContent).toContain('New message')
+    expect(alert.textContent).toContain(KEPT.subject)
+    expect(alert.textContent).toContain('Sanction_Memo_SN-78.pdf')
+    expect(screen.getByRole('link', { name: 'Notification Center: 3 unread' })).toBeTruthy()
+    expect(row(KEPT.subject)).toBeTruthy()
+    await act(async () => { fireEvent.click(within(alert).getByRole('button', { name: 'Dismiss' })) })
+    expect(screen.queryByTestId('nc-alert')).toBeNull()
+    // Checked again with nothing new: no alert.
+    await act(async () => { window.dispatchEvent(new Event(api.NOTIFICATION_CENTER_CHANGED_EVENT)) })
+    expect(screen.queryByTestId('nc-alert')).toBeNull()
   })
 })
 

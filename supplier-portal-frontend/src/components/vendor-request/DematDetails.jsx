@@ -4,7 +4,7 @@ import FormSection from './FormSection'
 import { VERIFIED_CHIP, VerifyButton } from './VerifyControls'
 import { DEPOSITORIES } from '../../utils/demat'
 
-// The vendor's demat account, if they have one: all optional, but any ID needs its depository. Verifying the Demat ID fills in
+// The vendor's demat account, if they have one: every field optional (2026-11-17), the depository too. Verifying the Demat ID fills in
 // the DP ID, BO ID and depository (useDematVerification, kept by the page). Locked, like the vendor information, until the
 // contact details are done.
 export default function DematDetails({ register, errors, watch, setValue, demat, disabled = false }) {

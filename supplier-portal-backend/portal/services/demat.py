@@ -36,7 +36,7 @@ def normalise(value):
 def validation_error(values, draft=False):
     """An error message for the demat fields in `values` (column names), or None.
 
-    A draft only refuses what would not fit the columns; submit applies the format rules and the depository rule.
+    A draft only refuses what would not fit the columns; submit applies the format rules to what is filled in.
     """
     for field, limit in MAX_LENGTHS.items():
         if len(normalise(values.get(field))) > limit:
@@ -46,8 +46,7 @@ def validation_error(values, draft=False):
     depository = normalise(values.get("depository"))
     if depository and depository not in DEPOSITORIES:
         return "depository must be CDSL or NSDL"
-    if not depository and any(normalise(values.get(field)) for field in ID_FIELDS):
-        return "Select the depository (CDSL or NSDL)"
+    # Every demat field is optional (2026-11-17, as LAS): no depository is required beside an ID.
     for field, (pattern, message) in RULES.items():
         value = normalise(values.get(field))
         if value and not pattern.match(value):

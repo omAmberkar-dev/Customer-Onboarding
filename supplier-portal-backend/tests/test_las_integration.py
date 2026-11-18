@@ -9,8 +9,9 @@ from portal.core import sqlite_db
 
 KEY = "test-las-key"
 SCHEMA = """
-CREATE TABLE vendor (vendor_id INTEGER PRIMARY KEY, email TEXT, vendor_legal_name TEXT, pan TEXT, gstin TEXT, demat_id TEXT,
-  status TEXT, submission_round INTEGER, submitted_at DATETIME, source TEXT, is_draft INTEGER, returned_at DATETIME);
+CREATE TABLE vendor (vendor_id INTEGER PRIMARY KEY, email TEXT, name TEXT, vendor_legal_name TEXT, pan TEXT, gstin TEXT,
+  demat_id TEXT, dp_id TEXT, bo_id TEXT, depository TEXT, account_holder_name TEXT, bank_name TEXT, branch_name TEXT,
+  bank_account_no TEXT, ifsc_code TEXT, status TEXT, submission_round INTEGER, submitted_at DATETIME, source TEXT, is_draft INTEGER, returned_at DATETIME);
 CREATE TABLE audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, entity_type TEXT, entity_id TEXT, action TEXT, actor TEXT, before_value TEXT,
   after_value TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE vendor_rejection (rejection_id INTEGER PRIMARY KEY AUTOINCREMENT, vendor_id INTEGER NOT NULL, round_no INTEGER NOT NULL,
@@ -22,11 +23,18 @@ CREATE TABLE rejection_reason (reason_id INTEGER PRIMARY KEY, reason_code TEXT N
   field_label TEXT NOT NULL, reason_label TEXT NOT NULL, locked_by_gstin INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1, sort_order INTEGER DEFAULT 0);
 INSERT INTO rejection_reason (reason_id, reason_code, section, field_key, field_label, reason_label) VALUES
   (1, 'PAN_INVALID', 'Vendor', 'pan', 'PAN', 'PAN invalid or does not match GSTIN');
-INSERT INTO vendor VALUES
-  (84, 'c@x.test', 'Osprey', 'ABCDE1234F', NULL, '12081600', 'Pending', 1, '2026-10-27 14:53:45', 'self_service', 0, NULL),
-  (85, 'd@x.test', 'Kestrel', 'ABCDE1234G', NULL, NULL, '01', 1, '2026-10-26 10:00:00', 'self_service', 0, NULL),
-  (86, 'e@x.test', 'Maker-made', 'ABCDE1234H', NULL, NULL, 'Pending', 0, NULL, NULL, 0, NULL),
-  (87, 'f@x.test', 'Draft', 'ABCDE1234J', NULL, NULL, 'registered', 0, NULL, 'self_service', 0, NULL);
+INSERT INTO vendor (vendor_id, email, vendor_legal_name, pan, gstin, demat_id, dp_id, bo_id, depository, account_holder_name,
+  bank_name, branch_name, bank_account_no, ifsc_code, status, submission_round, submitted_at, source, is_draft, returned_at) VALUES
+  (84, 'c@x.test', 'Osprey', 'ABCDE1234F', NULL, '12081600', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+    'Pending', 1, '2026-10-27 14:53:45', 'self_service', 0, NULL),
+  (85, 'd@x.test', 'Kestrel', 'ABCDE1234G', NULL, NULL, 'IN300214', 'IN30021412345678', 'NSDL', 'Kestrel', 'HDFC Bank', 'Pune',
+    '123456789012', 'HDFC0001234', '01', 1, '2026-10-26 10:00:00', 'self_service', 0, NULL),
+  (86, 'e@x.test', 'Maker-made', 'ABCDE1234H', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+    'Pending', 0, NULL, NULL, 0, NULL),
+  (87, 'f@x.test', 'Draft', 'ABCDE1234J', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+    'registered', 0, NULL, 'self_service', 0, NULL),
+  (88, 'g@x.test', 'Complete Co', 'ABCDE1234K', NULL, '12081601', 'IN300215', 'IN30021512345678', 'CDSL', 'Complete Co',
+    'HDFC Bank', 'Pune', '123456789013', 'HDFC0001234', 'Pending', 1, '2026-10-28 09:00:00', 'self_service', 0, NULL);
 """
 
 
@@ -37,7 +45,7 @@ def client(tmp_path, monkeypatch):
     db.executescript(SCHEMA)
     db.close()
     monkeypatch.setattr(las_integration, "get_connection", lambda: sqlite_db.Connection(path))
-    monkeypatch.setitem(las_integration.deps, "profile_fields", lambda: ["vendor_id", "email", "vendor_legal_name", "pan", "gstin", "demat_id", "status", "submission_round", "submitted_at"])
+    monkeypatch.setitem(las_integration.deps, "profile_fields", lambda: ["vendor_id", "email", "vendor_legal_name", "pan", "gstin", "demat_id", "dp_id", "bo_id", "depository", "account_holder_name", "bank_name", "branch_name", "bank_account_no", "ifsc_code", "status", "submission_round", "submitted_at"])
     monkeypatch.setitem(las_integration.deps, "documents", lambda vendor_id: [{"type": "pan", "blob_name": f"vendor_{vendor_id}/pan.pdf"}])
     # The audit_log demat fallback: none here unless a test sets it (the table has the demat column).
     monkeypatch.setitem(las_integration.deps, "extra_details", lambda vendor_id: {})
@@ -63,9 +71,9 @@ def test_key_is_required(client, monkeypatch):
 
 
 def test_queues_list_only_submitted_portal_applications(client):
-    assert [a["id"] for a in call(client, "get", "/las/applications").get_json()] == [84]
+    assert [a["id"] for a in call(client, "get", "/las/applications").get_json()] == [88, 84]
     assert [a["id"] for a in call(client, "get", "/las/applications?queue=checker").get_json()] == [85]
-    assert {a["id"] for a in call(client, "get", "/las/applications?queue=all").get_json()} == {84, 85}
+    assert {a["id"] for a in call(client, "get", "/las/applications?queue=all").get_json()} == {84, 85, 88}
 
 
 def test_application_details_include_demat_and_documents(client):
@@ -76,11 +84,21 @@ def test_application_details_include_demat_and_documents(client):
 
 
 def test_maker_submits_then_checker_approves(client):
+    r = call(client, "post", "/las/applications/88/actions", json={"role": "maker", "action": "submit", "by": "maker"})
+    assert r.status_code == 200 and r.get_json()["queue"] == "checker" and status_of(client, 88) == "01"
+    r = call(client, "post", "/las/applications/88/actions", json={"role": "checker", "action": "approve", "by": "checker"})
+    assert r.status_code == 200 and r.get_json()["stage"] == "active" and status_of(client, 88) == "active"
+
+
+def test_submit_and_approve_need_the_demat_and_bank_details(client):
+    # 84 has no bank or DP details: the maker cannot submit it, and nothing changes.
     r = call(client, "post", "/las/applications/84/actions", json={"role": "maker", "action": "submit", "by": "maker"})
-    assert r.status_code == 200 and r.get_json()["queue"] == "checker" and status_of(client, 84) == "01"
-    r = call(client, "post", "/las/applications/84/actions", json={"role": "checker", "action": "approve", "by": "checker"})
-    # Approval waits for LAS Central's agreement (las.agreement.sent.v1), so the customer is not active yet.
-    assert r.status_code == 200 and r.get_json()["stage"] == "approved" and status_of(client, 84) == "approved"
+    assert r.status_code == 400 and "submitting it for approval" in r.get_json()["error"] and "Bank" in r.get_json()["error"]
+    assert "ifsc_code" in r.get_json()["fields"] and status_of(client, 84) == "Pending"
+    # 85 is with the checker but its IFSC was lost: no approval, so no SAP customer for it.
+    sqlite3.connect(client.path).execute("UPDATE vendor SET ifsc_code = NULL WHERE vendor_id = 85").connection.commit()
+    r = call(client, "post", "/las/applications/85/actions", json={"role": "checker", "action": "approve", "by": "checker"})
+    assert r.status_code == 400 and "approving it" in r.get_json()["error"] and status_of(client, 85) == "01"
 
 
 def test_acting_out_of_turn_is_refused(client):
@@ -117,3 +135,77 @@ def test_checker_returns_to_maker_and_rejects_with_remark_only(client):
 
 def test_return_reasons(client):
     assert call(client, "get", "/las/return-reasons").get_json()[0]["reason_code"] == "PAN_INVALID"
+
+
+
+@pytest.fixture
+def editable(monkeypatch):
+    """The maker's edit with the form's fields reduced to a few, the demat columns present, and the validator stubbed (its rules
+    are tested with the customer's own submit): what these tests cover is which fields the maker may fill."""
+    monkeypatch.setitem(las_integration.deps, "editable_fields", lambda: ["vendor_legal_name", "vendor_type", "pan", "gstin", "demat_id", "branch_name", "email"])
+    monkeypatch.setitem(
+        las_integration.deps,
+        "normalise_values",
+        lambda data: (
+            {k: (v.strip() or None) if isinstance(v, str) else v for k, v in data.items() if k != "demat_id"},
+            {k: v for k, v in data.items() if k == "demat_id"},
+        ),
+    )
+    monkeypatch.setitem(las_integration.deps, "demat_columns", lambda: True)
+    monkeypatch.setitem(las_integration.deps, "save_demat_fallback", lambda cursor, vendor_id, values: None)
+    monkeypatch.setattr(las_integration.vendors, "_validate_vendor_values", lambda values, existing=None, draft=False: None)
+
+
+def edit(client, vendor_id, values, by="maker1"):
+    return call(client, "post", f"/las/applications/{vendor_id}/edit", json={"by": by, "values": values})
+
+
+def value_of(client, vendor_id, column):
+    return sqlite3.connect(client.path).execute(f"SELECT {column} FROM vendor WHERE vendor_id = ?", (vendor_id,)).fetchone()[0]
+
+
+def test_maker_fills_an_empty_field_and_the_application_stays_with_the_maker(client, editable):
+    r = edit(client, 84, {"branch_name": "Pune"})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["queue"] == "maker" and r.get_json()["changed"] == ["branch_name"]
+    assert status_of(client, 84) == "Pending"
+    assert value_of(client, 84, "branch_name") == "Pune"
+    audit = sqlite3.connect(client.path).execute(
+        "SELECT action, actor, before_value, after_value FROM audit_log WHERE entity_id = '84' AND action = 'maker_edited'"
+    ).fetchall()
+    assert audit == [("maker_edited", "maker", '{"branch_name": null}', '{"branch_name": "Pune", "by": "maker1"}')]
+
+
+def test_a_field_the_customer_entered_cannot_be_changed(client, editable):
+    r = edit(client, 84, {"demat_id": "99999999"})  # filled in by the customer
+    assert r.status_code == 400 and "already have a value" in r.get_json()["error"] and "demat_id" in r.get_json()["error"]
+    assert value_of(client, 84, "demat_id") == "12081600"
+
+
+@pytest.mark.parametrize("field, value", [("vendor_legal_name", "Osprey Capital"), ("vendor_type", "Organization"), ("pan", "ABCDE1234Z"), ("gstin", "27ABCDE1234F1Z9")])
+def test_identity_and_verified_fields_are_never_editable(client, editable, field, value):
+    r = edit(client, 84, {field: value})
+    assert r.status_code == 400 and "verified or entered by the customer" in r.get_json()["error"]
+    assert sqlite3.connect(client.path).execute("SELECT COUNT(*) FROM audit_log WHERE action = 'maker_edited'").fetchone()[0] == 0
+
+
+def test_only_the_maker_queue_can_be_edited(client, editable):
+    r = edit(client, 85, {"branch_name": "Pune"})  # status 01: with the checker
+    assert r.status_code == 409 and "not with the maker" in r.get_json()["error"]
+    assert value_of(client, 85, "branch_name") == "Pune"  # unchanged
+
+
+def test_the_email_and_unknown_fields_are_refused(client, editable):
+    assert "cannot be edited here: email" in edit(client, 84, {"email": "new@x.test"}).get_json()["error"]
+    assert "cannot be edited here: status" in edit(client, 84, {"status": "01"}).get_json()["error"]
+
+
+def test_an_empty_value_for_an_empty_field_is_no_change(client, editable):
+    r = edit(client, 84, {"branch_name": "  "})
+    assert r.status_code == 400 and r.get_json()["error"] == "No changes to save."
+    assert sqlite3.connect(client.path).execute("SELECT COUNT(*) FROM audit_log WHERE action = 'maker_edited'").fetchone()[0] == 0
+
+
+def test_edit_needs_the_by_field_and_the_values(client, editable):
+    assert call(client, "post", "/las/applications/84/edit", json={"values": {"branch_name": "Pune"}}).status_code == 400
+    assert call(client, "post", "/las/applications/84/edit", json={"by": "maker1", "values": {}}).status_code == 400

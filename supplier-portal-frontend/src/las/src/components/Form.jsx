@@ -490,9 +490,11 @@ export function Form({
         {/* Each tab is a plain wrapper that carries `hidden`: on the grid itself, .form-grid's
             display: grid would override it and show every tab at once. */}
         {(groups || [[BASIC_TAB, fields]]).map(([name, list]) => {
+          // A field whose hidden(values) is true is left out of the form (and of its checks, which skip it).
+          const shownList = list.filter((f) => !(f.hidden && f.hidden(out)));
           const grid = (
         <div key={name} className={"form-grid" + (columns === 3 ? " cols-3" : "")}>
-          {chunks(list).map((c) =>
+          {chunks(shownList).map((c) =>
             Array.isArray(c) ? (
               <div
                 key={c[0].row}

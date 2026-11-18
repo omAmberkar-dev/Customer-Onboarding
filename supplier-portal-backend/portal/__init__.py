@@ -44,6 +44,11 @@ def _wire(settings):
         extra_details=lambda *args, **kwargs: onboarding.demat_fallback(*args, **kwargs),
         documents=lambda vendor_id: documents._documents_for(vendor_id),
         document_response=lambda vendor_id, blob_name: documents._document_response(vendor_id, blob_name),
+        # The maker's edit (las_integration.edit): the same fields and cleaning the customer's own form uses.
+        editable_fields=lambda: [*onboarding.ONBOARDING_FIELDS, *onboarding._demat_fields(), *onboarding._birth_date_fields()],
+        normalise_values=lambda data: (onboarding._onboarding_values(data), {} if onboarding._demat_fields() else onboarding._demat_payload(data)),
+        demat_columns=lambda: bool(onboarding._demat_fields()),
+        save_demat_fallback=lambda cursor, vendor_id, values: onboarding._save_demat_fallback(vendor_id, values, cursor=cursor),
     )
     customer_home.configure(invoice_ids=lambda cursor, vendor_id: invoices._vendor_invoice_ids(cursor, vendor_id))
     support_requests.configure(

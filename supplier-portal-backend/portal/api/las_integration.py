@@ -34,7 +34,8 @@ from mysql.connector import Error as MySQLError
 
 from portal.services import application_history
 from portal.core import auth
-from portal.services import demat
+from portal.services import demat, vendors
+from portal.services.vendors import REQUIRED_FIELDS
 from portal.core.db import error_response, get_connection
 
 bp = Blueprint("las_integration", __name__, url_prefix="/las")
@@ -62,8 +63,15 @@ DEMAT_LABELS = {"demat_id": "Demat ID", "dp_id": "DP ID", "bo_id": "BO ID", "dep
 
 def configure(**kwargs):
     """profile_fields() -> the vendor columns to return; documents(vendor_id) -> the documents list;
-    document_response(vendor_id, blob_name) -> one document's response."""
+    document_response(vendor_id, blob_name) -> one document's response; editable_fields() -> the form's fields the maker may
+    edit; normalise_values(data) -> (values, demat_values), cleaned as the customer's own save cleans them; demat_columns() ->
+    whether the vendor table has the demat columns; save_demat_fallback(cursor, vendor_id, values) -> keeps demat values in
+    audit_log while it does not (onboarding.py)."""
     deps.update(kwargs)
+
+
+def _norm(value):
+    return "" if value is None else str(value).strip()
 
 
 @bp.before_request
@@ -224,6 +232,14 @@ def act(vendor_id):
         return jsonify({"error": "Application not found."}), 404
     if _queue_of(row["status"]) != role:
         return jsonify({"error": f"The application is not with the {role} (status {row['status']}).", "status": row["status"]}), 409
+    if (role, action) in (("maker", "submit"), ("checker", "approve")):
+        missing = _missing_maker_details(_saved_details(vendor_id, row))
+        if missing:
+            step = "submitting it for approval" if role == "maker" else "approving it"
+            return jsonify({
+                "error": f"Complete the Demat and Bank details before {step}: " + ", ".join(MAKER_REQUIRED_LABELS[f] for f in missing),
+                "fields": missing,
+            }), 400
 
     items = []
     if action == "return":
@@ -277,3 +293,117 @@ def act(vendor_id):
     finally:
         conn.close()
     return jsonify(_summary({**row, "status": new_status})), 200
+
+
+# The maker's edit of an application still with the maker (LAS, 2026-11-18). The maker only fills in what is empty: a field the
+# customer entered, and a verified one, can never be changed here. Those are EDIT_LOCKED, and any field with a value is refused.
+# The email is the login name and is never edited here. Only the empty fields the maker fills are validated, and written to the same
+# vendor row, with audit_log before and after, so the checker sees exactly what the maker saved. The application stays with the maker.
+EDIT_EXCLUDED = ("email",)
+# Verified (GSTIN / PAN / Aadhaar / MSME, the registration numbers) or the customer's identity (name, type, year established).
+EDIT_LOCKED = (
+    "vendor_legal_name", "vendor_type", "year_established", "pan", "gstin", "msme_status", "cin", "udyam_number",
+    "registration_number", "aadhaar_no",
+)
+# The Demat and Bank details the LAS maker must complete before the application goes to the checker, and the checker
+# approves it (2026-11-18). A submit or an approval is refused while any is empty. LAS's portal-application-rules.mjs holds the same list.
+MAKER_REQUIRED = (
+    "demat_id", "dp_id", "bo_id", "depository",
+    "account_holder_name", "bank_name", "branch_name", "bank_account_no", "ifsc_code",
+)
+MAKER_REQUIRED_LABELS = {
+    "demat_id": "Demat ID", "dp_id": "DP ID", "bo_id": "BO ID", "depository": "Depository",
+    "account_holder_name": "Account Holder", "bank_name": "Bank", "branch_name": "Branch",
+    "bank_account_no": "Account No", "ifsc_code": "IFSC",
+}
+
+
+def _saved_details(vendor_id, row):
+    """The application's details as saved: the vendor row, with the demat values kept outside it where the table lacks them."""
+    return {**(deps.get("extra_details", lambda _id: {})(vendor_id) or {}), **{k: _plain(v) for k, v in row.items()}}
+
+
+def _missing_maker_details(details):
+    return [field for field in MAKER_REQUIRED if not _norm(details.get(field))]
+
+
+@bp.post("/applications/<int:vendor_id>/edit")
+def edit(vendor_id):
+    """{"by": "<LAS user>", "values": {"<field>": "<value>", ...}}: fills in the empty fields the maker sends; anything else is refused."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be JSON"}), 400
+    by = str(data.get("by") or "").strip()
+    if not by:
+        return jsonify({"error": "by (the LAS user) is required."}), 400
+    sent = data.get("values")
+    if not isinstance(sent, dict) or not sent:
+        return jsonify({"error": "values: the form fields to save."}), 400
+    editable = [field for field in deps["editable_fields"]() if field not in EDIT_EXCLUDED]
+    refused = [field for field in sent if field not in editable]
+    if refused:
+        return jsonify({"error": f"These fields cannot be edited here: {', '.join(refused)}"}), 400
+
+    row = _application(vendor_id)
+    if row is None:
+        return jsonify({"error": "Application not found."}), 404
+    if _queue_of(row["status"]) != "maker":
+        return jsonify({"error": f"The application is not with the maker (status {row['status']}).", "status": row["status"]}), 409
+    saved = _saved_details(vendor_id, row)
+
+    locked = [field for field in sent if field in EDIT_LOCKED]
+    if locked:
+        return jsonify({"error": f"These fields are verified or entered by the customer and cannot be changed: {', '.join(locked)}", "fields": locked}), 400
+    filled = [field for field in sent if _norm(saved.get(field))]
+    if filled:
+        return jsonify({"error": f"These fields already have a value entered by the customer: {', '.join(filled)}", "fields": filled}), 400
+
+    values, demat_values = deps["normalise_values"]({field: sent[field] for field in sent})
+    new = {**values, **demat_values}
+    new = {field: value for field, value in new.items() if _norm(value)}
+    if not new:
+        return jsonify({"error": "No changes to save."}), 400
+    changed = new
+
+    error = vendors._validate_vendor_values({k: v for k, v in new.items() if k not in demat.FIELDS}, existing=saved)
+    if not error:
+        error = demat.validation_error({f: new[f] for f in demat.FIELDS if f in new})
+    if error:
+        return jsonify({"error": error}), 400
+
+    vendor_changes = {f: v for f, v in changed.items() if f in values}
+    demat_changes = {f: v for f, v in changed.items() if f in demat_values}
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        if vendor_changes:
+            assignments = ", ".join(f"{field} = %s" for field in vendor_changes)
+            params = list(vendor_changes.values())
+            if "vendor_legal_name" in vendor_changes:  # `name` mirrors the legal name, as the customer's save keeps it
+                assignments += ", name = %s"
+                params.append(vendor_changes["vendor_legal_name"])
+            # Only from the status it was read in, so the checker's or the customer's move at the same moment is not overwritten.
+            cursor.execute(f"UPDATE vendor SET {assignments} WHERE vendor_id = %s AND status = %s", (*params, vendor_id, row["status"]))
+            if cursor.rowcount != 1:
+                conn.rollback()
+                return jsonify({"error": "The application changed meanwhile; reload it."}), 409
+        else:
+            cursor.execute("SELECT status FROM vendor WHERE vendor_id = %s AND status = %s FOR UPDATE", (vendor_id, row["status"]))
+            if cursor.fetchone() is None:
+                conn.rollback()
+                return jsonify({"error": "The application changed meanwhile; reload it."}), 409
+        if demat_changes and not deps["demat_columns"]():
+            # Without the demat columns the values are kept as audit rows, as the customer's save keeps them.
+            deps["save_demat_fallback"](cursor, vendor_id, demat_values)
+        application_history.audit(
+            cursor, vendor_id, "maker_edited", "maker",
+            {field: _plain(saved.get(field)) for field in changed},
+            {**{field: _plain(value) for field, value in changed.items()}, "by": by},
+        )
+        conn.commit()
+    except MySQLError as err:
+        conn.rollback()
+        return error_response(err)
+    finally:
+        conn.close()
+    return jsonify({**_summary(row), "changed": sorted(changed)}), 200

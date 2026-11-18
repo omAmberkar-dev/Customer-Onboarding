@@ -17,7 +17,7 @@ import { missingLtv, securityName } from "./collateralMaster.js";
 import { DrawdownCollateral, drawdownLine } from "./DrawdownCollateral.jsx";
 import { FeeCharges, feeProblem, initialFees, newFee, serializeFees } from "./FeeCharges.jsx";
 import { PledgedLines, SanctionFees } from "./PledgedLines.jsx";
-import { CALC_METHODS, FREQUENCIES, INTEREST_CATEGORIES, MONTH_END, REPAYMENT_FREQUENCIES, REPAYMENT_TYPE_OPTIONS } from "../pages/loans/drawdownCodes.js";
+import { CALC_METHODS, FREQUENCIES, INTEREST_CATEGORIES, INTEREST_FREQUENCY, labelOf, MONTH_END, REPAYMENT_FREQUENCIES, REPAYMENT_TYPE_OPTIONS } from "../pages/loans/drawdownCodes.js";
 import { nf, remarks } from "./fields.js";
 import { DEFAULT_COMPANY_CODE } from "../utils/companyCode.js";
 import { alphaOut } from "../utils/sapNumber.js";
@@ -683,7 +683,12 @@ export function workflowForms(workspace) {
           check: (v) =>
             v.rate === 0 ? "Must be above 0%." : v.rate > 50 ? "Cannot be more than 50%." : undefined,
         }),
-        nf("frequency", "Frequency", { options: FREQUENCIES, tip: "How often interest is billed" }),
+        // Fixed, not picked (human, 2026-11-18): every drawdown's interest is billed Monthly.
+        nf("frequency", "Interest Frequency", {
+          compute: () => INTEREST_FREQUENCY,
+          format: (v) => labelOf(FREQUENCIES, v),
+          tip: "Every drawdown's interest is billed monthly.",
+        }),
         nf("interestCalc", "Interest calc. method", { options: CALC_METHODS, default: CALC_METHODS[0].value }),
         nf("monthEnd", "Month end", {
           size: "sm",
@@ -707,6 +712,8 @@ export function workflowForms(workspace) {
         // Repayment (Installment, "01") and EMI ("03") only: offered and required for those, empty otherwise.
         nf("repaymentFreq", "Principal repayment frequency", {
           options: (v) => (v.repaymentType === "01" || v.repaymentType === "03" ? REPAYMENT_FREQUENCIES : []),
+          // Bullet (and any type without a schedule) hides the field altogether (human, 2026-11-18).
+          hidden: (v) => !(v.repaymentType === "01" || v.repaymentType === "03"),
           required: false,
           tip: "Repayment and EMI only: how often principal is repaid.",
           check: (v) => ((v.repaymentType === "01" || v.repaymentType === "03") && !v.repaymentFreq ? "Select one." : undefined),

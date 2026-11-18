@@ -67,14 +67,15 @@ def stage_for(status, submission_round=0):
         return STAGE_RETURNED
     if value == "active":
         return STAGE_ACTIVE
-    if value in ("02", "approved"):
-        return STAGE_APPROVED
+    # Once LAS approves onboarding the portal is open (2026-11-18): agreements no longer gate it. The customer applies for
+    # sanctions straight away and signs agreements from the Agreements page; only drawdowns wait for a signed agreement
+    # (agreement_hold.signed_guard).
+    if value in ("02", "approved", STATUS_AGREEMENT_SENT):
+        return STAGE_ACTIVE
     if value in ("01", "sent for approval"):
         return STAGE_CHECKER_REVIEW
     if value in STATUSES_CHANGE_REQUESTED:
         return STAGE_CHANGE_REQUESTED
-    if value == STATUS_AGREEMENT_SENT:
-        return STAGE_AGREEMENT
     if value == STATUS_AGREEMENT_SIGNED:
         # Signing the first agreement unlocks the portal (2026-11-18). A customer left at this status by the earlier flow is unlocked too;
         # every later agreement is managed on the Agreements page, never as a gate.

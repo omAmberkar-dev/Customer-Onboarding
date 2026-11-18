@@ -1,3 +1,4 @@
+import InfoTip from '../common/InfoTip'
 import { ShieldCheck } from 'lucide-react'
 import { formatLoanDate, formatMoney } from '../../utils/loans'
 import { formatServerDate } from '../../utils/serverTime'
@@ -92,10 +93,11 @@ export function CollateralHealth({ journey }) {
   ] : []
   const status = summary?.status || ''
   return (
-    <section aria-labelledby="collateral-health-title" className={`${card} min-w-0 px-3.5 py-2.5`}>
+    <section aria-labelledby="collateral-health-title" className={`${card} min-w-0 px-5 py-4`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="collateral-health-title" className="flex items-center gap-2 text-[13px] font-extrabold text-[#22354c]">
-          <ShieldCheck size={16} className="text-brand-600" aria-hidden="true" /> Collateral health
+        <h2 id="collateral-health-title" className="flex items-center gap-2 text-[15px] font-extrabold text-[#22354c]">
+          <ShieldCheck size={18} className="text-brand-600" aria-hidden="true" /> Collateral Health
+          <InfoTip>Current LTV is your outstanding amount as a share of the value of your pledged securities. A shortfall means you need to add securities or repay.</InfoTip>
         </h2>
         {summary && (
           <div className="flex flex-wrap items-center gap-2">
@@ -104,16 +106,16 @@ export function CollateralHealth({ journey }) {
                 {status}{status === 'Shortfall' && summary.shortfallAmount !== null && summary.shortfallAmount !== undefined ? ` · ${formatMoney(summary.shortfallAmount, currency)}` : ''}
               </span>
             )}
-            {summary.asOf && <span className="text-[10.5px] text-slate-500">as of {formatLoanDate(summary.asOf)}</span>}
+            {summary.asOf && <span className="text-[12px] text-slate-500">as of {formatLoanDate(summary.asOf)}</span>}
           </div>
         )}
       </div>
       {summary ? (
-        <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3 lg:grid-cols-5">
+        <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
           {facts.map(([term, value]) => (
             <div key={term} className="min-w-0">
-              <dt className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500">{term}</dt>
-              <dd className="break-words text-[12.5px] font-semibold text-navy-900">{value}</dd>
+              <dt className="text-[12px] font-semibold text-slate-500">{term}</dt>
+              <dd className="mt-0.5 break-words text-[16px] font-bold text-navy-900">{value}</dd>
             </div>
           ))}
         </dl>

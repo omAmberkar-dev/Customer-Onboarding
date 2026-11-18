@@ -30,9 +30,9 @@ export default function FacilitiesPanel() {
     { key: 'status', label: 'Status', render: (f) => <StatusPill status={f.status} /> },
   ]
   return (
-    <Panel title="Your Sanctions" subtitle={`Customer No. ${data.customerNo} · approved sanctions only. Utilised is the drawn total; outstanding is the principal still to repay on its drawdowns.`}>
+    <Panel title="Your Sanctions" tip="Approved sanctions only. Utilised is the total drawn; Outstanding is the principal still to repay; Available is what you can still draw.">
       <DataTable columns={columns} rows={data.facilities} rowKey={(f) => f.id} minWidth={980} caption="Your sanctions" initialSort={{ key: 'sanctionDate', dir: 'desc' }}
-        empty="No approved sanction yet. Once your sanction is approved it appears here with its limit and utilisation." />
+        empty="No Approved Sanctions Yet." />
     </Panel>
   )
 }

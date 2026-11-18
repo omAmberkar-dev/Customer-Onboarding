@@ -117,6 +117,34 @@ def state_for(vendor_id, status, today=None):
     release = {"event_type": "hold_released", "detail": {"until": until}} if until else None
     return evaluate(status, signed, release, today, enabled()), expiry_of(signed, today)
 
+UNSIGNED_MESSAGE = "Sign your agreement before you request a drawdown. You can sign it from the Agreements page."
+
+
+def has_signed(vendor_id):
+    """Whether LAS Central holds a signed agreement for the customer. Raises las_central.CentralUnavailable."""
+    return any(isinstance(item, dict) and item.get("signed") for item in central_agreements.listing(vendor_id).get("items", []))
+
+
+def signed_guard(view):
+    """Refuse the write with HTTP 423 until the customer has signed an agreement (drawdowns: the portal opens at onboarding
+    approval, money moves only under a signed agreement). Fails closed: when Central cannot say, the write waits (503), since
+    the drawdown could not be checked against an agreement. Put it under @auth.vendor_required."""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        vendor = getattr(g, "vendor", None)
+        if vendor is not None:
+            try:
+                signed = has_signed(vendor["vendor_id"])
+            except las_central.CentralUnavailable as err:
+                log.warning("Agreement check unavailable for customer %s: %s", vendor["vendor_id"], err)
+                return jsonify({"error": "Your agreement can't be checked right now. Please try again in a little while.",
+                                "code": "las_unavailable"}), 503
+            if not signed:
+                return jsonify({"error": UNSIGNED_MESSAGE, "code": "agreement_unsigned"}), 423
+        return view(*args, **kwargs)
+    return wrapper
+
+
 def hold_response(hold):
     return jsonify({
         "error": HOLD_MESSAGE, "code": "agreement_expired", "expired_on": hold.get("expired_on"), "reason": hold.get("reason"),

@@ -34,7 +34,7 @@ export default function AgreementBanner() {
   const sent = profile?.agreement?.id ? profile.agreement : null
   const open = renewal?.renewal?.state === 'requested' ? renewal.renewal : null
   const signTo = sent ? `/agreements/${encodeURIComponent(sent.id)}/sign` : '/agreements?renew=1'
-  const cta = sent ? 'Sign Your New Agreement' : open ? '' : 'Request Renewal'
+  const cta = sent ? 'Sign Your Agreement' : open ? '' : 'Request Renewal'
 
   let banner = null
   if (hold?.on_hold) {

@@ -1,3 +1,4 @@
+import InfoTip from '../common/InfoTip'
 import { useMemo, useState } from 'react'
 import { Check, ChevronRight, Circle, CircleDot, FileCheck2, GitBranch, HandCoins, HelpCircle, Landmark, ShieldCheck, Users, WalletCards, XCircle } from 'lucide-react'
 import { currentPhaseOf, sameSanction, trackerOf } from '../../utils/loanTracker'
@@ -47,14 +48,13 @@ function Phase({ phase, index, current, last }) {
         {!last && <span className={`hidden h-0.5 flex-1 rounded xl:block ${phase.state === 'done' ? 'bg-emerald-500' : 'bg-[#e6ebf2]'}`} />}
         {!last && <ChevronRight size={14} className="hidden text-slate-400 xl:block" />}
       </div>
-      <article className={`${card} flex h-full flex-col px-3 py-2.5 ${current ? 'border-brand-600 ring-2 ring-brand-600/15' : ''}`}>
+      <article className={`${card} flex h-full flex-col px-4 py-4 ${current ? 'border-brand-600 ring-2 ring-brand-600/15' : ''}`}>
         <div className="flex items-start justify-between gap-2">
           <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${current ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-700'}`}><Icon size={16} aria-hidden="true" /></span>
           <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${look.badge}`}>{current && phase.state !== 'done' ? 'You are here' : look.words}</span>
         </div>
-        <h3 className="mt-2 text-sm font-extrabold text-navy-950">{phase.title}</h3>
-        <p className="text-[11.5px] leading-4 text-slate-600">{phase.description}</p>
-        <ol className="mb-2 mt-2 grid gap-1.5 border-t border-[#edf0f4] pt-2" aria-label={`${phase.title} steps`}>
+        <h3 className="mt-3 flex items-center text-[15px] font-extrabold text-navy-950">{phase.title}<InfoTip>{phase.description}</InfoTip></h3>
+        <ol className="mb-3 mt-3 grid gap-2.5 border-t border-[#edf0f4] pt-3" aria-label={`${phase.title} steps`}>
           {phase.steps.map((s) => {
             const step = LOOK[s.state]
             return (
@@ -79,9 +79,8 @@ function Phase({ phase, index, current, last }) {
 // focuses the tracker on it.
 function Register({ journey, focus, onFocus }) {
   return (
-    <section className={`${card} min-w-0 px-3.5 py-3`} aria-labelledby="tracker-register">
-      <h3 id="tracker-register" className="text-sm font-extrabold text-navy-950">Your Applications</h3>
-      <p className="mb-1.5 text-[11.5px] text-slate-500">Each Application in Its Current Phase. Choose One to Follow It on Its Own.</p>
+    <section className={`${card} min-w-0 px-5 py-4`} aria-labelledby="tracker-register">
+      <h3 id="tracker-register" className="mb-2 flex items-center text-[15px] font-extrabold text-navy-950">Your Applications<InfoTip>Choose a request number to follow that application on its own in the tracker above.</InfoTip></h3>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-left text-[12.5px]">
           <thead>
@@ -125,12 +124,12 @@ export default function LoanTracker({ journey }) {
   const chosen = journey.sanctions.find((s) => s.id === focus)
   const chip = (active) => `inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${active ? 'border-brand-600 bg-brand-600 text-white' : 'border-[#c5d5e5] bg-white text-navy-900 hover:border-brand-600 hover:bg-brand-50'}`
   return (
-    <div className="grid gap-3">
-      <section className="flex flex-col gap-3 rounded-xl border border-[#c9d7f5] bg-gradient-to-r from-[#f0f6fd] to-[#eaf0ff] px-4 py-3 lg:flex-row lg:items-center lg:justify-between" aria-labelledby="tracker-title">
+    <div className="grid gap-5">
+      <section className="flex flex-col gap-4 rounded-xl border border-[#c9d7f5] bg-gradient-to-r from-[#f0f6fd] to-[#eaf0ff] px-5 py-4 lg:flex-row lg:items-center lg:justify-between" aria-labelledby="tracker-title">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-[11px] font-bold text-brand-700"><GitBranch size={13} aria-hidden="true" /> Loan against securities</p>
-          <h2 id="tracker-title" className="mt-0.5 text-base font-extrabold text-navy-950">From Application to Closure</h2>
-          <p className="mt-0.5 text-xs text-slate-600">{chosen ? `Sanction Request No. ${chosen.requestNo}${chosen.sanctionNo ? ` · Sanction No. ${chosen.sanctionNo}` : ''}` : 'Every Step of Your Loan, as the Bank Records It.'}</p>
+          <h2 id="tracker-title" className="mt-0.5 flex items-center text-lg font-extrabold text-navy-950">From Application to Closure<InfoTip>Updated each time you open this page or press Refresh. Disbursed is the amount paid out to you; repayments are not deducted from it.</InfoTip></h2>
+          {chosen && <p className="mt-0.5 text-[12.5px] text-slate-600">{`Sanction Request No. ${chosen.requestNo}${chosen.sanctionNo ? ` · Sanction No. ${chosen.sanctionNo}` : ''}`}</p>}
         </div>
         <Totals totals={tracker.totals} />
       </section>
@@ -146,12 +145,11 @@ export default function LoanTracker({ journey }) {
         </div>
       )}
 
-      <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-4" aria-label="Your Loan Journey">
+      <ol className="grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Your Loan Journey">
         {tracker.phases.map((phase, index) => (
           <Phase key={phase.id} phase={phase} index={index} current={phase.id === tracker.current} last={index === tracker.phases.length - 1} />
         ))}
       </ol>
-      <p className="-mt-1 text-[11px] text-slate-500">Updated Each Time You Open This Page or Press Refresh. Disbursed Is the Amount Paid Out to You; Repayments Are Not Deducted From It.</p>
 
       {journey.sanctions.length > 0 && <Register journey={journey} focus={focus} onFocus={setFocus} />}
     </div>

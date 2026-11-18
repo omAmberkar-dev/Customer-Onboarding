@@ -1,3 +1,4 @@
+import InfoTip from '../common/InfoTip'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, FileSpreadsheet, RefreshCw, Search, X } from 'lucide-react'
 import Loader from '../common/Loader'
@@ -78,14 +79,14 @@ export const Facts = ({ rows }) => (
 // A small heading inside a drawer.
 export const SubHeading = ({ children }) => <h3 className="mb-1 mt-3 text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">{children}</h3>
 
-export function Panel({ title, subtitle, action, children, className = '', id }) {
+export function Panel({ title, subtitle, tip, action, children, className = '', id }) {
   const headingId = id || `panel-${String(title).toLowerCase().replace(/\W+/g, '-')}`
   return (
-    <section className={`${card} min-w-0 px-3.5 py-3 ${className}`} aria-labelledby={headingId}>
-      <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
+    <section className={`${card} min-w-0 px-5 py-4 ${className}`} aria-labelledby={headingId}>
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 id={headingId} className="text-sm font-extrabold text-navy-950">{title}</h2>
-          {subtitle && <p className="text-[11.5px] text-slate-500">{subtitle}</p>}
+          <h2 id={headingId} className="flex items-center text-[15px] font-extrabold text-navy-950">{title}<InfoTip>{tip}</InfoTip></h2>
+          {subtitle && <p className="mt-0.5 text-[12px] text-slate-500">{subtitle}</p>}
         </div>
         {action}
       </div>

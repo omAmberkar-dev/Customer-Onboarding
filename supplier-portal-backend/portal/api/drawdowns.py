@@ -267,6 +267,7 @@ def _checked(vendor_id, new):
 @bp.post("/vendors/me/drawdowns")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 @agreement_hold.write_guard
+@agreement_hold.signed_guard
 def submit_drawdown():
     vendor_id = g.vendor["vendor_id"]
     values, failed = _checked(vendor_id, new=True)
@@ -278,6 +279,7 @@ def submit_drawdown():
 @bp.put("/vendors/me/drawdowns/<drawdown_id>")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 @agreement_hold.write_guard
+@agreement_hold.signed_guard
 def resubmit_drawdown(drawdown_id):
     vendor_id = g.vendor["vendor_id"]
     if not _ID.match(drawdown_id):

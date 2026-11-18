@@ -59,7 +59,7 @@ VENDOR_EVENTS = {
     "sap_business_partner_created": ("onboarding", "Customer account set up"),
     "support_request_sent": ("support", "Support message sent"),
 }
-APPROVED_STATUSES = ("active", "approved", "02")
+APPROVED_STATUSES = ("active", "approved", "02", "agreement_sent", "agreement_signed")
 INVOICE_EVENTS = {
     "returned": "Invoice returned to you for correction",
     "rejected": "Invoice not approved",

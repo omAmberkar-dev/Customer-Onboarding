@@ -1,3 +1,4 @@
+import InfoTip from '../common/InfoTip'
 import { useCallback, useEffect, useState } from 'react'
 import { AlertCircle, Check, CheckCircle2, ClipboardList, Clock, FilePlus2, RefreshCw, Wrench, X } from 'lucide-react'
 import Button from '../common/Button'
@@ -136,23 +137,20 @@ export default function LoanApplications() {
   }
 
   return (
-    <section className={`${card} min-w-0 px-3.5 py-3`} aria-labelledby="loan-applications-title">
+    <section className={`${card} min-w-0 px-5 py-4`} aria-labelledby="loan-applications-title">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 id="loan-applications-title" className="flex items-center gap-2 text-[13px] font-extrabold text-[#22354c]">
-            <ClipboardList size={16} className="text-brand-600" aria-hidden="true" /> My loan applications
+          <h2 id="loan-applications-title" className="flex items-center gap-2 text-[15px] font-extrabold text-[#22354c]">
+            <ClipboardList size={18} className="text-brand-600" aria-hidden="true" /> My Loan Applications
             {items.length > 0 && <span className="rounded-full bg-[#eaf3ff] px-2 py-0.5 text-[11px] font-bold text-brand-700">{items.length}</span>}
+            <InfoTip>Apply for a sanction here. Your application goes to our team for review, and you can follow its status on this page.</InfoTip>
           </h2>
-          <p className="text-[11.5px] text-slate-500">
-            {open
-              ? 'You Can Apply Again Once LAS Has Decided Your Current Application.'
-              : 'Apply Here; Your Application Goes Straight to LAS, Where the LAS Maker and Checker Decide It.'}
-          </p>
+          {open && <p className="mt-0.5 text-[12px] text-slate-500">You Can Apply Again Once Your Current Application Is Decided.</p>}
         </div>
         <div className="flex items-center gap-2">
           {data && <button type="button" onClick={load} disabled={loading} aria-label="Refresh Loan Applications" title="Refresh" className="interactive-icon min-h-8! min-w-8!">{loading ? <Loader /> : <RefreshCw size={15} />}</button>}
           <Button className="min-h-8! px-3! py-1! text-[12.5px]!" onClick={() => { setNotice(''); setFormOpen(true) }} disabled={!canApply} title={open ? 'You Already Have an Application With LAS' : undefined}>
-            <FilePlus2 size={15} /> Apply for a loan
+            <FilePlus2 size={15} /> Apply for a Loan
           </Button>
         </div>
       </div>
@@ -163,7 +161,7 @@ export default function LoanApplications() {
       )}
       {error && data && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">{error}</p>}
 
-      <div className="mt-2">
+      <div className="mt-3">
         {loading && !data ? (
           <p role="status" className="flex items-center gap-2 text-xs font-semibold text-slate-600"><Loader /> Loading your loan applications…</p>
         ) : error && !data ? (
@@ -172,7 +170,7 @@ export default function LoanApplications() {
             <Button variant="secondary" className="min-h-8! px-3! py-1! text-[12px]!" onClick={load}><RefreshCw size={14} /> Try again</Button>
           </div>
         ) : items.length === 0 ? (
-          data?.lasUnavailable ? null : <p className="text-xs text-slate-500">You have no loan applications yet. Choose Apply for a loan to send one to LAS; you can follow its status here.</p>
+          data?.lasUnavailable ? null : <p className="text-[13px] text-slate-500">No Loan Applications Yet.</p>
         ) : (
           <div className="grid gap-2">
             {items.map((app) => <ApplicationCard key={app.id} app={app} />)}

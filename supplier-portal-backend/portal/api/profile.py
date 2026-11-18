@@ -67,7 +67,7 @@ def create_update_request():
 
     if vendor is None:
         return jsonify({"error": "Customer not found"}), 404
-    if _norm(vendor.get("status")).lower() != "active":
+    if auth.stage_for(vendor.get("status")) != auth.STAGE_ACTIVE:
         return jsonify({"error": "Only active customers can request profile updates"}), 409
 
     if update_requests.get_open_request(vendor_id):

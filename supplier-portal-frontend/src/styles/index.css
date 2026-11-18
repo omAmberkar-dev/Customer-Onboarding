@@ -253,3 +253,7 @@ input::-ms-clear {
   display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none;
   color: #fff; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px;
 }
+
+/* The same tip beside a heading (common/InfoTip.jsx): in the flow of the text, opening to the right. */
+.field-tip--inline { position: relative; top: auto; right: auto; vertical-align: middle; margin-left: 4px; }
+.field-tip--inline .field-tip-pop { right: auto; left: -8px; font-weight: 500; letter-spacing: 0; text-transform: none; }

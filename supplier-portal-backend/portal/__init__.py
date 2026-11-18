@@ -25,7 +25,7 @@ def _wire(settings):
     from portal.api import (agreements, change_requests, change_requests_review, customer_home, document_sync,
                             documents, invoices, las_integration, onboarding, profile, support_requests)
     from portal.integrations import shared_services
-    from portal.services import vendors
+    from portal.services import demat, vendors
 
     agreements.configure(
         send_email=lambda *args, **kwargs: shared_services._send_email(*args, **kwargs),
@@ -45,7 +45,9 @@ def _wire(settings):
         documents=lambda vendor_id: documents._documents_for(vendor_id),
         document_response=lambda vendor_id, blob_name: documents._document_response(vendor_id, blob_name),
         # The maker's edit (las_integration.edit): the same fields and cleaning the customer's own form uses.
-        editable_fields=lambda: [*onboarding.ONBOARDING_FIELDS, *onboarding._demat_fields(), *onboarding._birth_date_fields()],
+        # The demat fields are always editable: without the vendor table's demat columns, the edit keeps them through
+        # save_demat_fallback (audit_log), as the customer's own save does. Gating them on the columns refused LAS's maker.
+        editable_fields=lambda: [*onboarding.ONBOARDING_FIELDS, *demat.FIELDS, *onboarding._birth_date_fields()],
         normalise_values=lambda data: (onboarding._onboarding_values(data), {} if onboarding._demat_fields() else onboarding._demat_payload(data)),
         demat_columns=lambda: bool(onboarding._demat_fields()),
         save_demat_fallback=lambda cursor, vendor_id, values: onboarding._save_demat_fallback(vendor_id, values, cursor=cursor),

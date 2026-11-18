@@ -200,6 +200,13 @@ def test_the_email_and_unknown_fields_are_refused(client, editable):
     assert "cannot be edited here: status" in edit(client, 84, {"status": "01"}).get_json()["error"]
 
 
+def test_the_demat_fields_are_editable_without_the_demat_columns(client, monkeypatch):
+    # The vendor table without demat_account.sql: the maker's demat values go to the audit_log fallback, not refused.
+    from portal.api import onboarding
+    monkeypatch.setattr(onboarding, "_demat_columns", ())
+    assert {"demat_id", "dp_id", "bo_id", "depository"} <= set(las_integration.deps["editable_fields"]())
+
+
 def test_an_empty_value_for_an_empty_field_is_no_change(client, editable):
     r = edit(client, 84, {"branch_name": "  "})
     assert r.status_code == 400 and r.get_json()["error"] == "No changes to save."

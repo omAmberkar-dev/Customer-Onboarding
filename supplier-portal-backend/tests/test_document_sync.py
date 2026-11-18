@@ -92,7 +92,7 @@ def client(tmp_path, monkeypatch):
     def connect():
         return sqlite_db.Connection(path)
 
-    for module in (auth, agreement_hold, document_sync, change_requests_review):
+    for module in (auth, document_sync, change_requests_review):
         monkeypatch.setattr(module, "get_connection", connect)
     monkeypatch.setenv("LAS_INTEGRATION_KEY", KEY)
     container = Container()

@@ -56,7 +56,8 @@ TYPES = ("memo", "invoice", "email", "agreement")
 DOC_KINDS = ("sanction", "drawdown", "invoice")
 _KEY = re.compile(r"^[\w.:/|-]{1,160}$")
 _DOC_ID = re.compile(r"^[\w-]{1,200}$")
-_ID = re.compile(r"^(comm|agr)-\d{1,18}$")
+# comm-<notification_id>, or agr-<agreement_id>-v<version>-<issued|signed> (from LAS Central, services/central_agreements.py)
+_ID = re.compile(r"^(comm-\d{1,18}|agr-[A-Za-z0-9_-]{1,40}-v\d{1,6}-(issued|signed))$")
 MAX_ITEMS = 500
 MAX_IDS = 500
 MAX_BODY = 200_000  # characters of an email's content kept (MEDIUMTEXT holds far more); a longer one is cut, never refused
@@ -449,7 +450,7 @@ def mark_read():
 
 def _own_ids(vendor_id, ids):
     comm = [int(i.split("-", 1)[1]) for i in ids if i.startswith("comm-")]
-    agr = [int(i.split("-", 1)[1]) for i in ids if i.startswith("agr-")]
+    agr = [i.split("-", 1)[1] for i in ids if i.startswith("agr-")]
     own = set()
     if comm:
         def reader(cursor):

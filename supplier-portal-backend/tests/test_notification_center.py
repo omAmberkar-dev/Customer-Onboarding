@@ -17,7 +17,8 @@ import threading
 import pytest
 import requests
 
-from portal.services import agreement_hold
+from portal.services import agreement_hold, central_agreements
+from portal.integrations import las_central
 import app as portal
 from portal.api import profile  # noqa: E402
 from conftest import APP_MODULES, patch_app  # noqa: E402,F401
@@ -88,9 +89,14 @@ def client(tmp_path, monkeypatch):
     def connect():
         return sqlite_db.Connection(path)
 
-    for module in (auth, agreement_hold, customer_home, notifications_feed, notification_center, *APP_MODULES):
+    for module in (auth, customer_home, notifications_feed, notification_center, *APP_MODULES):
         monkeypatch.setattr(module, "get_connection", connect)
     monkeypatch.setattr(notification_center, "_reported_missing", set())
+    # Customer 84's signed agreement, as LAS Central reports it (the portal stores no agreements).
+    signed = [{"agreement_id": "A-1", "reference": "AGR-1", "version": 2, "status": "signed", "issued_at": None,
+               "signed": {"signed_at": "2026-11-01T04:30:00Z"}}]
+    monkeypatch.setattr(las_central, "list_agreements", lambda vid: {"items": signed if int(vid) == 84 else []})
+    central_agreements._cache.clear()
     monkeypatch.setenv("LAS_INTEGRATION_KEY", KEY)
     c = portal.app.test_client()
     c.path = path

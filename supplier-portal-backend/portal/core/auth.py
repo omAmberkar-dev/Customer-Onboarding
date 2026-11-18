@@ -43,7 +43,10 @@ STAGE_CHANGE_REQUESTED = "change_requested"  # vendor asked to change details; w
 STAGE_AGREEMENT = "agreement"                # checker issued the vendor agreement; the vendor must review and sign it
 STAGE_AGREEMENT_SIGNED = "agreement_signed"  # vendor signed; waiting for the checker's final approval
 
-# vendor.status while the vendor agreement is out for signature / signed (onboarding only; a renewal never changes the status).
+# vendor.status after the LAS checker approves onboarding: waiting for LAS Central to issue the agreement.
+STATUS_APPROVED = "approved"
+# vendor.status while the agreement LAS Central issued awaits signature / was signed (onboarding only; a renewal never changes
+# the status). Set by the las.agreement.sent.v1 notice (api/las_events.py) and by signing (api/agreements.py).
 STATUS_AGREEMENT_SENT = "agreement_sent"
 STATUS_AGREEMENT_SIGNED = "agreement_signed"
 

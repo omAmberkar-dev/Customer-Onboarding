@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, ChevronRight, FileText, Landmark, Mail, Replace, Send, UserRound } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
@@ -31,8 +31,13 @@ const TOPICS = [
 
 // The message form: sent by the backend through the portal's email service (never an email app on this device). Success
 // is shown only once the backend confirms it sent the email; while sending, the button cannot be pressed again.
+// A link can prefill it: /support?topic=general&reference=<agreement reference> (the agreement page's "Contact Support").
 function SupportForm({ customerId }) {
-  const [values, setValues] = useState({ topic: '', reference: '', message: '' })
+  const [params] = useSearchParams()
+  const [values, setValues] = useState(() => {
+    const topic = params.get('topic') || ''
+    return { topic: SUPPORT_TOPICS.some(([key]) => key === topic) ? topic : '', reference: (params.get('reference') || '').slice(0, 60), message: '' }
+  })
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(null)
   const [error, setError] = useState('')

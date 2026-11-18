@@ -34,12 +34,13 @@ export const jsonRequest = (method, payload) => ({
   body: JSON.stringify(payload),
 })
 
-// Every failure throws Error(body.error) with `status`, `body` and, for a 429, `retryAfter` seconds.
+// Every failure throws Error(body.error) with `status`, `body`, `code` (the backend's error code) and, for a 429, `retryAfter` seconds.
 export async function agreementError(response, fallback) {
   const body = await response.json().catch(() => null)
   const error = new Error(body?.error || body?.message || fallback)
   error.status = response.status
   error.body = body
+  error.code = body?.code || ''
   error.retryAfter = Number(body?.retry_after ?? response.headers.get('Retry-After')) || 0
   return error
 }

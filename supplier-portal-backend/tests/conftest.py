@@ -20,8 +20,9 @@ os.environ.setdefault("DB_NAME", "x")
 os.environ["DB_ENGINE"] = "mysql"  # the tests fake the MySQL connection; never the local SQLite file a developer's .env may select
 
 from portal.services import agreement_hold  # noqa: E402
-from portal.services import agreement_pdf  # noqa: E402,F401
-from portal.api import agreements  # noqa: E402
+from portal.services import agreement_signing, central_agreements  # noqa: E402
+from portal.integrations import las_central  # noqa: E402
+from portal.api import agreements, las_events  # noqa: E402
 import app as portal  # noqa: E402
 from portal.core import auth  # noqa: E402
 
@@ -99,6 +100,17 @@ class FakeCursor:
         if s.startswith("SELECT vendor_id, email, status, submission_round FROM vendor"):
             v = st.vendors.get(p[0])
             self._rows = [dict(v)] if v else []
+        # The LAS Central agreement flow touches only vendor.status (api/agreements.py, api/las_events.py).
+        elif s.startswith("SELECT vendor_id, vendor_legal_name, email, status FROM vendor WHERE vendor_id = %s"):
+            v = st.vendors.get(p[0])
+            self._rows = [{"vendor_id": p[0], "vendor_legal_name": v.get("vendor_legal_name", "Vee Traders Pvt Ltd"),
+                           "email": v.get("email"), "status": v["status"]}] if v else []
+        elif s.startswith("SELECT vendor_id, status FROM vendor WHERE vendor_id = %s FOR UPDATE"):
+            v = st.vendors.get(p[0])
+            self._rows = [{"vendor_id": p[0], "status": v["status"]}] if v else []
+        elif s == "UPDATE vendor SET status = %s WHERE vendor_id = %s":
+            st.vendors[p[1]]["status"] = p[0]
+            self.rowcount = 1
         elif s.startswith("SELECT gstin FROM vendor"):
             self._rows = [{"gstin": st.vendors[p[0]].get("gstin")}]
         elif s.startswith("SELECT vendor_legal_name, name, email FROM vendor"):
@@ -293,8 +305,46 @@ def env(monkeypatch):
     e.verify_answer = FakeResponse({"success": True})
     e.verified_error = None  # what the service's status says: None = verified
     monkeypatch.setattr(agreements, "get_connection", e.db.connect)
+    monkeypatch.setattr(las_events, "get_connection", e.db.connect)
     monkeypatch.setattr(auth, "get_connection", e.db.connect)
-    monkeypatch.setattr(agreement_hold, "get_connection", e.db.connect)
+    # LAS Central, the system of record for agreements: per customer {items: [...]} plus the PDFs and posted events.
+    e.central = {}          # vendor_id -> {"items": [...], "hold_released_until"?: "..."}
+    e.central_pdfs = {}     # (vendor_id, agreement_id, "issued"|"signed") -> bytes
+    e.central_events = []   # decoded portal.agreement.*.v1 bodies
+    e.central_reply = None  # an exception to raise from post_event, or a dict to answer
+    e.central_down = False
+
+    def _central_check():
+        if e.central_down:
+            raise las_central.CentralUnavailable("down (test)")
+
+    def _list(vid):
+        _central_check()
+        return copy.deepcopy(e.central.get(int(vid), {"items": []}))
+
+    def _pdf(kind):
+        def fetch(vid, agreement_id):
+            _central_check()
+            content = e.central_pdfs.get((int(vid), agreement_id, kind))
+            if content is None:
+                raise las_central.CentralRefused(404, "agreement_not_found", {})
+            return content
+        return fetch
+
+    def _post(payload):
+        _central_check()
+        body = json.loads(payload)
+        if isinstance(e.central_reply, Exception):
+            raise e.central_reply
+        e.central_events.append(body)
+        return e.central_reply or {"accepted": True, "duplicate": False}
+
+    monkeypatch.setattr(las_central, "list_agreements", _list)
+    monkeypatch.setattr(las_central, "issued_document", _pdf("issued"))
+    monkeypatch.setattr(las_central, "signed_document", _pdf("signed"))
+    monkeypatch.setattr(las_central, "post_event", _post)
+    central_agreements._cache.clear()
+    agreement_signing.reset_limits()
     monkeypatch.delenv("AGREEMENT_EXPIRY_HOLD", raising=False)
     monkeypatch.delenv("AGREEMENT_DEFAULT_TERM_MONTHS", raising=False)
     monkeypatch.delenv("AGREEMENT_RENEWAL_REQUESTED_TEMPLATE", raising=False)

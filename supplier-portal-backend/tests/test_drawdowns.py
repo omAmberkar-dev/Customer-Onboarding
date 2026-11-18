@@ -68,7 +68,7 @@ def client(tmp_path, monkeypatch):
     def connect():
         return sqlite_db.Connection(path)
 
-    for module in (auth, agreement_hold, drawdowns, *APP_MODULES):
+    for module in (auth, drawdowns, *APP_MODULES):
         monkeypatch.setattr(module, "get_connection", connect)
     c = portal.app.test_client()
     c.path = path

@@ -18,7 +18,7 @@ from flask import Blueprint, g, jsonify, request
 from mysql.connector import Error as MySQLError
 
 from portal.core import auth
-from portal.services import update_requests
+from portal.services import central_agreements, update_requests
 from portal.core.db import get_connection
 
 log = logging.getLogger(__name__)
@@ -122,29 +122,23 @@ def _invoice_summary(cursor):
 
 
 def _agreement_summary(cursor):
-    """The latest agreement, or None when none was ever issued."""
-    cursor.execute(
-        "SELECT agreement_no, version, status, terms_json, expires_at, signed_at, declined_at, "
-        "(expires_at IS NULL OR expires_at >= NOW()) AS live "
-        "FROM vendor_agreement WHERE vendor_id = %s ORDER BY version DESC LIMIT 1",
-        (g.vendor["vendor_id"],),
-    )
-    row = cursor.fetchone()
-    if row is None:
+    """The latest agreement LAS Central issued, or None when none was (or Central cannot be reached)."""
+    items = central_agreements.items_or_none(g.vendor["vendor_id"])
+    if not items:
         return None
-    terms = _json(row["terms_json"]) or {}
-    status = row["status"]
-    awaiting = status == "sent" and bool(row["live"])
+    item = items[0]
+    status = item.get("status")
     return {
-        "agreement_no": row["agreement_no"],
-        "version": row["version"],
+        "agreement_no": item.get("reference") or item.get("agreement_id"),
+        "id": item.get("agreement_id"),
+        "version": item.get("version"),
         "status": status,
-        "awaiting_signature": awaiting,
-        "signing_link_expired": status == "sent" and not awaiting,
-        "valid_from": terms.get("start_iso"),
-        "valid_until": terms.get("end_iso"),
-        "signing_link_expires_at": _iso(row["expires_at"]) if status == "sent" else None,
-        "signed_at": _iso(row["signed_at"]),
+        "awaiting_signature": status == "sent",
+        "signing_link_expired": False,
+        "valid_from": item.get("effective_date"),
+        "valid_until": item.get("end_date"),
+        "signing_link_expires_at": None,
+        "signed_at": (item.get("signed") or {}).get("signed_at"),
     }
 
 
@@ -232,15 +226,10 @@ def _invoice_events(cursor, vendor_id):
 
 
 def _agreement_events(cursor, vendor_id):
-    kinds = list(AGREEMENT_EVENTS)
-    cursor.execute(
-        f"SELECT e.event_type, e.created_at, a.agreement_no FROM agreement_event e "
-        f"JOIN vendor_agreement a ON a.agreement_id = e.agreement_id "
-        f"WHERE a.vendor_id = %s AND e.event_type IN ({', '.join(['%s'] * len(kinds))})",
-        (vendor_id, *kinds),
-    )
-    return [{"at": r["created_at"], "category": "agreement", "title": AGREEMENT_EVENTS[r["event_type"]], "reference": r["agreement_no"]}
-            for r in cursor.fetchall()]
+    """Issued / signed moments of the agreements LAS Central holds (none stored here)."""
+    return [{"at": central_agreements.local(r["created_at"]), "category": "agreement", "title": AGREEMENT_EVENTS[r["event_type"]],
+             "reference": r["agreement_no"]}
+            for r in central_agreements.events(vendor_id) if r["event_type"] in AGREEMENT_EVENTS]
 
 
 def _change_request_events(cursor, vendor_id):

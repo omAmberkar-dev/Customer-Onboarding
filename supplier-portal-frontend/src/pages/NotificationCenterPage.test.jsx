@@ -12,6 +12,8 @@ import * as api from '../api/vendorApi'
  * shape notification_center.py answers, never presented as live): each type, its references, expanding an item to its
  * content (HTML rendered safely), its memo or invoice to view or download, filters, read marks, and the header icon's count.
  */
+// pdf.js cannot run in jsdom: the PDF viewer's document is a stand-in.
+vi.mock('../components/agreement/PdfDocument', () => ({ default: ({ title }) => <p>PDF {title}</p> }))
 vi.mock('../api/vendorApi', async (importOriginal) => (await import('../test/vendorApiMock')).mockVendorApi(await importOriginal(), {
   getNotificationCenter: vi.fn(),
   getNotificationCenterItem: vi.fn(),

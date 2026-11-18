@@ -1,6 +1,6 @@
 """The agreement hold: an active vendor with no agreement in force is on hold, and every write is refused until a new one starts.
 
-No grace period and no stored status: the state is derived from the signed agreements' dates on every request.
+No grace period and no stored status: the state is derived from the dates of the agreements LAS Central reports as signed.
 The same rule lives in the enterprise app (agreement_hold.py) - keep the two identical.
 
   * AGREEMENT_EXPIRY_HOLD (default true; false = never hold).
@@ -8,23 +8,23 @@ The same rule lives in the enterprise app (agreement_hold.py) - keep the two ide
   * A signed agreement is in force from its start date to its end date, both inclusive (today = the server date).
   * Nothing in force: reason 'expired' (nothing signed in the future; expired_on = the latest end) or 'between_agreements'
     (a signed one starts later; next_start).
-  * A checker's release (agreement_event 'hold_released' {until, reason}; 'hold_release_ended' ends it - the latest of the two types
-    across the vendor's agreements counts) lifts the hold until that date.
+  * A release LAS Central grants (hold_released_until on its agreements list) lifts the hold until that date.
 """
 import json
 import logging
 import os
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from functools import wraps
 
 from flask import g, jsonify
-from mysql.connector import Error as MySQLError
 
-from portal.core.db import get_connection
+from portal.integrations import las_central
+from portal.services import central_agreements
 
 log = logging.getLogger(__name__)
 
 EXPIRING_DAYS = 60
+IST = timezone(timedelta(hours=5, minutes=30))  # dates are IST calendar days, both ends inclusive
 HOLD_MESSAGE = "Your agreement has expired. Actions are on hold until a new agreement is signed."
 
 
@@ -90,45 +90,32 @@ def expiry_of(signed_rows, today):
     return {"end_date": end.isoformat(), "days_left": left, "expiring": left <= EXPIRING_DAYS}
 
 
-SIGNED_SQL = (
-    "SELECT agreement_id, version, JSON_UNQUOTE(JSON_EXTRACT(terms_json, '$.start_iso')) AS start_iso, "
-    "JSON_UNQUOTE(JSON_EXTRACT(terms_json, '$.end_iso')) AS end_iso FROM vendor_agreement "
-    "WHERE vendor_id = %s AND status = 'signed' ORDER BY version DESC"
-)
-_RELEASE = (
-    "SELECT e.event_type, e.detail FROM agreement_event e JOIN vendor_agreement a ON a.agreement_id = e.agreement_id "
-    "WHERE a.vendor_id = %s AND e.event_type IN ('hold_released', 'hold_release_ended') ORDER BY e.event_id DESC LIMIT 1"
-)
-_TODAY = "SELECT NOW() AS db_now"
+def _signed_rows(listing):
+    """Central's signed agreements as {start_iso, end_iso} periods (a superseded agreement that was signed still counts
+    for the time it covered)."""
+    return [
+        {"agreement_id": item.get("agreement_id"), "version": item.get("version"),
+         "start_iso": item.get("effective_date"), "end_iso": item.get("end_date")}
+        for item in listing.get("items", []) if isinstance(item, dict) and item.get("signed")
+    ]
 
 
-def read_state(cursor, vendor_id, status, today=None):
-    """(hold, expiry) for one vendor from the database. `today` defaults to the server date."""
-    if today is None:
-        cursor.execute(_TODAY)
-        today = cursor.fetchone()["db_now"].date()
-    cursor.execute(SIGNED_SQL, (vendor_id,))
-    signed = cursor.fetchall()
-    release = None
-    if enabled() and str(status or "").strip().lower() == "active" and signed:
-        cursor.execute(_RELEASE, (vendor_id,))
-        release = cursor.fetchone()
-    return evaluate(status, signed, release, today, enabled()), expiry_of(signed, today)
-
-
-def state_for(vendor_id, status):
-    """read_state() on its own connection."""
-    conn = cursor = None
+def state_for(vendor_id, status, today=None):
+    """(hold, expiry) for one customer, from LAS Central's agreements. Fail-open: when Central cannot be reached the
+    customer is not put on hold (logged), so an outage at Central never freezes every customer."""
+    today = today or datetime.now(IST).date()
     try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        return read_state(cursor, vendor_id, status)
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
-
+        listing = central_agreements.listing(vendor_id)
+    except las_central.CentralUnavailable as err:
+        log.warning("Agreement hold not evaluated for customer %s (LAS Central unavailable: %s)", vendor_id, err)
+        # TODO(human): decide what an outage at LAS Central means for the hold. Today it fails OPEN (nobody is held, the
+        # write goes through). Alternatives: fail closed (refuse writes with 423/503), or fail open only for a grace
+        # window using the last listing seen. Return (hold_state, expiry) as evaluate()/expiry_of() do.
+        return evaluate(status, [], None, today, False), None
+    signed = _signed_rows(listing)
+    until = listing.get("hold_released_until")
+    release = {"event_type": "hold_released", "detail": {"until": until}} if until else None
+    return evaluate(status, signed, release, today, enabled()), expiry_of(signed, today)
 
 def hold_response(hold):
     return jsonify({
@@ -142,11 +129,7 @@ def write_guard(view):
     def wrapper(*args, **kwargs):
         vendor = getattr(g, "vendor", None)
         if vendor is not None:
-            try:
-                hold, _ = state_for(vendor["vendor_id"], vendor.get("status"))
-            except MySQLError:
-                log.exception("Could not read the agreement hold for vendor %s", vendor.get("vendor_id"))
-                hold = None  # the route itself would fail on the same database
+            hold, _ = state_for(vendor["vendor_id"], vendor.get("status"))
             if hold and hold["on_hold"]:
                 return hold_response(hold)
         return view(*args, **kwargs)

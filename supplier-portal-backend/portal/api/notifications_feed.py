@@ -23,7 +23,7 @@ and the rest still show):
                     account set up in SAP (audit_log, entity vendor, written by LAS through las_integration.py and by the
                     review app); returned to you for correction, by role (vendor_rejection): "Corrections required", with
                     the reviewer's remark to the customer, while it is open
-    agreement       issued, signed, declined, withdrawn (agreement_event)
+    agreement       issued, signed (read from LAS Central, services/central_agreements.py)
     invoices        uploaded (invoices.created_at); with the maker / checker / authorizer, approved (audit_log status_changed
                     and invoices.status now); returned to you or to the maker, and not approved, with who did it by role
                     (invoice_return; audit_log returned / rejected when that table cannot be read); corrected invoice
@@ -52,6 +52,7 @@ from portal.api import customer_finance
 from portal.api import customer_home
 from portal.api import customer_journey
 from portal.core.db import get_connection
+from portal.services import central_agreements
 
 log = logging.getLogger(__name__)
 
@@ -124,7 +125,7 @@ CURRENT_STAGE = {
     "02": ("approved", "approved", "Your application is approved; your customer account is being set up", "update"),
     "approved": ("approved", "approved", "Your application is approved; your customer account is being set up", "update"),
     "agreement_sent": ("agreement", "pending", "Your agreement is ready for you to sign", "action"),
-    "agreement_signed": ("checker", "pending", "Agreement signed; waiting for the checker's final approval", "update"),
+    "agreement_signed": ("approved", "approved", "Agreement signed and sent to LAS", "update"),
     "change_req_maker": ("maker", "pending", "Your request to change details is with the maker", "update"),
     "change_req_checker": ("checker", "pending", "Your request to change details is with the checker", "update"),
     "rejected": ("rejected", "rejected", "Your application was not approved", "update"),
@@ -261,15 +262,8 @@ AGREEMENT_EVENTS = {
 
 
 def _agreement_reader(cursor, vendor_id):
-    kinds = list(AGREEMENT_EVENTS)
-    cursor.execute(
-        f"SELECT e.event_id, e.event_type, e.created_at, a.agreement_no, a.version, a.status, "
-        f"(a.expires_at IS NULL OR a.expires_at >= NOW()) AS live "
-        f"FROM agreement_event e JOIN vendor_agreement a ON a.agreement_id = e.agreement_id "
-        f"WHERE a.vendor_id = %s AND e.event_type IN ({', '.join(['%s'] * len(kinds))})",
-        (vendor_id, *kinds),
-    )
-    return cursor.fetchall()
+    """Issued / signed moments of the agreements LAS Central holds (the portal stores none)."""
+    return [{**r, "created_at": central_agreements.local(r["created_at"])} for r in central_agreements.events(vendor_id)]
 
 
 def agreement_items(rows, stage, today):

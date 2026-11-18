@@ -3,17 +3,14 @@ import { createPortal } from 'react-dom'
 import { Info, PencilLine, Search, X } from 'lucide-react'
 import Button from '../common/Button'
 import Loader from '../common/Loader'
-import { declineAgreement, getChangeRequestFields, requestChanges } from '../../api/vendorApi'
+import { getChangeRequestFields, requestChanges } from '../../api/vendorApi'
 
 const SECTION_ORDER = ['Contact', 'Vendor', 'Address', 'Bank', 'Documents']
 const SECTION_TITLES = { Contact: 'Contact', Vendor: 'Company & tax details', Address: 'Registered address', Bank: 'Bank details', Documents: 'Supporting documents' }
 
 // Lets a vendor whose application is under review pick the details they want to change. Sending the request tells the
 // maker or checker, who then sends the application back so the vendor can edit those fields themselves.
-// With `agreementId` it is the "Request changes" of the agreement's details review: the same picker plus a note, and sending
-// it declines that agreement as a change request for the checker.
-export default function RequestChangesModal({ open, onClose, onSent, agreementId = null }) {
-  const [note, setNote] = useState('')
+export default function RequestChangesModal({ open, onClose, onSent }) {
   const [fields, setFields] = useState(null)
   const [selected, setSelected] = useState(() => new Set())
   const [query, setQuery] = useState('')
@@ -26,7 +23,6 @@ export default function RequestChangesModal({ open, onClose, onSent, agreementId
     let ignore = false
     setSelected(new Set())
     setQuery('')
-    setNote('')
     setError('')
     setFields(null)
     getChangeRequestFields()
@@ -65,8 +61,7 @@ export default function RequestChangesModal({ open, onClose, onSent, agreementId
     setBusy(true)
     setError('')
     try {
-      if (agreementId) await declineAgreement(agreementId, note.trim(), 'review', [...selected])
-      else await requestChanges([...selected])
+      await requestChanges([...selected])
       onSent()
     } catch (err) {
       setError(err.message || 'Unable to send your request. Please try again.')
@@ -87,7 +82,7 @@ export default function RequestChangesModal({ open, onClose, onSent, agreementId
           <div className="flex items-start gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-brand-700 shadow-sm ring-1 ring-[#d3e7fa]"><PencilLine size={19} /></span>
             <div>
-              <p className="eyebrow">{agreementId ? 'Before you sign' : 'Application under review'}</p>
+              <p className="eyebrow">Application under review</p>
               <h2 id="request-changes-title" className="mt-0.5 text-xl font-extrabold tracking-[-0.02em] text-navy-950">Request changes</h2>
             </div>
           </div>
@@ -97,7 +92,7 @@ export default function RequestChangesModal({ open, onClose, onSent, agreementId
         <div className="space-y-2 border-b border-slate-100 px-5 py-2.5">
           <p className="flex items-start gap-2 text-xs leading-5 text-slate-600">
             <Info size={14} className="mt-0.5 shrink-0 text-brand-600" />
-            Tick the details you want to correct. Everything else stays as submitted, and verified details stay verified.{agreementId ? ' Our team will send your application back so you can fix them, then send you a new agreement.' : ''}
+            Tick the details you want to correct. Everything else stays as submitted, and verified details stay verified.
           </p>
           <div className="relative">
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -138,12 +133,6 @@ export default function RequestChangesModal({ open, onClose, onSent, agreementId
           ))}
         </div>
 
-        {agreementId && (
-          <div className="border-t border-slate-100 px-5 py-2.5">
-            <label htmlFor="change-note" className="mb-1 block text-[11px] font-bold uppercase tracking-[0.04em] text-navy-900">Add a note <span className="font-semibold normal-case tracking-normal text-slate-500">(optional)</span></label>
-            <textarea id="change-note" className="app-field h-16 min-h-0! resize-none py-2! text-[13px]! leading-5!" value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} disabled={busy} placeholder="e.g. The bank account number is wrong" />
-          </div>
-        )}
         <footer className="border-t border-[#b7d4f5]/80 bg-[#eaf3ff] px-5 py-2.5">
           {error && <p role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">{error}</p>}
           <div className="flex items-center justify-between gap-3 text-[13px]">

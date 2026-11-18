@@ -1,253 +1,179 @@
-import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, BadgeCheck, CheckCircle2, MessageSquareWarning, RefreshCw } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, CheckCircle2, Download, Eye, FileClock, LifeBuoy, RefreshCw, Send } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/common/Button'
 import Loader from '../components/common/Loader'
-import AgreementSignPanel from '../components/agreement/AgreementSignPanel'
-import DeclineDialog from '../components/agreement/DeclineDialog'
-import RequestChangesModal from '../components/vendor-request/RequestChangesModal'
-import DetailsReview from '../components/agreement/DetailsReview'
-import AgreementUpdated from '../components/agreement/AgreementUpdated'
-import AgreementWelcome from '../components/agreement/AgreementWelcome'
-import AgreementReadStep from '../components/agreement/AgreementReadStep'
-import { SMALL_BUTTON } from '../components/agreement/agreementUtils'
-import { getMyAgreements } from '../api/vendorApi'
+import SigningWizard from '../components/agreement/SigningWizard'
+import AgreementViewDialog from '../components/agreement/AgreementViewDialog'
+import { agreementSource } from '../components/agreement/agreementSource'
+import { signingMessage } from '../components/agreement/signingErrors'
+import { SMALL_BUTTON, formatDate } from '../components/agreement/agreementUtils'
+import { downloadAgreementDocument, listAgreements } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
+import { STAGES } from '../utils/stages'
 
-const STEPS = [
-  { id: 1, title: 'Review your details', heading: 'Review your details', intro: 'Please check that the details we hold for you are correct before you sign.' },
-  { id: 2, title: 'Read the agreement', heading: 'Read the agreement', intro: 'Read the whole agreement. You can open it in a new tab or download a copy.' },
-  { id: 3, title: 'Sign', heading: 'Sign the agreement', intro: 'Add your name, your signature and the code we email you.' },
-]
-// The vendor reviews their details, reads the agreement and signs it. At onboarding that is the stage "agreement"; a renewed agreement
-// (route /agreements/:id/sign, the vendor already active) goes through exactly the same steps.
+const panel = 'rounded-xl border border-[#b7d4f5]/80 bg-white px-4 py-10 text-center shadow-[0_6px_18px_rgb(11_55_104/0.12)] sm:px-10'
+const PREPARING_POLL_MS = 30000
+
+const supportLink = (reference) => `/support?topic=general&reference=${encodeURIComponent(reference || '')}`
+
+function Centered({ children }) {
+  return (
+    <AppShell breadcrumb="Customer Agreement">
+      <PageContainer className="max-w-xl">{children}</PageContainer>
+    </AppShell>
+  )
+}
+
+// Stage "approved": LAS Central has not issued the agreement yet. Checks for it now and then.
+function PreparingState({ refreshProfile }) {
+  useEffect(() => {
+    const timer = setInterval(() => { refreshProfile().catch(() => {}) }, PREPARING_POLL_MS)
+    return () => clearInterval(timer)
+  }, [refreshProfile])
+  return (
+    <Centered>
+      <section className={panel}>
+        <span className="mx-auto grid size-12 place-items-center rounded-full bg-[#eaf3ff] text-brand-700"><FileClock size={26} aria-hidden="true" /></span>
+        <h1 className="mt-3 text-2xl font-extrabold tracking-[-0.03em] text-navy-950">Agreement Being Prepared</h1>
+        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">Your application is approved. We are preparing your customer agreement; you will be notified when it is ready to sign. This page updates on its own.</p>
+      </section>
+    </Centered>
+  )
+}
+
+// Stage "agreement_signed": read-only, with the signed copy.
+function SignedState({ items }) {
+  const signed = items.find((item) => item.status === 'signed' && item.signed) || items.find((item) => item.signed) || null
+  const [viewing, setViewing] = useState(false)
+  const [error, setError] = useState('')
+  const download = async () => {
+    setError('')
+    try { await downloadAgreementDocument(signed.id, { signed: true, filename: signed.signed?.filename }) } catch (err) { setError(signingMessage(err)) }
+  }
+  return (
+    <Centered>
+      <section className={panel}>
+        <span className="mx-auto grid size-12 place-items-center rounded-full bg-emerald-50 text-emerald-700"><CheckCircle2 size={26} aria-hidden="true" /></span>
+        <h1 className="mt-3 text-2xl font-extrabold tracking-[-0.03em] text-navy-950">Agreement Signed</h1>
+        {signed ? (
+          <>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">
+              You signed agreement {signed.reference}{signed.version ? ` (Version ${signed.version})` : ''} on {formatDate(signed.signed?.signed_at)}.
+            </p>
+            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700"><Send size={13} aria-hidden="true" /> Sent to LAS</p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Button variant="secondary" className={SMALL_BUTTON} onClick={() => setViewing(true)}><Eye size={15} /> View Signed Copy</Button>
+              <Button variant="secondary" className={SMALL_BUTTON} onClick={download}><Download size={15} /> Download Signed Copy</Button>
+            </div>
+            {error && <p role="alert" className="mt-3 text-xs font-medium text-red-600">{error}</p>}
+          </>
+        ) : (
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">Your signed agreement has been sent to LAS. Its copy is not available right now.</p>
+        )}
+        <p className="mx-auto mt-4 max-w-md text-xs leading-5 text-slate-500">Our team will be in touch about the next step.</p>
+      </section>
+      {signed && <AgreementViewDialog open={viewing} title={`${signed.reference} (Signed Copy)`} source={agreementSource(signed, { signed: true })} onClose={() => setViewing(false)} />}
+    </Centered>
+  )
+}
+
+// /agreement (onboarding: preparing, sign, signed by stage) and /agreements/:id/sign (an active customer's new version or renewal).
 export default function AgreementSigningPage() {
-  const { profile, user, refreshProfile } = useAuth()
+  const { profile, stage, refreshProfile } = useAuth()
   const navigate = useNavigate()
   const { id } = useParams()
-  const location = useLocation()
   const renewal = Boolean(id)
-  // A renewal opens at once with the agreement the vendor clicked (handed over by the Agreement page), and is checked again in the background.
-  const [renewalAgreement, setRenewalAgreement] = useState(() => location.state?.agreement ?? undefined) // undefined = loading, null = not signable
-  const agreement = renewal ? renewalAgreement || null : profile?.agreement || null
-  const selfService = profile?.source === 'self_service'
-  const [step, setStep] = useState(0)
-  const [details, setDetails] = useState(null) // the list entry for this agreement (it carries the key terms)
-  const [detailsOk, setDetailsOk] = useState(false)
-  const [readOk, setReadOk] = useState(false)
-  const [declineOpen, setDeclineOpen] = useState(false)
-  const [declined, setDeclined] = useState(false)
-  const [reviewing, setReviewing] = useState(false) // the final review of the signed agreement, before the vendor confirms
-  const [changeSent, setChangeSent] = useState(false) // "Request changes" at the details review: sent as a change request
-  const [moving, setMoving] = useState(false)
-  const [refreshError, setRefreshError] = useState('')
+  const [state, setState] = useState({ status: 'loading', items: [], error: '' })
+  const [notice, setNotice] = useState('')
 
-  useEffect(() => {
-    if (!renewal) return undefined
-    let ignore = false
-    getMyAgreements()
-      .then((list) => { if (!ignore) setRenewalAgreement(list.find((item) => String(item.agreement_id) === String(id) && item.can_sign) || null) })
-      .catch(() => { if (!ignore) setRenewalAgreement((current) => current ?? null) })
-    return () => { ignore = true }
-  }, [renewal, id])
-
-  const agreementId = agreement?.agreement_id
-  useEffect(() => {
-    if (!agreementId) return undefined
-    let ignore = false
-    getMyAgreements().then((list) => { if (!ignore) setDetails(list.find((item) => item.agreement_id === agreementId) || null) }).catch(() => {})
-    return () => { ignore = true }
-  }, [agreementId])
-  const shown = agreement ? { ...details, ...agreement, key_terms: agreement.key_terms || details?.key_terms, company_name: agreement.company_name || details?.company_name } : null
-  // A re-issued agreement (version 2 or later) opens on what changed, then goes through every step again.
-  const updateInfo = shown?.update_info || null
-  const firstStep = 1
-
-  const vendorName = profile?.vendor_legal_name || profile?.name || ''
-
-  // After signing or declining the stage changes, so the profile is reloaded and the vendor lands on the status page.
-  const leave = async () => {
-    if (renewal) { navigate('/agreements', { replace: true }); return }
-    setMoving(true)
-    setRefreshError('')
+  const load = useCallback(async () => {
+    setState((current) => ({ ...current, status: 'loading', error: '' }))
     try {
-      await refreshProfile()
-      navigate('/application-status', { replace: true })
-    } catch {
-      setRefreshError('Unable to refresh. Please try again.')
-      setMoving(false)
+      const { items } = await listAgreements()
+      setState({ status: 'ready', items, error: '' })
+    } catch (error) {
+      setState({ status: 'error', items: [], error: signingMessage(error) })
     }
+  }, [])
+  const needsList = renewal || stage !== STAGES.approved
+  useEffect(() => { if (needsList) load() }, [load, needsList, stage])
+
+  if (!renewal && stage === STAGES.approved) return <PreparingState refreshProfile={refreshProfile} />
+
+  if (state.status === 'loading') {
+    return <Centered><section className={panel}><p role="status" className="flex items-center justify-center gap-2 text-sm font-semibold text-slate-600"><Loader /> Loading your agreement…</p></section></Centered>
   }
-  const onSigned = async () => {  // runs right after the vendor confirms on the final review
+  if (state.status === 'error') {
+    return (
+      <Centered>
+        <section className={panel}>
+          <h1 className="text-xl font-extrabold text-navy-950">Your Agreement Cannot Be Shown Right Now</h1>
+          <p role="alert" className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">{state.error}</p>
+          <Button className={`${SMALL_BUTTON} mt-4`} onClick={load}><RefreshCw size={15} /> Try Again</Button>
+        </section>
+      </Centered>
+    )
+  }
+
+  if (!renewal && stage === STAGES.agreementSigned) return <SignedState items={state.items} />
+
+  const sent = state.items.filter((item) => item.status === 'sent')
+  const agreement = renewal
+    ? sent.find((item) => String(item.id) === String(id)) || null
+    : sent.find((item) => String(item.id) === String(profile?.agreement?.id)) || sent[0] || null
+
+  const onSigned = async () => {
     if (renewal) { navigate('/agreements', { replace: true }); return }
     await refreshProfile().catch(() => {})
-    navigate('/application-status', { replace: true })
+    load()
   }
-
-  if (renewal && renewalAgreement === undefined) {
-    return (
-      <AppShell breadcrumb="Customer agreement">
-        <PageContainer className="max-w-xl">
-          <section className="rounded-xl border border-[#b7d4f5]/80 bg-white px-4 py-10 text-center shadow-[0_6px_18px_rgb(11_55_104/0.12)]">
-            <p className="flex items-center justify-center gap-2 text-sm font-semibold text-slate-600"><Loader /> Opening your renewed agreement…</p>
-          </section>
-        </PageContainer>
-      </AppShell>
-    )
-  }
-
-  if (declined || changeSent) {
-    return (
-      <AppShell breadcrumb="Customer agreement">
-        <PageContainer className="max-w-xl">
-          <section className="rounded-xl border border-[#b7d4f5]/80 bg-white px-4 py-10 text-center shadow-[0_6px_18px_rgb(11_55_104/0.12)] sm:px-10">
-            <span className="mx-auto grid size-12 place-items-center rounded-full bg-brand-100 text-brand-700"><CheckCircle2 size={26} /></span>
-            <h1 className="mt-3 text-2xl font-extrabold tracking-[-0.03em] text-navy-950">{changeSent ? 'Your change request is with our team' : 'Thanks, we have told our team'}</h1>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">{changeSent ? 'They will send your application back so you can correct those details, then issue a new agreement for you to sign.' : 'Our team will look at what you reported and send you a corrected agreement. You will get an email when it is ready.'}</p>
-            {refreshError && <p role="alert" className="mt-3 text-xs font-medium text-red-600">{refreshError}</p>}
-            <Button className={`${SMALL_BUTTON} mt-4`} onClick={leave} disabled={moving}>{moving ? <Loader /> : null} Continue</Button>
-          </section>
-        </PageContainer>
-      </AppShell>
-    )
+  const onStale = () => {
+    setNotice('This agreement changed while you were signing. The latest version is shown below.')
+    load()
   }
 
   if (!agreement) {
     return (
-      <AppShell breadcrumb="Customer agreement">
-        <PageContainer className="max-w-xl">
-          <section className="rounded-xl border border-[#b7d4f5]/80 bg-white px-4 py-10 text-center shadow-[0_6px_18px_rgb(11_55_104/0.12)]">
-            <h1 className="text-xl font-extrabold text-navy-950">{renewal ? 'This agreement is not waiting for your signature' : 'Your agreement is not available right now'}</h1>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">It may have been withdrawn or replaced by our team. Refresh to see where your application stands.</p>
-            {refreshError && <p role="alert" className="mt-3 text-xs font-medium text-red-600">{refreshError}</p>}
-            <Button className={`${SMALL_BUTTON} mt-4`} onClick={leave} disabled={moving}>{moving ? <Loader /> : <RefreshCw size={15} />} Refresh</Button>
-          </section>
-        </PageContainer>
-      </AppShell>
+      <Centered>
+        <section className={panel}>
+          <h1 className="text-xl font-extrabold text-navy-950">{renewal ? 'This Agreement Is Not Waiting for Your Signature' : 'No Agreement Is Waiting for Your Signature'}</h1>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">It may have been signed already or replaced by our team.</p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {renewal && <Button variant="secondary" className={SMALL_BUTTON} onClick={() => navigate('/agreements')}><ArrowLeft size={15} /> Back to Agreements</Button>}
+            <Button className={SMALL_BUTTON} onClick={() => { refreshProfile().catch(() => {}); load() }}><RefreshCw size={15} /> Refresh</Button>
+          </div>
+        </section>
+      </Centered>
     )
   }
 
-  const current = STEPS.find((item) => item.id === step)
-  const back = step > firstStep ? <Button variant="secondary" className={`${SMALL_BUTTON} whitespace-nowrap`} onClick={() => setStep(step - 1)}><ArrowLeft size={15} /> Back</Button> : null
-
   return (
-    <AppShell breadcrumb="Customer agreement">
+    <AppShell breadcrumb="Customer Agreement">
       <PageContainer wide className="vendor-workspace h-full">
-        <section className="vendor-workspace__card grid min-h-0 overflow-hidden rounded-xl border border-[#b7d4f5]/80 bg-white shadow-[0_12px_36px_rgba(40,83,130,0.08)] lg:h-[calc(100svh-6rem)] lg:min-h-[600px] lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)]">
-          <aside className="hidden min-h-0 flex-col overflow-hidden border-r border-[#d3e7fa] bg-[#eaf3ff] p-3.5 lg:flex xl:p-4">
-            <div>
-              {renewal && <Link to="/agreements" className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 transition hover:text-navy-900"><ArrowLeft size={15} /> Back to your agreement</Link>}
-              <p className="eyebrow">{renewal ? 'Renewed agreement' : 'Customer agreement'}</p>
-              <h1 className="mt-3 text-2xl font-extrabold leading-[1.12] tracking-[-0.035em] text-navy-950">{renewal ? 'Sign your renewed agreement' : 'Sign your customer agreement'}</h1>
-              <p className="mt-3 text-xs leading-5 text-slate-600">{renewal ? 'Go through the same steps as before: check your details, read the agreement and sign it. Your current agreement stays in force until the new one starts.' : 'Sign the agreement to move on to the final approval.'}</p>
-              <p className="mt-3 rounded-lg border border-[#b7d4f5]/80 bg-white/75 px-3 py-2 text-[11px] font-bold text-navy-900">{agreement.agreement_no}{agreement.version ? ` · Version ${agreement.version}` : ''}</p>
-            </div>
-            <div className="mt-auto pt-5">
-              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">Progress</p>
-              <ol className="mt-3 space-y-2">
-                <li className="flex items-center gap-3" aria-current={step === 0 ? 'step' : undefined}>
-                  <span className={`grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-bold ${step > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-600 text-white'}`}>
-                    {step > 0 ? <BadgeCheck size={14} /> : <span className="size-1.5 rounded-full bg-white" />}
-                  </span>
-                  <span className={`text-xs font-semibold ${step === 0 ? 'text-navy-900' : 'text-slate-500'}`}>{renewal ? 'Renewed agreement' : updateInfo ? 'Updated agreement' : 'Welcome'}</span>
-                </li>
-                {STEPS.map((item) => (
-                  <li key={item.id} className="flex items-center gap-3" aria-current={item.id === step ? 'step' : undefined}>
-                    <span className={`grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-bold ${item.id < step ? 'bg-emerald-100 text-emerald-700' : item.id === step ? 'bg-brand-600 text-white' : 'border border-slate-300 bg-white text-slate-500'}`}>
-                      {item.id < step ? <BadgeCheck size={14} /> : item.id}
-                    </span>
-                    <span className={`text-xs font-semibold ${item.id === step ? 'text-navy-900' : 'text-slate-500'}`}>{item.title}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
+        <section className="vendor-workspace__card grid min-h-0 overflow-hidden rounded-xl border border-[#b7d4f5]/80 bg-white shadow-[0_12px_36px_rgba(40,83,130,0.08)] lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)]">
+          <aside className="flex min-h-0 flex-col border-b border-[#d3e7fa] bg-[#eaf3ff] p-3.5 lg:border-b-0 lg:border-r xl:p-4">
+            {renewal && <Link to="/agreements" className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 transition hover:text-navy-900"><ArrowLeft size={15} /> Back to Agreements</Link>}
+            <p className="eyebrow">{renewal ? 'New Agreement' : 'Customer Agreement'}</p>
+            <h1 className="mt-3 text-2xl font-extrabold leading-[1.12] tracking-[-0.035em] text-navy-950">Sign Your Agreement</h1>
+            <p className="mt-3 text-xs leading-5 text-slate-600">Read the agreement, verify the signatory’s mobile number by WhatsApp, then sign.{renewal ? ' Your current agreement stays in force until this one starts.' : ''}</p>
+            <dl className="mt-3 grid gap-1.5 rounded-lg border border-[#b7d4f5]/80 bg-white/75 px-3 py-2 text-[11px]">
+              <div><dt className="font-bold uppercase tracking-[0.06em] text-slate-500">Reference</dt><dd className="font-bold text-navy-900">{agreement.reference}{agreement.version ? ` · Version ${agreement.version}` : ''}</dd></div>
+              {agreement.issued_at && <div><dt className="font-bold uppercase tracking-[0.06em] text-slate-500">Issued</dt><dd className="font-semibold text-navy-900">{formatDate(agreement.issued_at)}</dd></div>}
+              {(agreement.effective_date || agreement.end_date) && <div><dt className="font-bold uppercase tracking-[0.06em] text-slate-500">Period</dt><dd className="font-semibold text-navy-900">{formatDate(agreement.effective_date)} - {formatDate(agreement.end_date)}</dd></div>}
+            </dl>
+            <Link to={supportLink(agreement.reference)} className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-brand-700 underline-offset-2 hover:underline lg:mt-auto">
+              <LifeBuoy size={14} aria-hidden="true" /> Contact Support
+            </Link>
           </aside>
-
-          <div key={step} className="flex min-h-0 min-w-0 animate-[step-in_.28s_ease-out] flex-col px-4 py-3 sm:px-4 xl:px-7">
-            {step === 0 ? (
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                {updateInfo
-                  ? <AgreementUpdated agreement={shown} renewal={renewal} onStart={() => setStep(firstStep)} />
-                  : <AgreementWelcome vendorName={vendorName} email={user?.email} selfService={selfService} agreement={shown} onStart={() => setStep(1)} />}
-              </div>
-            ) : step === 2 ? (
-              <AgreementReadStep
-                agreement={shown}
-                readOk={readOk}
-                onReadChange={setReadOk}
-                onBack={back ? () => setStep(1) : null}
-                onContinue={() => setStep(3)}
-                onDecline={() => setDeclineOpen(true)}
-              />
-            ) : (
-              <>
-                <header className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-slate-100 pb-2">
-                  <p className="w-full text-xs font-bold uppercase tracking-wider text-brand-600 lg:hidden">Step {step} of {STEPS.length}</p>
-                  <h2 className="text-xl font-extrabold tracking-[-0.03em] text-navy-950">{step === 3 && reviewing ? 'Review and confirm' : current.heading}</h2>
-                  <p className="text-xs text-slate-600">{step === 3 && reviewing ? 'Check the final agreement. Nothing is signed until you confirm.' : current.intro}</p>
-                </header>
-
-                <div className={`flex min-h-0 flex-1 flex-col ${step === 3 ? '' : 'overflow-y-auto'}`}>
-                  {step === 1 && (
-                    <>
-                      {updateInfo?.details_changed && <p className="mb-2 inline-flex self-start rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">Details changed since the last version</p>}
-                      <DetailsReview profile={profile} updateInfo={updateInfo} />
-                    </>
-                  )}
-                  {step === 3 && (
-                    <AgreementSignPanel
-                      agreement={shown}
-                      vendorName={vendorName}
-                      canSign={detailsOk && readOk}
-                      blockedNote="Confirm your details and tick “I have read the agreement” in the earlier steps to sign."
-                      onSigned={onSigned}
-                      onStale={leave}
-                      footerStart={back}
-                      fill
-                      onReviewingChange={setReviewing}
-                    />
-                  )}
-                </div>
-
-                {step === 1 && (
-                  <footer className="mt-2 border-t border-slate-100 pt-3">
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                      <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#e6ebf2] bg-[#f7fafd] px-3 py-2 transition hover:border-slate-300 sm:flex-1">
-                        <input type="checkbox" className="size-4.5 shrink-0 accent-brand-600" checked={detailsOk} onChange={(event) => setDetailsOk(event.target.checked)} />
-                        <span className="text-[13px] font-semibold leading-5 text-navy-900">These details are correct</span>
-                      </label>
-                      <Button className={SMALL_BUTTON} onClick={() => setStep(2)} disabled={!detailsOk}>Continue</Button>
-                    </div>
-                    <p className="mt-2.5 flex flex-wrap items-center gap-x-1.5 px-1 text-[11.5px] leading-5 text-slate-500">
-                      Is any of your information incorrect? Tell us what needs to be corrected.
-                      <button type="button" onClick={() => setDeclineOpen(true)} className="inline-flex items-center gap-1 rounded-md px-1 text-[11.5px]! font-bold! text-amber-700 underline-offset-2 transition hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/30">
-                        <MessageSquareWarning size={13} aria-hidden="true" /> Request changes
-                      </button>
-                    </p>
-                  </footer>
-                )}
-              </>
-            )}
+          <div className="flex min-h-0 min-w-0 flex-col px-4 py-3 xl:px-7">
+            {notice && <p role="status" className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">{notice}</p>}
+            <SigningWizard key={agreement.id} agreement={agreement} onSigned={onSigned} onStale={onStale} />
           </div>
         </section>
       </PageContainer>
-      <RequestChangesModal
-        open={declineOpen && step === 1 && !renewal}
-        agreementId={agreement.agreement_id}
-        onClose={() => setDeclineOpen(false)}
-        onSent={() => { setDeclineOpen(false); setChangeSent(true) }}
-      />
-      <DeclineDialog
-        open={declineOpen && (step !== 1 || renewal)}
-        agreementId={agreement.agreement_id}
-        title={step === 1 ? 'Request changes' : 'Decline agreement'}
-        description={renewal ? 'Tell us what needs to change. Our team will review it and may send you a corrected agreement. Your current agreement stays in force.' : undefined}
-        atStep={step === 1 ? 'review' : 'sign'}
-        onClose={() => setDeclineOpen(false)}
-        onDeclined={() => { setDeclineOpen(false); if (renewal) navigate('/agreements', { replace: true }); else setDeclined(true) }}
-      />
     </AppShell>
   )
 }

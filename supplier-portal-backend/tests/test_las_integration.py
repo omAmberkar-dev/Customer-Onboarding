@@ -79,7 +79,8 @@ def test_maker_submits_then_checker_approves(client):
     r = call(client, "post", "/las/applications/84/actions", json={"role": "maker", "action": "submit", "by": "maker"})
     assert r.status_code == 200 and r.get_json()["queue"] == "checker" and status_of(client, 84) == "01"
     r = call(client, "post", "/las/applications/84/actions", json={"role": "checker", "action": "approve", "by": "checker"})
-    assert r.status_code == 200 and r.get_json()["stage"] == "active" and status_of(client, 84) == "active"
+    # Approval waits for LAS Central's agreement (las.agreement.sent.v1), so the customer is not active yet.
+    assert r.status_code == 200 and r.get_json()["stage"] == "approved" and status_of(client, 84) == "approved"
 
 
 def test_acting_out_of_turn_is_refused(client):

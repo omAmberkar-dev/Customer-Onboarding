@@ -190,16 +190,10 @@ def _vendor_with_progress(vendor_id):
         vendor["correction_history"] = []
     vendor["change_request"] = change_requests._change_request_of(vendor) if vendor["stage"] == auth.STAGE_CHANGE_REQUESTED else None
     vendor.pop("correction_fields", None)
-    # The agreement waiting for the vendor's signature (onboarding or a renewal), if any.
+    # The agreement LAS Central issued that awaits the customer's signature, if any (None when Central cannot be reached).
     vendor["agreement"] = agreements.open_agreement_summary(vendor_id, vendor["stage"])
-    # When the vendor's newest agreement was declined (the application is back with the checker), say so.
-    vendor["declined_agreement"] = agreements.declined_agreement_summary(vendor_id)
-    # On hold (no agreement in force) and the agreement's expiry, derived from the signed agreements' dates.
-    try:
-        vendor["agreement_hold"], vendor["agreement_expiry"] = agreement_hold.state_for(vendor_id, vendor.get("status"))
-    except MySQLError:
-        log.exception("Could not read the agreement hold for vendor %s", vendor_id)
-        vendor["agreement_hold"], vendor["agreement_expiry"] = None, None
+    # On hold (no agreement in force) and the agreement's expiry, from the agreements Central reports as signed.
+    vendor["agreement_hold"], vendor["agreement_expiry"] = agreement_hold.state_for(vendor_id, vendor.get("status"))
     # The rejecter's name is internal; the vendor only learns whether it was the maker's or checker's review.
     return vendor
 

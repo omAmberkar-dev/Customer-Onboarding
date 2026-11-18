@@ -30,15 +30,18 @@ export default function AgreementBanner() {
   if (!active) return null
   const hold = profile?.agreement_hold
   const expiry = profile?.agreement_expiry
-  const sent = profile?.agreement
-  const open = renewal?.open_request
+  // The agreement LAS Central issued that awaits a signature (session payload: { id, reference, version, issued_at, blocking }).
+  const sent = profile?.agreement?.id ? profile.agreement : null
+  const open = renewal?.renewal?.state === 'requested' ? renewal.renewal : null
+  const signTo = sent ? `/agreements/${encodeURIComponent(sent.id)}/sign` : '/agreements?renew=1'
+  const cta = sent ? 'Sign Your New Agreement' : open ? '' : 'Request Renewal'
 
   let banner = null
   if (hold?.on_hold) {
     const text = hold.reason === 'between_agreements'
       ? `Your agreement is not in force. Actions are on hold until your next agreement starts on ${formatDate(hold.next_start)}.`
       : `Your agreement expired on ${formatDate(hold.expired_on)}. Actions are on hold until a new agreement is signed.`
-    banner = { tone: 'red', icon: PauseCircle, text, cta: sent?.can_sign ? 'Sign your renewal' : open ? '' : 'Request renewal', to: sent?.can_sign ? `/agreements/${sent.agreement_id}/sign` : '/agreements?renew=1' }
+    banner = { tone: 'red', icon: PauseCircle, text, cta, to: signTo }
   } else if (hold?.released_until) {
     banner = { tone: 'blue', icon: LockOpen, text: `Actions are temporarily allowed until ${formatDate(hold.released_until)}.`, cta: '', to: '/agreements' }
   } else if (expiry?.expiring) {
@@ -46,11 +49,13 @@ export default function AgreementBanner() {
     banner = {
       tone: 'amber', icon: AlertTriangle,
       text: `Your agreement ends on ${formatDate(expiry.end_date)} (${days === 0 ? 'last day' : days === 1 ? '1 day left' : `${days} days left`}).`,
-      cta: sent?.can_sign ? 'Sign your renewal' : open ? '' : 'Request renewal',
-      to: sent?.can_sign ? `/agreements/${sent.agreement_id}/sign` : '/agreements?renew=1',
+      cta,
+      to: signTo,
     }
+  } else if (sent) {
+    banner = { tone: 'blue', icon: Info, text: `A new agreement (${sent.reference}) is ready for you to sign.`, cta: 'Review and Sign', to: signTo }
   } else if (open) {
-    banner = { tone: 'slate', icon: CalendarClock, text: `Renewal requested for ${formatDate(open.start_date)}. Our team will respond soon.`, cta: '', to: '/agreements' }
+    banner = { tone: 'slate', icon: CalendarClock, text: `Renewal requested${open.requested_at ? ` on ${formatDate(open.requested_at)}` : ''}. Our team will respond soon.`, cta: '', to: '/agreements' }
   }
   if (!banner) return null
 

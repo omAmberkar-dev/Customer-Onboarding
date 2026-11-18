@@ -2,7 +2,7 @@ import { Navigate, useLocation } from 'react-router-dom'
 import useAuth from '../../hooks/useAuth'
 import Loader from '../common/Loader'
 import Button from '../common/Button'
-import { homeForStage } from '../../utils/stages'
+import { STAGES, homeForStage } from '../../utils/stages'
 
 // Signed-in vendors only, and only for the stages a page is meant for: e.g. invoices need an active vendor, the
 // application form needs a draft or returned one. Anyone else is sent to the page their stage belongs on.
@@ -28,6 +28,8 @@ export default function ProtectedRoute({ children, stages }) {
     )
   }
 
+  // While an agreement awaits the signature, every page that is not meant for that stage leads to it.
+  if (stage === STAGES.agreement && !stages?.includes(STAGES.agreement)) return <Navigate to="/agreement" replace />
   if (stages && !stages.includes(stage)) return <Navigate to={homeForStage(stage)} replace />
   return children
 }

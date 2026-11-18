@@ -16,6 +16,8 @@ import { FINANCE, NOTIFICATIONS } from '../test/financeFixture'
  * customer in one list (newest first, nothing not yet issued), the first one open in the preview, opening another,
  * Download with the right kind and id, statements, the phone layout, and the empty, error and not-onboarded states.
  */
+// pdf.js cannot run in jsdom: the PDF viewer's document is a stand-in.
+vi.mock('../components/agreement/PdfDocument', () => ({ default: ({ title }) => <p title={title}>PDF {title}</p> }))
 vi.mock('../api/vendorApi', async (importOriginal) => (await import('../test/vendorApiMock')).mockVendorApi(await importOriginal(), {
   getVendorProfile: vi.fn(async () => ({ vendor_id: 86, name: 'Neekhat A', stage: 'active' })),
   getMyLoans: vi.fn(),

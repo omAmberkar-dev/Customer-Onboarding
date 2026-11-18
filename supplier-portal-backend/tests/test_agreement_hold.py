@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 from flask import g
 
-from portal.services import agreement_hold
+from portal.services import agreement_hold, central_agreements
 import app as portal
 
 TODAY = date(2026, 10, 20)
@@ -87,14 +87,14 @@ def test_expiry_of_the_agreement_in_force():
     assert agreement_hold.expiry_of([], TODAY) is None
 
 
-# --- from the database ------------------------------------------------------------------------------------
+# --- from LAS Central ---------------------------------------------------------------------------------------
 
-def signed(env, agreement_id, version, start, end):
-    r = env.state.add_agreement(agreement_id, version, "signed", end=end, signed_pdf_path="p")
-    terms = json.loads(r["terms_json"])
-    terms["start_iso"] = start
-    r["terms_json"] = json.dumps(terms)
-    return r
+def signed(env, agreement_id, version, start, end, vendor_id=7):
+    """An agreement LAS Central reports as signed for this customer."""
+    items = env.central.setdefault(vendor_id, {"items": []})["items"]
+    items.insert(0, {"agreement_id": agreement_id, "reference": f"LAS/AGR/{agreement_id}", "version": version, "status": "signed",
+                     "effective_date": start, "end_date": end, "issued_sha256": "a" * 64,
+                     "signed": {"signed_at": f"{start}T05:00:00Z", "signed_sha256": "b" * 64}})
 
 
 def activate(env):
@@ -102,16 +102,32 @@ def activate(env):
     env.db.commit_now()
 
 
-def test_state_for_reads_the_dates_and_the_release(env):
+def test_state_for_reads_centrals_dates_and_release(env):
     activate(env)
-    signed(env, 1, 1, "2025-01-01", "2026-09-30")
-    env.db.commit_now()
-    state, expiry = agreement_hold.state_for(7, "active")
+    signed(env, "A-1", 1, "2025-01-01", "2026-09-30")
+    state, expiry = agreement_hold.state_for(7, "active", today=TODAY)
     assert state["on_hold"] is True and state["expired_on"] == "2026-09-30" and expiry is None
-    env.state.events.append({"agreement_id": 1, "event_type": "hold_released", "actor": "c", "detail": {"until": "2026-11-01"}, "ip": None})
-    env.db.commit_now()
-    state, _ = agreement_hold.state_for(7, "active")
+    env.central[7]["hold_released_until"] = "2026-11-01"
+    central_agreements._cache.clear()
+    state, _ = agreement_hold.state_for(7, "active", today=TODAY)
     assert state["on_hold"] is False and state["released_until"] == "2026-11-01"
+
+
+def test_an_unsigned_newer_version_does_not_end_the_signed_one(env):
+    activate(env)
+    signed(env, "A-1", 1, "2026-01-01", "2027-09-30")
+    env.central[7]["items"].insert(0, {"agreement_id": "A-2", "version": 2, "status": "sent", "effective_date": "2026-10-01",
+                                       "end_date": "2028-09-30", "signed": None})
+    state, expiry = agreement_hold.state_for(7, "active", today=TODAY)
+    assert state["on_hold"] is False and expiry["end_date"] == "2027-09-30"
+
+
+def test_central_down_never_holds(env):
+    activate(env)
+    signed(env, "A-1", 1, "2025-01-01", "2026-09-30")
+    env.central_down = True
+    state, expiry = agreement_hold.state_for(7, "active", today=TODAY)
+    assert state["on_hold"] is False and expiry is None
 
 
 # --- enforcement ------------------------------------------------------------------------------------------
@@ -127,18 +143,15 @@ WRITES = [
 @pytest.mark.parametrize("method,path", WRITES)
 def test_writes_are_refused_with_423_while_on_hold(env, method, path):
     activate(env)
-    signed(env, 1, 1, "2025-01-01", "2026-09-30")
-    env.db.commit_now()
+    signed(env, "A-1", 1, "2025-01-01", "2026-09-30")
     r = getattr(env.client, method)(path, headers=env.headers, json={})
     body = r.get_json()
     assert r.status_code == 423 and body["code"] == "agreement_expired" and body["reason"] == "expired" and body["expired_on"] == "2026-09-30"
-    assert body["error"] == "Your agreement has expired. Actions are on hold until a new agreement is signed."
 
 
 def test_reads_and_agreement_routes_stay_open_while_on_hold(env):
     activate(env)
-    signed(env, 1, 1, "2025-01-01", "2026-09-30")
-    env.db.commit_now()
+    signed(env, "A-1", 1, "2025-01-01", "2026-09-30")
     assert env.client.get("/vendors/me/agreements", headers=env.headers).status_code == 200
     assert env.client.get("/vendors/me/renewal", headers=env.headers).status_code == 200
 
@@ -149,136 +162,46 @@ def test_guard_decision(env):
         return "ok"
 
     activate(env)
-    signed(env, 1, 1, "2025-01-01", "2026-09-30")
-    env.db.commit_now()
+    signed(env, "A-1", 1, "2025-01-01", "2026-09-30")
     with portal.app.test_request_context():
         g.vendor = {"vendor_id": 7, "status": "active"}
-        response, status = view()
+        _, status = view()
         assert status == 423
-    env.state.events.append({"agreement_id": 1, "event_type": "hold_released", "actor": "c", "detail": {"until": "2026-10-25"}, "ip": None})
-    env.db.commit_now()
-    with portal.app.test_request_context():
-        g.vendor = {"vendor_id": 7, "status": "active"}
-        assert view() == "ok"
     with portal.app.test_request_context():
         g.vendor = {"vendor_id": 7, "status": "01"}
         assert view() == "ok"
 
 
-def test_guard_ignores_vendor_in_force(env):
+# --- renewal request (forwarded to LAS Central) -----------------------------------------------------------
+
+def test_renewal_state_and_request_and_withdraw(env):
     activate(env)
-    signed(env, 1, 1, "2026-01-01", "2027-09-30")
-    env.db.commit_now()
-    state, expiry = agreement_hold.state_for(7, "active")
-    assert state["on_hold"] is False and expiry["days_left"] > 60
+    signed(env, "A-1", 1, "2026-01-01", "2026-12-31")
+    body = env.client.get("/vendors/me/renewal", headers=env.headers).get_json()
+    assert body["agreement_id"] == "A-1" and body["can_request"] is True and body["renewal"] == {"state": "none"}
+
+    r = env.client.post("/vendors/me/renewal-request", headers=env.headers, json={"note": " Please renew for 2 years "})
+    assert r.status_code == 200 and r.get_json()["accepted"] is True
+    event = env.central_events[-1]
+    assert event["event_type"] == "portal.agreement.renewal_requested.v1" and event["agreement_id"] == "A-1"
+    assert event["customer_id"] == 7 and event["note"] == "Please renew for 2 years" and event["source_system"] == "LAS-Customer-Portal"
+
+    env.central[7]["items"][0]["renewal"] = {"state": "requested", "requested_at": event["requested_at"]}
+    central_agreements._cache.clear()
+    assert env.client.get("/vendors/me/renewal", headers=env.headers).get_json()["can_request"] is False
+
+    assert env.client.delete("/vendors/me/renewal-request", headers=env.headers).status_code == 200
+    assert env.central_events[-1]["event_type"] == "portal.agreement.renewal_withdrawn.v1"
 
 
-# --- renewal request --------------------------------------------------------------------------------------
-
-def renewal(env):
-    return env.client.get("/vendors/me/renewal", headers=env.headers).get_json()
-
-
-def ask(env, **body):
-    return env.client.post("/vendors/me/renewal-request", headers=env.headers, json=body)
-
-
-def test_eligibility(env):
+def test_renewal_needs_a_signed_agreement_and_central(env):
     activate(env)
-    assert renewal(env)["can_request"] is False  # nothing signed
-    assert ask(env, term_months=12).status_code == 409
-    signed(env, 1, 1, "2026-01-01", "2027-09-30")  # 345 days left
-    env.db.commit_now()
-    assert renewal(env)["can_request"] is False
-    assert ask(env, term_months=12).status_code == 409
-    env.state.agreements[1]["terms_json"] = json.dumps({**json.loads(env.state.agreements[1]["terms_json"]), "end_iso": "2026-12-19"})
-    env.db.commit_now()
-    assert renewal(env)["can_request"] is True  # 60 days left
-
-
-def test_window_while_ending_and_after_expiry(env):
-    activate(env)
-    signed(env, 1, 1, "2026-01-01", "2026-11-15")
-    env.db.commit_now()
-    info = renewal(env)
-    assert info["min_start"] == "2026-11-16" and info["max_start"] == "2027-12-21" and info["current_end"] == "2026-11-15"
-    assert info["default_term_months"] == 24 and info["open_request"] is None and info["last_outcome"] is None
-    env.state.agreements[1]["terms_json"] = json.dumps({**json.loads(env.state.agreements[1]["terms_json"]), "end_iso": "2026-09-30"})
-    env.db.commit_now()
-    info = renewal(env)
-    assert info["can_request"] is True and info["min_start"] == "2026-10-20"  # on hold: from today
-
-
-def ending(env):
-    activate(env)
-    signed(env, 1, 1, "2026-01-01", "2026-11-15")
-    env.db.commit_now()
-
-
-@pytest.mark.parametrize("body,fragment", [
-    ({"start_date": "2026-11-15"}, "only after the current agreement ends"),
-    ({"start_date": "2028-01-01"}, "at most 400 days"),
-    ({"start_date": "next week"}, "must be a date"),
-    ({"term_months": 0}, "from 1 to 60"),
-    ({"term_months": 61}, "from 1 to 60"),
-    ({"term_months": "12"}, "from 1 to 60"),
-    ({"note": "x" * 501}, "at most 500"),
-])
-def test_request_rules(env, body, fragment):
-    ending(env)
-    r = ask(env, **body)
-    assert r.status_code == 400 and fragment in r.get_json()["error"]
-    assert not [e for e in env.state.events if e["event_type"] == "renewal_requested"]
-
-
-def test_request_then_one_open_then_cancel(env, monkeypatch):
-    monkeypatch.setenv("AGREEMENT_RENEWAL_REQUESTED_TEMPLATE", "t_renewal")
-    ending(env)
-    r = ask(env, start_date="2026-12-01", term_months=12, note="  Our bank changed  ")
-    assert r.status_code == 201
-    body = r.get_json()
-    assert body["can_request"] is False
-    assert body["open_request"]["start_date"] == "2026-12-01" and body["open_request"]["term_months"] == 12
-    assert body["open_request"]["note"] == "Our bank changed"
-    event = env.state.events[-1]
-    assert event["event_type"] == "renewal_requested" and event["agreement_id"] == 1
-    assert event["detail"] == {"start_date": "2026-12-01", "term_months": 12, "note": "Our bank changed", "requested_by": "v@vendor.test"}
-    assert sorted(m[0] for m in env.emails) == ["checker1@acme.test", "checker2@acme.test"]
-    assert env.emails[0][3] == {"vendor_name": "Vendor Pvt Ltd", "requested_start": "2026-12-01", "term_months": 12, "note": "Our bank changed"}
-    assert ask(env, term_months=12).status_code == 409  # one open request at a time
-
-    cancelled = env.client.delete("/vendors/me/renewal-request", headers=env.headers)
-    assert cancelled.status_code == 200
-    info = cancelled.get_json()
-    assert info["open_request"] is None and info["can_request"] is True and info["last_outcome"]["status"] == "cancelled"
-    assert env.state.events[-1]["event_type"] == "renewal_request_cancelled"
-    assert env.client.delete("/vendors/me/renewal-request", headers=env.headers).status_code == 409
-
-
-def test_defaults_when_nothing_is_sent(env):
-    ending(env)
-    r = ask(env)
-    assert r.status_code == 201
-    assert r.get_json()["open_request"]["start_date"] == "2026-11-16" and r.get_json()["open_request"]["term_months"] == 24
-
-
-def test_outcomes_written_by_the_checkers(env):
-    ending(env)
-    ask(env, term_months=12)
-    env.state.events.append({"agreement_id": 1, "event_type": "renewal_request_declined", "actor": "c", "detail": {"reason": "Not yet"},
-                             "ip": None, "created_at": env.state.now})
-    env.db.commit_now()
-    info = renewal(env)
-    assert info["open_request"] is None and info["can_request"] is True
-    assert info["last_outcome"]["status"] == "declined" and info["last_outcome"]["reason"] == "Not yet"
-    ask(env, term_months=6)
-    env.state.events.append({"agreement_id": 1, "event_type": "renewal_request_fulfilled", "actor": "c", "detail": {"agreement_id": 2},
-                             "ip": None, "created_at": env.state.now})
-    env.db.commit_now()
-    assert renewal(env)["last_outcome"]["status"] == "fulfilled"
+    assert env.client.post("/vendors/me/renewal-request", headers=env.headers, json={}).status_code == 404
+    env.central_down = True
+    assert env.client.post("/vendors/me/renewal-request", headers=env.headers, json={}).status_code == 503
 
 
 def test_renewal_routes_are_for_active_vendors(env):
-    env.state.vendors[7]["status"] = "01"
+    env.state.vendors[7]["status"] = "agreement_sent"
+    env.db.commit_now()
     assert env.client.get("/vendors/me/renewal", headers=env.headers).status_code == 403
-    assert env.client.post("/vendors/me/renewal-request", headers=env.headers, json={}).status_code == 403

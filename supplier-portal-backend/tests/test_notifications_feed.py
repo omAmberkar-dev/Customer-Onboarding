@@ -14,6 +14,8 @@ from portal.api import customer_finance
 from portal.api import customer_home
 from portal.api import notifications_feed
 from portal.core import sqlite_db
+from portal.integrations import las_central
+from portal.services import central_agreements
 
 TODAY = date(2026, 11, 2)
 FINANCE = {
@@ -319,6 +321,11 @@ def client(tmp_path, monkeypatch):
     connect = lambda: sqlite_db.Connection(path)  # noqa: E731
     for module in (auth, customer_home, notifications_feed):
         monkeypatch.setattr(module, "get_connection", connect)
+    # Customer 87's agreement awaiting signature, as LAS Central reports it (issued two days ago, 09:00 IST).
+    issued = f"{(date.today() - timedelta(days=2)).isoformat()}T03:30:00Z"
+    pending = [{"agreement_id": "A-87", "reference": "AGR-87-1", "version": 1, "status": "sent", "issued_at": issued}]
+    monkeypatch.setattr(las_central, "list_agreements", lambda vid: {"items": pending if int(vid) == 87 else []})
+    central_agreements._cache.clear()
     calls = []
 
     def finance():
@@ -379,7 +386,7 @@ def test_a_customer_in_onboarding_sees_their_stages_and_las_is_not_asked(client)
     assert body["unavailable"] == [] and calls == []
     # Waiting to sign: one item asks for the signature, opening the agreement.
     signing = bell(app, 87)["items"]
-    assert [(i["id"], i["kind"], i["to"]) for i in signing if i["kind"] == "action"] == [("agr-1", "action", "/agreement")]
+    assert [(i["id"], i["kind"], i["to"]) for i in signing if i["kind"] == "action"] == [("agr-A-87-v1-issued", "action", "/agreement")]
     assert app.get("/vendors/me/notifications").status_code == 401
 
 

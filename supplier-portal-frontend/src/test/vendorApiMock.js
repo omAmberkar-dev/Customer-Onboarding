@@ -12,6 +12,7 @@ const SHELL = {
   markNotificationsRead: async () => ({ marked: 0 }),
   getRenewal: async () => null,
   getMyAgreements: async () => [],
+  listAgreements: async () => ({ items: [], stage: null }),
   getMyDocuments: async () => [],
   getUpdateRequests: async () => [],
   getNotificationCenter: async () => ({ items: [], unread: 0, counts: {}, readState: true, unavailable: [] }),

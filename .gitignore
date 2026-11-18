@@ -39,3 +39,5 @@ desktop.ini
 *.sqlite3
 *.building
 fsnxt_dev_backup.sql
+
+supplier-portal-backend/scripts/.fake_las_central.json

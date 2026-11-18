@@ -4,7 +4,8 @@ A submitted application waits for the LAS maker, who checks it and submits it fo
 rejects it); the LAS checker then approves it (or returns it to the customer or to the maker, or rejects it). Each action moves
 vendor.status, so the customer's portal shows where the application stands:
 
-    Pending   --maker submit-->   01   --checker approve-->   active
+    Pending   --maker submit-->   01   --checker approve-->   approved   (then LAS Central's agreement: agreement_sent ->
+                                                                         agreement_signed, see las_events.py / agreements.py)
     Pending / 01   --return-->   returned  (with the reasons; the customer corrects and resubmits, back to Pending)
     01   --checker return to maker-->   Pending
     Pending / 01   --reject-->   Rejected
@@ -43,7 +44,7 @@ SOURCE = "self_service"
 QUEUES = {"maker": ("pending",), "checker": ("01",)}
 NEXT_STATUS = {  # (role, action) -> new vendor.status
     ("maker", "submit"): "01",
-    ("checker", "approve"): "active",
+    ("checker", "approve"): "approved",  # waits for LAS Central's agreement (las_events.py), not active yet
     ("maker", "reject"): "Rejected",
     ("checker", "reject"): "Rejected",
 }

@@ -11,6 +11,8 @@ import app as portal
 from portal.core import auth
 from portal.api import customer_home
 from portal.core import sqlite_db
+from portal.integrations import las_central
+from portal.services import central_agreements
 
 SCHEMA = """
     CREATE TABLE vendor (vendor_id INTEGER PRIMARY KEY, email TEXT, status TEXT, submission_round INTEGER, gstin TEXT);
@@ -87,6 +89,15 @@ def client(tmp_path, monkeypatch):
     connect = lambda: sqlite_db.Connection(path)  # noqa: E731
     monkeypatch.setattr(auth, "get_connection", connect)
     monkeypatch.setattr(customer_home, "get_connection", connect)
+    # Agreements come from LAS Central (the portal stores none): 84 signed AGR-2, 86 has AGR-3 awaiting signature.
+    central = {
+        84: [{"agreement_id": "A-2", "reference": "AGR-2", "version": 2, "status": "signed", "effective_date": "2026-10-01",
+              "end_date": "2027-09-30", "issued_at": "2026-09-26T04:30:00Z",
+              "signed": {"signed_at": "2026-09-28T04:30:00Z", "signed_sha256": "b" * 64}}],
+        86: [{"agreement_id": "A-3", "reference": "AGR-3", "version": 1, "status": "sent", "issued_at": "2026-09-29T04:30:00Z"}],
+    }
+    monkeypatch.setattr(las_central, "list_agreements", lambda vid: {"items": central.get(int(vid), [])})
+    central_agreements._cache.clear()
     client = portal.app.test_client()
     client.db_path = path
     return client
@@ -112,15 +123,15 @@ def test_home_counts_only_the_customers_own_records(client):
     # 4 uploaded by 84, plus the maker's upload for 84's GSTIN; none of 86's.
     assert body["invoices"] == {"total": 5, "in_review": 2, "approved": 1, "returned": 1, "rejected": 0, "other": 1}
     assert body["agreement"] == {
-        "agreement_no": "AGR-2", "version": 2, "status": "signed", "awaiting_signature": False, "signing_link_expired": False,
-        "valid_from": "2026-10-01", "valid_until": "2027-09-30", "signing_link_expires_at": None,
-        "signed_at": "2026-09-28T10:00:00",
+        "agreement_no": "AGR-2", "id": "A-2", "version": 2, "status": "signed", "awaiting_signature": False,
+        "signing_link_expired": False, "valid_from": "2026-10-01", "valid_until": "2027-09-30", "signing_link_expires_at": None,
+        "signed_at": "2026-09-28T04:30:00Z",
     }
     assert body["change_requests"] == {"open": 1, "total": 2}
 
     other = client.get("/vendors/me/home", headers=signed_in(86)).get_json()
     assert other["invoices"] == {"total": 2, "in_review": 0, "approved": 1, "returned": 0, "rejected": 1, "other": 0}
-    assert other["agreement"]["awaiting_signature"] is True and other["agreement"]["signing_link_expires_at"]
+    assert other["agreement"]["awaiting_signature"] is True and other["agreement"]["agreement_no"] == "AGR-3"
     assert other["change_requests"] == {"open": 1, "total": 1}
 
 

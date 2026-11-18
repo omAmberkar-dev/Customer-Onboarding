@@ -17,7 +17,8 @@ from types import SimpleNamespace
 import pytest
 import requests
 
-from portal.services import agreement_hold
+from portal.services import agreement_hold, central_agreements
+from portal.integrations import las_central
 import app as portal
 from portal.api import profile  # noqa: E402
 from conftest import APP_MODULES, patch_app  # noqa: E402,F401
@@ -78,10 +79,15 @@ def client(tmp_path, monkeypatch):
     def connect():
         return sqlite_db.Connection(path)
 
-    for module in (auth, agreement_hold, customer_home, notifications_feed, loan_applications, change_requests_review,
+    for module in (auth, customer_home, notifications_feed, loan_applications, change_requests_review,
                    notification_center, update_requests, *APP_MODULES):
         monkeypatch.setattr(module, "get_connection", connect)
     monkeypatch.setitem(las_integration.deps, "profile_fields", lambda: ["vendor_id", "email", "vendor_legal_name"])
+    # Customer 84's signed agreement, as LAS Central reports it (the portal stores no agreements).
+    signed = [{"agreement_id": "A-1", "reference": "AGR-1", "version": 2, "status": "signed",
+               "signed": {"signed_at": "2026-11-01T04:30:00Z"}}]
+    monkeypatch.setattr(las_central, "list_agreements", lambda vid: {"items": signed if int(vid) == 84 else []})
+    central_agreements._cache.clear()
     monkeypatch.setenv("LAS_INTEGRATION_KEY", KEY)
     c = portal.app.test_client()
     c.path = path
@@ -481,7 +487,7 @@ def test_read_marks_only_the_customers_own_items(client):
     assert client.post("/vendors/me/notification-center/read", json={"ids": [comm_id]}, headers=customer(86)).get_json()["marked"] == 0
     assert client.post("/vendors/me/notification-center/read", json={"ids": [comm_id]}, headers=customer(84)).get_json()["marked"] == 1
     mine = client.get("/vendors/me/notification-center?unread=1", headers=customer(84)).get_json()
-    assert [i["id"] for i in mine["items"]] == ["agr-5"] and mine["unread"] == 1
+    assert [i["id"] for i in mine["items"]] == ["agr-A-1-v2-signed"] and mine["unread"] == 1
     assert client.post("/vendors/me/notification-center/read", json={"all": True}, headers=customer(84)).get_json()["marked"] == 1
     assert client.get("/vendors/me/notification-center", headers=customer(84)).get_json()["unread"] == 0
     only_memos = client.get("/vendors/me/notification-center?type=memo", headers=customer(84)).get_json()["items"]

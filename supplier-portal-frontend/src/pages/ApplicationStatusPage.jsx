@@ -330,11 +330,6 @@ export default function ApplicationStatusPage() {
                   </ul>
                 </details>
               )}
-              {profile?.declined_agreement && stage === STAGES.checkerReview && (
-                <p className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-700" role="note">
-                  You declined the agreement on {formatDate(profile.declined_agreement.declined_at)}: “{profile.declined_agreement.reason}”. Our team will review it and send you an updated agreement.
-                </p>
-              )}
               <div className="mt-2.5 flex flex-col gap-2.5 rounded-lg border border-[#b7d4f5] bg-brand-50 p-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs leading-5 text-slate-700">
                   <CheckCircle2 size={14} className="mr-1.5 inline -translate-y-px text-brand-600" />
@@ -365,9 +360,9 @@ export default function ApplicationStatusPage() {
                 <Button variant="secondary" className="min-h-8! w-full py-1.5! text-[13px]!" onClick={openProfile}>
                   <Eye size={15} /> View submitted details
                 </Button>
-                {(signed || profile?.declined_agreement) && (
+                {signed && (
                   <Button variant="secondary" className="min-h-8! w-full py-1.5! text-[13px]!" onClick={() => navigate('/agreements')}>
-                    <FileSignature size={15} /> {signed ? 'View agreement' : 'Agreement history'}
+                    <FileSignature size={15} /> View agreement
                   </Button>
                 )}
                 {!rejected && !returned && !changeRequested && !signed && (

@@ -14,12 +14,11 @@ import RepaymentSchedulePage from '../pages/RepaymentSchedulePage'
 import PaymentsPage from '../pages/PaymentsPage'
 import HomePage from '../pages/HomePage'
 import SupportPage from '../pages/SupportPage'
-import VerifyAgreementPage from '../pages/VerifyAgreementPage'
 import NotFoundPage from '../pages/NotFoundPage'
 import DocumentsPage from '../pages/DocumentsPage'
 import ProtectedRoute from '../components/layout/ProtectedRoute'
 import { AuthProvider } from '../context/AuthContext'
-import { FORM_STAGES, STAGES, WAITING_STAGES } from '../utils/stages'
+import { AGREEMENT_STAGES, FORM_STAGES, STAGES, WAITING_STAGES } from '../utils/stages'
 
 export default function AppRoutes() {
   return (
@@ -27,7 +26,8 @@ export default function AppRoutes() {
       <Routes>
         <Route path="/" element={<LoginPage />} />
         <Route path="/home" element={<ProtectedRoute stages={[STAGES.active]}><HomePage /></ProtectedRoute>} />
-        <Route path="/support" element={<ProtectedRoute stages={[STAGES.active]}><SupportPage /></ProtectedRoute>} />
+        {/* Also while the agreement awaits the signature: its "Contact Support" link opens here with the reference filled in. */}
+        <Route path="/support" element={<ProtectedRoute stages={[STAGES.active, STAGES.agreement]}><SupportPage /></ProtectedRoute>} />
         {/* Loans & Drawdown (was Drawdown History; the path stays so links keep working). */}
         <Route path="/drawdowns" element={<ProtectedRoute stages={[STAGES.active]}><LoansDrawdownPage /></ProtectedRoute>} />
         <Route path="/repayments" element={<ProtectedRoute stages={[STAGES.active]}><RepaymentSchedulePage /></ProtectedRoute>} />
@@ -39,14 +39,13 @@ export default function AppRoutes() {
         <Route path="/update-requests" element={<ProtectedRoute stages={[STAGES.active]}><UpdateRequestsPage /></ProtectedRoute>} />
         <Route path="/request-vendor" element={<ProtectedRoute stages={FORM_STAGES}><VendorRequestPage /></ProtectedRoute>} />
         <Route path="/application-status" element={<ProtectedRoute stages={WAITING_STAGES}><ApplicationStatusPage /></ProtectedRoute>} />
-        <Route path="/agreement" element={<ProtectedRoute stages={[STAGES.agreement]}><AgreementSigningPage /></ProtectedRoute>} />
+        <Route path="/agreement" element={<ProtectedRoute stages={AGREEMENT_STAGES}><AgreementSigningPage /></ProtectedRoute>} />
         <Route path="/agreements" element={<ProtectedRoute stages={[STAGES.active, STAGES.agreementSigned, STAGES.makerReview, STAGES.checkerReview, STAGES.changeRequested, STAGES.returned]}><AgreementsPage /></ProtectedRoute>} />
         <Route path="/agreements/:id/sign" element={<ProtectedRoute stages={[STAGES.active]}><AgreementSigningPage /></ProtectedRoute>} />
         {/* Every signed-in customer: before onboarding is approved it says so. */}
         <Route path="/loans" element={<ProtectedRoute><MyLoansPage /></ProtectedRoute>} />
         {/* Every signed-in customer: every communication sent to them (notification_center.py). */}
         <Route path="/notifications" element={<ProtectedRoute><NotificationCenterPage /></ProtectedRoute>} />
-        <Route path="/verify-agreement" element={<VerifyAgreementPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </AuthProvider>

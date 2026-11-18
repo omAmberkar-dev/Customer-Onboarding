@@ -1,746 +1,273 @@
-from datetime import timedelta
+"""Agreement signing against LAS Central (docs/LAS-AGREEMENT-INTEGRATION.md): the inbound notice, the stateless OTP, the
+in-memory stamping and the synchronous hand-back of the signed copy. LAS Central is faked in conftest (env.central*)."""
+import base64
+import hashlib
+import hmac
+import io
+import json
+import uuid
 
 import pytest
+from pypdf import PdfReader
+from reportlab.pdfgen import canvas
 
-from portal.api import agreements
-import app as portal
-from portal.services import rejections  # noqa: E402
-from conftest import APP_MODULES, patch_app  # noqa: E402,F401
-from portal.core import auth
-from conftest import FakeResponse
+from conftest import signature_data_url
+from portal.api import phone_verification
+from portal.integrations import las_central
+from portal.services import agreement_signing, central_agreements
 
-
-# --- stage mapping ----------------------------------------------------------------------------------------
-
-@pytest.mark.parametrize("status,stage", [
-    ("agreement_sent", "agreement"), ("agreement_signed", "agreement_signed"), ("active", "active"),
-    ("01", "checker_review"), ("Pending", "maker_review"), ("Rejected", "rejected"), ("returned", "returned"),
-])
-def test_stage_for(status, stage):
-    assert auth.stage_for(status) == stage
+SECRET = "test-callback-secret"
 
 
-def test_agreement_stages_closed_routes(env):
-    r = env.client.put("/vendors/me/draft", headers=env.headers, json={})
-    assert r.status_code == 403 and r.get_json()["code"] == "stage_not_allowed"
-    assert env.client.post("/vendors/me/submit", headers=env.headers, json={}).status_code == 403
-    assert env.client.post("/vendors/me/change-request", headers=env.headers, json={"fields": ["pan"]}).status_code == 403
+def issued_pdf(text="LAS Customer Agreement"):
+    buffer = io.BytesIO()
+    page = canvas.Canvas(buffer, pagesize=(595, 842))
+    page.drawString(72, 760, text)
+    page.save()
+    return buffer.getvalue()
 
 
-def test_agreement_routes_need_token(env):
-    assert env.client.get("/vendors/me/agreements").status_code == 401
-
-
-def test_other_stage_cannot_use_agreements(env):
-    env.state.vendors[7]["status"] = "Rejected"
-    assert env.client.get("/vendors/me/agreements", headers=env.headers).status_code == 403
-    # the history stays readable while the application is with the reviewers again, but nothing can be signed from there
-    env.state.vendors[7]["status"] = "01"
+@pytest.fixture
+def ag(env, monkeypatch):
+    """Customer 7 in the signing gate with one agreement LAS Central issued."""
+    env.state.vendors[7]["status"] = "agreement_sent"
     env.db.commit_now()
-    assert env.client.get("/vendors/me/agreements", headers=env.headers).status_code == 200
-    assert env.client.post("/vendors/me/agreements/1/send-code", headers=env.headers).status_code == 403
+    pdf = issued_pdf()
+    env.pdf = pdf
+    env.item = {
+        "agreement_id": "LASAGR-1", "version": 1, "reference": "LAS/AGR/2026/1", "status": "sent",
+        "issued_at": "2026-11-18T05:00:00Z", "effective_date": "2026-11-18", "end_date": "2028-11-17",
+        "tenure": {"years": 2, "months": 0}, "issued_sha256": hashlib.sha256(pdf).hexdigest(),
+        "document": {"filename": "agreement.pdf", "byte_size": len(pdf)},
+        "signatory": {"name": "Asha Rao", "designation": "Director", "mobile": {"dialCode": "+91", "number": "9876543210"}},
+        "signature_blocks": {"customer": {"page": 1, "x": 72, "y": 90, "width": 200, "height": 70}},
+        "signed": None, "renewal": None,
+    }
+    env.central[7] = {"items": [env.item]}
+    env.central_pdfs[(7, "LASAGR-1", "issued")] = pdf
+    env.whatsapp = []
+    monkeypatch.setattr(phone_verification, "_send_whatsapp", lambda phone, code, ref: env.whatsapp.append((phone, code)))
+    return env
 
 
-# --- list --------------------------------------------------------------------------------------------------
-
-def test_list_states_and_order(env):
-    s = env.state
-    s.vendors[7]["status"] = "active"
-    s.add_agreement(1, 1, "signed", end="2026-09-30", signed_pdf_path="p1")   # expired, older
-    s.add_agreement(2, 2, "signed", end="2027-09-30", signed_pdf_path="p2")   # replaced by v3
-    s.add_agreement(3, 3, "signed", end="2028-09-30", signed_pdf_path="p3")   # in force
-    s.add_agreement(4, 4, "sent")                                              # renewal awaiting
-    s.add_agreement(5, 5, "declined")
-    s.add_agreement(6, 6, "withdrawn")
-    env.db.commit_now()
-    items = env.client.get("/vendors/me/agreements", headers=env.headers).get_json()
-    assert [i["agreement_id"] for i in items] == [5, 4, 3, 2, 1]  # newest first; the declined one is kept for the record, a withdrawn one is not
-    declined = next(i for i in items if i["agreement_id"] == 5)
-    assert declined["derived_state"] == "declined" and not declined["can_sign"] and not declined["is_current"] and not declined["has_signed_pdf"]
-    by_id = {i["agreement_id"]: i for i in items}
-    assert by_id[4]["derived_state"] == "awaiting" and by_id[4]["can_sign"] and not by_id[4]["is_current"]
-    assert by_id[3]["derived_state"] == "active" and by_id[3]["is_current"] and not by_id[3]["can_sign"]
-    assert by_id[2]["derived_state"] == "replaced" and not by_id[2]["is_current"]
-    assert by_id[1]["derived_state"] == "replaced"  # a newer signed version exists
-    assert by_id[3]["has_signed_pdf"] and not by_id[4]["has_signed_pdf"]
+def post(env, path, body=None):
+    return env.client.post(f"/vendors/me/agreements/LASAGR-1{path}", headers=env.headers, json=body or {})
 
 
-def test_list_expired_when_nothing_newer(env):
-    env.state.vendors[7]["status"] = "active"
-    env.state.add_agreement(1, 1, "signed", end="2026-09-30", signed_pdf_path="p1")
-    env.db.commit_now()
-    item = env.client.get("/vendors/me/agreements", headers=env.headers).get_json()[0]
-    assert item["derived_state"] == "expired" and not item["is_current"]
-
-
-def test_link_expired_cannot_sign(env):
-    env.state.add_agreement(1, 1, "sent", expires_in_days=-1)
-    env.db.commit_now()
-    item = env.client.get("/vendors/me/agreements", headers=env.headers).get_json()[0]
-    assert item["derived_state"] == "awaiting" and item["link_expired"] and not item["can_sign"]
-
-
-def test_list_for_signed_stage_is_read_only(env):
-    env.state.vendors[7]["status"] = "agreement_signed"
-    env.state.add_agreement(1, 1, "signed", signed_pdf_path="p1")
-    env.db.commit_now()
-    r = env.client.get("/vendors/me/agreements", headers=env.headers)
-    assert r.status_code == 200 and r.get_json()[0]["derived_state"] == "active"
-
-
-def test_me_includes_open_agreement(env, monkeypatch):
-    env.state.add_agreement(1, 1, "sent")
-    env.db.commit_now()
-    summary = agreements.open_agreement_summary(7, "agreement")
-    assert summary["agreement_id"] == 1 and summary["can_sign"]
-    env.state.agreements[1]["status"] = "signed"
-    assert agreements.open_agreement_summary(7, "agreement_signed") is None
-
-
-# --- pdf ---------------------------------------------------------------------------------------------------
-
-def test_pdf_first_view_and_download(env):
-    env.state.add_agreement(1, 1, "sent")
-    env.container.blobs["vendor_7/agreement_AGR-2026-00001.pdf"] = b"%PDF-unsigned"
-    env.db.commit_now()
-    r = env.client.get("/vendors/me/agreements/1/pdf", headers=env.headers)
-    assert r.status_code == 200 and r.data == b"%PDF-unsigned" and r.mimetype == "application/pdf"
-    assert "inline" in r.headers["Content-Disposition"]
-    assert [e["event_type"] for e in env.state.events] == ["viewed"]
-    env.client.get("/vendors/me/agreements/1/pdf", headers=env.headers)
-    assert [e["event_type"] for e in env.state.events] == ["viewed"]  # first open only
-    r = env.client.get("/vendors/me/agreements/1/pdf?download=1", headers=env.headers)
-    assert "attachment" in r.headers["Content-Disposition"]
-    assert [e["event_type"] for e in env.state.events] == ["viewed", "downloaded"]
-
-
-def test_pdf_other_vendors_agreement_404(env):
-    env.state.vendors[8] = {"vendor_id": 8, "email": "o@x.test", "status": "agreement_sent", "submission_round": 1}
-    env.state.add_agreement(1, 1, "sent", vendor_id=8)
-    env.db.commit_now()
-    assert env.client.get("/vendors/me/agreements/1/pdf", headers=env.headers).status_code == 404
-
-
-def test_pdf_declined_hidden_and_signed_copy_served(env):
-    env.state.add_agreement(1, 1, "declined")
-    env.state.add_agreement(2, 2, "signed", signed_pdf_path="vendor_7/agreement_AGR-2026-00002_signed.pdf")
-    env.container.blobs["vendor_7/agreement_AGR-2026-00002_signed.pdf"] = b"%PDF-signed"
-    env.db.commit_now()
-    env.container.blobs["vendor_7/agreement_AGR-2026-00001.pdf"] = b"%PDF-unsigned"
-    assert env.client.get("/vendors/me/agreements/1/pdf", headers=env.headers).data == b"%PDF-unsigned"  # a declined one is kept as issued
-    assert env.client.get("/vendors/me/agreements/2/pdf", headers=env.headers).data == b"%PDF-signed"
-
-
-# --- codes -------------------------------------------------------------------------------------------------
-
-def test_send_code_stores_verification_id_and_rate_limits(env):
-    env.state.add_agreement(1, 1, "sent")
-    env.db.commit_now()
-    r = env.client.post("/vendors/me/agreements/1/send-code", headers=env.headers)
-    assert r.status_code == 200 and "v***@vendor.test" in r.get_json()["sent_to"]
-    assert env.verification_calls[0][2]["json"] == {"email": "v@vendor.test"}
-    assert env.state.otps[0]["code_hash"] == "vid-1" and env.state.otps[0]["sent_to"] == "v@vendor.test"
-    assert env.state.events[-1]["event_type"] == "code_sent"
-    again = env.client.post("/vendors/me/agreements/1/send-code", headers=env.headers)
-    assert again.status_code == 429 and again.headers["Retry-After"]
-    assert len(env.state.otps) == 1
-    env.state.now += timedelta(seconds=61)
-    env.db.commit_now()
-    assert env.client.post("/vendors/me/agreements/1/send-code", headers=env.headers).status_code == 200
-
-
-def test_verify_code_attempt_limit(env):
-    env.state.add_agreement(1, 1, "sent")
-    env.db.commit_now()
-    env.send_code()
-    env.verified_error = ("Verify your email address before submitting.", 403)  # the address is not verified, so a wrong code stays wrong
-    env.verify_answer = FakeResponse({"success": False, "message": "Incorrect code"}, 400)
-    for n in range(5):
-        r = env.client.post("/vendors/me/agreements/1/verify-code", headers=env.headers, json={"otp": "000000"})
-        assert r.status_code == 400 and r.get_json()["attempts_left"] == 4 - n
-    calls = len(env.verification_calls)
-    r = env.client.post("/vendors/me/agreements/1/verify-code", headers=env.headers, json={"otp": "123456"})
-    assert r.status_code == 429
-    assert len(env.verification_calls) == calls  # the service is not asked a sixth time
-    assert env.state.otps[0]["attempts"] == 5
-
-
-def test_verify_code_success_logs_event(env):
-    env.state.add_agreement(1, 1, "sent")
-    env.db.commit_now()
-    env.send_code()
-    r = env.client.post("/vendors/me/agreements/1/verify-code", headers=env.headers, json={"otp": "123456"})
-    assert r.status_code == 200 and r.get_json()["verified"] is True
-    assert env.state.events[-1]["event_type"] == "code_verified"
-    assert env.client.post("/vendors/me/agreements/1/verify-code", headers=env.headers, json={}).status_code == 400
-
-
-def test_typing_the_code_after_the_link_was_opened_is_a_success(env):
-    env.state.add_agreement(1, 1, "sent")
-    env.db.commit_now()
-    env.send_code()
-    env.verify_answer = FakeResponse({"success": False, "message": "This email is already verified."}, 409)
-    env.verified_error = None  # the link was opened first, so the service reports the address verified
-    r = env.client.post("/vendors/me/agreements/1/verify-code", headers=env.headers, json={"otp": "123456"})
-    assert r.status_code == 200 and r.get_json()["verified"] is True
-    env.verified_error = ("Verify your email address before submitting.", 403)  # a genuinely wrong code is still refused
-    r = env.client.post("/vendors/me/agreements/1/verify-code", headers=env.headers, json={"otp": "000000"})
-    assert r.status_code == 400
-
-
-def test_code_status_follows_the_link_being_opened(env):
-    env.state.add_agreement(1, 1, "sent")
-    env.db.commit_now()
-    url = "/vendors/me/agreements/1/code-status"
-    assert env.client.get(url, headers=env.headers).get_json() == {"verified": False}  # no code requested yet
-    env.send_code()
-    env.verified_error = ("Verify your email address before submitting.", 403)
-    assert env.client.get(url, headers=env.headers).get_json() == {"verified": False}  # sent, not confirmed
-    env.verified_error = None  # the link in the email was opened: the service now reports it verified
-    assert env.client.get(url, headers=env.headers).get_json() == {"verified": True}
-    assert env.client.get("/vendors/me/agreements/99/code-status", headers=env.headers).status_code == 404
-
-
-def test_verify_code_without_code_requested(env):
-    env.state.add_agreement(1, 1, "sent")
-    env.db.commit_now()
-    assert env.client.post("/vendors/me/agreements/1/verify-code", headers=env.headers, json={"otp": "123456"}).status_code == 400
-
-
-# --- sign --------------------------------------------------------------------------------------------------
-
-def prepared_onboarding(env):
-    env.state.add_agreement(1, 1, "sent")
-    env.db.commit_now()
-    env.send_code(1)
-
-
-def test_sign_onboarding_happy_path(env, monkeypatch):
-    monkeypatch.setenv("VENDOR_AGREEMENT_SIGNED_TEMPLATE", "t_signed")
-    monkeypatch.setenv("VENDOR_AGREEMENT_SIGNED_NOTICE_TEMPLATE", "t_notice")
-    prepared_onboarding(env)
-    r = env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=env.sign_body(
-        signer_name="  Vee   Vendor ", agreement_id=2, status="x", signed_pdf_path="evil"))
+def verified(env):
+    """Send a code, verify it, and return the proof token."""
+    token = post(env, "/signing/otp").get_json()["otp_token"]
+    _, code = env.whatsapp[-1]
+    r = post(env, "/signing/otp/verify", {"otp": code, "otp_token": token})
     assert r.status_code == 200, r.get_json()
-    assert r.get_json()["stage"] == "agreement_signed"
-    row = env.state.agreements[1]
-    assert row["status"] == "signed" and row["signer_name"] == "Vee Vendor" and row["signature_method"] == "draw"
-    assert row["signed_pdf_path"] == "vendor_7/agreement_AGR-2026-00001_signed.pdf"
-    assert row["vendor_id"] == 7
-    assert env.state.vendors[7]["status"] == "agreement_signed"
-    assert env.container.uploads == [row["signed_pdf_path"]]  # uploaded once
-    pdf = env.container.blobs[row["signed_pdf_path"]]
-    assert pdf.startswith(b"%PDF") and row["signed_pdf_sha256"] == __import__("hashlib").sha256(pdf).hexdigest()
-    assert env.state.otps[0]["used_at"] is not None
-    assert [e["event_type"] for e in env.state.events] == ["code_sent", "details_confirmed", "signed"]
-    # emails: vendor confirmation + notice to each checker; declined template unset so nothing for it
-    assert sorted(m[0] for m in env.emails) == ["checker1@acme.test", "checker2@acme.test", "v@vendor.test"]
-    assert {m[2] for m in env.emails} == {"t_signed", "t_notice"}
-    # a second attempt cannot sign again
-    again = env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=env.sign_body())
-    assert again.status_code == 409 and "already" in again.get_json()["error"]
-    assert len(env.container.uploads) == 1
+    return r.get_json()["proof_token"]
 
 
-def test_sign_emails_skipped_when_templates_empty(env):
-    prepared_onboarding(env)
-    assert env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=env.sign_body()).status_code == 200
-    assert env.emails == []
+def sign_body(proof, **over):
+    return {"signature": signature_data_url(), "method": "draw", "details_confirmed": True, "proof_token": proof, **over}
 
 
-def test_sign_renewal_leaves_vendor_status(env):
-    env.state.vendors[7]["status"] = "active"
-    env.state.add_agreement(1, 1, "signed", signed_pdf_path="old", end="2026-12-31")
-    env.state.add_agreement(2, 2, "sent")
-    env.db.commit_now()
-    env.send_code(2)
-    r = env.client.post("/vendors/me/agreements/2/sign", headers=env.headers, json=env.sign_body())
-    assert r.status_code == 200 and r.get_json()["stage"] == "active"
-    assert env.state.vendors[7]["status"] == "active"
-    assert env.state.agreements[2]["status"] == "signed"
-    items = env.client.get("/vendors/me/agreements", headers=env.headers).get_json()
-    assert [(i["agreement_id"], i["derived_state"]) for i in items] == [(2, "active"), (1, "replaced")]
+# --- reading -----------------------------------------------------------------------------------------------------------
 
-
-def test_sign_refusals(env):
-    prepared_onboarding(env)
-    post = lambda **over: env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=env.sign_body(**over))
-    assert post(details_confirmed=False).status_code == 400
-    assert post(details_confirmed="true").status_code == 400
-    assert post(signer_name="A").status_code == 400
-    assert post(signer_name="x" * 151).status_code == 400
-    assert post(signer_designation=" ").status_code == 400
-    assert post(method="scribble").status_code == 400
-    assert post(signature="data:image/png;base64,AAAA").status_code == 400
-    assert post(signature="not a data url").status_code == 400
-    assert post(signature="").status_code == 400
-    assert env.container.uploads == [] and env.state.agreements[1]["status"] == "sent"
-    assert env.state.vendors[7]["status"] == "agreement_sent"
-
-
-def test_sign_blank_signature_refused(env):
-    import base64, io
-    from PIL import Image
-    prepared_onboarding(env)
-    out = io.BytesIO()
-    Image.new("RGBA", (50, 20), (0, 0, 0, 0)).save(out, format="PNG")
-    blank = "data:image/png;base64," + base64.b64encode(out.getvalue()).decode()
-    r = env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=env.sign_body(signature=blank))
-    assert r.status_code == 400
-
-
-def test_sign_requires_verified_code(env):
-    env.state.add_agreement(1, 1, "sent")
-    env.db.commit_now()
-    body = env.sign_body()
-    # no code requested at all
-    assert env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=body).status_code == 403
-    env.send_code(1)
-    env.verified_error = ("Verify your email address before submitting.", 403)  # service says not verified
-    r = env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=body)
-    assert r.status_code == 403 and r.get_json()["code"] == "otp_required"
-    assert env.state.agreements[1]["status"] == "sent" and env.container.uploads == []
-    # a code that expired
-    env.verified_error = None
-    env.state.now += timedelta(minutes=11)
-    env.db.commit_now()
-    assert env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=body).status_code == 403
-
-
-def test_sign_code_sent_to_another_email_refused(env):
-    prepared_onboarding(env)
-    env.state.otps[0]["sent_to"] = "someone@else.test"
-    env.db.commit_now()
-    assert env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=env.sign_body()).status_code == 403
-
-
-def test_sign_wrong_vendor_404(env):
-    env.state.vendors[8] = {"vendor_id": 8, "email": "o@x.test", "status": "agreement_sent", "submission_round": 1}
-    env.state.add_agreement(1, 1, "sent", vendor_id=8)
-    env.db.commit_now()
-    assert env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=env.sign_body()).status_code == 404
-    assert env.client.post("/vendors/me/agreements/1/decline", headers=env.headers, json={"reason": "no way"}).status_code == 404
-    assert env.client.post("/vendors/me/agreements/1/send-code", headers=env.headers).status_code == 404
-
-
-def test_sign_withdrawn_is_409(env):
-    prepared_onboarding(env)
-    env.state.agreements[1]["status"] = "withdrawn"
-    env.db.commit_now()
-    r = env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=env.sign_body())
-    assert r.status_code == 409 and "withdrawn" in r.get_json()["error"]
-    assert env.container.uploads == []
-
-
-def test_sign_withdrawn_during_signing_discards_upload(env, monkeypatch):
-    """Withdrawn by the checker between the check and the conditional UPDATE: 409, nothing saved, blob removed."""
-    prepared_onboarding(env)
-    real = env.container.upload_blob
-
-    def upload_then_withdraw(name, data, **kw):
-        real(name, data, **kw)
-        env.state.agreements[1]["status"] = "withdrawn"
-        env.db.commit_now()
-
-    env.container.upload_blob = upload_then_withdraw
-    r = env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=env.sign_body())
-    assert r.status_code == 409 and "withdrawn" in r.get_json()["error"]
-    assert env.state.vendors[7]["status"] == "agreement_sent"
-    assert env.container.deleted == ["vendor_7/agreement_AGR-2026-00001_signed.pdf"]
-
-
-def test_sign_expired_is_410(env):
-    env.state.add_agreement(1, 1, "sent", expires_in_days=-1)
-    env.db.commit_now()
-    r = env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=env.sign_body())
-    assert r.status_code == 410 and "new one" in r.get_json()["error"]
-    assert env.client.post("/vendors/me/agreements/1/send-code", headers=env.headers).status_code == 410
-
-
-def test_sign_vendor_moved_on_rolls_back(env):
-    prepared_onboarding(env)
-    # The vendor's status is no longer agreement_sent when the transaction runs (the checker acted at the same
-    # moment): the conditional vendor UPDATE matches nothing, so the agreement UPDATE is rolled back with it.
-    original = agreements._kind
-    agreements._kind = lambda status: "onboarding"
-    try:
-        env.state.vendors[7]["status"] = "active"
-        env.db.commit_now()
-        r = env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=env.sign_body())
-    finally:
-        agreements._kind = original
-    assert r.status_code == 409
-    assert env.state.agreements[1]["status"] == "sent"  # rolled back together
-    assert env.state.otps[0]["used_at"] is None
-
-
-def test_sign_without_storage_is_503(env, monkeypatch):
-    prepared_onboarding(env)
-    monkeypatch.setitem(agreements.deps, "docs_container", lambda: None)
-    r = env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=env.sign_body())
-    assert r.status_code == 503 and env.state.agreements[1]["status"] == "sent"
-
-
-# --- decline -----------------------------------------------------------------------------------------------
-
-def test_decline_onboarding_restores_01(env, monkeypatch):
-    monkeypatch.setenv("VENDOR_AGREEMENT_DECLINED_TEMPLATE", "t_declined")
-    env.state.add_agreement(1, 1, "sent")
-    env.db.commit_now()
-    assert env.client.post("/vendors/me/agreements/1/decline", headers=env.headers, json={"reason": "no"}).status_code == 400
-    r = env.client.post("/vendors/me/agreements/1/decline", headers=env.headers, json={"reason": "Terms not acceptable"})
+def test_list_is_centrals_agreements_shaped_for_signing(ag):
+    r = ag.client.get("/vendors/me/agreements", headers=ag.headers)
     assert r.status_code == 200
-    row = env.state.agreements[1]
-    assert row["status"] == "declined" and row["decline_reason"] == "Terms not acceptable"
-    assert env.state.vendors[7]["status"] == "01"
-    assert env.state.events[-1]["event_type"] == "declined" and env.state.events[-1]["detail"] == {"reason": "Terms not acceptable", "at_step": "sign"}
-    assert sorted(m[0] for m in env.emails) == ["checker1@acme.test", "checker2@acme.test"]
-    assert env.emails[0][3]["reason"] == "Terms not acceptable"
-    # the declined agreement stays in the vendor's history, with the reason and where it was declined
-    items = env.client.get("/vendors/me/agreements", headers=env.headers).get_json()  # now in checker_review
-    assert [(i["agreement_id"], i["derived_state"], i["decline_reason"], i["decline_step"]) for i in items] == [(1, "declined", "Terms not acceptable", "sign")]
+    (item,) = r.get_json()["items"]
+    assert item["id"] == "LASAGR-1" and item["status"] == "sent" and item["can_sign"] is True
+    assert item["document"]["url"] == "/vendors/me/agreements/LASAGR-1/document"
+    assert item["signing"]["signatory"] == {"name": "Asha Rao", "designation": "Director", "mobile_masked": "+91 ******3210"}
+    assert item["signing"]["otp"] == {"length": 6, "expires_in_seconds": 600, "resend_after_seconds": 60, "max_attempts": 5}
+    assert "9876543210" not in r.get_data(as_text=True)  # the full mobile never reaches the browser
 
 
-def test_decline_renewal_changes_nothing_else(env):
-    env.state.vendors[7]["status"] = "active"
-    env.state.add_agreement(2, 2, "sent")
+def test_missing_signatory_mobile_cannot_sign(ag):
+    ag.item["signatory"]["mobile"] = None
+    (item,) = ag.client.get("/vendors/me/agreements", headers=ag.headers).get_json()["items"]
+    assert item["can_sign"] is False and item["signing"]["reason"] == "signatory_mobile_missing"
+    assert post(ag, "/signing/otp").get_json()["code"] == "signatory_mobile_missing"
+
+
+def test_documents_are_proxied_and_scoped_to_the_customer(ag):
+    r = ag.client.get("/vendors/me/agreements/LASAGR-1/document", headers=ag.headers)
+    assert r.status_code == 200 and r.data == ag.pdf and r.headers["Cache-Control"] == "no-store"
+    assert ag.client.get("/vendors/me/agreements/OTHER/document", headers=ag.headers).status_code == 404
+    assert ag.client.get("/vendors/me/agreements/LASAGR-1/signed-document", headers=ag.headers).status_code == 404
+
+
+def test_central_down_is_a_503_in_plain_words(ag):
+    ag.central_down = True
+    r = ag.client.get("/vendors/me/agreements", headers=ag.headers)
+    assert r.status_code == 503 and r.get_json()["code"] == "las_unavailable"
+
+
+# --- the code ----------------------------------------------------------------------------------------------------------
+
+def test_code_goes_to_centrals_signatory_mobile(ag):
+    r = post(ag, "/signing/otp")
+    assert r.status_code == 200 and r.get_json()["sent_to"] == "+91 ******3210" and r.get_json()["otp_token"]
+    assert ag.whatsapp[-1][0] == "+919876543210" and len(ag.whatsapp[-1][1]) == 6
+
+
+def test_resend_waits_and_a_failed_send_does_not_make_the_customer_wait(ag, monkeypatch):
+    assert post(ag, "/signing/otp").status_code == 200
+    r = post(ag, "/signing/otp")
+    assert r.status_code == 429 and r.get_json()["code"] == "otp_resend_wait" and r.get_json()["retry_after_seconds"] > 0
+    agreement_signing.reset_limits()
+
+    def down(phone, code, ref):
+        raise phone_verification.CodeNotSent("unavailable", 503)
+    monkeypatch.setattr(phone_verification, "_send_whatsapp", down)
+    assert post(ag, "/signing/otp").get_json()["code"] == "mobile_verification_unavailable"
+    monkeypatch.setattr(phone_verification, "_send_whatsapp", lambda phone, code, ref: ag.whatsapp.append((phone, code)))
+    assert post(ag, "/signing/otp").status_code == 200  # no wait after a send that never went out
+
+
+def test_wrong_codes_count_down_then_lock(ag):
+    token = post(ag, "/signing/otp").get_json()["otp_token"]
+    _, code = ag.whatsapp[-1]
+    wrong = "000000" if code != "000000" else "111111"
+    for left in (4, 3, 2, 1):
+        r = post(ag, "/signing/otp/verify", {"otp": wrong, "otp_token": token})
+        assert r.status_code == 400 and r.get_json()["attempts_remaining"] == left
+    assert post(ag, "/signing/otp/verify", {"otp": wrong, "otp_token": token}).get_json()["code"] == "otp_attempts_exceeded"
+    assert post(ag, "/signing/otp/verify", {"otp": code, "otp_token": token}).get_json()["code"] == "otp_attempts_exceeded"
+
+
+def test_a_code_verifies_once_and_a_forged_token_is_refused(ag):
+    token = post(ag, "/signing/otp").get_json()["otp_token"]
+    _, code = ag.whatsapp[-1]
+    assert post(ag, "/signing/otp/verify", {"otp": code, "otp_token": token}).status_code == 200
+    assert post(ag, "/signing/otp/verify", {"otp": code, "otp_token": token}).status_code == 429
+    assert post(ag, "/signing/otp/verify", {"otp": code, "otp_token": token + "x"}).get_json()["code"] == "otp_required"
+
+
+# --- signing -----------------------------------------------------------------------------------------------------------
+
+def test_sign_stamps_posts_to_central_and_moves_the_stage(ag):
+    proof = verified(ag)
+    r = post(ag, "/sign", sign_body(proof))
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["status"] == "signed" and r.get_json()["signed"]["url"].endswith("/signed-document")
+    assert ag.state.vendors[7]["status"] == "agreement_signed"
+
+    (event,) = ag.central_events
+    assert event["event_type"] == "portal.agreement.signed.v1" and event["customer_id"] == 7 and event["agreement_id"] == "LASAGR-1"
+    assert event["source_system"] == "LAS-Customer-Portal" and event["contract_version"] == "1.0"
+    pdf = base64.b64decode(event["document"]["base64"])
+    evidence = event["signing"]["evidence"]
+    assert hashlib.sha256(pdf).hexdigest() == event["document"]["sha256"] == evidence["signed_sha256"]
+    assert evidence["issued_sha256"] == ag.item["issued_sha256"] and evidence["signature_block_applied"] is True
+    assert evidence["signer_name"] == "Asha Rao" and evidence["signer_mobile_masked"] == "+91 ******3210" and evidence["otp_proof_id"]
+    pages = PdfReader(io.BytesIO(pdf)).pages
+    assert len(pages) == 2 and "Certificate of Electronic Signing" in pages[1].extract_text()
+    assert "Signed electronically by Asha Rao, Director" in pages[0].extract_text()
+
+
+def test_sign_needs_a_proof_but_a_bad_signature_is_refused_first(ag):
+    assert post(ag, "/sign", sign_body(None)).get_json()["code"] == "otp_required"
+    proof = verified(ag)
+    assert post(ag, "/sign", sign_body(proof, details_confirmed="yes")).get_json()["code"] == "details_not_confirmed"
+    assert post(ag, "/sign", sign_body(proof, method="stamp")).get_json()["code"] == "invalid_signature_method"
+    assert post(ag, "/sign", sign_body(proof, signature="data:image/gif;base64,AAAA")).get_json()["code"] == "invalid_signature"
+    assert post(ag, "/sign", sign_body(proof)).status_code == 200  # the same proof still works after those refusals
+
+
+def test_a_reissue_invalidates_the_proof(ag):
+    proof = verified(ag)
+    reissued = issued_pdf("LAS Customer Agreement (corrected mobile)")
+    ag.central_pdfs[(7, "LASAGR-1", "issued")] = reissued
+    ag.item["issued_sha256"] = hashlib.sha256(reissued).hexdigest()
+    r = post(ag, "/sign", sign_body(proof))
+    assert r.status_code == 403 and r.get_json()["code"] == "otp_required" and not ag.central_events
+
+
+@pytest.mark.parametrize("central_code,ui_code", [
+    ("agreement_superseded", "agreement_superseded"), ("agreement_already_signed", "agreement_already_signed"),
+    ("agreement_reissued", "otp_required"), ("otp_proof_used", "otp_required"),
+])
+def test_centrals_stale_refusals_send_the_customer_back(ag, central_code, ui_code):
+    proof = verified(ag)
+    ag.central_reply = las_central.CentralRefused(409, central_code, {})
+    r = post(ag, "/sign", sign_body(proof))
+    assert r.status_code == 409 and r.get_json()["code"] == ui_code
+    assert ag.state.vendors[7]["status"] == "agreement_sent"
+
+
+def test_central_unreachable_records_nothing(ag):
+    proof = verified(ag)
+    ag.central_reply = las_central.CentralUnavailable("timeout")
+    r = post(ag, "/sign", sign_body(proof))
+    assert r.status_code == 503 and r.get_json()["code"] == "las_unavailable"
+    assert ag.state.vendors[7]["status"] == "agreement_sent"
+    ag.central_reply = None
+    assert post(ag, "/sign", sign_body(proof)).status_code == 200  # the customer simply tries again
+
+
+def test_superseded_or_signed_agreements_cannot_be_signed(ag):
+    proof = verified(ag)
+    ag.item["status"] = "superseded"
+    assert post(ag, "/sign", sign_body(proof)).get_json()["code"] == "agreement_superseded"
+    ag.item.update(status="signed", signed={"signed_at": "2026-11-18T06:00:00Z"})
+    assert post(ag, "/sign", sign_body(proof)).get_json()["code"] == "agreement_already_signed"
+
+
+def test_preview_stamps_without_a_certificate_or_a_code(ag):
+    r = post(ag, "/signing/preview", {"signature": signature_data_url(), "method": "type"})
+    assert r.status_code == 200 and r.mimetype == "application/pdf"
+    assert len(PdfReader(io.BytesIO(r.data)).pages) == 1 and not ag.central_events
+
+
+def test_signing_routes_need_the_signing_stage(ag):
+    ag.state.vendors[7]["status"] = "approved"
+    ag.db.commit_now()
+    assert post(ag, "/signing/otp").status_code == 403
+    assert ag.client.get("/vendors/me/agreements", headers=ag.headers).status_code == 200
+
+
+# --- the inbound notice ------------------------------------------------------------------------------------------------
+
+def notice(env, monkeypatch, customer_id=7, secret=SECRET, **over):
+    monkeypatch.setenv("LAS_CALLBACK_SECRET", SECRET)
+    body = {"contract_version": "1.0", "event_id": str(uuid.uuid4()), "event_type": "las.agreement.sent.v1",
+            "occurred_at": "2026-11-18T05:00:00Z", "source_system": "LAS-Central", "customer_id": customer_id,
+            "agreement_id": "LASAGR-1", "version": 1, "reissue": False, **over}
+    raw = json.dumps(body).encode()
+    sig = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+    return env.client.post("/integrations/las/events", data=raw, headers={"X-LAS-Signature": sig, "Content-Type": "application/json"})
+
+
+@pytest.mark.parametrize("status,code,gated,after", [
+    ("approved", 200, True, "agreement_sent"),
+    ("agreement_signed", 200, True, "agreement_sent"),
+    ("active", 200, False, "active"),
+    ("01", 409, None, "01"),
+])
+def test_notice_moves_only_onboarding_customers_into_the_gate(env, monkeypatch, status, code, gated, after):
+    env.state.vendors[7]["status"] = status
     env.db.commit_now()
-    assert env.client.post("/vendors/me/agreements/2/decline", headers=env.headers, json={"reason": "later please"}).status_code == 200
-    assert env.state.vendors[7]["status"] == "active" and env.state.agreements[2]["status"] == "declined"
+    r = notice(env, monkeypatch)
+    assert r.status_code == code
+    if gated is None:
+        assert r.get_json()["code"] == "customer_not_ready"
+    else:
+        assert r.get_json() == {"accepted": True, "gated": gated}
+    assert env.state.vendors[7]["status"] == after
 
 
-def test_decline_too_long_and_withdrawn(env):
-    env.state.add_agreement(1, 1, "sent")
-    env.db.commit_now()
-    assert env.client.post("/vendors/me/agreements/1/decline", headers=env.headers, json={"reason": "x" * 501}).status_code == 400
-    env.state.agreements[1]["status"] = "withdrawn"
-    env.db.commit_now()
-    assert env.client.post("/vendors/me/agreements/1/decline", headers=env.headers, json={"reason": "fine"}).status_code == 409
+def test_notice_needs_a_valid_signature_and_body(env, monkeypatch):
+    assert notice(env, monkeypatch, secret="wrong").status_code == 401
+    assert notice(env, monkeypatch, customer_id=999).get_json()["code"] == "customer_not_found"
+    r = notice(env, monkeypatch, agreement_id="bad id!")
+    assert r.status_code == 422 and r.get_json()["field"] == "agreement_id"
+    assert notice(env, monkeypatch, event_type="las.other.v1").get_json()["code"] == "unsupported_event"
+    monkeypatch.delenv("LAS_CALLBACK_SECRET")
+    r = env.client.post("/integrations/las/events", data=b"{}", headers={"X-LAS-Signature": "sha256=00"})
+    assert r.status_code == 503
 
 
-# --- public verification -----------------------------------------------------------------------------------
-
-def test_public_verify(env):
-    env.state.add_agreement(1, 1, "signed", signed_pdf_path="p", signed_at=env.state.now)
-    env.state.add_agreement(2, 2, "sent")
-    env.db.commit_now()
-    sha = env.state.agreements[1]["unsigned_pdf_sha256"]
-    r = env.client.get(f"/agreements/verify?no=AGR-2026-00001&h={sha[:12]}")  # no token needed
-    assert r.get_json() == {"valid": True, "agreement_no": "AGR-2026-00001", "vendor_name": "Vendor Pvt Ltd",
-                            "signed_at": env.state.now.isoformat()}
-    for query in ["no=AGR-2026-00001&h=000000000000", "no=AGR-2026-00009&h=" + sha[:12], "no=AGR-2026-00001",
-                  "no=AGR-2026-00001&h=" + sha[:5], "h=" + sha[:12], "no=AGR-2026-00001&h=" + sha[:12] + "ff",
-                  "no=AGR-2026-00002&h=" + env.state.agreements[2]["unsigned_pdf_sha256"][:12]]:  # sent, not signed
-        assert env.client.get("/agreements/verify?" + query).get_json() == {"valid": False}, query
-
-
-def test_list_has_key_terms(env):
-    import json
-    row = env.state.add_agreement(1, 1, "sent")
-    terms = json.loads(row["terms_json"])
-    terms["terms"] = {"term_months": 12, "payment_days": 45, "notice_days": 30, "arbitration_city": "Mumbai"}
-    row["terms_json"] = json.dumps(terms)
-    env.state.add_agreement(2, 2, "sent")  # no terms stored at all
-    env.db.commit_now()
-    items = {i["agreement_id"]: i for i in env.client.get("/vendors/me/agreements", headers=env.headers).get_json()}
-    assert items[1]["key_terms"] == {"term_months": 12, "payment_days": 45, "notice_days": 30}
-    assert items[2]["key_terms"] == {}
-    assert items[1]["company_name"] == "Acme Ltd"
-    assert items[1]["company_signatory_name"] == "A Signatory" and items[1]["company_signatory_designation"] == "Director"
-
-
-def _states(env):
-    items = env.client.get("/vendors/me/agreements", headers=env.headers).get_json()
-    return {i["agreement_id"]: (i["derived_state"], i["is_current"]) for i in items}
-
-
-def test_scheduled_renewal_does_not_replace_current(env):
-    s = env.state  # today is 2026-10-20
-    s.vendors[7]["status"] = "active"
-    s.add_agreement(1, 1, "signed", end="2027-09-30", signed_pdf_path="p1")
-    row = s.add_agreement(2, 2, "signed", end="2028-09-30", signed_pdf_path="p2")
-    import json
-    terms = json.loads(row["terms_json"])
-    terms["start_iso"] = "2027-10-01"
-    row["terms_json"] = json.dumps(terms)
-    env.db.commit_now()
-    assert _states(env) == {2: ("scheduled", False), 1: ("active", True)}
-
-
-def test_scheduled_becomes_active_then_replaces(env):
-    import json
-    s = env.state
-    s.vendors[7]["status"] = "active"
-    s.add_agreement(1, 1, "signed", end="2027-09-30", signed_pdf_path="p1")
-    row = s.add_agreement(2, 2, "signed", end="2028-09-30", signed_pdf_path="p2")
-    terms = json.loads(row["terms_json"])
-    terms["start_iso"] = "2026-10-20"  # starts today
-    row["terms_json"] = json.dumps(terms)
-    env.db.commit_now()
-    assert _states(env) == {2: ("active", True), 1: ("replaced", False)}
-
-
-def test_only_signed_agreement_scheduled_and_expired_still_expired(env):
-    import json
-    s = env.state
-    s.vendors[7]["status"] = "active"
-    s.add_agreement(1, 1, "signed", end="2026-09-30", signed_pdf_path="p1")  # ended, nothing newer started
-    row = s.add_agreement(2, 2, "signed", end="2028-09-30", signed_pdf_path="p2")
-    terms = json.loads(row["terms_json"])
-    terms["start_iso"] = "2027-01-01"
-    row["terms_json"] = json.dumps(terms)
-    env.db.commit_now()
-    assert _states(env) == {2: ("scheduled", False), 1: ("expired", False)}
-
-
-# --- decline step, update_info, declined_agreement ----------------------------------------------------------
-
-def _set_terms(row, **changes):
-    import json
-    terms = json.loads(row["terms_json"])
-    for key, value in changes.items():
-        section, name = key.split("__")
-        terms.setdefault(section, {})[name] = value
-    if "note" in changes:
-        pass
-    row["terms_json"] = json.dumps(terms)
-
-
-def test_decline_stores_step_and_rejects_bad_step(env):
-    env.state.add_agreement(1, 1, "sent")
-    env.db.commit_now()
-    bad = env.client.post("/vendors/me/agreements/1/decline", headers=env.headers, json={"reason": "wrong data", "at_step": "x"})
-    assert bad.status_code == 400
-    ok = env.client.post("/vendors/me/agreements/1/decline", headers=env.headers, json={"reason": "wrong data", "at_step": "sign"})
-    assert ok.status_code == 200 and ok.get_json()["stage"] == "checker_review"
-    assert env.state.events[-1]["detail"] == {"reason": "wrong data", "at_step": "sign"}
-    assert env.state.vendors[7]["status"] == "01"
-
-
-def test_decline_at_review_is_a_change_request(env):
-    env.state.vendors[7]["status"] = "agreement_sent"; env.state.events.clear(); env.db.commit_now()
-    env.state.add_agreement(1, 1, "sent")
-    env.db.commit_now()
-    post = lambda **body: env.client.post("/vendors/me/agreements/1/decline", headers=env.headers, json={"reason": "wrong data", "at_step": "review", **body})
-    assert post().status_code == 400                          # the details to change are required
-    assert post(fields=["nope"]).status_code == 400           # and must be changeable ones
-    assert env.state.agreements[1]["status"] == "sent" and env.state.vendors[7]["status"] == "agreement_sent"
-    assert post(reason="", fields=["pan"]).status_code == 200 and env.state.agreements[1]["decline_reason"] == "Details need to be corrected."
-    env.state.agreements[1].update(status="sent", declined_at=None, decline_reason=None); env.state.vendors[7]["status"] = "agreement_sent"; env.state.events.clear(); env.db.commit_now()
-    ok = post(fields=["pan", "ifsc", "pan"])
-    assert ok.status_code == 200 and ok.get_json()["stage"] == "change_requested"
-    assert env.state.vendors[7]["status"] == "change_req_checker" and env.state.vendors[7]["correction_fields"] == "pan,ifsc"
-    assert env.state.agreements[1]["status"] == "declined"
-    assert env.state.events[-1]["detail"] == {"reason": "wrong data", "at_step": "review", "fields": ["pan", "ifsc"]}
-    assert env.change_emails[-1] == ("change_req_checker", ["PAN", "IFSC"])
-
-
-def test_update_info_with_and_without_detail_changes(env):
-    import json
-    s = env.state
-    s.add_agreement(1, 1, "declined", decline_reason="PAN is wrong")
-    s.events.append({"agreement_id": 1, "event_type": "declined", "actor": "v", "detail": {"reason": "PAN is wrong", "at_step": "review"}, "ip": None})
-    v2 = s.add_agreement(2, 2, "sent")
-    _set_terms(v2, vendor__pan="ZZZZZ9999Z", terms__payment_days=30)
-    terms = json.loads(v2["terms_json"])
-    terms["issue_note"] = "Fixed your PAN"
-    v2["terms_json"] = json.dumps(terms)
-    env.db.commit_now()
-    items = env.client.get("/vendors/me/agreements", headers=env.headers).get_json()
-    info = items[0]["update_info"]
-    assert info["previous_version"] == 1 and info["previous_decline_reason"] == "PAN is wrong"
-    assert info["previous_decline_step"] == "review" and info["issue_note"] == "Fixed your PAN"
-    assert info["details_changed"] is True
-    labels = {c["label"]: (c["from"], c["to"]) for c in info["changes"]}
-    assert labels["PAN"] == ("ABCDE1234F", "ZZZZZ9999Z") and labels["Payment within (days)"] == ("", "30")
-
-    # only a term changed: details_changed stays false; version 1 items have no update_info
-    s.agreements[2]["terms_json"] = json.dumps({**json.loads(s.agreements[1]["terms_json"]), "terms": {"payment_days": 45}})
-    env.db.commit_now()
-    info = env.client.get("/vendors/me/agreements", headers=env.headers).get_json()[0]["update_info"]
-    assert info["details_changed"] is False and [c["label"] for c in info["changes"]] == ["Payment within (days)"]
-
-
-def test_update_info_none_for_v1_and_empty_changes(env):
-    import json
-    s = env.state
-    s.add_agreement(1, 1, "withdrawn")
-    v2 = s.add_agreement(2, 2, "sent")
-    v2["terms_json"] = s.agreements[1]["terms_json"]
-    s.add_agreement(3, 3, "sent")  # not allowed in practice, but v1 below must stay None
-    s.agreements[3]["terms_json"] = s.agreements[1]["terms_json"]
-    env.db.commit_now()
-    items = {i["agreement_id"]: i for i in env.client.get("/vendors/me/agreements", headers=env.headers).get_json()}
-    assert items[2]["update_info"]["changes"] == [] and items[2]["update_info"]["details_changed"] is False
-    assert items[2]["update_info"]["previous_decline_step"] == ""
-    s2 = json.loads(json.dumps(items[2]))  # plain data
-    assert s2["update_info"]["issue_note"] == ""
-
-
-def test_declined_agreement_summary(env):
-    s = env.state
-    s.add_agreement(1, 1, "declined", decline_reason="Wrong address", declined_at=s.now)
-    s.events.append({"agreement_id": 1, "event_type": "declined", "actor": "v", "detail": {"reason": "Wrong address", "at_step": "review"}, "ip": None})
-    env.db.commit_now()
-    summary = agreements.declined_agreement_summary(7)
-    assert summary["agreement_no"] == "AGR-2026-00001" and summary["reason"] == "Wrong address" and summary["at_step"] == "review"
-    s.add_agreement(2, 2, "sent")  # a newer agreement: no longer "declined"
-    env.db.commit_now()
-    assert agreements.declined_agreement_summary(7) is None
-
-
-def _with_snapshot(row, **over):
-    import json
-    terms = json.loads(row["terms_json"])
-    snap = {"legal_name": "Vendor Pvt Ltd", "vendor_type": "Private Limited", "address": "2 Side Street", "pan": "ABCDE1234F",
-            "gstin": "27ABCDE1234F1Z5", "email": "v@vendor.test", "phone": "+919999999999", "registration_number": "R1",
-            "msme_status": "Not registered", "bank_holder": "Vendor Pvt Ltd", "bank_name": "HDFC", "bank_branch": "Fort",
-            "bank_ifsc": "HDFC0001234", "bank_account_masked": "••••1234"}
-    snap.update(over)
-    terms["details_snapshot"] = snap
-    row["terms_json"] = json.dumps(terms)
-
-
-def test_update_info_bank_name_only_change(env):
-    s = env.state
-    _with_snapshot(s.add_agreement(1, 1, "declined"))
-    _with_snapshot(s.add_agreement(2, 2, "sent"), bank_name="ICICI", bank_ifsc="ICIC0000001")
-    env.db.commit_now()
-    info = env.client.get("/vendors/me/agreements", headers=env.headers).get_json()[0]["update_info"]
-    assert info["snapshot_missing"] is False and info["details_changed"] is True and info["terms_changed"] is False
-    assert info["changed_keys"] == ["bank_name", "bank_ifsc"]
-    assert info["changes"][0] == {"key": "bank_name", "label": "Bank name", "group": "Bank", "from": "HDFC", "to": "ICICI"}
-
-
-def test_update_info_snapshot_no_change_and_terms_only(env):
-    s = env.state
-    _with_snapshot(s.add_agreement(1, 1, "withdrawn"))
-    v2 = s.add_agreement(2, 2, "sent")
-    _with_snapshot(v2)
-    env.db.commit_now()
-    info = env.client.get("/vendors/me/agreements", headers=env.headers).get_json()[0]["update_info"]
-    assert info["changes"] == [] and info["changed_keys"] == [] and not info["details_changed"] and not info["terms_changed"]
-    _set_terms(env.state.agreements[2], terms__payment_days=45)
-    env.db.commit_now()
-    info = env.client.get("/vendors/me/agreements", headers=env.headers).get_json()[0]["update_info"]
-    assert info["terms_changed"] is True and info["details_changed"] is False and info["changed_keys"] == []
-    assert info["changes"][0]["group"] == "Terms"
-
-
-def test_update_info_missing_old_snapshot_falls_back(env):
-    s = env.state
-    s.add_agreement(1, 1, "declined")  # legacy: no snapshot
-    v2 = s.add_agreement(2, 2, "sent")
-    _with_snapshot(v2, pan="ZZZZZ9999Z", bank_name="ICICI")
-    import json
-    terms = json.loads(v2["terms_json"])
-    terms["vendor"]["pan"] = "ZZZZZ9999Z"
-    v2["terms_json"] = json.dumps(terms)
-    env.db.commit_now()
-    info = env.client.get("/vendors/me/agreements", headers=env.headers).get_json()[0]["update_info"]
-    assert info["snapshot_missing"] is True
-    assert info["changed_keys"] == ["pan"]  # bank name could not be compared
-
-
-# --- live preview -------------------------------------------------------------------------------------------
-
-def test_preview_builds_pdf_and_records_nothing(env):
-    env.state.add_agreement(1, 1, "sent")
-    env.db.commit_now()
-    body = env.sign_body(final=False)
-    r = env.client.post("/vendors/me/agreements/1/preview", headers=env.headers, json=body)
-    assert r.status_code == 200 and r.mimetype == "application/pdf" and r.data.startswith(b"%PDF")
-    final = env.client.post("/vendors/me/agreements/1/preview", headers=env.headers, json={**body, "final": True})
-    assert final.status_code == 200 and final.data.startswith(b"%PDF")
-    # nothing is saved: no upload, still open, no events, no code used
-    assert env.container.uploads == [] and env.state.agreements[1]["status"] == "sent" and env.state.events == []
-    # a name alone (no signature yet) is fine too
-    assert env.client.post("/vendors/me/agreements/1/preview", headers=env.headers, json={"signer_name": "Vee"}).status_code == 200
-
-
-def test_preview_refusals(env):
-    env.state.add_agreement(1, 1, "sent")
-    env.state.add_agreement(2, 2, "signed", signed_pdf_path="p")
-    env.db.commit_now()
-    post = lambda agreement_id, **body: env.client.post(f"/vendors/me/agreements/{agreement_id}/preview", headers=env.headers, json=body)
-    assert post(1, signature="not a data url").status_code == 400
-    assert post(2).status_code == 404  # only an open agreement can be previewed
-    assert post(99).status_code == 404
-    assert env.client.post("/vendors/me/agreements/1/preview", json={}).status_code == 401
-
-
-# --- the signed copy is filed in the vendor's documents folder -------------------------------------------------
-
-def test_signed_copy_is_filed_in_the_vendors_folder_with_document_metadata(env):
-    prepared_onboarding(env)
-    assert env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=env.sign_body()).status_code == 200
-    name = "vendor_7/agreement_AGR-2026-00001_signed.pdf"
-    assert env.container.uploads == [name]
-    meta = env.container.metadata[name]
-    assert meta["vendor_id"] == "7" and meta["doc_type"] == "agreement"
-    assert meta["original_name"] == "AGR-2026-00001_signed.pdf" and meta["uploaded_at"].endswith("IST")
-
-
-def test_the_local_disk_fallback_is_gone(env, monkeypatch, tmp_path):
-    prepared_onboarding(env)
-    monkeypatch.setenv("AGREEMENT_LOCAL_DIR", str(tmp_path))
-    monkeypatch.setitem(agreements.deps, "docs_container", lambda: None)
-    r = env.client.post("/vendors/me/agreements/1/sign", headers=env.headers, json=env.sign_body())
-    assert r.status_code == 503 and env.state.agreements[1]["status"] == "sent"
-    assert list(tmp_path.iterdir()) == []
-
-
-class _FolderContainer:
-    """list_blobs / upload_blob / delete_blob over a dict of {name: metadata}, as the supporting-documents routes use them."""
-
-    def __init__(self, blobs):
-        self.blobs, self.uploaded, self.deleted = dict(blobs), [], []
-
-    def list_blobs(self, name_starts_with="", include=None):
-        from types import SimpleNamespace
-        return [SimpleNamespace(name=n, metadata=m, size=10) for n, m in self.blobs.items() if n.startswith(name_starts_with)]
-
-    def upload_blob(self, name, data, overwrite=False, content_settings=None, metadata=None):
-        self.blobs[name] = metadata
-        self.uploaded.append(name)
-
-    def delete_blob(self, name):
-        self.blobs.pop(name, None)
-        self.deleted.append(name)
-
-
-def test_my_documents_list_leaves_out_agreements(env, monkeypatch):
-    folder = _FolderContainer({
-        "vendor_7/pan_abc.pdf": {"doc_type": "pan", "original_name": "pan.pdf"},
-        "vendor_7/agreement_AGR-2026-00001_signed.pdf": {"doc_type": "agreement", "original_name": "AGR-2026-00001_signed.pdf"},
-    })
-    patch_app(monkeypatch, "_docs_container", lambda: folder)
-    r = env.client.get("/vendors/me/documents", headers=env.headers)
-    assert r.status_code == 200
-    assert [d["type"] for d in r.get_json()["documents"]] == ["pan"]
-
-
-def test_agreements_do_not_count_against_the_upload_cap(env, monkeypatch):
-    import io
-    # 15 supporting documents + 3 agreements: only the 15 count, so one more document still fits (16 allowed).
-    blobs = {f"vendor_7/other_{i}.pdf": {"doc_type": "other"} for i in range(15)}
-    blobs.update({f"vendor_7/agreement_AGR-2026-0000{i}_signed.pdf": {"doc_type": "agreement"} for i in range(1, 4)})
-    folder = _FolderContainer(blobs)
-    patch_app(monkeypatch, "_docs_container", lambda: folder)
-    env.state.vendors[7]["status"] = "returned"
-
-    class _Cursor:
-        def execute(self, *args): pass
-        def fetchone(self): return {"vendor_id": 7, "status": "returned"}
-        def close(self): pass
-
-    class _Conn:
-        def cursor(self, **kwargs): return _Cursor()
-        def close(self): pass
-
-    patch_app(monkeypatch, "get_connection", lambda: _Conn())
-    monkeypatch.setattr(rejections, "mark_fixed", lambda *args: None)
-    r = env.client.post("/vendors/7/documents", headers=env.headers,
-                        data={"pan": (io.BytesIO(b"%PDF-1.4 pan"), "pan.pdf")}, content_type="multipart/form-data")
-    assert r.status_code == 201, r.get_json()
-    assert len(folder.uploaded) == 1 and folder.deleted == []
+def test_mask_and_normalise():
+    assert agreement_signing.normalise_mobile({"dialCode": "+91", "number": "98765 43210"}) == "+919876543210"
+    assert agreement_signing.normalise_mobile("9876543210") == "+919876543210"
+    assert agreement_signing.normalise_mobile({"dialCode": "91", "number": "12"}) is None
+    assert agreement_signing.mask("+919876543210") == "+91 ******3210"
+    assert central_agreements.when("2026-11-18") is not None

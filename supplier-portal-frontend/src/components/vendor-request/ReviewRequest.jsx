@@ -24,36 +24,36 @@ const shownDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString
 
 const sections = [
   {
-    title: 'Customer information',
+    title: 'Customer Information',
     step: 1,
     fields: [
-      ['GSTIN', 'gstin'], ['Legal name', 'vendorLegalName'], ['PAN / Tax ID', 'pan'], ['Aadhaar number', 'aadhaar', 'aadhaar'],
-      ['Phone number', 'vendorPhone'], ['Email address', 'vendorEmail'], ['Customer type', 'vendorType'],
-      ['Date of birth', 'dateOfBirth'], ['Year of establishment', 'yearEstablished'],
+      ['GSTIN', 'gstin'], ['Legal Name', 'vendorLegalName'], ['PAN / Tax ID', 'pan'], ['Aadhaar Number', 'aadhaar', 'aadhaar'],
+      ['Phone Number', 'vendorPhone'], ['Email Address', 'vendorEmail'], ['Customer Type', 'vendorType'],
+      ['Date of Birth', 'dateOfBirth'], ['Year of Establishment', 'yearEstablished'],
       ['Currency', 'currency'],
-      ['MSME status', 'msmeStatus'], ['CIN', 'cin'], ['Relationship manager', 'assignedRm'], ['Udyam no.', 'udyamNumber'],
+      ['MSME Status', 'msmeStatus'], ['CIN', 'cin'], ['Relationship Manager', 'assignedRm'], ['Udyam No.', 'udyamNumber'],
     ],
   },
   {
-    title: 'Demat account details',
+    title: 'Demat Account Details',
     step: 1,
     optional: true,
     fields: [['Demat ID', 'dematId'], ['DP ID', 'dpId'], ['BO ID', 'boId'], ['Depository', 'depository']],
   },
   {
-    title: 'Address details',
+    title: 'Address Details',
     step: 2,
     fields: [
       ['Address', 'registeredAddress1'], ['District', 'registeredDistrict'], ['City', 'registeredCity'],
-      ['State', 'registeredState'], ['Postal code', 'registeredPostalCode'],
+      ['State', 'registeredState'], ['Postal Code', 'registeredPostalCode'],
     ],
   },
   {
-    title: 'Bank details',
+    title: 'Bank Details',
     step: 3,
     fields: [
-      ['Account holder', 'accountHolderName'], ['Bank', 'bankName'], ['Branch', 'branchName'],
-      ['Account number', 'accountNumber', true], ['IFSC', 'ifsc'],
+      ['Account Holder', 'accountHolderName'], ['Bank', 'bankName'], ['Branch', 'branchName'],
+      ['Account Number', 'accountNumber', true], ['IFSC', 'ifsc'],
     ],
   },
 ]
@@ -100,11 +100,11 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
           </dl>
         </FormSection>
       ))}
-      <FormSection title="Supporting documents" action={edit(3, 'Supporting documents')}>
+      <FormSection title="Supporting Documents" action={edit(3, 'Supporting Documents')}>
         <dl className="vr-review-docs">
           {documentTypes.map(({ key, label, max }) => (
             <div key={key} className="min-w-0">
-              <dt className="mb-0.5 text-[11px] text-slate-500">{label}{requiredDocuments.includes(key) && <span className="ml-1 text-red-600" aria-label="mandatory">*</span>}</dt>
+              <dt className="mb-0.5 text-[11px] text-slate-500">{label}{requiredDocuments.includes(key) && <span className="ml-1 text-red-600" aria-label="Mandatory">*</span>}</dt>
               <dd className="m-0 min-w-0 text-xs font-semibold text-slate-800">
                 {documents[key]?.length || existingDocuments[key]?.length ? (
                   <ul className="flex flex-col gap-1">
@@ -116,7 +116,7 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
                       <li key={entry.id} className="flex min-w-0 items-center gap-2 rounded-md bg-slate-50 px-2 py-1">
                         <FileText size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
                         <span className="min-w-0 flex-1 basis-0 truncate" title={entry.name}>{entry.name}</span>
-                        <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${entry.uploaded ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{entry.uploaded ? 'Uploaded' : 'Not uploaded'}</span>
+                        <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${entry.uploaded ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{entry.uploaded ? 'Uploaded' : 'Not Uploaded'}</span>
                         {onPreview && (entry.uploaded ? entry.canOpen : true) && (
                           <button type="button" onClick={() => onPreview(entry.id)} aria-label={`Preview ${entry.name}`} title="Preview" className="grid size-6 shrink-0 place-items-center rounded-md text-slate-500 transition hover:bg-[#eaf3ff] hover:text-brand-700">
                             <Eye size={14} />
@@ -125,20 +125,20 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
                       </li>
                     ))}
                   </ul>
-                ) : requiredDocuments.includes(key) ? <span className="text-red-600">Mandatory: not uploaded</span> : '—'}
+                ) : requiredDocuments.includes(key) ? <span className="text-red-600">Mandatory: Not Uploaded</span> : '—'}
               </dd>
             </div>
           ))}
         </dl>
       </FormSection>
 
-      <FormSection title="Confirm declarations" description="All confirmations are required to submit this request.">
+      <FormSection title="Confirm Declarations">
         <div className="vr-declare">
           <div className="vr-declare-checks">
-            <Checkbox label="The provided information is accurate." name="accurateDeclaration" register={register} error={errors.accurateDeclaration} />
+            <Checkbox label="The Provided Information Is Accurate." name="accurateDeclaration" register={register} error={errors.accurateDeclaration} />
             <Checkbox
-              label="I agree to the supplier onboarding terms and policies."
-              description="Open and read the policy to accept."
+              label="I Agree to the Customer Onboarding Terms and Policies."
+              description="Open and Read the Policy to Accept."
               name="termsDeclaration"
               register={register}
               error={errors.termsDeclaration}
@@ -148,7 +148,7 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
           <div className="vr-actions">
             <Button type="button" variant="secondary" className="vr-btn" onClick={onBack}><ArrowLeft size={16} /> Back</Button>
             <Button type="submit" className="vr-btn" disabled={!declarationsComplete || submitting || unresolvedCount > 0}>
-              {submitting ? <><Loader /> Sending…</> : <><Send size={16} /> {isResubmission ? 'Resubmit for review' : 'Send request'}</>}
+              {submitting ? <><Loader /> Sending…</> : <><Send size={16} /> {isResubmission ? 'Resubmit for Review' : 'Send Request'}</>}
             </Button>
           </div>
         </div>

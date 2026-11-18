@@ -43,7 +43,7 @@ function SignerCard({ signatory }) {
 function StepList({ shown }) {
   const index = STEPS.findIndex((item) => item.key === shown)
   return (
-    <ol className="flex flex-wrap items-center gap-2" aria-label="Signing steps">
+    <ol className="flex flex-wrap items-center gap-2" aria-label="Signing Steps">
       {STEPS.map((item, position) => (
         <li key={item.key} className="flex items-center gap-2" aria-current={item.key === shown ? 'step' : undefined}>
           <span className={`grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-bold ${position < index ? 'bg-emerald-100 text-emerald-700' : position === index ? 'bg-brand-600 text-white' : 'border border-slate-300 bg-white text-slate-500'}`}>
@@ -210,7 +210,7 @@ export default function SigningWizard({ agreement, onSigned, onStale, clock = Da
       {shown === 'review' && (
         <section className="flex min-h-0 flex-1 flex-col gap-3" aria-label="Review">
           <SignerCard signatory={signatory} />
-          {!canStart && <Banner tone="amber">{SIGNING_REASONS[signing.reason] || 'This agreement cannot be signed online right now. Please contact support.'}</Banner>}
+          {!canStart && <Banner tone="amber">{SIGNING_REASONS[signing.reason] || 'This Agreement Cannot Be Signed Online Right Now. Please Contact Support.'}</Banner>}
           <AgreementPdfViewer source={agreementSource(agreement)} className="min-h-[420px] flex-1 p-2! sm:p-4!" />
           <div className="flex justify-end">
             <Button className={SMALL_BUTTON} onClick={() => setStep('verify')} disabled={!canStart}>Continue to Verify <ArrowRight size={15} /></Button>
@@ -220,7 +220,7 @@ export default function SigningWizard({ agreement, onSigned, onStale, clock = Da
 
       {shown === 'verify' && (
         <section className="flex flex-col gap-3" aria-label="Verify">
-          {lapsed && <Banner tone="amber">{notice || 'Your verification has expired. Verify your mobile number again to sign; your signature is kept.'}</Banner>}
+          {lapsed && <Banner tone="amber">{notice || 'Your Verification Has Expired. Verify Your Mobile Number Again to Sign; Your Signature Is Kept.'}</Banner>}
           <SignerCard signatory={signatory} />
           <div className={card}>
             <p className="flex items-center gap-1.5 text-[13px] font-bold text-navy-900"><MessageCircle size={16} aria-hidden="true" /> Verify By WhatsApp</p>
@@ -228,7 +228,7 @@ export default function SigningWizard({ agreement, onSigned, onStale, clock = Da
             {otp && otpLeft > 0 ? (
               <form className="mt-3 flex flex-col gap-2" onSubmit={verifyCode}>
                 <p role="status" className="text-xs font-semibold text-emerald-700">Code sent to {otp.sentTo}. It expires in {formatCountdown(otpLeft)}.</p>
-                <label htmlFor="signing-otp" className="text-[11px] font-bold uppercase tracking-[0.04em] text-navy-900">Verification Code</label>
+                <label htmlFor="signing-otp" className="text-[13px] font-semibold text-navy-900">Verification Code</label>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     id="signing-otp"
@@ -251,7 +251,7 @@ export default function SigningWizard({ agreement, onSigned, onStale, clock = Da
               </form>
             ) : (
               <div className="mt-3">
-                {otp && <p className="mb-2 text-xs font-semibold text-slate-600">That code has expired. Request a new one.</p>}
+                {otp && <p className="mb-2 text-xs font-semibold text-slate-600">That Code Has Expired. Request a New One.</p>}
                 <Button className={SMALL_BUTTON} onClick={sendCode} disabled={busy !== '' || (otp && resendLeft > 0)}>{busy === 'send' ? <Loader /> : <MessageCircle size={15} />} {otp ? 'Send New Code' : 'Send Code'}</Button>
               </div>
             )}

@@ -24,7 +24,7 @@ const TYPES = {
   agreement: { label: 'Agreement', plural: 'Agreements', icon: FileSignature, tone: 'bg-emerald-50 text-emerald-700' },
 }
 const FILTERS = [['all', 'All'], ...Object.entries(TYPES).map(([key, t]) => [key, t.plural])]
-const SOURCES = { communications: 'Messages from LAS (memos, invoices and emails)', agreements: 'Agreement updates' }
+const SOURCES = { communications: 'Messages From LAS (Memos, Invoices and Emails)', agreements: 'Agreement Updates' }
 const PAGES = { '/loans': 'Loans & Sanctions', '/agreements': 'Agreements', '/agreement': 'your agreement' }
 
 const TypeChip = ({ type }) => {
@@ -89,7 +89,7 @@ function Expanded({ item, detail, onView }) {
   const save = async (key, run) => {
     setBusy(key)
     setError('')
-    try { await run() } catch (err) { setError(err?.message || 'Unable to download the document.') } finally { setBusy('') }
+    try { await run() } catch (err) { setError(err?.message || 'Unable to Download the Document.') } finally { setBusy('') }
   }
   const download = () => save('doc', () => downloadLoanDocument(doc.kind, doc.id, doc.fileName))
   const facts = [['Sent to', item.sentTo], ['From', item.source]].filter(([, value]) => value)
@@ -126,7 +126,7 @@ function Expanded({ item, detail, onView }) {
               <Button variant="secondary" className="min-h-8! px-3! py-1! text-[12px]!" onClick={download} disabled={busy === 'doc'} aria-label={`Download ${doc.title}`}>{busy === 'doc' ? <Loader /> : <Download size={14} />} Download</Button>
             </>
           )}
-          {(doc?.kind === 'invoice' || (files.length > 0 && item.type === 'invoice')) && <span className="rounded bg-slate-100 px-1.5 text-[10.5px] font-semibold leading-4 text-slate-600">View only</span>}
+          {(doc?.kind === 'invoice' || (files.length > 0 && item.type === 'invoice')) && <span className="rounded bg-slate-100 px-1.5 text-[10.5px] font-semibold leading-4 text-slate-600">View Only</span>}
           {item.link && (
             <Link to={item.link} className="ml-auto inline-flex items-center gap-1 text-[12px] font-semibold text-brand-700 hover:underline">
               Go to {PAGES[item.link] || 'the page'} <ArrowRight size={13} />
@@ -169,7 +169,7 @@ export default function NotificationCenterPage() {
           unavailable: Array.isArray(body?.unavailable) ? body.unavailable : [],
         })
       })
-      .catch((err) => { if (!ignore) setError(err?.message || 'Your notifications can’t be loaded right now. Please try again.') })
+      .catch((err) => { if (!ignore) setError(err?.message || 'Your Notifications Can’t Be Loaded Right Now. Please Try Again.') })
       .finally(() => { if (!ignore) setLoading(false) })
     return () => { ignore = true }
   }, [filter, unreadOnly])
@@ -190,7 +190,7 @@ export default function NotificationCenterPage() {
       return { ...d, items, unread: Math.max(0, d.unread - newlyRead) }
     })
     markNotificationCenterRead(ids).catch((err) => {
-      setMarkError(err?.message || 'Your notifications can’t be marked as read right now.')
+      setMarkError(err?.message || 'Your Notifications Can’t Be Marked as Read Right Now.')
       load()
     })
   }
@@ -198,7 +198,7 @@ export default function NotificationCenterPage() {
     setDetails((d) => ({ ...d, [item.id]: { loading: true } }))
     getNotificationCenterItem(item.id)
       .then((body) => setDetails((d) => ({ ...d, [item.id]: { body: body?.body || '', bodyFormat: body?.bodyFormat || 'text' } })))
-      .catch((err) => setDetails((d) => ({ ...d, [item.id]: { error: err?.message || 'This message can’t be loaded right now. Please try again.' } })))
+      .catch((err) => setDetails((d) => ({ ...d, [item.id]: { error: err?.message || 'This Message Can’t Be Loaded Right Now. Please Try Again.' } })))
   }
   const toggle = (item) => {
     if (openId === item.id) { setOpenId(null); return }
@@ -219,7 +219,7 @@ export default function NotificationCenterPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-base font-extrabold text-[#22354c]">Notification Center</h1>
-            <p className="text-xs text-[#637690]">Every email, memo, invoice and agreement update sent to you, in one place.</p>
+            <p className="text-xs text-[#637690]">Every Email, Memo, Invoice and Agreement Update Sent to You, in One Place.</p>
           </div>
           <div className="flex items-center gap-2">
             {data?.readState && data.unread > 0 && (
@@ -229,7 +229,7 @@ export default function NotificationCenterPage() {
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter notifications">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter Notifications">
           {FILTERS.map(([key, label]) => (
             <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className={chip(filter === key)}>
               {label}{data && count(filter === key, key === 'all' ? total : Number(counts[key]) || 0)}
@@ -278,7 +278,7 @@ export default function NotificationCenterPage() {
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <TypeChip type={item.type} />
                             <b className={`min-w-0 break-words text-[12.5px] leading-5 text-navy-900 ${item.read ? 'font-semibold' : 'font-extrabold'}`}>{item.subject}{!item.read && <span className="sr-only"> (unread)</span>}</b>
-                            {(item.document || item.attachment || item.files?.length > 0) && <Paperclip size={12} className="text-slate-400" aria-label="Has an attachment" />}
+                            {(item.document || item.attachment || item.files?.length > 0) && <Paperclip size={12} className="text-slate-400" aria-label="Has an Attachment" />}
                           </span>
                           {(refs.length > 0 || (!open && item.summary)) && (
                             <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1">
@@ -298,7 +298,7 @@ export default function NotificationCenterPage() {
             </>
           )}
         </section>
-        {data && !data.readState && <p className="mt-1.5 px-1 text-[11px] text-slate-500">Read marks can’t be saved right now, so items may show as unread again.</p>}
+        {data && !data.readState && <p className="mt-1.5 px-1 text-[11px] text-slate-500">Read Marks Can’t Be Saved Right Now, So Items May Show as Unread Again.</p>}
       </PageContainer>
       <LoanDocumentDialog document={viewing} onClose={closeViewer} />
     </AppShell>

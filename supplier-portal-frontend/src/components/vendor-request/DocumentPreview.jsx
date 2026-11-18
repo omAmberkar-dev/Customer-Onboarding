@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Download, ExternalLink, FileWarning, Minus, Plus, X } from 'lucide-react'
 import Button from '../common/Button'
 import Loader from '../common/Loader'
-import { fetchMyDocumentBlob } from '../../api/vendorApi'
+import { usePreviewFile } from './usePreviewFile'
 import { formatFileSize } from '../../utils/formatters'
 import { isImageName } from '../../utils/documentPreview'
 
@@ -12,36 +12,6 @@ const SMALL = 'min-h-8! px-4! py-1.5! text-[13px]!'
 const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4]
 const FIT = ZOOM_STEPS.indexOf(1)
 const PAD = 12
-
-// Loads the file of the item being previewed as a blob: URL (fetched only now, revoked when it changes or closes).
-function usePreviewFile(item, attempt) {
-  const [state, setState] = useState({ url: '', error: '', loading: false })
-  const itemRef = useRef(item)
-  itemRef.current = item
-  const id = item?.id
-  useEffect(() => {
-    const current = itemRef.current
-    if (!id || !current) return undefined
-    let ignore = false
-    let created = ''
-    setState({ url: '', error: '', loading: true })
-    const load = current.file
-      ? Promise.resolve(current.file)
-      : fetchMyDocumentBlob(current.blobName)
-    load
-      .then((blob) => {
-        if (ignore) return
-        created = URL.createObjectURL(blob)
-        setState({ url: created, error: '', loading: false })
-      })
-      .catch((err) => { if (!ignore) setState({ url: '', error: err.message || 'Preview unavailable', loading: false }) })
-    return () => {
-      ignore = true
-      if (created) URL.revokeObjectURL(created)
-    }
-  }, [id, attempt])
-  return state
-}
 
 // A gallery over every document listed in the form: images (click to zoom) and PDFs, with Previous / Next, open in a tab and download.
 export default function DocumentPreview({ items, activeId, onChange, onClose }) {
@@ -141,8 +111,8 @@ export default function DocumentPreview({ items, activeId, onChange, onClose }) 
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {item.size ? <span className="hidden text-xs font-medium text-slate-500 sm:inline">{formatFileSize(item.size)}</span> : null}
-            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${item.saved ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>{item.saved ? 'Uploaded' : 'Not saved yet'}</span>
-            <button type="button" onClick={onClose} className="interactive-icon" aria-label="Close preview"><X size={20} /></button>
+            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${item.saved ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>{item.saved ? 'Uploaded' : 'Not Saved Yet'}</span>
+            <button type="button" onClick={onClose} className="interactive-icon" aria-label="Close Preview"><X size={20} /></button>
           </div>
         </header>
 
@@ -152,9 +122,9 @@ export default function DocumentPreview({ items, activeId, onChange, onClose }) 
             <div className="absolute inset-0 grid place-items-center px-4 text-center">
               <div className="flex flex-col items-center gap-3">
                 <FileWarning size={30} className="text-slate-400" />
-                <p role="alert" className="text-sm font-semibold text-red-700">Preview unavailable</p>
+                <p role="alert" className="text-sm font-semibold text-red-700">Preview Unavailable</p>
                 <p className="max-w-sm text-xs text-slate-500">{error}</p>
-                <Button variant="secondary" className={SMALL} onClick={() => setAttempt((count) => count + 1)}>Try again</Button>
+                <Button variant="secondary" className={SMALL} onClick={() => setAttempt((count) => count + 1)}>Try Again</Button>
               </div>
             </div>
           )}
@@ -197,8 +167,8 @@ export default function DocumentPreview({ items, activeId, onChange, onClose }) 
                   </div>
                 </div>
                 <div className="absolute right-4 top-3 flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white/95 p-0.5 shadow" role="group" aria-label="Zoom">
-                  <button type="button" onClick={zoomOut} disabled={zoomStep === 0} aria-label="Zoom out" title="Zoom out" className="grid size-7 place-items-center rounded-md text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Minus size={15} /></button>
-                  <button type="button" onClick={zoomFit} aria-label="Fit to window" title="Fit to window" className="min-w-[3.25rem] rounded-md px-1.5 py-1 text-center text-slate-700 transition hover:bg-slate-100" style={{ fontSize: '0.75rem', lineHeight: '1rem', fontWeight: 600 }}>{zoomStep === FIT ? 'Fit' : `${Math.round(zoom * 100)}%`}</button>
+                  <button type="button" onClick={zoomOut} disabled={zoomStep === 0} aria-label="Zoom Out" title="Zoom Out" className="grid size-7 place-items-center rounded-md text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Minus size={15} /></button>
+                  <button type="button" onClick={zoomFit} aria-label="Fit to Window" title="Fit to Window" className="min-w-[3.25rem] rounded-md px-1.5 py-1 text-center text-slate-700 transition hover:bg-slate-100" style={{ fontSize: '0.75rem', lineHeight: '1rem', fontWeight: 600 }}>{zoomStep === FIT ? 'Fit' : `${Math.round(zoom * 100)}%`}</button>
                   <button type="button" onClick={zoomIn} disabled={zoomStep === ZOOM_STEPS.length - 1} aria-label="Zoom in" title="Zoom in" className="grid size-7 place-items-center rounded-md text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Plus size={15} /></button>
                 </div>
               </>
@@ -208,7 +178,7 @@ export default function DocumentPreview({ items, activeId, onChange, onClose }) 
         </div>
 
         <footer className="border-t border-slate-200 bg-white px-4 py-2.5">
-          <p className="mb-2 text-[11px] text-slate-500">Check that this is the right document and that every page is readable.</p>
+          <p className="mb-2 text-[11px] text-slate-500">Check That This Is the Right Document and That Every Page Is Readable.</p>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Button variant="secondary" className={SMALL} onClick={() => go(-1)} disabled={items.length < 2}><ChevronLeft size={15} /> Previous</Button>

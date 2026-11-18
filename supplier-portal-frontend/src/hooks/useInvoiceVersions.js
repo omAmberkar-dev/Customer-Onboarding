@@ -32,7 +32,7 @@ export default function useInvoiceVersions(invoice) {
     let ignore = false
     getInvoiceVersions(invoiceId)
       .then((data) => { if (!ignore) setInfo(data) })
-      .catch((err) => { if (!ignore) setInfoError(err.message || 'Unable to load the earlier versions.') })
+      .catch((err) => { if (!ignore) setInfoError(err.message || 'Unable to Load the Earlier Versions.') })
     return () => { ignore = true; dropUrl() }
   }, [invoiceId, round])
 
@@ -52,7 +52,7 @@ export default function useInvoiceVersions(invoice) {
       const version = normalizeInvoice(detail, 0)
       setView({ invoice: version, loading: false, url: '', error: '' })
       if (!file) {
-        setView({ invoice: version, loading: false, url: '', error: 'The original file of this version is not available.' })
+        setView({ invoice: version, loading: false, url: '', error: 'The Original File of This Version Is Not Available.' })
         return
       }
       try {

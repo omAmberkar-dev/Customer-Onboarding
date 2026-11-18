@@ -10,15 +10,16 @@ import { getLoginCaptcha, getVendorProfile, loginVendor } from '../api/vendorApi
 import { homeForStage } from '../utils/stages'
 
 const applicationSteps = [
-  ['1', 'Tell us about your business', 'Company, tax and contact information'],
-  ['2', 'Add your payment details', 'Registered address and bank details'],
-  ['3', 'Review and submit', 'Check your information before sending'],
+  ['1', 'Tell Us About Your Business', 'Company, Tax and Contact Information'],
+  ['2', 'Add Your Payment Details', 'Registered Address and Bank Details'],
+  ['3', 'Review and Submit', 'Check Your Information Before Sending'],
+  ['4', 'Manage and Track Your Business', 'Follow Your Loans, Documents and Updates in One Place'],
 ]
 
 const readyItems = [
-  { icon: Building2, label: 'Company details' },
+  { icon: Building2, label: 'Company Details' },
   { icon: BadgeCheck, label: 'PAN & GSTIN' },
-  { icon: Landmark, label: 'Bank details' },
+  { icon: Landmark, label: 'Bank Details' },
 ]
 
 export default function LoginPage() {
@@ -49,7 +50,7 @@ export default function LoginPage() {
       .then(setCaptcha)
       .catch((err) => {
         setCaptcha(null)
-        setCaptchaError(err?.message || 'The security code could not be loaded. Please try again.')
+        setCaptchaError(err?.message || 'The Security Code Could Not Be Loaded. Please Try Again.')
       })
       .finally(() => setCaptchaLoading(false))
   }, [])
@@ -59,15 +60,15 @@ export default function LoginPage() {
     event.preventDefault()
     const normalizedEmail = email.trim()
     if (!normalizedEmail || !password) {
-      setError('Enter your email and password to continue.')
+      setError('Enter Your Email and Password to Continue.')
       return
     }
     if (!captchaInput.trim()) {
-      setCaptchaError('Enter the security code shown.')
+      setCaptchaError('Enter the Security Code Shown.')
       return
     }
     if (!captcha?.captcha_id) {
-      refreshCaptcha('The security code could not be loaded. Please try the new code.')
+      refreshCaptcha('The Security Code Could Not Be Loaded. Please Try the New Code.')
       return
     }
 
@@ -87,7 +88,7 @@ export default function LoginPage() {
       logout()
       if (requestError?.code === 'captcha_invalid') {
         // The server's own check failed: its reason under the code, and a new code (each is good for one attempt).
-        refreshCaptcha(requestError.message || 'The security code does not match. Please try again with the new code.')
+        refreshCaptcha(requestError.message || 'The Security Code Does Not Match. Please Try Again With the New Code.')
         return
       }
       if (requestError?.code === 'application_rejected') {
@@ -95,8 +96,8 @@ export default function LoginPage() {
         setRejected(true)
       } else {
         setError(requestError?.status === 401
-          ? 'Invalid email or password.'
-          : requestError?.message || 'Unable to connect to the server. Please try again.')
+          ? 'Invalid Email or Password.'
+          : requestError?.message || 'Unable to Connect to the Server. Please Try Again.')
       }
       refreshCaptcha()
     } finally {
@@ -125,8 +126,8 @@ export default function LoginPage() {
 
         <div className="vendor-login__welcome-body">
           <div className="vendor-login__art"><Illustration name="onboarding" size={200} /></div>
-          <span className="vendor-login__kicker">Customer self-onboarding</span>
-          <h1>Become a customer.<br />Start here.</h1>
+          <span className="vendor-login__kicker">Customer Self-Onboarding</span>
+          <h1>Become a Customer.<br />Start Here.</h1>
           <p>
             Send us the information we need to create your customer account. The guided application is
             simple, secure, and you can save your progress along the way.
@@ -144,7 +145,7 @@ export default function LoginPage() {
 
         <div className="vendor-login__privacy">
           <ShieldCheck size={18} />
-          <span><strong>Your information stays protected.</strong> Details are securely shared with our onboarding team.</span>
+          <span><strong>Your Information Stays Protected.</strong> Details are securely shared with our onboarding team.</span>
         </div>
       </section>
 
@@ -152,9 +153,9 @@ export default function LoginPage() {
         <form className="vendor-login__card" onSubmit={handleSubmit} noValidate>
           <div className="vendor-login__start">
             <span className="vendor-login__start-icon"><BadgeCheck size={24} /></span>
-            <span className="vendor-login__kicker">New customer</span>
-            <h2>Start your application</h2>
-            <p>Have these details ready. Most customers finish in about 10–15 minutes.</p>
+            <span className="vendor-login__kicker">New Customer</span>
+            <h2>Start Your Application</h2>
+            <p>Have These Details Ready. Most Customers Finish in About 10–15 Minutes.</p>
 
             <div className="vendor-login__ready-list">
               {readyItems.map(({ icon: Icon, label }) => (
@@ -167,17 +168,17 @@ export default function LoginPage() {
             </button>
           </div>
 
-          <div className="vendor-login__divider"><span>Already have an account?</span></div>
+          <div className="vendor-login__divider"><span>Already Have an Account?</span></div>
 
           <div className="vendor-login__signin">
             <div className="vendor-login__signin-heading">
-              <div><h3>Login to your account</h3><p>Continue your application, or access invoices and your customer profile.</p></div>
+              <div><h3>Login to Your Account</h3><p>Continue Your Application, or Access Invoices and Your Customer Profile.</p></div>
               <Check size={17} aria-hidden="true" />
             </div>
 
             <div className="vendor-login__field">
-              <label htmlFor="login-email">Email address</label>
-              <input id="login-email" type="email" autoComplete="email" placeholder="you@company.com"
+              <label htmlFor="login-email">Email Address</label>
+              <input id="login-email" type="email" autoComplete="email" placeholder="You@company.com"
                 value={email} onChange={(event) => { setEmail(event.target.value); setRejected(null) }} aria-invalid={Boolean(error)} required />
             </div>
 
@@ -185,17 +186,17 @@ export default function LoginPage() {
               <label htmlFor="login-password">Password</label>
               <div className="vendor-login__password">
                 <input id="login-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password"
-                  placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Enter Your Password" value={password} onChange={(event) => setPassword(event.target.value)}
                   aria-invalid={Boolean(error)} required />
                 <button type="button" onClick={() => setShowPassword((show) => !show)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}>
+                  aria-label={showPassword ? 'Hide Password' : 'Show Password'}>
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
             </div>
 
             <div className="vendor-login__field vendor-login__captcha-field">
-              <label htmlFor="login-captcha">Security check <span aria-hidden="true">*</span></label>
+              <label htmlFor="login-captcha">Security Check <span aria-hidden="true">*</span></label>
               <div className="vendor-login__captcha-row">
                 <div className="vendor-login__captcha">
                   {captcha?.image && !captchaLoading ? (
@@ -203,7 +204,7 @@ export default function LoginPage() {
                   ) : (
                     <span className="vendor-login__captcha-code" role="status">{captchaLoading ? 'Loading…' : 'Unavailable'}</span>
                   )}
-                  <button type="button" onClick={() => refreshCaptcha()} disabled={captchaLoading} aria-label="Generate a new security code" title="New code">
+                  <button type="button" onClick={() => refreshCaptcha()} disabled={captchaLoading} aria-label="Generate a New Security Code" title="New Code">
                     <RefreshCw size={16} />
                   </button>
                 </div>
@@ -213,7 +214,7 @@ export default function LoginPage() {
                   inputMode="text"
                   autoComplete="off"
                   spellCheck="false"
-                  placeholder="Enter the code"
+                  placeholder="Enter the Code"
                   value={captchaInput}
                   onChange={(event) => {
                     setCaptchaInput(event.target.value.toUpperCase())
@@ -226,7 +227,7 @@ export default function LoginPage() {
                 />
               </div>
               <p id="captcha-help" className={captchaError ? 'vendor-login__captcha-error' : 'vendor-login__captcha-help'}>
-                {captchaError || 'Not case-sensitive.'}
+                {captchaError || 'Not Case-Sensitive.'}
               </p>
             </div>
 
@@ -235,7 +236,7 @@ export default function LoginPage() {
             {rejected && (
               <div className="vendor-login__error" role="alert">
                 <p className="flex items-center gap-1.5 font-bold"><AlertCircle size={14} /> Your application was not approved</p>
-                <p className="mt-1.5 font-medium">This application is closed, and the reason was sent to your email. You can apply again with a new application.</p>
+                <p className="mt-1.5 font-medium">This Application Is Closed, and the Reason Was Sent to Your Email. You Can Apply Again With a New Application.</p>
                 <button type="button" onClick={() => setSignupOpen(true)} className="mt-2 font-bold underline underline-offset-2">
                   Start a new application
                 </button>

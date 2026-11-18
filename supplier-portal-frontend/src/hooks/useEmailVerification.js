@@ -6,9 +6,9 @@ const IDLE = { phase: 'idle', email: '', verificationId: '', resendAt: 0, attemp
 
 // Terminal statuses from the service, with what to tell the vendor. All of them need a fresh email.
 const DEAD_STATUS_MESSAGES = {
-  expired: 'This code has expired. Send a new one.',
-  locked: 'Too many incorrect attempts. Send a new code.',
-  superseded: 'A newer email was sent. Use the latest one, or send a new code.',
+  expired: 'This Code Has Expired. Send a New One.',
+  locked: 'Too Many Incorrect Attempts. Send a New Code.',
+  superseded: 'A Newer Email Was Sent. Use the Latest One, or Send a New Code.',
 }
 
 const normalise = (email) => String(email ?? '').trim().toLowerCase()

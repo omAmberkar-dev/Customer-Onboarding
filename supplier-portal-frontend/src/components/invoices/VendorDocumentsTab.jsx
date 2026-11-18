@@ -7,7 +7,7 @@ import { documentPreviewItems, isImageName } from '../../utils/documentPreview'
 import { formatFileSize } from '../../utils/formatters'
 
 const LINK_XS_BOLD = { fontSize: '0.75rem', lineHeight: '1rem', fontWeight: 600 }
-export const LAS_UNAVAILABLE = 'Documents held by LAS can’t be shown right now. Please try again later.'
+export const LAS_UNAVAILABLE = 'Documents Held by LAS Can’t Be Shown Right Now. Please Try Again Later.'
 
 // A document LAS holds in SAP DMS, as a row of this list (read only: viewed or downloaded, never changed here).
 const lasItem = (doc) => ({
@@ -41,13 +41,13 @@ export default function VendorDocumentsTab() {
   ], [documents, las.documents])
   const selected = items.find((item) => item.id === selectedId) ?? items[0]
 
-  if (failed && !las.loading && las.documents.length === 0) return <Message icon={<FolderOpen size={26} />} title="Could not load supporting documents" detail="Please close this window and try again." />
-  if ((documents === null && !failed) || las.loading) return <Message icon={<Loader />} title="Loading supporting documents…" />
-  if (items.length === 0) return <Message icon={<FolderOpen size={26} />} title="No supporting documents uploaded" detail={las.error || 'No documents were attached to your application.'} />
+  if (failed && !las.loading && las.documents.length === 0) return <Message icon={<FolderOpen size={26} />} title="Could Not Load Supporting Documents" detail="Please close this window and try again." />
+  if ((documents === null && !failed) || las.loading) return <Message icon={<Loader />} title="Loading Supporting Documents…" />
+  if (items.length === 0) return <Message icon={<FolderOpen size={26} />} title="No Supporting Documents Uploaded" detail={las.error || 'No documents were attached to your application.'} />
 
   return (
     <div className="grid h-full gap-3.5 md:grid-cols-[260px_minmax(0,1fr)]">
-      <ul className="flex max-h-40 min-h-0 flex-col gap-2 overflow-y-auto md:max-h-none" aria-label="Supporting documents">
+      <ul className="flex max-h-40 min-h-0 flex-col gap-2 overflow-y-auto md:max-h-none" aria-label="Supporting Documents">
         {(las.error || failed) && <li role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{failed ? 'Your uploaded documents can’t be shown right now.' : las.error}</li>}
         {items.map((item) => {
           const active = item.id === selected?.id
@@ -96,11 +96,11 @@ function Preview({ item }) {
 // A LAS-held file a browser would not show safely (not a PDF or an image): offered as a download only.
 function NoPreview({ item }) {
   const [error, setError] = useState('')
-  const save = () => { setError(''); downloadLas(item).catch((err) => setError(err?.message || 'Unable to download the document.')) }
+  const save = () => { setError(''); downloadLas(item).catch((err) => setError(err?.message || 'Unable to Download the Document.')) }
   return (
     <div className="flex min-h-[260px] flex-col items-center justify-center gap-2 rounded-lg border border-[#e6ebf2] px-4 text-center text-xs text-[#637690]">
       <p className="text-[13px] font-semibold text-[#22354c]">{item.typeLabel} — {item.name}</p>
-      <p>This file can’t be previewed here.</p>
+      <p>This File Can’t Be Previewed Here.</p>
       <button type="button" onClick={save} className="inline-flex items-center gap-1.5 font-semibold text-[#0e50a1] hover:underline"><Download size={13} /> Download</button>
       {error && <p role="alert" className="font-semibold text-red-700">{error}</p>}
     </div>
@@ -119,7 +119,7 @@ function FilePreview({ item }) {
         created = URL.createObjectURL(blob)
         setState({ url: created, error: '', loading: false })
       })
-      .catch((err) => { if (!ignore) setState({ url: '', error: err?.message || 'Preview unavailable', loading: false }) })
+      .catch((err) => { if (!ignore) setState({ url: '', error: err?.message || 'Preview Unavailable', loading: false }) })
     return () => {
       ignore = true
       if (created) URL.revokeObjectURL(created)

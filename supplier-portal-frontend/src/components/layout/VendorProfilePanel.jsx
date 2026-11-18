@@ -106,16 +106,16 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
         <aside className={`flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl ${readOnly ? 'pointer-events-auto border-l border-[#b7d4f5]' : ''}`} role="dialog" aria-modal="true" aria-labelledby="vendor-profile-title">
           <header className={`flex items-start justify-between border-b px-5 py-4 sm:px-4 ${readOnly ? 'border-[#b7d4f5] bg-[#eaf3ff]' : 'border-slate-200'}`}>
             <div className="min-w-0">
-              <p className="eyebrow">{readOnly ? 'Submitted application' : 'Customer profile'}</p>
+              <p className="eyebrow">{readOnly ? 'Submitted Application' : 'Customer Profile'}</p>
               <h2 id="vendor-profile-title" className="mt-1 truncate text-xl font-extrabold text-navy-950">
-                {profile?.vendor_legal_name || profile?.email || 'Customer details'}
+                {profile?.vendor_legal_name || profile?.email || 'Customer Details'}
               </h2>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {readOnly
                 ? <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">{profile?.stage === 'rejected' ? 'Not approved' : profile?.stage === 'change_requested' ? 'Change requested' : profile?.stage === 'agreement_signed' ? 'Agreement signed' : 'In review'}</span>
                 : profile?.status && <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold capitalize text-emerald-700">{profile.status}</span>}
-              <button type="button" onClick={onClose} className="interactive-icon" aria-label="Close customer profile"><X size={20} /></button>
+              <button type="button" onClick={onClose} className="interactive-icon" aria-label="Close Customer Profile"><X size={20} /></button>
             </div>
           </header>
 
@@ -128,8 +128,8 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
                   <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
                     <Clock size={15} className="mt-0.5 shrink-0" />
                     <p>
-                      {sentNotice ? 'Your update request has been sent for review. ' : 'You have an update request awaiting approval. '}
-                      Your current details stay active until it is approved. <Link to="/update-requests" onClick={onClose} className="font-bold underline">Track request</Link>
+                      {sentNotice ? 'Your Update Request Has Been Sent for Review. ' : 'You Have an Update Request Awaiting Approval. '}
+                      Your current details stay active until it is approved. <Link to="/update-requests" onClick={onClose} className="font-bold underline">Track Request</Link>
                     </p>
                   </div>
                 )}
@@ -158,7 +158,7 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
                     {documents === null ? (
                       <p className="mt-2.5 flex items-center gap-2 text-xs text-slate-500"><Loader /> Loading…</p>
                     ) : Object.keys(documents).length === 0 ? (
-                      <p className="mt-2.5 text-xs text-slate-500">No supporting documents were uploaded.</p>
+                      <p className="mt-2.5 text-xs text-slate-500">No Supporting Documents Were Uploaded.</p>
                     ) : (
                       <ul className="mt-2.5 space-y-1.5">
                         {Object.entries(documents).map(([type, files]) => (
@@ -189,10 +189,10 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
               <footer className={`flex items-center justify-between gap-2 border-t px-5 py-3 text-[13px] sm:px-4 ${readOnly ? 'border-[#b7d4f5] bg-[#eaf3ff]' : 'border-slate-200 bg-white'}`}>
                 {readOnly ? (
                   profile?.stage === 'change_requested' ? (
-                    <p className="text-xs text-slate-500">You have asked to change details. Our team will send your application back to you.</p>
+                    <p className="text-xs text-slate-500">You Have Asked to Change Details. Our Team Will Send Your Application Back to You.</p>
                   ) : ['maker_review', 'checker_review'].includes(profile?.stage) ? (
                     <>
-                      <p className="text-xs text-slate-500">Spotted a mistake? Our team can send the application back to you.</p>
+                      <p className="text-xs text-slate-500">Spotted a Mistake? Our Team Can Send the Application Back to You.</p>
                       <Button
                         variant="secondary"
                         className="min-h-8! shrink-0 px-4! py-1.5! text-[13px]!"
@@ -203,7 +203,7 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
                     </>
                   ) : null
                 ) : (
-                <Button className="min-h-8! px-4! py-1.5!" type="button" onClick={() => setEditOpen(true)} disabled={pending || onHold} title={onHold ? HOLD_TOOLTIP : pending ? 'An update request is already awaiting approval' : undefined}>
+                <Button className="min-h-8! px-4! py-1.5!" type="button" onClick={() => setEditOpen(true)} disabled={pending || onHold} title={onHold ? HOLD_TOOLTIP : pending ? 'An Update Request Is Already Awaiting Approval' : undefined}>
                   <Pencil size={16} /> Edit details
                 </Button>
                 )}

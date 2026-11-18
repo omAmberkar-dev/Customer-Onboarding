@@ -22,8 +22,8 @@ function birthHint(identity, dateOfBirth) {
   const check = identity.enabled ? identity.birthDateCheck(dateOfBirth) : 'unverified'
   if (!String(dateOfBirth || '').trim()) return `Optional. At least ${MIN_AGE} years old if given.`
   if (check === 'unverified') return `Optional. At least ${MIN_AGE} years old; verify the Aadhaar number to confirm it.`
-  if (check === 'none') return 'Optional. The Aadhaar record gives no date of birth to compare with.'
-  if (check === 'match') return 'Matches the Aadhaar record.'
+  if (check === 'none') return 'Optional. The Aadhaar Record Gives No Date of Birth to Compare With.'
+  if (check === 'match') return 'Matches the Aadhaar Record.'
   return `Optional. At least ${MIN_AGE} years old; must match the Aadhaar record.`
 }
 
@@ -110,12 +110,12 @@ export default function VendorInformation({ register, errors, watch, setValue, s
       state: indianStates.includes(fill.state) ? fill.state : '',
       postalCode: fill.postal_code,
       pan: fill.pan,
-    }, 'GSTIN verified. Details are locked.')
+    }, 'GSTIN Verified. Details Are Locked.')
   }
 
   const handleLegacyGstLookup = async () => {
     if (!GSTIN_PATTERN.test(gstin)) {
-      setError('gstin', { type: 'manual', message: 'Enter a valid 15-character GSTIN before verifying.' })
+      setError('gstin', { type: 'manual', message: 'Enter a Valid 15-Character GSTIN Before Verifying.' })
       return
     }
 
@@ -155,10 +155,10 @@ export default function VendorInformation({ register, errors, watch, setValue, s
       }
       clearErrors(['gstin', 'vendorLegalName', 'registeredAddress1', 'registeredState', 'registeredPostalCode'])
       onGstLookupSuccess?.(appliedFields)
-      setGstLookup({ loading: false, gstin: verifiedGstin, message: result.message || 'GSTIN details applied. Verified fields are locked.' })
+      setGstLookup({ loading: false, gstin: verifiedGstin, message: result.message || 'GSTIN Details Applied. Verified Fields Are Locked.' })
       fillCityAndDistrict(postalCode, ++cityLookupToken.current)
     } catch (lookupError) {
-      const message = lookupError?.message || 'GSTIN verification failed. Please try again.'
+      const message = lookupError?.message || 'GSTIN Verification Failed. Please Try Again.'
       setError('gstin', { type: 'manual', message })
       setGstLookup({ loading: false, gstin: '', message: '' })
     }
@@ -195,7 +195,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
   })
 
   return (
-    <FormSection title="Customer information" description="Provide the customer’s legal and commercial profile.">
+    <FormSection title="Customer Information">
       {disabled && (
         <p role="status" className="vr-note">
           <Lock size={14} aria-hidden="true" />
@@ -212,7 +212,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           name="gstin"
           register={register}
           error={errors.gstin || failureOf('GSTIN')}
-          hint={gstVerified && gstLookup.gstin === gstin && gstLookup.message ? gstLookup.message : needsVerify('GSTIN', 'GSTIN', Boolean(gstin), identity.enabled ? 'Verify to auto-fill legal name, address and PAN.' : `15-character GST identification number${organization ? '' : ', if applicable'}`)}
+          hint={gstVerified && gstLookup.gstin === gstin && gstLookup.message ? gstLookup.message : needsVerify('GSTIN', 'GSTIN', Boolean(gstin), identity.enabled ? 'Verify to Auto-Fill Legal Name, Address and PAN.' : `15-character GST identification number${organization ? '' : ', if applicable'}`)}
           locked={lockedFields.includes('gstin')}
           required={organization}
           action={gstVerified ? VERIFIED_CHIP : (
@@ -230,7 +230,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           name="pan"
           register={register}
           error={errors.pan || failureOf('PAN')}
-          hint={checkingPan ? 'Checking availability…' : identity.enabled ? (identity.isVerified('PAN') ? 'PAN verified.' : needsVerify('PAN', 'PAN', Boolean(pan), 'Filled automatically from GSTIN verification')) : 'Format: ABCDE1234F'}
+          hint={checkingPan ? 'Checking Availability…' : identity.enabled ? (identity.isVerified('PAN') ? 'PAN Verified.' : needsVerify('PAN', 'PAN', Boolean(pan), 'Filled Automatically From GSTIN Verification')) : 'Format: ABCDE1234F'}
           locked={panFromGstin}
           action={identity.enabled ? (identity.isVerified('PAN') ? VERIFIED_CHIP : pan ? (
             <VerifyButton onClick={() => identity.verify('PAN')} busy={identity.isBusy('PAN')} label="Verify PAN" />
@@ -239,29 +239,29 @@ export default function VendorInformation({ register, errors, watch, setValue, s
         />
         <AadhaarInput
           className="vr-field"
-          label="Aadhaar number"
+          label="Aadhaar Number"
           name="aadhaar"
           register={register}
           error={errors.aadhaar || failureOf('AADHAAR')}
-          hint={identity.enabled && aadhaarFilled && identity.isVerified('AADHAAR') ? 'Aadhaar number verified.' : needsVerify('AADHAAR', 'Aadhaar number', aadhaarFilled, individual ? '12-digit Aadhaar number. Verify it to confirm the date of birth.' : '12-digit Aadhaar number, if applicable')}
+          hint={identity.enabled && aadhaarFilled && identity.isVerified('AADHAAR') ? 'Aadhaar Number Verified.' : needsVerify('AADHAAR', 'Aadhaar Number', aadhaarFilled, individual ? '12-digit Aadhaar number. Verify it to confirm the date of birth.' : '12-digit Aadhaar number, if applicable')}
           required={individual}
           action={identity.enabled ? (identity.isVerified('AADHAAR') ? VERIFIED_CHIP : (
-            <VerifyButton onClick={() => identity.verify('AADHAAR')} busy={identity.isBusy('AADHAAR')} disabled={!aadhaarFilled} label="Verify Aadhaar number" />
+            <VerifyButton onClick={() => identity.verify('AADHAAR')} busy={identity.isBusy('AADHAAR')} disabled={!aadhaarFilled} label="Verify Aadhaar Number" />
           )) : undefined}
         />
         <Input
           className="vr-field vr-span-2"
-          label="Customer legal name"
+          label="Customer Legal Name"
           name="vendorLegalName"
           register={register}
           error={errors.vendorLegalName}
-          hint={lockedFields.includes('vendorLegalName') ? 'Filled automatically from GSTIN verification' : undefined}
+          hint={lockedFields.includes('vendorLegalName') ? 'Filled Automatically From GSTIN Verification' : undefined}
           locked={lockedFields.includes('vendorLegalName')}
           required
         />
         <SelectMenu
           className="vr-field"
-          label="Customer type"
+          label="Customer Type"
           name="vendorType"
           register={register}
           watch={watch}
@@ -274,7 +274,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
         {individual && (
           <Input
             className="vr-field vr-narrow"
-            label="Date of birth"
+            label="Date of Birth"
             name="dateOfBirth"
             type="date"
             max={latestBirthDate()}
@@ -286,7 +286,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
         {organization && (
           <Input
             className="vr-field vr-narrow"
-            label="Year of establishment"
+            label="Year of Establishment"
             name="yearEstablished"
             inputMode="numeric"
             maxLength={4}
@@ -297,7 +297,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
         )}
         <SelectMenu
           className="vr-field"
-          label="Transaction currency"
+          label="Transaction Currency"
           name="currency"
           register={register}
           watch={watch}
@@ -308,7 +308,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
         />
         <SelectMenu
           className="vr-field"
-          label="MSME status"
+          label="MSME Status"
           name="msmeStatus"
           register={register}
           watch={watch}
@@ -333,7 +333,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
         {(udyamRequired || udyamFlagged) && (
           <Input
             className="vr-field"
-            label="MSME / Udyam registration number"
+            label="MSME / Udyam Registration Number"
             name="udyamNumber"
             maxLength={30}
             register={register}
@@ -343,7 +343,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
         )}
         <SelectMenu
           className="vr-field"
-          label="Relationship manager"
+          label="Relationship Manager"
           name="assignedRm"
           register={register}
           watch={watch}

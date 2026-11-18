@@ -11,7 +11,7 @@ export const VERIFICATION_MODE = import.meta.env.VITE_VERIFICATION_MODE === 'leg
 const SHAPES = {
   PAN: { label: 'PAN', normalise: (value) => String(value ?? '').trim().toUpperCase(), pattern: /^[A-Z]{5}[0-9]{4}[A-Z]$/ },
   GSTIN: { label: 'GSTIN', normalise: (value) => String(value ?? '').trim().toUpperCase(), pattern: /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/ },
-  AADHAAR: { label: 'Aadhaar number', normalise: aadhaarDigits, pattern: /^[2-9]\d{11}$/ },
+  AADHAAR: { label: 'Aadhaar Number', normalise: aadhaarDigits, pattern: /^[2-9]\d{11}$/ },
 }
 const FORM_FIELD = { PAN: 'pan', GSTIN: 'gstin', AADHAAR: 'aadhaar' }
 const SERVICES = Object.keys(SHAPES)
@@ -90,7 +90,7 @@ export default function useIdentityVerification(values, trusted = null, restore 
       }))
       return result
     } catch (err) {
-      return fail(err.message || 'Verification is unavailable right now. Please try again shortly.')
+      return fail(err.message || 'Verification Is Unavailable Right Now. Please Try Again Shortly.')
     } finally {
       setBusy((all) => ({ ...all, [service]: false }))
     }

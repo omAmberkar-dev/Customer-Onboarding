@@ -49,6 +49,7 @@ STATUS_APPROVED = "approved"
 # the status). Set by the las.agreement.sent.v1 notice (api/las_events.py) and by signing (api/agreements.py).
 STATUS_AGREEMENT_SENT = "agreement_sent"
 STATUS_AGREEMENT_SIGNED = "agreement_signed"
+STATUS_ACTIVE = "active"  # the first agreement is signed: the portal is open (a legacy agreement_signed row is treated the same)
 
 
 # vendor.status while the vendor's request to change details is open; the value records whose queue it is in.
@@ -75,7 +76,9 @@ def stage_for(status, submission_round=0):
     if value == STATUS_AGREEMENT_SENT:
         return STAGE_AGREEMENT
     if value == STATUS_AGREEMENT_SIGNED:
-        return STAGE_AGREEMENT_SIGNED
+        # Signing the first agreement unlocks the portal (2026-11-18). A customer left at this status by the earlier flow is unlocked too;
+        # every later agreement is managed on the Agreements page, never as a gate.
+        return STAGE_ACTIVE
     if value in ("pending", ""):
         return STAGE_MAKER_REVIEW
     return STAGE_REJECTED  # Rejected, Pending Correction, Returned to Vendor, ...

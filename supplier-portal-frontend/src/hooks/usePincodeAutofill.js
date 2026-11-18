@@ -52,7 +52,7 @@ export default function usePincodeAutofill({ pincode, getCurrent, apply, enabled
 }
 
 export const pincodeStatusHint = {
-  loading: 'Looking up city and district…',
-  notfound: 'PIN code not found. Enter the city and district manually.',
-  error: 'Could not look up this PIN code. Enter the city and district manually.',
+  loading: 'Looking Up City and District…',
+  notfound: 'PIN Code Not Found. Enter the City and District Manually.',
+  error: 'Could Not Look Up This PIN Code. Enter the City and District Manually.',
 }

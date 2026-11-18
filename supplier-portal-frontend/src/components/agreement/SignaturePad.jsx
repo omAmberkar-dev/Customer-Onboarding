@@ -126,9 +126,9 @@ export default function SignaturePad({ onChange }) {
           onPointerUp={end}
           onPointerCancel={end}
           onPointerLeave={end}
-          aria-label="Draw your signature here"
+          aria-label="Draw Your Signature Here"
         />
-        {count === 0 && <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm font-medium text-slate-400">Sign here with your mouse, finger or stylus</p>}
+        {count === 0 && <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm font-medium text-slate-400">Sign Here With Your Mouse, Finger or Stylus</p>}
         <span className="pointer-events-none absolute inset-x-6 bottom-10 border-b border-slate-200" aria-hidden="true" />
       </div>
       <div className="mt-1.5 flex justify-end gap-1">

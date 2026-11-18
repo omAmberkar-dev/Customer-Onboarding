@@ -70,7 +70,7 @@ export default function VendorRequestPage() {
   const [gstLookup, setGstLookup] = useState(() => ({
     loading: false,
     gstin: profile.gstin && profile.vendor_legal_name ? String(profile.gstin).trim().toUpperCase() : '',
-    message: 'GSTIN verified. Details are locked.',
+    message: 'GSTIN Verified. Details Are Locked.',
   }))
   // New files picked in this session ({ [typeKey]: File[] }), and what is already uploaded for the application.
   const [documents, setDocuments] = useState({})
@@ -226,7 +226,7 @@ export default function VendorRequestPage() {
       try {
         await uploadVendorDocuments(profile.vendor_id, { [type]: files }, { append: multiple })
       } catch (err) {
-        const message = err.message || 'The upload failed. Please try again.'
+        const message = err.message || 'The Upload Failed. Please Try Again.'
         setUploadState((current) => ({ ...current, ...Object.fromEntries(keys.map((key) => [key, { status: 'failed', error: message }])) }))
         return
       }
@@ -273,7 +273,7 @@ export default function VendorRequestPage() {
   const saveDraft = async () => {
     setSaving(true)
     setSubmitError('')
-    try { await persist() } catch (err) { setSubmitError(err.message || 'Unable to save your progress.') } finally { setSaving(false) }
+    try { await persist() } catch (err) { setSubmitError(err.message || 'Unable to Save Your Progress.') } finally { setSaving(false) }
   }
 
   const saveAndExit = async () => {
@@ -284,7 +284,7 @@ export default function VendorRequestPage() {
       navigate('/', { replace: true })
     } catch (err) {
       setExitOpen(false)
-      setSubmitError(err.message || 'Unable to save your progress, so you were not logged out.')
+      setSubmitError(err.message || 'Unable to Save Your Progress, So You Were Not Logged Out.')
     } finally {
       setSaving(false)
     }
@@ -305,7 +305,7 @@ export default function VendorRequestPage() {
 
     if (step === 1) {
       if (identity.blocked) {
-        setSubmitError(`Verify your ${identity.pending.map((service) => ({ PAN: 'PAN', GSTIN: 'GSTIN', AADHAAR: 'Aadhaar number' })[service]).join(', ')} to continue.`)
+        setSubmitError(`Verify your ${identity.pending.map((service) => ({ PAN: 'PAN', GSTIN: 'GSTIN', AADHAAR: 'Aadhaar Number' })[service]).join(', ')} to continue.`)
         return
       }
       // An Individual's date of birth, when given (optional since 2026-11-17), must be the one on the Aadhaar record (LAS,
@@ -326,7 +326,7 @@ export default function VendorRequestPage() {
           return
         }
         if (check === 'unknown') {
-          setSubmitError('The date of birth could not be checked against the Aadhaar record right now. Please try again.')
+          setSubmitError('The Date of Birth Could Not Be Checked Against the Aadhaar Record Right Now. Please Try Again.')
           return
         }
       }
@@ -342,7 +342,7 @@ export default function VendorRequestPage() {
         }
         clearErrors('pan')
       } catch {
-        setSubmitError('PAN availability could not be verified. Please try again.')
+        setSubmitError('PAN Availability Could Not Be Verified. Please Try Again.')
         return
       } finally {
         setCheckingDuplicates(false)
@@ -359,7 +359,7 @@ export default function VendorRequestPage() {
     try {
       await persist()
     } catch (err) {
-      setSubmitError(err.message || 'Unable to save your progress. Please try again.')
+      setSubmitError(err.message || 'Unable to Save Your Progress. Please Try Again.')
       return
     } finally {
       setSaving(false)
@@ -375,10 +375,22 @@ export default function VendorRequestPage() {
     toTop()
   }
 
+  // A click on the step list: back to an earlier step freely, on to the next one through Continue's checks.
+  const goToStep = async (target) => {
+    if (target === step) return
+    if (target < step) {
+      setAttempted(false)
+      setStep(target)
+      toTop()
+    } else if (target === step + 1) {
+      await nextStep()
+    }
+  }
+
   const submitRequest = handleSubmit(async (data) => {
     if (!declarationsComplete || unresolvedCount > 0) return
     if (identity.blocked) {
-      setSubmitError('Go back to the customer information step and verify the PAN, GSTIN and Aadhaar number you entered.')
+      setSubmitError('Go Back to the Customer Information Step and Verify the PAN, GSTIN and Aadhaar Number You Entered.')
       return
     }
     if (missingDocuments.length) {
@@ -396,7 +408,7 @@ export default function VendorRequestPage() {
       await refreshProfile()
       navigate('/application-status', { replace: true, state: { submitted: true } })
     } catch (err) {
-      setSubmitError(err.message || 'Failed to submit your application. Please try again.')
+      setSubmitError(err.message || 'Failed to Submit Your Application. Please Try Again.')
       setSubmitting(false)
     }
   }, () => setAttempted(true))
@@ -469,7 +481,7 @@ export default function VendorRequestPage() {
     )
   }
 
-  const heading = returned ? 'Correct your application' : 'Request customer account'
+  const heading = returned ? 'Correct Your Application' : 'Request Customer Account'
 
   return (
     <FlagsContext.Provider value={flagsContext}>
@@ -479,39 +491,39 @@ export default function VendorRequestPage() {
             <header className="vr-head">
               <div className="min-w-0">
                 <h1>{heading}</h1>
-                <p>{FORM_STEPS[step - 1].longTitle} · Fields marked with an asterisk are required.</p>
+                <p>{FORM_STEPS[step - 1].longTitle} · Fields Marked With an Asterisk Are Required.</p>
               </div>
               {autosave.status === 'error' ? (
-                <p className="vr-saved warn" role="status">Couldn&apos;t save your progress yet, trying again…</p>
+                <p className="vr-saved warn" role="status">Couldn&apos;t Save Your Progress Yet, Trying Again…</p>
               ) : savedAt && (
                 <p className="vr-saved" role="status">
-                  <Check size={13} /> Progress saved at {savedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}
+                  <Check size={13} /> Progress Saved at {savedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}
                 </p>
               )}
             </header>
 
-            <FormProgress currentStep={step} flaggedSteps={flaggedSteps} />
+            <FormProgress currentStep={step} flaggedSteps={flaggedSteps} onSelect={goToStep} />
             <div className="vr-layout">
-            <StepAside step={step} returned={returned} />
+            <StepAside step={step} flaggedSteps={flaggedSteps} onSelect={goToStep} />
             <form className="vr-form" onSubmit={submitRequest} noValidate>
               <div ref={bodyRef} className="vr-body">
                 {rejection && <ReturnedBanner rejection={rejection} items={flaggedItems} onGo={(item) => goToItem(item)} history={correctionHistory} />}
                 {attempted && errorCount > 0 && (
                   <div role="alert" className="vr-alert">
                     <AlertCircle size={16} />
-                    <span><b>Please review this step.</b> {errorCount} {errorCount === 1 ? 'field needs' : 'fields need'} your attention before you continue.</span>
+                    <span><b>Please Review This Step.</b> {errorCount} {errorCount === 1 ? 'field needs' : 'fields need'} your attention before you continue.</span>
                   </div>
                 )}
                 {submitError && (
                   <div role="alert" className="vr-alert">
                     <AlertCircle size={16} />
-                    <span><b>Something went wrong.</b> {submitError}</span>
+                    <span><b>Something Went Wrong.</b> {submitError}</span>
                   </div>
                 )}
                 {documentsTried && documentsProblem && step >= 3 && (
                   <div role="alert" className="vr-alert">
                     <AlertCircle size={16} />
-                    <span><b>Mandatory documents missing.</b> {documentsProblem}</span>
+                    <span><b>Mandatory Documents Missing.</b> {documentsProblem}</span>
                   </div>
                 )}
 
@@ -520,8 +532,8 @@ export default function VendorRequestPage() {
 
               {step !== 4 && (
                 <footer className="vr-foot">
-                  <Button type="button" variant="secondary" className="vr-btn" onClick={saveDraft} disabled={saving || uploading} aria-label="Save draft">
-                    {saving ? <Loader /> : <Save size={16} />} Save<span className="vr-hide-xs">draft</span>
+                  <Button type="button" variant="secondary" className="vr-btn" onClick={saveDraft} disabled={saving || uploading} aria-label="Save Draft">
+                    {saving ? <Loader /> : <Save size={16} />} Save<span className="vr-hide-xs">Draft</span>
                   </Button>
                   <div className="vr-foot-actions">
                     {step > 1 && <Button type="button" variant="secondary" className="vr-btn" onClick={previousStep}><ArrowLeft size={16} /> Back</Button>}
@@ -531,7 +543,7 @@ export default function VendorRequestPage() {
                       onClick={nextStep}
                       disabled={saving || uploading || checkingDuplicates || checkingPan || panTaken || (step === 1 && (identity.blocked || demat.loading))}
                     >
-                      {saving || checkingDuplicates || checkingPan ? <><Loader /> {saving ? 'Saving...' : 'Checking...'}</> : <>{step === 3 ? 'Review request' : 'Continue'} <ArrowRight size={16} /></>}
+                      {saving || checkingDuplicates || checkingPan ? <><Loader /> {saving ? 'Saving...' : 'Checking...'}</> : <>{step === 3 ? 'Review Request' : 'Continue'} <ArrowRight size={16} /></>}
                     </Button>
                   </div>
                 </footer>
@@ -546,10 +558,10 @@ export default function VendorRequestPage() {
           onConfirm={saveAndExit}
           busy={saving}
           busyLabel="Saving…"
-          title="Save and log out?"
-          description="Your progress is saved to your account. Log in again any time to pick up where you left off."
-          cancelLabel="Keep editing"
-          confirmLabel="Save and log out"
+          title="Save and Log Out?"
+          description="Your Progress Is Saved to Your Account. Log in Again Any Time to Pick Up Where You Left Off."
+          cancelLabel="Keep Editing"
+          confirmLabel="Save and Log Out"
           confirmVariant="primary"
         />
         <DocumentPreview items={previewItems} activeId={previewId} onChange={setPreviewId} onClose={() => setPreviewId(null)} />

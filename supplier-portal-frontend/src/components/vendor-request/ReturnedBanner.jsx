@@ -55,7 +55,7 @@ export default function ReturnedBanner({ rejection, items, onGo, history = [] })
   const general = (rejection.items || []).filter((item) => !isDocumentKey(item.field_key) && !FORM_FIELD_BY_KEY[item.field_key])
 
   return (
-    <section role="region" aria-label="Correction required" className="vr-return">
+    <section role="region" aria-label="Correction Required" className="vr-return">
       <div className="vr-return-top">
         <h2><AlertTriangle size={16} aria-hidden="true" /> Correction Required</h2>
         <span className="vr-return-meta">{returnedLine(rejection)}</span>
@@ -64,7 +64,7 @@ export default function ReturnedBanner({ rejection, items, onGo, history = [] })
         <p className="vr-return-remark"><b>Remark from {byWhom(rejection.rejected_by_role)}</b>{rejection.overall_remark}</p>
       )}
       {items.length + general.length > 0 && (
-        <ul className="vr-return-items" aria-label="Items to correct">
+        <ul className="vr-return-items" aria-label="Items to Correct">
           {items.map((item) => (
             <li key={item.key} className={item.status === 'open' ? 'open' : 'done'}>
               {item.status === 'open' ? <CircleDashed size={14} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}
@@ -91,7 +91,7 @@ export default function ReturnedBanner({ rejection, items, onGo, history = [] })
       {items.length > 0 && (
         <p className="vr-return-count" role="status">
           {open === 0
-            ? 'Everything is handled: review and resubmit.'
+            ? 'Everything Is Handled: Review and Resubmit.'
             : `${open} of ${items.length} still to fix. Update each one, or confirm it is correct as entered, then resubmit for review.`}
         </p>
       )}

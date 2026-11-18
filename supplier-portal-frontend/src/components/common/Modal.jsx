@@ -5,7 +5,7 @@ import Button from './Button'
 import Loader from './Loader'
 
 const DISCARD_TEXT = {
-  title: 'Discard this request?',
+  title: 'Discard This Request?',
   description: 'Everything you have entered will be lost, because your progress is not saved anywhere. This cannot be undone.',
   cancelLabel: 'Keep editing',
   confirmLabel: 'Discard request',
@@ -58,7 +58,7 @@ export default function Modal({ open, onClose, onConfirm, title = DISCARD_TEXT.t
           <div className="grid size-10 place-items-center rounded-full bg-red-50 text-red-600">
             <AlertTriangle size={20} />
           </div>
-          <button onClick={onClose} disabled={busy} aria-label="Close dialog" className="interactive-icon -mr-2 !min-h-9 !min-w-9">
+          <button onClick={onClose} disabled={busy} aria-label="Close Dialog" className="interactive-icon -mr-2 !min-h-9 !min-w-9">
             <X size={18} />
           </button>
         </div>

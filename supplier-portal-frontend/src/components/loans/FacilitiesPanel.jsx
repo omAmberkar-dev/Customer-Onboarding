@@ -3,7 +3,7 @@ import { Panel, StatusPill, DataTable, Unavailable } from '../finance/FinanceUi'
 import { formatDate, formatMoney, useFinance } from '../../utils/finance'
 
 // LAS sends null when it cannot work the outstanding out (dues not readable, or a disbursed drawdown not yet scheduled).
-const CANT_SHOW = 'Can’t be shown'
+const CANT_SHOW = 'Can’t Be Shown'
 
 // The customer's approved sanctions with LAS's own utilised, available and outstanding figures (LAS customer-finance.mjs),
 // and the drawdowns under each. Only approved sanctions are facilities; applications under review stay in the tracker and
@@ -26,11 +26,11 @@ export default function FacilitiesPanel() {
       return nos.length ? <Link to="/drawdowns" className="text-brand-700 hover:underline" onClick={(e) => e.stopPropagation()}>{nos.join(', ')}</Link> : '—'
     }, sort: (f) => f.drawdowns },
     { key: 'sanctionDate', label: 'Sanctioned on', render: (f) => formatDate(f.sanctionDate) },
-    { key: 'validUntil', label: 'Valid until', render: (f) => formatDate(f.validUntil) },
+    { key: 'validUntil', label: 'Valid Until', render: (f) => formatDate(f.validUntil) },
     { key: 'status', label: 'Status', render: (f) => <StatusPill status={f.status} /> },
   ]
   return (
-    <Panel title="Your sanctions" subtitle={`Customer No. ${data.customerNo} · approved sanctions only. Utilised is the drawn total; outstanding is the principal still to repay on its drawdowns.`}>
+    <Panel title="Your Sanctions" subtitle={`Customer No. ${data.customerNo} · approved sanctions only. Utilised is the drawn total; outstanding is the principal still to repay on its drawdowns.`}>
       <DataTable columns={columns} rows={data.facilities} rowKey={(f) => f.id} minWidth={980} caption="Your sanctions" initialSort={{ key: 'sanctionDate', dir: 'desc' }}
         empty="No approved sanction yet. Once your sanction is approved it appears here with its limit and utilisation." />
     </Panel>

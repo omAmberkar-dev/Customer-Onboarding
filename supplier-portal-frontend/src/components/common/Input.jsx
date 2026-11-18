@@ -1,14 +1,16 @@
+import FieldTip from './FieldTip'
 import FlagNote from './FlagNote'
 import { flagClass, useFlag } from '../../context/flags-context'
 
-export default function Input({ label, name, register, error, hint, required, action, endAdornment, locked = false, className = '', ...props }) {
+export default function Input({ tooltip, label, name, register, error, hint, required, action, endAdornment, locked = false, className = '', ...props }) {
   const errorId = error ? `${name}-error` : undefined
   const flag = useFlag(name)
   return (
-    <div className={className}>
-      <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.04em] text-navy-900" htmlFor={name}>
+    <div className={`relative ${className}`}>
+      <label className="mb-1.5 block text-[13px] font-semibold text-navy-900" htmlFor={name}>
         {label}{required && <span className="ml-1 text-red-600" aria-hidden="true">*</span>}
       </label>
+      <FieldTip name={name} tooltip={tooltip} />
       <div className={action ? 'flex items-center gap-2' : undefined}>
         <div className="relative min-w-0 flex-1">
           <input
@@ -25,8 +27,8 @@ export default function Input({ label, name, register, error, hint, required, ac
         </div>
         {action}
       </div>
-      {hint && !error && <p className="mt-1 text-[11px] leading-4 text-slate-500">{hint}</p>}
-      {error && <p id={errorId} className="mt-1 text-[11px] font-medium text-red-600">{error.message}</p>}
+      {hint && !error && <p className="mt-1.5 text-[12px] leading-4 text-slate-500">{hint}</p>}
+      {error && <p id={errorId} className="mt-1.5 text-[12px] font-medium text-red-600">{error.message}</p>}
       <FlagNote name={name} />
     </div>
   )

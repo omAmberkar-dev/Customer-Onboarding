@@ -1,7 +1,7 @@
 import useAuth from './useAuth'
 
 // Shown on every write control that is frozen while the vendor has no agreement in force.
-export const HOLD_TOOLTIP = 'On hold: your agreement has expired'
+export const HOLD_TOOLTIP = 'On Hold: Your Agreement Has Expired'
 
 // The agreement hold from the vendor's profile (the backend derives it from the agreement dates on every request):
 // `onHold`, the `hold` details ({ reason, expired_on, next_start, released_until }) and the `expiry` of the agreement in force.

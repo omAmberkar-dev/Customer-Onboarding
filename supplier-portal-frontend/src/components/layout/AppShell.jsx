@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, ChevronRight, Landmark, LifeBuoy, LogOut, Mail, UserRound } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronRight, LifeBuoy, LogOut, Mail, UserRound } from 'lucide-react'
 import AppLogo from '../common/AppLogo'
 import useAuth from '../../hooks/useAuth'
 import VendorProfilePanel from './VendorProfilePanel'
 import AgreementBanner from './AgreementBanner'
 import NotificationBell from './NotificationBell'
 import NotificationCenterLink from './NotificationCenterLink'
-import { Illustration } from '../common/Illustration'
 import { NAV_ITEMS, SUPPORT_EMAIL, isActivePath } from './navigation'
 import { OPEN_PROFILE_EVENT } from '../../utils/events'
 import { STAGES, WAITING_STAGES, homeForStage } from '../../utils/stages'
@@ -38,7 +37,7 @@ function UserMenu({ name, canViewProfile, onProfile, onSignOut }) {
           <small className="block text-[11.5px] text-navy-950/60">Customer</small>
         </span>
         <ChevronDown size={16} className="hidden text-navy-950/50 sm:block" aria-hidden="true" />
-        <span className="sr-only">Account menu</span>
+        <span className="sr-only">Account Menu</span>
       </button>
       {open && (
         <div role="menu" className="absolute right-0 top-12 z-40 w-56 rounded-[10px] border border-[#e6ebf2] bg-white p-1.5 shadow-[0_12px_32px_rgba(11,55,104,0.14)]">
@@ -98,16 +97,9 @@ export default function AppShell({ breadcrumb, children, backTo, onBack }) {
             <AppLogo compact to={homePath} subtitle="Customer onboarding & self-service" />
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            {/* Without the sidebar (before onboarding is approved) My loans is reached from here. */}
-            {!isActive && (
-              <Link to="/loans" aria-label="My loans" title="My loans" aria-current={location.pathname === '/loans' ? 'page' : undefined} className="interactive-icon">
-                <Landmark size={17} />
-              </Link>
-            )}
-            {/* Every signed-in customer follows each stage of their workflows here, onboarding included. */}
-            {/* Every communication sent to the customer (memos, invoices, emails, agreements): the Notification Center. */}
-            {user && <NotificationCenterLink />}
-            {user && <NotificationBell />}
+            {/* My Loans (in the sidebar), the Notification Center and the bell only exist once onboarding is complete. */}
+            {user && isActive && <NotificationCenterLink />}
+            {user && isActive && <NotificationBell />}
             <UserMenu name={name} canViewProfile={canViewProfile} onProfile={openProfile} onSignOut={handleSignOut} />
           </div>
         </div>
@@ -123,14 +115,15 @@ export default function AppShell({ breadcrumb, children, backTo, onBack }) {
               <div className="my-2 h-px bg-[#e9eff6]" aria-hidden="true" />
               {NAV_ITEMS.filter((i) => i.group === 'account').map((item) => <NavEntry key={item.label} item={item} pathname={location.pathname} onProfile={openProfile} />)}
             </nav>
-            <div className="mt-3 rounded-[10px] border border-[#e6ebf2] bg-[#f7fafd] px-3 pb-3 pt-1 text-center">
-              <Illustration name="customers" size={120} className="mx-auto" />
-              <p className="flex items-center justify-center gap-1.5 text-xs font-bold text-navy-900"><LifeBuoy size={14} className="text-brand-600" /> Need help?</p>
-              <p className="mt-0.5 text-[11px] leading-4 text-slate-600">Our support team is here to assist you.</p>
-              <Link to="/support" className="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-md border border-brand-600 bg-white px-3 text-xs font-semibold text-brand-700 transition hover:bg-brand-50">
-                Contact support <ChevronRight size={14} />
-              </Link>
-            </div>
+            {/* A quiet one-line entry to support: the whole row is the link. */}
+            <Link to="/support" className="group mt-3 flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-slate-600 transition hover:bg-[#f0f6fd] hover:text-navy-900">
+              <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[#eaf3ff] text-brand-600"><LifeBuoy size={15} aria-hidden="true" /></span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block text-[12.5px] font-semibold text-navy-900">Need Help?</span>
+                <span className="block text-[11px] text-slate-500">Contact Support</span>
+              </span>
+              <ChevronRight size={14} className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5" aria-hidden="true" />
+            </Link>
           </aside>
         )}
         <div className={`flex min-h-0 min-w-0 flex-1 flex-col transition-[padding] duration-200 ${profileOpen && !isActive ? 'lg:pr-[42rem]' : ''}`}>
@@ -166,7 +159,7 @@ export default function AppShell({ breadcrumb, children, backTo, onBack }) {
           {!backTo && (
             <footer className="no-print border-t border-[#e6ebf2] bg-white px-3 py-1.5 text-xs text-slate-600 sm:px-4">
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <b className="text-navy-900">Need help?</b>
+                <b className="text-navy-900">Need Help?</b>
                 {/* The portal sends support messages itself (Support page), so this never opens an email app. */}
                 <Link to="/support" className="inline-flex min-h-8 items-center gap-1.5 transition hover:text-brand-600"><Mail size={14} /> Message support ({SUPPORT_EMAIL})</Link>
               </p>

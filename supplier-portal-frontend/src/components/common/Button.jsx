@@ -12,7 +12,7 @@ const Button = forwardRef(function Button({ variant = 'primary', className = '',
   return (
     <button
       ref={ref}
-      className={`inline-flex min-h-8 items-center justify-center gap-2 whitespace-nowrap rounded-md border px-3 text-[13px] font-semibold leading-none transition focus:outline-none focus-visible:ring-3 focus-visible:ring-brand-500/25 pointer-coarse:min-h-8 disabled:cursor-not-allowed disabled:shadow-none disabled:opacity-50 ${styles[variant]} ${className}`}
+      className={`inline-flex min-h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 text-[13px] font-semibold leading-none transition focus:outline-none focus-visible:ring-3 focus-visible:ring-brand-500/25 pointer-coarse:min-h-10 disabled:cursor-not-allowed disabled:shadow-none disabled:opacity-50 ${styles[variant]} ${className}`}
       {...props}
     >
       {children}

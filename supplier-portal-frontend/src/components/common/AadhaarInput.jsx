@@ -1,3 +1,4 @@
+import FieldTip from './FieldTip'
 import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { maskAadhaarInput } from '../../utils/formatters'
@@ -7,7 +8,7 @@ import { flagClass, useFlag } from '../../context/flags-context'
 // One field that groups what is typed or pasted into three sets of four digits ("1234 5678 9012").
 // The value kept in the form carries the spaces; strip them before sending it anywhere.
 // The digits are hidden (dots) until the eye is pressed; `action` is an optional button beside the field (Verify).
-export default function AadhaarInput({ label, name, register, error, hint, required, action, className = '' }) {
+export default function AadhaarInput({ tooltip, label, name, register, error, hint, required, action, className = '' }) {
   const field = register(name)
   const errorId = error ? `${name}-error` : undefined
   const flag = useFlag(name)
@@ -19,10 +20,11 @@ export default function AadhaarInput({ label, name, register, error, hint, requi
   }
 
   return (
-    <div className={className}>
-      <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.04em] text-navy-900" htmlFor={name}>
+    <div className={`relative ${className}`}>
+      <label className="mb-1.5 block text-[13px] font-semibold text-navy-900" htmlFor={name}>
         {label}{required && <span className="ml-1 text-red-600" aria-hidden="true">*</span>}
       </label>
+      <FieldTip name={name} tooltip={tooltip} />
       <div className={action ? 'flex items-center gap-2' : undefined}>
         <div className="relative min-w-0 flex-1">
           <input

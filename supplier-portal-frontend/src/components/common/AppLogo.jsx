@@ -7,7 +7,7 @@ export default function AppLogo({ light = false, compact = false, to = '/', subt
     <Link
       to={to}
       className="inline-flex min-h-8 min-w-10 items-center gap-3 rounded-lg focus-visible:outline-none"
-      aria-label="Customer Onboarding home"
+      aria-label="Customer Onboarding Home"
     >
       <span className={`grid shrink-0 place-items-center rounded-lg border bg-white ${light ? 'border-white/20' : 'border-[#e6ebf2]'} ${compact ? 'size-[38px]' : 'size-11'}`}>
         <svg className={compact ? 'size-7' : 'size-8'} viewBox="0 0 48 48" aria-hidden="true">

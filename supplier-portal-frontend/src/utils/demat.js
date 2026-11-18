@@ -6,8 +6,8 @@ export const DEMAT_ID_FIELDS = ['dematId', 'dpId', 'boId']
 export const dematText = (value) => String(value ?? '').replace(/\s/g, '').toUpperCase()
 
 export const DEMAT_RULES = {
-  dematId: [/^[A-Z0-9]{8,16}$/, 'Enter a valid Demat ID: 8–16 letters or digits'],
-  dpId: [/^[A-Z0-9]{8}$/, 'Enter a valid DP ID: 8 letters or digits, e.g. IN300214 or 12081600'],
-  boId: [/^[A-Z0-9]{16}$/, 'Enter a valid BO ID: 16 letters or digits'],
+  dematId: [/^[A-Z0-9]{8,16}$/, 'Enter a Valid Demat ID: 8–16 Letters or Digits'],
+  dpId: [/^[A-Z0-9]{8}$/, 'Enter a Valid DP ID: 8 Letters or Digits, E.g. IN300214 or 12081600'],
+  boId: [/^[A-Z0-9]{16}$/, 'Enter a Valid BO ID: 16 Letters or Digits'],
 }
 

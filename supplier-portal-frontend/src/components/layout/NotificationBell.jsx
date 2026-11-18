@@ -18,7 +18,7 @@ const TONES = {
 // The workflows, in the order the panel shows them.
 const WORKFLOWS = [
   ['onboarding', 'Application'], ['agreement', 'Agreement'], ['loans', 'Loans'], ['drawdowns', 'Drawdowns'], ['invoices', 'Invoices'],
-  ['payments', 'Payments'], ['repayments', 'Repayments'], ['change_requests', 'Change requests'], ['other', 'Other'],
+  ['payments', 'Payments'], ['repayments', 'Repayments'], ['change_requests', 'Change Requests'], ['other', 'Other'],
 ]
 // An item from before workflows were sent: its page says which workflow it is.
 const WORKFLOW_BY_PAGE = {
@@ -35,17 +35,17 @@ const STAGE_CHIPS = {
   maker: ['Maker', 'bg-[#eaf3ff] text-brand-700'],
   checker: ['Checker', 'bg-[#eaf3ff] text-brand-700'],
   authorizer: ['Authorizer', 'bg-[#eaf3ff] text-brand-700'],
-  returned: ['Returned to you', 'bg-violet-50 text-violet-700'],
-  agreement: ['To sign', 'bg-amber-50 text-amber-800'],
+  returned: ['Returned to You', 'bg-violet-50 text-violet-700'],
+  agreement: ['To Sign', 'bg-amber-50 text-amber-800'],
   approved: ['Approved', 'bg-emerald-50 text-emerald-700'],
-  account: ['Account set up', 'bg-emerald-50 text-emerald-700'],
+  account: ['Account Set Up', 'bg-emerald-50 text-emerald-700'],
   disbursed: ['Disbursed', 'bg-emerald-50 text-emerald-700'],
   settled: ['Settled', 'bg-emerald-50 text-emerald-700'],
   confirmed: ['Confirmed', 'bg-emerald-50 text-emerald-700'],
   verifying: ['Verifying', 'bg-amber-50 text-amber-800'],
-  due: ['Due soon', 'bg-amber-50 text-amber-800'],
+  due: ['Due Soon', 'bg-amber-50 text-amber-800'],
   overdue: ['Overdue', 'bg-red-50 text-red-700'],
-  rejected: ['Not approved', 'bg-red-50 text-red-700'],
+  rejected: ['Not Approved', 'bg-red-50 text-red-700'],
 }
 
 export default function NotificationBell() {
@@ -58,7 +58,7 @@ export default function NotificationBell() {
   const load = useCallback(() => {
     getMyNotifications()
       .then((body) => setState({ items: [], unread: 0, readState: true, ...body, error: '' }))
-      .catch((err) => setState((s) => ({ ...s, error: err?.message || 'Unable to load your notifications.' })))
+      .catch((err) => setState((s) => ({ ...s, error: err?.message || 'Unable to Load Your Notifications.' })))
   }, [])
   useEffect(() => { load() }, [load])
   useEffect(() => { if (open) load() }, [open, load])
@@ -133,21 +133,21 @@ export default function NotificationBell() {
         <div role="dialog" aria-label="Notifications" className="fixed inset-x-2 top-16 z-40 overflow-hidden rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_12px_32px_rgba(11,55,104,0.16)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-[24rem]">
           <header className="flex items-center justify-between gap-2 border-b border-[#edf0f4] px-3 py-2">
             <h3 className="text-sm font-extrabold text-navy-950">Notifications</h3>
-            {state.readState && state.unread > 0 && <button type="button" onClick={() => markRead('all')} className="min-h-8 text-xs font-semibold text-brand-700 hover:underline">Mark all read</button>}
+            {state.readState && state.unread > 0 && <button type="button" onClick={() => markRead('all')} className="min-h-8 text-xs font-semibold text-brand-700 hover:underline">Mark All Read</button>}
           </header>
           <div className="max-h-[min(70svh,34rem)] overflow-y-auto overscroll-contain">
             {state.error && <p role="alert" className="px-3 py-2 text-xs text-red-700">{state.error}</p>}
             <section className="py-1" aria-labelledby="nb-actions">
-              {heading('Needs your attention', actions.length, 'nb-actions')}
-              {actions.length ? <ul>{actions.map((i) => row(i, true))}</ul> : <p className="px-3 py-2 text-xs text-slate-500">Nothing needs you right now.</p>}
+              {heading('Needs Your Attention', actions.length, 'nb-actions')}
+              {actions.length ? <ul>{actions.map((i) => row(i, true))}</ul> : <p className="px-3 py-2 text-xs text-slate-500">Nothing Needs You Right Now.</p>}
             </section>
             {groups.length ? groups.map(([key, title, rows]) => (
               <section key={key} className="border-t border-[#edf0f4] py-1" aria-labelledby={`nb-${key}`}>
                 {heading(title, rows.length, `nb-${key}`)}
                 <ul>{rows.map((i) => row(i, false))}</ul>
               </section>
-            )) : <p className="border-t border-[#edf0f4] px-3 py-2 text-xs text-slate-500">No updates in the last 30 days.</p>}
-            {state.unavailable?.length > 0 && <p className="border-t border-[#edf0f4] px-3 py-2 text-[11px] text-slate-500">Some updates can’t be checked right now.</p>}
+            )) : <p className="border-t border-[#edf0f4] px-3 py-2 text-xs text-slate-500">No Updates in the Last 30 Days.</p>}
+            {state.unavailable?.length > 0 && <p className="border-t border-[#edf0f4] px-3 py-2 text-[11px] text-slate-500">Some Updates Can’t Be Checked Right Now.</p>}
           </div>
         </div>
       )}

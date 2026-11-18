@@ -128,16 +128,16 @@ export default function CountryCodeSelect({ id, value, onChange, invalid = false
               value={query}
               onChange={(event) => { setQuery(event.target.value); setActive(0) }}
               onKeyDown={onSearchKeyDown}
-              placeholder="Search country or code"
-              aria-label="Search countries"
+              placeholder="Search Country or Code"
+              aria-label="Search Countries"
               aria-controls={listId}
               aria-activedescendant={results[active] ? `${listId}-${active}` : undefined}
               autoComplete="off"
               className="min-w-0 flex-1 bg-transparent text-[13px] text-navy-900 outline-none placeholder:text-slate-400"
             />
           </div>
-          <ul ref={listRef} id={listId} role="listbox" aria-label="Country codes" className="overflow-y-auto p-1" style={{ maxHeight: placement.listHeight }}>
-            {results.length === 0 && <li className="px-3 py-4 text-center text-xs text-slate-500">No matching country</li>}
+          <ul ref={listRef} id={listId} role="listbox" aria-label="Country Codes" className="overflow-y-auto p-1" style={{ maxHeight: placement.listHeight }}>
+            {results.length === 0 && <li className="px-3 py-4 text-center text-xs text-slate-500">No Matching Country</li>}
             {results.map((entry, index) => {
               const isSelected = entry.code === value
               return (

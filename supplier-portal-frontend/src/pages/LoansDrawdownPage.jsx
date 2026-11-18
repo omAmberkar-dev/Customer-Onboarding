@@ -41,13 +41,13 @@ function Section({ title, subtitle, id, toolbar, children }) {
 function SanctionsTable({ sanctions, onRequest, disabled }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[920px] border-separate border-spacing-0" aria-label="Your sanctions">
+      <table className="w-full min-w-[920px] border-separate border-spacing-0" aria-label="Your Sanctions">
         <thead>
           <tr>
             <th scope="col" className={TH}>Sanction No.</th>
-            <th scope="col" className={TH}>Product type</th>
-            <th scope="col" className={TH}>Start date</th>
-            <th scope="col" className={TH}>End date</th>
+            <th scope="col" className={TH}>Product Type</th>
+            <th scope="col" className={TH}>Start Date</th>
+            <th scope="col" className={TH}>End Date</th>
             <th scope="col" className={`${TH} ${NUM}`}>Sanctioned</th>
             <th scope="col" className={`${TH} ${NUM}`}>Drawn</th>
             <th scope="col" className={`${TH} ${NUM}`}>Available</th>
@@ -79,7 +79,7 @@ function SanctionsTable({ sanctions, onRequest, disabled }) {
                 </td>
                 <td className={`${TD} ${NUM}`}>
                   {blocked ? (
-                    <span className="inline-block max-w-56 whitespace-normal text-left text-[11px] font-semibold leading-4 text-slate-600">{s.blockReason || 'This sanction cannot be drawn right now.'}</span>
+                    <span className="inline-block max-w-56 whitespace-normal text-left text-[11px] font-semibold leading-4 text-slate-600">{s.blockReason || 'This Sanction Cannot Be Drawn Right Now.'}</span>
                   ) : (
                     <Button className={SMALL_BTN} onClick={() => onRequest(s)} disabled={disabled} aria-label={`Request drawdown on sanction ${s.sanctionNo || s.id}`}>
                       <Plus size={13} /> Request drawdown
@@ -101,7 +101,7 @@ const DD_COLUMNS = ['Request No.', 'Sanction No.', 'Amount', 'Start date', 'End 
 function DrawdownsTable({ drawdowns, onCorrect }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[1040px] border-separate border-spacing-0" aria-label="Drawdown requests">
+      <table className="w-full min-w-[1040px] border-separate border-spacing-0" aria-label="Drawdown Requests">
         <thead>
           <tr>
             {DD_COLUMNS.map((c) => <th key={c} scope="col" className={`${TH} ${c === 'Amount' || c === 'Action' ? NUM : ''}`}>{c}</th>)}
@@ -113,7 +113,7 @@ function DrawdownsTable({ drawdowns, onCorrect }) {
             const hint = stageHint(d)
             const returned = isReturned(d)
             const remark = returned
-              ? { tone: 'border-orange-200 bg-orange-50 text-orange-900', icon: MessageSquareWarning, lead: 'Returned by the LAS maker.', text: d.returnRemark || 'Please check the details and resubmit.' }
+              ? { tone: 'border-orange-200 bg-orange-50 text-orange-900', icon: MessageSquareWarning, lead: 'Returned by the LAS Maker.', text: d.returnRemark || 'Please Check the Details and Resubmit.' }
               : status.code === '03' && d.decisionRemark
                 ? { tone: 'border-red-200 bg-red-50 text-red-800', icon: XCircle, lead: 'Rejected.', text: `Reason: ${d.decisionRemark}` }
                 : null
@@ -184,7 +184,7 @@ export default function LoansDrawdownPage() {
         setOptions({ sanctions: [], choices: {}, defaults: {}, fields: [], ...(opts || {}) })
         setList({ items: Array.isArray(dds?.drawdowns) ? dds.drawdowns : [], lasUnavailable: Boolean(dds?.lasUnavailable) })
       })
-      .catch((err) => setError(err?.message || 'Your drawdowns can’t be loaded right now. Please try again in a little while.'))
+      .catch((err) => setError(err?.message || 'Your Drawdowns Can’t Be Loaded Right Now. Please Try Again in a Little While.'))
       .finally(() => setLoading(false))
   }, [])
   useEffect(() => { load() }, [load])
@@ -210,7 +210,7 @@ export default function LoansDrawdownPage() {
 
   const toolbar = items.length > 0 && (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="flex flex-wrap gap-1" role="group" aria-label="Filter by status">
+      <div className="flex flex-wrap gap-1" role="group" aria-label="Filter by Status">
         {FILTERS.map(([code, text]) => (
           <button key={code || 'all'} type="button" onClick={() => setFilter(code)} aria-pressed={filter === code}
             className={`min-h-7 rounded-md border px-2.5 text-[11px] font-semibold transition ${filter === code ? 'border-brand-600 bg-brand-600 text-white' : 'border-[#c5d5e5] bg-white text-navy-900 hover:border-brand-600 hover:bg-[#eaf3ff]'}`}>
@@ -219,9 +219,9 @@ export default function LoansDrawdownPage() {
         ))}
       </div>
       <label className="relative">
-        <span className="sr-only">Search drawdowns</span>
+        <span className="sr-only">Search Drawdowns</span>
         <Search size={13} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Request, sanction or transaction no." className="h-7 w-56 rounded-md border border-[#c5d5e5] bg-white pl-7 pr-2 text-xs text-navy-950 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Request, Sanction or Transaction No." className="h-7 w-56 rounded-md border border-[#c5d5e5] bg-white pl-7 pr-2 text-xs text-navy-950 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20" />
       </label>
     </div>
   )
@@ -234,7 +234,7 @@ export default function LoansDrawdownPage() {
         {lasDown && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">LAS can’t be reached right now, so some of your sanctions or drawdowns can’t be shown. Please try again in a little while.</p>}
 
         {loading && !options ? (
-          <section role="status" className={card}><EmptyState art="processing" title="Loading your sanctions and drawdowns…" /></section>
+          <section role="status" className={card}><EmptyState art="processing" title="Loading Your Sanctions and Drawdowns…" /></section>
         ) : error && !options ? (
           <section className={`${card} flex flex-wrap items-center justify-between gap-2 px-4 py-3`}>
             <p role="alert" className="flex items-center gap-1.5 text-sm font-semibold text-red-700"><AlertCircle size={15} aria-hidden="true" /> {error}</p>
@@ -243,7 +243,7 @@ export default function LoansDrawdownPage() {
         ) : (
           <>
             {error && <p role="alert" className="text-xs font-semibold text-red-700">{error}</p>}
-            <Section title="Your sanctions" id="dd-sanctions" subtitle="Draw against an approved sanction up to what it may still draw.">
+            <Section title="Your Sanctions" id="dd-sanctions" subtitle="Draw against an approved sanction up to what it may still draw.">
               {sanctions.length ? (
                 <SanctionsTable sanctions={sanctions} onRequest={request} disabled={!options?.fields?.length} />
               ) : (
@@ -251,11 +251,11 @@ export default function LoansDrawdownPage() {
               )}
             </Section>
 
-            <Section title="Drawdown requests" id="dd-requests" subtitle="Every drawdown on your sanctions, whether you requested it or LAS raised it." toolbar={toolbar}>
+            <Section title="Drawdown Requests" id="dd-requests" subtitle="Every drawdown on your sanctions, whether you requested it or LAS raised it." toolbar={toolbar}>
               {shown.length ? (
                 <DrawdownsTable drawdowns={shown} onCorrect={correct} />
               ) : list?.lasUnavailable ? null : (
-                <EmptyState compact art={items.length ? 'search' : 'drawdown'} detail={items.length ? 'No drawdowns match this filter.' : 'No drawdown requests yet. Choose Request drawdown on a sanction to raise one.'} />
+                <EmptyState compact art={items.length ? 'search' : 'drawdown'} detail={items.length ? 'No Drawdowns Match This Filter.' : 'No Drawdown Requests Yet. Choose Request Drawdown on a Sanction to Raise One.'} />
               )}
             </Section>
           </>

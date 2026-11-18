@@ -31,7 +31,7 @@ export default function AgreementPdfViewer({ source = null, url: givenUrl = '', 
         if (ignore) URL.revokeObjectURL(blobUrl)
         else { created = blobUrl; setLoaded(blobUrl) }
       })
-      .catch((err) => { if (!ignore) setError(err.message || 'Unable to load the document.') })
+      .catch((err) => { if (!ignore) setError(err.message || 'Unable to Load the Document.') })
     return () => {
       ignore = true
       if (created) URL.revokeObjectURL(created)
@@ -41,7 +41,7 @@ export default function AgreementPdfViewer({ source = null, url: givenUrl = '', 
   const download = onDownload || source?.download
   const runDownload = async () => {
     setDownloading(true)
-    try { await download() } catch (err) { setError(err.message || 'Unable to download the document.') } finally { setDownloading(false) }
+    try { await download() } catch (err) { setError(err.message || 'Unable to Download the Document.') } finally { setDownloading(false) }
   }
   const downloadButton = download
     ? <Button variant="secondary" className={buttonClassName} disabled={downloading} onClick={runDownload}>{downloading ? <Loader /> : <Download size={15} />} Download</Button>

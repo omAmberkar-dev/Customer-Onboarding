@@ -69,16 +69,16 @@ export default function SignatureInput({ defaultText = '', onChange }) {
     if (!file) return
     setUploadError('')
     if (!['image/png', 'image/jpeg'].includes(file.type)) { setUploadError('Please choose a PNG or JPEG image.'); return }
-    if (file.size > MAX_UPLOAD_BYTES) { setUploadError('The image is larger than 400 KB. Please choose a smaller one.'); return }
+    if (file.size > MAX_UPLOAD_BYTES) { setUploadError('The Image Is Larger Than 400 KB. Please Choose a Smaller One.'); return }
     const reader = new FileReader()
     reader.onload = () => setUploaded(String(reader.result))
-    reader.onerror = () => setUploadError('Unable to read that file. Please try another.')
+    reader.onerror = () => setUploadError('Unable to Read That File. Please Try Another.')
     reader.readAsDataURL(file)
   }
 
   return (
-    <div aria-label="Your signature">
-      <div className="inline-flex shrink-0 gap-0.5 rounded-lg bg-[#f1f4f8] p-1" role="tablist" aria-label="How to sign">
+    <div aria-label="Your Signature">
+      <div className="inline-flex shrink-0 gap-0.5 rounded-lg bg-[#f1f4f8] p-1" role="tablist" aria-label="How to Sign">
         {MODES.map(([value, label, Icon]) => (
           <button
             key={value}
@@ -100,9 +100,9 @@ export default function SignatureInput({ defaultText = '', onChange }) {
 
         {mode === 'type' && (
           <div>
-            <label htmlFor="typed-signature" className="mb-1 block text-[11px] font-bold uppercase tracking-[0.04em] text-navy-900">Type your signature</label>
-            <input id="typed-signature" className="app-field min-h-8! h-9 py-1!" value={typedText} placeholder={defaultText || 'Your full name'} maxLength={60} onChange={(event) => setTypedText(event.target.value)} />
-            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Signature style">
+            <label htmlFor="typed-signature" className="mb-1.5 block text-[13px] font-semibold text-navy-900">Type Your Signature</label>
+            <input id="typed-signature" className="app-field min-h-8! h-9 py-1!" value={typedText} placeholder={defaultText || 'Your Full Name'} maxLength={60} onChange={(event) => setTypedText(event.target.value)} />
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Signature Style">
               {FONTS.map((item) => (
                 <button
                   key={item.key}
@@ -112,7 +112,7 @@ export default function SignatureInput({ defaultText = '', onChange }) {
                   onClick={() => setFontKey(item.key)}
                   className={`flex h-16 flex-col items-center justify-center overflow-hidden rounded-lg border px-2 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0046dc]/40 ${fontKey === item.key ? 'border-[#0046dc] bg-[#eef2fb] ring-1 ring-[#0046dc]' : 'border-[#d8e0e9] bg-white hover:border-[#a7b4c8]'}`}
                 >
-                  <span className="max-w-full truncate text-[22px] leading-8 text-[#000000]" style={{ fontFamily: `"${item.family}", cursive`, fontWeight: item.weight }}>{text || 'Your name'}</span>
+                  <span className="max-w-full truncate text-[22px] leading-8 text-[#000000]" style={{ fontFamily: `"${item.family}", cursive`, fontWeight: item.weight }}>{text || 'Your Name'}</span>
                   <span className="text-[10px] font-semibold text-slate-500">{item.label}</span>
                 </button>
               ))}
@@ -122,13 +122,13 @@ export default function SignatureInput({ defaultText = '', onChange }) {
 
         {mode === 'upload' && (
           <div>
-            <input ref={fileRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={pickFile} aria-label="Upload a signature image" />
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={pickFile} aria-label="Upload a Signature Image" />
             <div className="relative grid h-[110px] place-items-center overflow-hidden rounded-lg border border-dashed border-[#a7b4c8] bg-white px-3">
               {uploaded
                 ? <img src={uploaded} alt="Your uploaded signature" className="max-h-[96px] max-w-full object-contain" />
-                : <p className="text-sm font-medium text-slate-400">PNG or JPEG, up to 400 KB</p>}
+                : <p className="text-sm font-medium text-slate-400">PNG or JPEG, Up to 400 KB</p>}
               <div className="absolute bottom-1.5 right-1.5 flex gap-1.5">
-                <Button variant="secondary" className="min-h-8! px-3! py-1! text-xs!" onClick={() => fileRef.current?.click()}><Upload size={14} /> {uploaded ? 'Choose another' : 'Choose image'}</Button>
+                <Button variant="secondary" className="min-h-8! px-3! py-1! text-xs!" onClick={() => fileRef.current?.click()}><Upload size={14} /> {uploaded ? 'Choose Another' : 'Choose Image'}</Button>
                 {uploaded && <Button variant="secondary" className="min-h-8! px-3! py-1! text-xs!" onClick={() => { setUploaded(null); setUploadError('') }}><Trash2 size={14} /> Remove</Button>}
               </div>
             </div>

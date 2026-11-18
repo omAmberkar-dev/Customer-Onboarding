@@ -78,21 +78,21 @@ function RenewalCard({ renewal, focusNote, onChanged }) {
         {requested ? (
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <p className="text-[13px] font-semibold text-navy-900">Renewal requested{renewal.renewal?.requested_at ? ` on ${formatDate(renewal.renewal.requested_at)}` : ''}. Our team will respond soon.</p>
-            <Button variant="secondary" className={SMALL_BUTTON} disabled={busy} onClick={() => run(cancelRenewal, 'Your renewal request was withdrawn.')}>{busy ? <Loader /> : <Undo2 size={15} />} Withdraw Request</Button>
+            <Button variant="secondary" className={SMALL_BUTTON} disabled={busy} onClick={() => run(cancelRenewal, 'Your Renewal Request Was Withdrawn.')}>{busy ? <Loader /> : <Undo2 size={15} />} Withdraw Request</Button>
           </div>
         ) : renewal.pending_agreement_id ? (
-          <p className="mt-2 text-[13px] font-semibold text-navy-900">A new agreement is ready for you to sign above.</p>
+          <p className="mt-2 text-[13px] font-semibold text-navy-900">A New Agreement Is Ready for You to Sign Above.</p>
         ) : renewal.can_request ? (
-          <form className="mt-2" onSubmit={(event) => { event.preventDefault(); run(() => requestRenewal({ note }), 'Your renewal request was sent.') }}>
+          <form className="mt-2" onSubmit={(event) => { event.preventDefault(); run(() => requestRenewal({ note }), 'Your Renewal Request Was Sent.') }}>
             <label htmlFor="renewal-note" className="mb-1 block text-[11px] font-bold uppercase tracking-[0.04em] text-navy-900">Note (Optional)</label>
-            <textarea id="renewal-note" ref={noteRef} className="app-field min-h-20 resize-y" value={note} maxLength={NOTE_MAX} disabled={busy} onChange={(event) => setNote(event.target.value)} placeholder="Anything you want us to know, for example details that changed" />
+            <textarea id="renewal-note" ref={noteRef} className="app-field min-h-20 resize-y" value={note} maxLength={NOTE_MAX} disabled={busy} onChange={(event) => setNote(event.target.value)} placeholder="Anything You Want Us to Know, for Example Details That Changed" />
             <div className="mt-2 flex items-center justify-between gap-2">
               <span className="text-[11px] text-slate-500">{note.length} / {NOTE_MAX}</span>
               <Button type="submit" className={SMALL_BUTTON} disabled={busy}>{busy ? <Loader /> : <Send size={15} />} Request Renewal</Button>
             </div>
           </form>
         ) : (
-          <p className="mt-2 text-xs text-slate-600">A renewal cannot be requested right now.</p>
+          <p className="mt-2 text-xs text-slate-600">A Renewal Cannot Be Requested Right Now.</p>
         )}
         {done && <p role="status" className="mt-2 text-xs font-semibold text-emerald-700">{done}</p>}
         {error && <p role="alert" className="mt-2 text-xs font-medium text-red-600">{error}</p>}
@@ -165,7 +165,7 @@ export default function AgreementsPage() {
                     <AgreementRow key={item.id} item={item} onView={onView}>
                       {item.can_sign
                         ? <Link to={`/agreements/${encodeURIComponent(item.id)}/sign`} className="inline-flex min-h-8 items-center gap-2 rounded-md border border-brand-600 bg-brand-600 px-4 text-[13px] font-semibold text-white transition hover:bg-[#105bb5]"><PenLine size={15} aria-hidden="true" /> Ready to Sign</Link>
-                        : <span className="max-w-xs text-xs text-amber-800">{SIGNING_REASONS[item.signing?.reason] || 'This agreement cannot be signed online right now.'}</span>}
+                        : <span className="max-w-xs text-xs text-amber-800">{SIGNING_REASONS[item.signing?.reason] || 'This Agreement Cannot Be Signed Online Right Now.'}</span>}
                     </AgreementRow>
                   ))}
                 </ul>
@@ -180,7 +180,7 @@ export default function AgreementsPage() {
                     <Button variant="secondary" className={SMALL_BUTTON} onClick={() => download(current)}><Download size={15} /> Download</Button>
                   </AgreementRow>
                 </ul>
-              ) : <p className="px-5 py-4 text-xs text-slate-600">You have no signed agreement yet.</p>}
+              ) : <p className="px-5 py-4 text-xs text-slate-600">You Have No Signed Agreement Yet.</p>}
               {downloadError && <p role="alert" className="px-5 pb-3 text-xs font-medium text-red-600">{downloadError}</p>}
             </section>
 

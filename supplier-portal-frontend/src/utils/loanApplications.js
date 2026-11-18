@@ -20,7 +20,7 @@ export const blocksNewApplication = (app) => BLOCKING_STATUSES.includes(app?.sta
 // Two steps: Submitted to LAS -> Decision. A step is done, current, stopped (rejected) or upcoming.
 export function applicationSteps(app) {
   const submitted = { key: 'submitted', label: 'Submitted to LAS', state: 'done', at: app?.submittedAt || '', note: '' }
-  const decision = { key: 'decision', label: 'Decision', state: 'current', at: '', note: 'With the LAS maker' }
+  const decision = { key: 'decision', label: 'Decision', state: 'current', at: '', note: 'With the LAS Maker' }
   if (app?.status === '02') Object.assign(decision, { state: 'done', note: 'Approved' })
   else if (app?.status === '03') Object.assign(decision, { state: 'stopped', note: 'Rejected' })
   else if (app?.status === '04') decision.note = 'LAS is correcting it'
@@ -50,26 +50,26 @@ const number = (value) => String(value ?? '').replace(/[,\s]/g, '')
 export function validateApplication(form, today = todayIso()) {
   const errors = {}
   const amount = number(form.requested_amount)
-  if (!amount) errors.requested_amount = 'Enter the loan amount you need.'
-  else if (/^\d+\.\d{3,}$/.test(amount)) errors.requested_amount = 'The loan amount can have at most 2 decimal places.'
-  else if (!/^\d+(\.\d{1,2})?$/.test(amount)) errors.requested_amount = 'Enter the loan amount you need.'
-  else if (Number(amount) <= 0) errors.requested_amount = 'The loan amount must be more than 0.'
-  else if (Number(amount) > 1e12) errors.requested_amount = 'The loan amount is too large.'
+  if (!amount) errors.requested_amount = 'Enter the Loan Amount You Need.'
+  else if (/^\d+\.\d{3,}$/.test(amount)) errors.requested_amount = 'The Loan Amount Can Have at Most 2 Decimal Places.'
+  else if (!/^\d+(\.\d{1,2})?$/.test(amount)) errors.requested_amount = 'Enter the Loan Amount You Need.'
+  else if (Number(amount) <= 0) errors.requested_amount = 'The Loan Amount Must Be More Than 0.'
+  else if (Number(amount) > 1e12) errors.requested_amount = 'The Loan Amount Is Too Large.'
 
   const tenure = String(form.tenure_months ?? '').trim()
-  if (tenure && !/^\d+$/.test(tenure)) errors.tenure_months = 'The tenure is a whole number of months.'
-  else if (tenure && (Number(tenure) < 1 || Number(tenure) > 360)) errors.tenure_months = 'The tenure must be between 1 and 360 months.'
+  if (tenure && !/^\d+$/.test(tenure)) errors.tenure_months = 'The Tenure Is a Whole Number of Months.'
+  else if (tenure && (Number(tenure) < 1 || Number(tenure) > 360)) errors.tenure_months = 'The Tenure Must Be Between 1 and 360 Months.'
 
   const start = String(form.start_date ?? '').trim()
-  if (start && !/^\d{4}-\d{2}-\d{2}$/.test(start)) errors.start_date = 'Enter the start date as a date.'
-  else if (start && start < today) errors.start_date = 'The start date cannot be in the past.'
+  if (start && !/^\d{4}-\d{2}-\d{2}$/.test(start)) errors.start_date = 'Enter the Start Date as a Date.'
+  else if (start && start < today) errors.start_date = 'The Start Date Cannot Be in the Past.'
 
   const purpose = squash(form.purpose)
-  if (!purpose) errors.purpose = 'Purpose of the loan is required.'
-  else if (purpose.length < 3 || purpose.length > 500) errors.purpose = 'Purpose of the loan must be between 3 and 500 characters.'
+  if (!purpose) errors.purpose = 'Purpose of the Loan Is Required.'
+  else if (purpose.length < 3 || purpose.length > 500) errors.purpose = 'Purpose of the Loan Must Be Between 3 and 500 Characters.'
 
   const rows = form.collateral || []
-  if (!rows.length) errors.collateral = 'Add at least one security you will pledge.'
+  if (!rows.length) errors.collateral = 'Add at Least One Security You Will Pledge.'
   else if (rows.length > MAX_COLLATERAL) errors.collateral = `You can list at most ${MAX_COLLATERAL} securities.`
   const collateral = rows.map((row, index) => {
     const n = index + 1
@@ -85,7 +85,7 @@ export function validateApplication(form, today = todayIso()) {
   })
 
   const remarks = squash(form.customer_remarks)
-  if (remarks.length > 1000) errors.customer_remarks = 'Remarks must be between 1 and 1000 characters.'
+  if (remarks.length > 1000) errors.customer_remarks = 'Remarks Must Be Between 1 and 1000 Characters.'
 
   if (Object.keys(errors).length) return { errors, payload: null }
   return {

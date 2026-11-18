@@ -69,8 +69,8 @@ export default function InvoiceUploader({ onFiles, error, onDismissError }) {
         className={`flex min-h-16 cursor-pointer flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-lg border border-dashed px-3 py-2 text-center transition ${dragActive ? 'border-brand-500 bg-[#eaf3ff]' : 'border-[#e6ebf2] bg-[#fafcfe] hover:border-[#b7d4f5] hover:bg-[#eaf3ff]/40'}`}
       >
         <UploadCloud size={20} className="text-[#8a94a6]" />
-        <p className="text-[13px] font-bold text-[#3d5068]">Click or drag PDF files here</p>
-        <p className="text-[11px] text-[#637690]">PDF only — max 10MB per file</p>
+        <p className="text-[13px] font-bold text-[#3d5068]">Click or Drag PDF Files Here</p>
+        <p className="text-[11px] text-[#637690]">PDF Only — Max 10MB per File</p>
       </div>
 
       {queue.length > 0 && (

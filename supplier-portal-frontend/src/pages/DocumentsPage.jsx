@@ -12,9 +12,9 @@ import { DOCUMENTS } from '../utils/loans'
 import { formatDate, formatMoney } from '../utils/finance'
 
 const STATEMENTS = [
-  ['transactions', 'Account statement'],
-  ['schedule', 'Repayment schedule'],
-  ['payments', 'Payments & receipts'],
+  ['transactions', 'Account Statement'],
+  ['schedule', 'Repayment Schedule'],
+  ['payments', 'Payments & Receipts'],
 ]
 
 // Every PDF LAS has issued for the signed-in customer (GET /vendors/me/loans, scoped by LAS), newest first: the same
@@ -51,7 +51,7 @@ function Attachment({ row, selected, onOpen }) {
     e.stopPropagation()
     setBusy(true)
     setError('')
-    try { await downloadLoanDocument(doc.kind, doc.id, doc.fileName) } catch (err) { setError(err.message || 'Unable to download the document.') } finally { setBusy(false) }
+    try { await downloadLoanDocument(doc.kind, doc.id, doc.fileName) } catch (err) { setError(err.message || 'Unable to Download the Document.') } finally { setBusy(false) }
   }
   return (
     <li>
@@ -111,7 +111,7 @@ export default function DocumentsPage() {
 
   const load = useCallback(() => {
     setState((s) => ({ ...s, loading: true, error: '' }))
-    getMyLoans().then((journey) => setState({ journey, error: '', loading: false })).catch((err) => setState((s) => ({ ...s, error: err.message || 'Unable to load your documents.', loading: false })))
+    getMyLoans().then((journey) => setState({ journey, error: '', loading: false })).catch((err) => setState((s) => ({ ...s, error: err.message || 'Unable to Load Your Documents.', loading: false })))
   }, [])
   useEffect(() => { load() }, [load])
 
@@ -136,17 +136,17 @@ export default function DocumentsPage() {
       </section>
     )
   } else if (!journey?.onboarded) {
-    body = <section className={`${card} px-5 py-5 text-center text-sm text-slate-600`}>Your loan account is being set up. Your sanction and drawdown memos and invoices will appear here as soon as they are issued.</section>
+    body = <section className={`${card} px-5 py-5 text-center text-sm text-slate-600`}>Your Loan Account Is Being Set Up. Your Sanction and Drawdown Memos and Invoices Will Appear Here as Soon as They Are Issued.</section>
   } else {
     body = (
       <div className="grid gap-3 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] lg:items-start">
         <div className="grid min-w-0 gap-3">
           <section className={`${card} px-3 py-3`} aria-labelledby="docs-list">
-            <h2 id="docs-list" className="mb-2 px-1 text-sm font-extrabold text-navy-950">Your documents <span className="ml-1 rounded-full bg-[#eaf3ff] px-2 py-0.5 text-[11px] font-bold text-brand-700">{rows.length}</span></h2>
+            <h2 id="docs-list" className="mb-2 px-1 text-sm font-extrabold text-navy-950">Your Documents <span className="ml-1 rounded-full bg-[#eaf3ff] px-2 py-0.5 text-[11px] font-bold text-brand-700">{rows.length}</span></h2>
             {journey.invoicesAvailable === false && <p role="status" className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Your invoices can’t be shown right now. Please check again later.</p>}
             {rows.length
               ? <ul className="grid gap-1.5" aria-label="Documents">{rows.map((r) => <Attachment key={r.key} row={r} selected={wide && selected?.key === r.key} onOpen={open} />)}</ul>
-              : <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">No documents yet. Your Sanction Memo appears here once your sanction is approved, then each Drawdown Memo and invoice as it is issued.</p>}
+              : <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">No Documents Yet. Your Sanction Memo Appears Here Once Your Sanction Is Approved, Then Each Drawdown Memo and Invoice as It Is Issued.</p>}
           </section>
           <section className={`${card} px-3.5 py-2`} aria-labelledby="docs-statements">
             <h2 id="docs-statements" className="pt-1 text-sm font-extrabold text-navy-950">Statements</h2>
@@ -157,7 +157,7 @@ export default function DocumentsPage() {
           <section className={`${card} sticky top-20 hidden min-w-0 flex-col p-3 lg:flex`} aria-label="Preview">
             {source
               ? <AgreementPdfViewer source={source} className="h-[calc(100svh-12rem)] min-h-[480px] p-2!" />
-              : <p className="grid min-h-[480px] place-items-center text-sm text-slate-500">Choose a document to preview it here.</p>}
+              : <p className="grid min-h-[480px] place-items-center text-sm text-slate-500">Choose a Document to Preview It Here.</p>}
           </section>
         )}
       </div>
@@ -170,7 +170,7 @@ export default function DocumentsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-base font-extrabold text-[#22354c]">Documents</h1>
-            <p className="text-xs text-[#637690]">Your KYC documents and the PDFs sent with your approval emails, all in one place. Open one to read it, or download it.</p>
+            <p className="text-xs text-[#637690]">Your KYC Documents and the PDFs Sent With Your Approval Emails, All in One Place. Open One to Read It, or Download It.</p>
           </div>
           {journey?.onboarded && (
             <button type="button" onClick={load} disabled={loading} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eaf3ff] disabled:opacity-50">

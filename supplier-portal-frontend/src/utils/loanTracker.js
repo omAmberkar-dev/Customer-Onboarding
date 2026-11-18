@@ -69,60 +69,60 @@ export function trackerOf(journey, { sanctionId = 'all', today = new Date() } = 
   const disbursed = sumOf(dPaid, 'amount')
 
   const origination = [
-    step('Customer onboarding & KYC', 'done', 'Your customer account is approved.'),
+    step('Customer Onboarding & KYC', 'done', 'Your Customer Account Is Approved.'),
     sanctions.length
-      ? step('Loan application raised', 'done', one ? `Sanction Request No. ${one.requestNo}` : `${plural(sanctions.length, 'application')} raised`, earliest(sanctions.map((s) => s.appliedOn)))
-      : step('Loan application raised', 'current', 'Your relationship manager raises it for you.'),
+      ? step('Loan Application Raised', 'done', one ? `Sanction Request No. ${one.requestNo}` : `${plural(sanctions.length, 'application')} raised`, earliest(sanctions.map((s) => s.appliedOn)))
+      : step('Loan Application Raised', 'current', 'Your Relationship Manager Raises It for You.'),
     decided.length
-      ? step('Credit assessment', 'done', 'Assessment completed.', latest(decided.map((s) => s.decidedOn)))
-      : reviewing.length ? step('Credit assessment', 'current', 'Your application is with the credit team.') : step('Credit assessment', 'upcoming'),
+      ? step('Credit Assessment', 'done', 'Assessment Completed.', latest(decided.map((s) => s.decidedOn)))
+      : reviewing.length ? step('Credit Assessment', 'current', 'Your Application Is With the Credit Team.') : step('Credit Assessment', 'upcoming'),
   ]
 
   const facility = (() => {
-    if (!approved.length) return step('Facility active', 'upcoming')
-    if (live.length) return step('Facility active', 'done', `Valid until ${latest(live.map((s) => s.endDate)) || '—'}`, earliest(live.map((s) => s.startDate)))
+    if (!approved.length) return step('Facility Active', 'upcoming')
+    if (live.length) return step('Facility Active', 'done', `Valid until ${latest(live.map((s) => s.endDate)) || '—'}`, earliest(live.map((s) => s.startDate)))
     const starts = earliest(approved.map((s) => s.startDate).filter((d) => day(d) > now))
-    if (starts) return step('Facility active', 'current', `Starts ${starts}`)
-    return step('Facility active', 'done', `Validity ended ${latest(approved.map((s) => s.endDate))}`)
+    if (starts) return step('Facility Active', 'current', `Starts ${starts}`)
+    return step('Facility Active', 'done', `Validity ended ${latest(approved.map((s) => s.endDate))}`)
   })()
   const sanction = [
     approved.length
-      ? step('Sanction approval', 'done', one ? `Sanction No. ${one.sanctionNo}` : plural(approved.length, 'sanction approved', 'sanctions approved'), latest(approved.map((s) => s.decidedOn)))
-      : allRefused ? step('Sanction approval', 'stopped', 'Your application was not approved.', latest(decided.map((s) => s.decidedOn)))
-        : reviewing.length ? step('Sanction approval', 'current', 'Waiting for the checker’s approval.') : step('Sanction approval', 'upcoming'),
-    approved.some((s) => s.hasDocument) ? step('Sanction memo issued', 'done', 'Download it from your sanction below.') : step('Sanction memo issued', 'upcoming'),
+      ? step('Sanction Approval', 'done', one ? `Sanction No. ${one.sanctionNo}` : plural(approved.length, 'sanction approved', 'sanctions approved'), latest(approved.map((s) => s.decidedOn)))
+      : allRefused ? step('Sanction Approval', 'stopped', 'Your Application Was Not Approved.', latest(decided.map((s) => s.decidedOn)))
+        : reviewing.length ? step('Sanction Approval', 'current', 'Waiting for the Checker’s Approval.') : step('Sanction Approval', 'upcoming'),
+    approved.some((s) => s.hasDocument) ? step('Sanction Memo Issued', 'done', 'Download It From Your Sanction Below.') : step('Sanction Memo Issued', 'upcoming'),
     facility,
   ]
 
   const disbursement = [
     drawdowns.length
-      ? step('Drawdown requested', 'done', plural(drawdowns.length, 'drawdown request'), earliest(drawdowns.map((d) => d.requestedOn)))
-      : approved.length ? step('Drawdown requested', 'current', 'You can now request a drawdown against your sanction.') : step('Drawdown requested', 'upcoming'),
+      ? step('Drawdown Requested', 'done', plural(drawdowns.length, 'drawdown request'), earliest(drawdowns.map((d) => d.requestedOn)))
+      : approved.length ? step('Drawdown Requested', 'current', 'You Can Now Request a Drawdown Against Your Sanction.') : step('Drawdown Requested', 'upcoming'),
     dApproved.length
       ? step('Approval & loan deal', 'done', dApproved.length === 1 && dApproved[0].drawdownNo ? `Drawdown No. ${dApproved[0].drawdownNo}` : plural(dApproved.length, 'drawdown approved', 'drawdowns approved'))
-      : dRefusedAll ? step('Approval & loan deal', 'stopped', 'Your drawdown request was not approved.')
-        : dRequested.length ? step('Approval & loan deal', 'current', 'Waiting for the checker’s approval.') : step('Approval & loan deal', 'upcoming'),
+      : dRefusedAll ? step('Approval & Loan Deal', 'stopped', 'Your Drawdown Request Was Not Approved.')
+        : dRequested.length ? step('Approval & Loan Deal', 'current', 'Waiting for the Checker’s Approval.') : step('Approval & Loan Deal', 'upcoming'),
     dPaid.length
       // The amount paid out (the UI formats it), or a count when the drawdowns are in several currencies.
       ? { ...step('Amount disbursed', 'done', disbursed.amount === null ? plural(dPaid.length, 'drawdown paid out') : ''), amount: disbursed.amount === null ? null : disbursed }
-      : dApproved.length ? step('Amount disbursed', 'current', 'The amount is being paid out to you.') : step('Amount disbursed', 'upcoming'),
+      : dApproved.length ? step('Amount Disbursed', 'current', 'The Amount Is Being Paid Out to You.') : step('Amount Disbursed', 'upcoming'),
   ]
 
   const invoicesKnown = journey.invoicesAvailable !== false
   const servicing = [
-    !invoicesKnown ? step('Dues invoiced', 'unknown', 'Your invoices can’t be shown right now.')
-      : invoices.length ? step('Dues invoiced', 'done', plural(invoices.length, 'invoice') + ' issued', latest(invoices.map((i) => i.dueDate)))
-        : dPaid.length ? step('Dues invoiced', 'current', 'Invoices appear as your dues are raised.') : step('Dues invoiced', 'upcoming'),
+    !invoicesKnown ? step('Dues Invoiced', 'unknown', 'Your Invoices Can’t Be Shown Right Now.')
+      : invoices.length ? step('Dues Invoiced', 'done', plural(invoices.length, 'invoice') + ' issued', latest(invoices.map((i) => i.dueDate)))
+        : dPaid.length ? step('Dues Invoiced', 'current', 'Invoices Appear as Your Dues Are Raised.') : step('Dues Invoiced', 'upcoming'),
     dPaid.length && dSettled.length === dPaid.length
-      ? step('Repaid & settled', 'done', plural(dSettled.length, 'drawdown settled', 'drawdowns settled'))
+      ? step('Repaid & Settled', 'done', plural(dSettled.length, 'drawdown settled', 'drawdowns settled'))
       : dPaid.length ? step('Repaid & settled', 'current', `Repay by ${latest(dPaid.filter((d) => d.status !== 'settled').map((d) => d.endDate)) || 'the drawdown end date'}`) : step('Repaid & settled', 'upcoming'),
   ]
 
   const phases = [
-    { id: 'origination', title: 'Origination', description: 'Your account and your loan application.', owner: 'You & your relationship manager', steps: origination },
-    { id: 'sanction', title: 'Sanction', description: 'Approval of your limit and your sanction memo.', owner: 'Bank’s credit team (maker & checker)', steps: sanction },
-    { id: 'disbursement', title: 'Disbursement', description: 'Drawing funds against your sanction.', owner: 'You request; the bank approves and pays out', steps: disbursement },
-    { id: 'servicing', title: 'Servicing & closure', description: 'Your dues, invoices and repayment.', owner: 'Bank operations', steps: servicing },
+    { id: 'origination', title: 'Origination', description: 'Your Account and Your Loan Application.', owner: 'You & Your Relationship Manager', steps: origination },
+    { id: 'sanction', title: 'Sanction', description: 'Approval of Your Limit and Your Sanction Memo.', owner: 'Bank’s Credit Team (Maker & Checker)', steps: sanction },
+    { id: 'disbursement', title: 'Disbursement', description: 'Drawing Funds Against Your Sanction.', owner: 'You Request; the Bank Approves and Pays Out', steps: disbursement },
+    { id: 'servicing', title: 'Servicing & Closure', description: 'Your Dues, Invoices and Repayment.', owner: 'Bank Operations', steps: servicing },
   ].map((p) => ({ ...p, state: phaseState(p.steps) }))
 
   const currentIndex = phases.findIndex((p) => p.state !== 'done')

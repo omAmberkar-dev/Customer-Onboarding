@@ -33,7 +33,7 @@ export default function InvoiceDashboardPage() {
           {renewalReady && (
             <Link to="/agreements" className="flex shrink-0 items-center gap-2 rounded-lg border border-[#b7d4f5] bg-[#eaf3ff] px-3 py-2 text-xs font-semibold text-[#0e50a1] transition hover:bg-[#d3e7fa]/60">
               <FilePenLine size={15} className="shrink-0" />
-              <span>A renewed agreement is waiting for your signature. <span className="font-bold underline">Review and sign</span></span>
+              <span>A renewed agreement is waiting for your signature. <span className="font-bold underline">Review and Sign</span></span>
             </Link>
           )}
           <div className="shrink-0 px-1">

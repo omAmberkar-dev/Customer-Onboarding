@@ -88,7 +88,7 @@ export default function NotificationCenterLink() {
                   <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500"><Paperclip size={11} aria-hidden="true" />{files === 1 ? latest.files[0].fileName : `${files} PDFs attached`}</p>
                 )}
                 <Link to="/notifications" onClick={dismiss} className="mt-1.5 inline-block text-[12px] font-semibold text-brand-700 hover:underline">
-                  {here ? 'Shown below' : 'Open in Notification Center'}
+                  {here ? 'Shown Below' : 'Open in Notification Center'}
                 </Link>
               </div>
               <button type="button" onClick={dismiss} className="interactive-icon -m-1 shrink-0" aria-label="Dismiss"><X size={15} /></button>

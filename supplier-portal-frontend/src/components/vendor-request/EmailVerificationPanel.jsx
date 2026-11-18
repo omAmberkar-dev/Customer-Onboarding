@@ -58,7 +58,7 @@ export default function EmailVerificationPanel({ email, verification, message, I
               autoComplete="one-time-code"
               maxLength={6}
               placeholder="000000"
-              aria-label="6-digit verification code"
+              aria-label="6-Digit Verification Code"
               aria-invalid={attemptsRemaining != null}
               value={code}
               onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -69,11 +69,11 @@ export default function EmailVerificationPanel({ email, verification, message, I
               }}
             />
             <Button type="button" className="shrink-0 justify-center whitespace-nowrap px-5" onClick={confirm} disabled={busy || !CODE_PATTERN.test(code)}>
-              {busy ? <><Loader /> Checking...</> : 'Confirm code'}
+              {busy ? <><Loader /> Checking...</> : 'Confirm Code'}
             </Button>
           </div>
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#d3e7fa] pt-2.5">
-            <span className="text-xs text-slate-500">Didn&rsquo;t get the code?</span>
+            <span className="text-xs text-slate-500">Didn&rsquo;t Get the Code?</span>
             <button
               type="button"
               className="inline-flex items-center gap-1.5 rounded-full border border-[#b7d4f5] bg-white px-3 py-1 text-xs font-semibold text-brand-700 transition hover:border-brand-600 hover:bg-[#eaf3ff] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400"
@@ -81,7 +81,7 @@ export default function EmailVerificationPanel({ email, verification, message, I
               disabled={busy || waitSeconds > 0}
             >
               <RefreshCw size={12} aria-hidden="true" />
-              {waitSeconds > 0 ? `Resend in ${waitText(waitSeconds)}` : 'Resend code'}
+              {waitSeconds > 0 ? `Resend In ${waitText(waitSeconds)}` : 'Resend Code'}
             </button>
           </div>
         </>
@@ -95,7 +95,7 @@ export default function EmailVerificationPanel({ email, verification, message, I
       {/* No code is pending (it expired, was locked or replaced): one click sends a fresh one and brings the code box back. */}
       {!pending && error && (
         <Button type="button" variant="secondary" className="mt-2.5 w-full justify-center" onClick={resend} disabled={busy || waitSeconds > 0}>
-          {busy ? <><Loader /> Sending...</> : <><RefreshCw size={14} aria-hidden="true" /> {waitSeconds > 0 ? `Send a new code in ${waitText(waitSeconds)}` : 'Send a new code'}</>}
+          {busy ? <><Loader /> Sending...</> : <><RefreshCw size={14} aria-hidden="true" /> {waitSeconds > 0 ? `Send a New Code in ${waitText(waitSeconds)}` : 'Send a New Code'}</>}
         </Button>
       )}
     </div>

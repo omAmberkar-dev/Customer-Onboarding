@@ -5,7 +5,7 @@
 las.agreement.sent.v1 is a NOTICE with no document: the agreement itself stays in Central and is fetched on demand. Its
 only effect is the customer's stage (vendor.status), which gates the portal while the onboarding agreement awaits signature:
 
-    approved / agreement_sent / agreement_signed  ->  agreement_sent        (onboarding: the customer must sign)
+    approved / agreement_sent                     ->  agreement_sent        (onboarding: the customer must sign the first one)
     any later stage (active ...)                  ->  unchanged, gated:false (a renewal is shown on /agreements, no gate)
     still in review / returned / rejected         ->  409 customer_not_ready (Central retries: it is only ordering)
 
@@ -33,7 +33,9 @@ EVENT_ID = re.compile(r"^[0-9a-fA-F-]{36}$")
 AGREEMENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 
 # vendor.status values (lower case) a sent notice moves to agreement_sent; all of them are the onboarding agreement.
-GATE_FROM = {auth.STATUS_APPROVED, "02", auth.STATUS_AGREEMENT_SENT, auth.STATUS_AGREEMENT_SIGNED}
+# Only a customer who has not signed yet is gated: once the first agreement is signed (status active), later ones just queue for the
+# Agreements page.
+GATE_FROM = {auth.STATUS_APPROVED, "02", auth.STATUS_AGREEMENT_SENT}
 # Stages after onboarding: the notice is accepted but does not gate.
 PAST_ONBOARDING = {auth.STAGE_ACTIVE, auth.STAGE_CHANGE_REQUESTED}
 

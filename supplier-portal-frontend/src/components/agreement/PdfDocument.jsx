@@ -43,9 +43,9 @@ export default function PdfDocument({ url, title, onError }) {
       </div>
       {pages > 0 && (
         <nav className="flex shrink-0 items-center justify-center gap-3 border-t border-[#e6ebf2] bg-white px-3 py-1.5" aria-label="Pages">
-          <button type="button" className="interactive-icon" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1} aria-label="Previous page"><ChevronLeft size={18} /></button>
+          <button type="button" className="interactive-icon" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1} aria-label="Previous Page"><ChevronLeft size={18} /></button>
           <span className="text-xs font-semibold text-slate-600" aria-live="polite">Page {page} of {pages}</span>
-          <button type="button" className="interactive-icon" onClick={() => setPage((value) => Math.min(pages, value + 1))} disabled={page >= pages} aria-label="Next page"><ChevronRight size={18} /></button>
+          <button type="button" className="interactive-icon" onClick={() => setPage((value) => Math.min(pages, value + 1))} disabled={page >= pages} aria-label="Next Page"><ChevronRight size={18} /></button>
         </nav>
       )}
     </div>

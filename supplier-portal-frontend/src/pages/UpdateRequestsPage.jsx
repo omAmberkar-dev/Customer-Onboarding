@@ -10,11 +10,11 @@ const POLL_INTERVAL_MS = 10000
 const PAGE_SIZES = [5, 10, 20, 50]
 
 const FIELD_LABELS = {
-  vendor_legal_name: 'Customer legal name', contact_no: 'Phone number', vendor_type: 'Customer type', year_established: 'Year established',
+  vendor_legal_name: 'Customer Legal Name', contact_no: 'Phone Number', vendor_type: 'Customer Type', year_established: 'Year Established',
   currency: 'Transaction currency', registration_number: 'Company registration number', msme_status: 'MSME status', udyam_number: 'MSME / Udyam number',
-  gstin: 'GSTIN', pan: 'PAN', aadhaar_no: 'Aadhaar number', cin: 'CIN',
-  street: 'Address line 1', city: 'City', district: 'District / County', region: 'State', postal_code: 'Postal / PIN code',
-  account_holder_name: 'Account holder name', bank_name: 'Bank name', branch_name: 'Branch name', bank_account_no: 'Account number', ifsc_code: 'IFSC code',
+  gstin: 'GSTIN', pan: 'PAN', aadhaar_no: 'Aadhaar Number', cin: 'CIN',
+  street: 'Address Line 1', city: 'City', district: 'District / County', region: 'State', postal_code: 'Postal / PIN Code',
+  account_holder_name: 'Account Holder Name', bank_name: 'Bank Name', branch_name: 'Branch Name', bank_account_no: 'Account Number', ifsc_code: 'IFSC Code',
 }
 
 // Same colours and shape as the status badges on the maker/checker vendor screens. The badge says "Pending",
@@ -40,11 +40,11 @@ function StatusBadge({ status }) {
 const IN_REVIEW = ['update requested', 'sent for approval']
 
 const STATUS_MESSAGES = {
-  'update requested': 'With the LAS maker, who verifies your request. Your current details stay active until it is approved.',
-  'sent for approval': 'Verified by the LAS maker and now with the LAS checker for approval. Your current details stay active until then.',
-  approved: 'Approved — your customer details have been updated.',
-  rejected: 'This request was rejected. Your existing details are unchanged.',
-  returned: 'Returned for correction — your existing details are unchanged. You can send a new request.',
+  'update requested': 'With the LAS Maker, Who Verifies Your Request. Your Current Details Stay Active Until It Is Approved.',
+  'sent for approval': 'Verified by the LAS Maker and Now With the LAS Checker for Approval. Your Current Details Stay Active Until Then.',
+  approved: 'Approved — Your Customer Details Have Been Updated.',
+  rejected: 'This Request Was Rejected. Your Existing Details Are Unchanged.',
+  returned: 'Returned for Correction — Your Existing Details Are Unchanged. You Can Send a New Request.',
 }
 
 const FILTERS = [
@@ -56,9 +56,9 @@ const FILTERS = [
 ]
 
 const HOW_IT_WORKS = [
-  { icon: FilePenLine, title: 'You send a request', text: 'Edit your details from your profile and click Send request. Details can be changed only before your loan is disbursed.' },
-  { icon: UserCheck, title: 'A LAS maker verifies it', text: 'The LAS maker checks the changes you asked for, and may return the request to you for correction.' },
-  { icon: ShieldCheck, title: 'A LAS checker approves it', text: 'Once the LAS checker approves, your customer details are updated everywhere.' },
+  { icon: FilePenLine, title: 'You Send a Request', text: 'Edit Your Details From Your Profile and Click Send Request. Details Can Be Changed Only Before Your Loan Is Disbursed.' },
+  { icon: UserCheck, title: 'A LAS Maker Verifies It', text: 'The LAS Maker Checks the Changes You Asked for, and May Return the Request to You for Correction.' },
+  { icon: ShieldCheck, title: 'A LAS Checker Approves It', text: 'Once the LAS Checker Approves, Your Customer Details Are Updated Everywhere.' },
 ]
 
 // The database stores timestamps in UTC without a timezone marker ("2026-10-01 05:54:31"), so
@@ -109,7 +109,7 @@ export default function UpdateRequestsPage() {
       if (initial) setLoading(true)
       getUpdateRequests(user.vendor_id)
         .then((rows) => { if (!ignore) { setRequests(rows); setError('') } })
-        .catch((requestError) => { if (!ignore && initial) setError(requestError?.message || 'Unable to load update requests.') })
+        .catch((requestError) => { if (!ignore && initial) setError(requestError?.message || 'Unable to Load Update Requests.') })
         .finally(() => { if (!ignore && initial) setLoading(false) })
     }
     load(true)
@@ -157,11 +157,11 @@ export default function UpdateRequestsPage() {
         <div className="mx-auto flex h-full max-w-[1820px] min-h-0 flex-col gap-3 overflow-y-auto px-1 pb-3 sm:px-2">
           <div className="shrink-0 px-1">
             <h1 className="text-base font-extrabold text-[#22354c]">Change Requests</h1>
-            <p className="text-xs text-[#637690]">Track the changes you asked to make to your customer details. Your current details stay active until a request is approved.</p>
+            <p className="text-xs text-[#637690]">Track the Changes You Asked to Make to Your Customer Details. Your Current Details Stay Active Until a Request Is Approved.</p>
           </div>
 
           <div className="grid shrink-0 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-            <StatTile icon={ClipboardList} tone="text-[#1265c8] bg-[#f4f7fb]" label="Total requests" value={counts.total} />
+            <StatTile icon={ClipboardList} tone="text-[#1265c8] bg-[#f4f7fb]" label="Total Requests" value={counts.total} />
             <StatTile icon={Clock} tone="text-amber-600 bg-amber-50" label="Pending" value={counts.review} />
             <StatTile icon={CheckCircle2} tone="text-emerald-600 bg-emerald-50" label="Approved" value={counts.approved} />
             <StatTile icon={Undo2} tone="text-orange-600 bg-orange-50" label="Returned" value={counts.returned} />
@@ -172,11 +172,11 @@ export default function UpdateRequestsPage() {
             <section className="shrink-0 rounded-xl border border-[#b7d4f5] bg-[#f7fafd] px-4 py-3 shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#1265c8]">Current request</p>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#1265c8]">Current Request</p>
                   <h2 className="mt-0.5 text-sm font-extrabold text-[#22354c]">Request #{openRequest.request_id} · sent {timeAgo(openRequest.requested_at)}</h2>
                   <p className="mt-0.5 text-xs text-[#637690]">{STATUS_MESSAGES[openRequest.status]}</p>
                 </div>
-                <button type="button" onClick={() => setSelected(openRequest)} className="inline-flex h-8 shrink-0 items-center rounded-lg border border-[#3f8fe0] bg-white px-3.5 text-[#1265c8] transition hover:bg-[#eaf3ff]"><span className="text-xs font-bold">View details</span></button>
+                <button type="button" onClick={() => setSelected(openRequest)} className="inline-flex h-8 shrink-0 items-center rounded-lg border border-[#3f8fe0] bg-white px-3.5 text-[#1265c8] transition hover:bg-[#eaf3ff]"><span className="text-xs font-bold">View Details</span></button>
               </div>
               <div className="mt-3"><StatusTimeline request={openRequest} /></div>
               <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
@@ -187,12 +187,12 @@ export default function UpdateRequestsPage() {
           )}
 
           {!openRequest && requests[0]?.status === 'returned' && (
-            <section className="shrink-0 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-xs text-orange-900" aria-label="Latest request returned">
+            <section className="shrink-0 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-xs text-orange-900" aria-label="Latest Request Returned">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <p className="min-w-0 flex-1">
                   <b>Request #{requests[0].request_id} was returned for correction.</b> {requests[0].rejection_reason ? <>Reviewer’s reason: “{requests[0].rejection_reason}”. </> : ''}Your existing details are unchanged. You can send a new request from your profile.
                 </p>
-                <button type="button" onClick={() => setSelected(requests[0])} className="inline-flex h-7 shrink-0 items-center rounded-lg border border-orange-300 bg-white px-3 text-xs font-bold text-orange-800 transition hover:bg-orange-100">View details</button>
+                <button type="button" onClick={() => setSelected(requests[0])} className="inline-flex h-7 shrink-0 items-center rounded-lg border border-orange-300 bg-white px-3 text-xs font-bold text-orange-800 transition hover:bg-orange-100">View Details</button>
               </div>
             </section>
           )}
@@ -200,10 +200,10 @@ export default function UpdateRequestsPage() {
           <section className="shrink-0 overflow-hidden rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]">
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-2 pt-3 sm:px-5">
               <div className="flex items-center gap-2">
-                <h2 className="text-[13px] font-extrabold text-[#22354c]">Request history</h2>
+                <h2 className="text-[13px] font-extrabold text-[#22354c]">Request History</h2>
                 <span className="grid min-w-5 place-items-center rounded-full bg-[#f4f7fb] px-1.5 py-0.5 text-[11px] font-bold text-[#1265c8]">{matching.length}</span>
               </div>
-              <div className="flex gap-1.5 text-xs" role="tablist" aria-label="Filter requests">
+              <div className="flex gap-1.5 text-xs" role="tablist" aria-label="Filter Requests">
                 {FILTERS.map(([value, label]) => (
                   <button key={value} type="button" role="tab" aria-selected={filter === value} onClick={() => { setFilter(value); setPage(0) }} className={`rounded-full border px-3 py-1 transition ${filter === value ? 'border-[#1265c8] bg-[#1265c8] text-white' : 'border-[#c5d5e5] bg-white text-[#637690] hover:border-[#1265c8] hover:text-[#1265c8]'}`}>
                     <span className={filter === value ? 'font-bold' : 'font-medium'}>{label}</span>
@@ -219,8 +219,8 @@ export default function UpdateRequestsPage() {
             ) : matching.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-1.5 border-t border-[#e6ebf2] px-4 py-4 text-center">
                 <Illustration name="empty" size={110} />
-                <p className="text-sm font-bold text-[#22354c]">{requests.length ? 'No requests in this view' : 'No update requests yet'}</p>
-                <p className="max-w-md text-xs text-slate-500">{requests.length ? 'Try another filter to see your other requests.' : 'When you edit your details from your profile and send a request, it will show up here so you can follow its progress.'}</p>
+                <p className="text-sm font-bold text-[#22354c]">{requests.length ? 'No Requests in This View' : 'No Update Requests Yet'}</p>
+                <p className="max-w-md text-xs text-slate-500">{requests.length ? 'Try Another Filter to See Your Other Requests.' : 'When You Edit Your Details From Your Profile and Send a Request, It Will Show Up Here So You Can Follow Its Progress.'}</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -273,8 +273,8 @@ export default function UpdateRequestsPage() {
                     </button>
                   ))}
                   {[
-                    [ChevronRight, 'Next page', () => setPage(currentPage + 1), currentPage >= pageCount - 1],
-                    [ChevronsRight, 'Last page', () => setPage(pageCount - 1), currentPage >= pageCount - 1],
+                    [ChevronRight, 'Next Page', () => setPage(currentPage + 1), currentPage >= pageCount - 1],
+                    [ChevronsRight, 'Last Page', () => setPage(pageCount - 1), currentPage >= pageCount - 1],
                   ].map(([Icon, label, onClick, disabled]) => (
                     <button key={label} type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="grid size-7 place-items-center rounded-md border border-[#c5d5e5] bg-white text-[#637690] transition hover:border-[#1265c8] hover:text-[#1265c8] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#c5d5e5] disabled:hover:text-[#637690]"><Icon size={14} /></button>
                   ))}
@@ -290,7 +290,7 @@ export default function UpdateRequestsPage() {
           </section>
 
           <section className="shrink-0 rounded-[10px] border border-[#e6ebf2] bg-white px-4 py-3 shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]">
-            <h2 className="text-[13px] font-extrabold text-[#22354c]">How updating your details works</h2>
+            <h2 className="text-[13px] font-extrabold text-[#22354c]">How Updating Your Details Works</h2>
             <div className="mt-2 grid gap-2 md:grid-cols-3">
               {HOW_IT_WORKS.map(({ icon: Icon, title, text }, index) => (
                 <div key={title} className="flex items-start gap-2.5 rounded-lg border border-[#e6ebf2] bg-[#fafcfe] px-2.5 py-2">
@@ -302,7 +302,7 @@ export default function UpdateRequestsPage() {
                 </div>
               ))}
             </div>
-            <p className="mt-2 text-[11.5px] text-[#637690]">You can have one request in review at a time. If a request is returned or rejected, you’ll see the reason here and can send a new one. Details can be changed only before loan disbursement.</p>
+            <p className="mt-2 text-[11.5px] text-[#637690]">You Can Have One Request in Review at a Time. if a Request Is Returned or Rejected, You’ll See the Reason Here and Can Send a New One. Details Can Be Changed Only Before Loan Disbursement.</p>
           </section>
         </div>
       </PageContainer>
@@ -340,20 +340,20 @@ function timelineSteps(request) {
   const checkerAt = request.checker_actioned_at || ''
   // A rejection is the checker's when the checker acted last (both are stored as "YYYY-MM-DD HH:MM:SS").
   const checkerRejected = status === 'rejected' && Boolean(checkerAt) && (!makerAt || checkerAt >= makerAt)
-  const sent = { title: 'Request sent', at: request.requested_at, state: 'done' }
-  const maker = { title: 'LAS maker review', at: '', state: 'pending', note: '' }
-  const checker = { title: 'LAS checker review', at: '', state: 'pending', note: '' }
+  const sent = { title: 'Request Sent', at: request.requested_at, state: 'done' }
+  const maker = { title: 'LAS Maker Review', at: '', state: 'pending', note: '' }
+  const checker = { title: 'LAS Checker Review', at: '', state: 'pending', note: '' }
   const outcome = { title: 'Approved', at: '', state: 'pending' }
   if (status === 'update requested') Object.assign(maker, { state: 'active', note: 'With the LAS maker' })
   else if (status === 'sent for approval') {
     Object.assign(maker, { state: 'done', at: makerAt })
-    Object.assign(checker, { state: 'active', note: 'With the LAS checker' })
+    Object.assign(checker, { state: 'active', note: 'With the LAS Checker' })
   } else if (status === 'approved') {
     Object.assign(maker, { state: 'done', at: makerAt })
     Object.assign(checker, { state: 'done', at: checkerAt })
     Object.assign(outcome, { state: 'done', at: request.applied_at || checkerAt || request.updated_at })
   } else if (status === 'returned') {
-    Object.assign(maker, { state: 'returned', at: makerAt || request.updated_at, note: 'Returned to you' })
+    Object.assign(maker, { state: 'returned', at: makerAt || request.updated_at, note: 'Returned to You' })
     Object.assign(outcome, { title: 'Returned' })
   } else if (status === 'rejected') {
     if (checkerRejected) {
@@ -413,7 +413,7 @@ function RequestDetail({ request, onClose }) {
 
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/50 p-2 sm:p-4" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label="Update request details">
+      <section className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label="Update Request Details">
         <header className="flex shrink-0 items-start justify-between gap-3 border-b-2 border-[#3f8fe0] bg-[#eaf3ff] px-4 py-4">
           <div className="min-w-0">
             <h2 className="text-[17px] font-bold text-[#22354c]">Update request #{request.request_id}</h2>

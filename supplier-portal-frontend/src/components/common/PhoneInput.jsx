@@ -1,3 +1,4 @@
+import FieldTip from './FieldTip'
 import { DEFAULT_COUNTRY_CODE, phoneRuleFor } from '../../data/countryCodes'
 import PhoneField from './PhoneField'
 import FlagNote from './FlagNote'
@@ -5,7 +6,7 @@ import { flagClass, useFlag } from '../../context/flags-context'
 
 // react-hook-form wrapper around PhoneField. The country code and the number are two separate form values
 // (`codeName` and `name`); join them with joinPhone() when the full number is needed.
-export default function PhoneInput({ label, name, codeName, register, watch, setValue, error, hint, required, className = '' }) {
+export default function PhoneInput({ tooltip, label, name, codeName, register, watch, setValue, error, hint, required, className = '' }) {
   const code = watch(codeName) || DEFAULT_COUNTRY_CODE
   const errorId = error ? `${name}-error` : undefined
   const flag = useFlag(name)
@@ -18,10 +19,11 @@ export default function PhoneInput({ label, name, codeName, register, watch, set
   }
 
   return (
-    <div className={className}>
-      <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.04em] text-navy-900" htmlFor={name}>
+    <div className={`relative ${className}`}>
+      <label className="mb-1.5 block text-[13px] font-semibold text-navy-900" htmlFor={name}>
         {label}{required && <span className="ml-1 text-red-600" aria-hidden="true">*</span>}
       </label>
+      <FieldTip name={name} tooltip={tooltip} />
       <input type="hidden" {...register(codeName)} />
       <PhoneField
         id={name}

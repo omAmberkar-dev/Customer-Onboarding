@@ -66,11 +66,11 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
     setChecking(true)
     try {
       if (await checkEmailExists(email)) {
-        setEmailError('An account with this email already exists. Please log in instead.')
+        setEmailError('An Account With This Email Already Exists. Please Log in Instead.')
         return
       }
     } catch {
-      setEmailError('We couldn’t check this email right now. Please try again.')
+      setEmailError('We Couldn’t Check This Email Right Now. Please Try Again.')
       return
     } finally {
       setChecking(false)
@@ -113,8 +113,8 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
         ) : (
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="eyebrow">New customer</p>
-              <h2 id="signup-title" className="mt-1 text-lg font-bold leading-6 text-navy-900">Create your customer account</h2>
+              <p className="eyebrow">New Customer</p>
+              <h2 id="signup-title" className="mt-1 text-lg font-bold leading-6 text-navy-900">Create Your Customer Account</h2>
             </div>
             <button type="button" onClick={onClose} disabled={submitting} aria-label="Close" className="interactive-icon -mr-2 !min-h-9 !min-w-9">
               <X size={18} />
@@ -127,24 +127,24 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
             <span className="grid size-16 place-items-center rounded-full bg-emerald-50 ring-8 ring-emerald-50/60">
               <span className="grid size-11 place-items-center rounded-full bg-emerald-100 text-emerald-700"><CheckCircle2 size={26} /></span>
             </span>
-            <p className="eyebrow mt-5">Account created</p>
-            <h2 id="signup-title" className="mt-1 text-xl font-extrabold tracking-tight text-navy-950">Your account is ready</h2>
-            <p className="mt-2 text-[13px] leading-5 text-slate-600">We’ve emailed your login details to</p>
+            <p className="eyebrow mt-5">Account Created</p>
+            <h2 id="signup-title" className="mt-1 text-xl font-extrabold tracking-tight text-navy-950">Your Account Is Ready</h2>
+            <p className="mt-2 text-[13px] leading-5 text-slate-600">We’ve Emailed Your Login Details to</p>
             <p className="mt-2 inline-flex max-w-full items-center gap-2 rounded-full border border-[#d3e7fa] bg-brand-50 px-4 py-2 text-[13px] font-bold text-navy-900">
               <MailCheck size={15} className="shrink-0 text-brand-600" aria-hidden="true" />
               <span className="min-w-0 break-all">{email.trim()}</span>
             </p>
 
-            <ol className="mt-5 w-full space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-left" aria-label="What to do next">
-              {['Open the email and copy your password.', 'Log in with your email and that password.', 'Complete your customer application. You can save your progress and come back.'].map((step, index) => (
+            <ol className="mt-5 w-full space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-left" aria-label="What to Do Next">
+              {['Open the Email and Copy Your Password.', 'Log in With Your Email and That Password.', 'Complete Your Customer Application. You Can Save Your Progress and Come Back.'].map((step, index) => (
                 <li key={step} className="flex items-start gap-3 text-xs leading-5 text-slate-700">
                   <span className="mt-px grid size-5 shrink-0 place-items-center rounded-full bg-brand-600 text-[10px] font-bold text-white">{index + 1}</span>
                   {step}
                 </li>
               ))}
             </ol>
-            <p className="mt-3 text-[11px] leading-4 text-slate-500">It may take a minute to arrive and can land in your spam folder.</p>
-            <Button className="mt-5 w-full" onClick={() => onSignedUp(email.trim())}>Go to login</Button>
+            <p className="mt-3 text-[11px] leading-4 text-slate-500">It May Take a Minute to Arrive and Can Land in Your Spam Folder.</p>
+            <Button className="mt-5 w-full" onClick={() => onSignedUp(email.trim())}>Go to Login</Button>
           </div>
         ) : (
           <form onSubmit={createAccount} noValidate className="mt-3">
@@ -154,7 +154,7 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
             </p>
 
             <div className="mt-4">
-              <label htmlFor="signup-email" className="mb-1 block text-[11px] font-bold uppercase tracking-[0.04em] text-navy-900">
+              <label htmlFor="signup-email" className="mb-1.5 block text-[13px] font-semibold text-navy-900">
                 Email address<span className="ml-1 text-red-600" aria-hidden="true">*</span>
               </label>
               <div className="flex items-center gap-2">
@@ -167,7 +167,7 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
                   readOnly={verification.verified}
                   onChange={(event) => { setEmail(event.target.value); setEmailError('') }}
                   aria-invalid={Boolean(emailError)}
-                  placeholder="you@company.com"
+                  placeholder="You@company.com"
                 />
                 {verification.verified ? (
                   <>
@@ -189,12 +189,12 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
               </div>
               {emailError
                 ? <p role="alert" className="mt-1 text-[11px] font-medium text-red-600">{emailError}</p>
-                : <p className="mt-1 text-[11px] leading-4 text-slate-500">{verification.verified ? 'Email verified.' : 'We’ll send a 6-digit code to confirm it’s yours.'}</p>}
+                : <p className="mt-1 text-[11px] leading-4 text-slate-500">{verification.verified ? 'Email Verified.' : 'We’ll Send a 6-Digit Code to Confirm It’s Yours.'}</p>}
               <div className="mt-2 empty:hidden"><EmailVerificationPanel email={email.trim()} verification={verification} /></div>
             </div>
 
             <div className="mt-4">
-              <label htmlFor="signup-phone" className="mb-1 block text-[11px] font-bold uppercase tracking-[0.04em] text-navy-900">
+              <label htmlFor="signup-phone" className="mb-1.5 block text-[13px] font-semibold text-navy-900">
                 Phone number<span className="ml-1 text-red-600" aria-hidden="true">*</span>
               </label>
               <div className="flex items-center gap-2">
@@ -229,7 +229,7 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
                 {phone && !phoneValid
                   ? phoneRuleFor(phoneCode).message
                   : phoneVerification.verified
-                    ? 'Phone number verified.'
+                    ? 'Phone Number Verified.'
                     : `${phoneCode === '+91' ? '10-digit mobile number' : 'Number without the country code'}. We’ll send a 6-digit code on WhatsApp.`}
               </p>
               <div className="mt-2 empty:hidden">
@@ -249,7 +249,7 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
             {submitError && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">{submitError}</p>}
 
             <Button type="submit" className="mt-5 w-full" disabled={!canCreate}>
-              {submitting ? <><Loader /> Creating your account…</> : 'Create account'}
+              {submitting ? <><Loader /> Creating your account…</> : 'Create Account'}
             </Button>
           </form>
         )}

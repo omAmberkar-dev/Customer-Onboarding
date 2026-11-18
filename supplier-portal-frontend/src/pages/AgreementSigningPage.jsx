@@ -38,7 +38,7 @@ function PreparingState({ refreshProfile }) {
       <section className={panel}>
         <span className="mx-auto grid size-12 place-items-center rounded-full bg-[#eaf3ff] text-brand-700"><FileClock size={26} aria-hidden="true" /></span>
         <h1 className="mt-3 text-2xl font-extrabold tracking-[-0.03em] text-navy-950">Agreement Being Prepared</h1>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">Your application is approved. We are preparing your customer agreement; you will be notified when it is ready to sign. This page updates on its own.</p>
+        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">Your Application Is Approved. We Are Preparing Your Customer Agreement; You Will Be Notified When It Is Ready to Sign. This Page Updates on Its Own.</p>
       </section>
     </Centered>
   )
@@ -71,9 +71,9 @@ function SignedState({ items }) {
             {error && <p role="alert" className="mt-3 text-xs font-medium text-red-600">{error}</p>}
           </>
         ) : (
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">Your signed agreement has been sent to LAS. Its copy is not available right now.</p>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">Your Signed Agreement Has Been Sent to LAS. Its Copy Is Not Available Right Now.</p>
         )}
-        <p className="mx-auto mt-4 max-w-md text-xs leading-5 text-slate-500">Our team will be in touch about the next step.</p>
+        <p className="mx-auto mt-4 max-w-md text-xs leading-5 text-slate-500">Our Team Will Be in Touch About the Next Step.</p>
       </section>
       {signed && <AgreementViewDialog open={viewing} title={`${signed.reference} (Signed Copy)`} source={agreementSource(signed, { signed: true })} onClose={() => setViewing(false)} />}
     </Centered>
@@ -92,12 +92,14 @@ export default function AgreementSigningPage() {
   const load = useCallback(async () => {
     setState((current) => ({ ...current, status: 'loading', error: '' }))
     try {
-      const { items } = await listAgreements()
+      const { items, stage: serverStage } = await listAgreements()
+      // The backend unlocked the account (an agreement of theirs was already signed): reload the profile so the portal opens.
+      if (!renewal && serverStage && serverStage !== stage) refreshProfile().catch(() => {})
       setState({ status: 'ready', items, error: '' })
     } catch (error) {
       setState({ status: 'error', items: [], error: signingMessage(error) })
     }
-  }, [])
+  }, [renewal, stage, refreshProfile])
   const needsList = renewal || stage !== STAGES.approved
   useEffect(() => { if (needsList) load() }, [load, needsList, stage])
 
@@ -131,7 +133,7 @@ export default function AgreementSigningPage() {
     load()
   }
   const onStale = () => {
-    setNotice('This agreement changed while you were signing. The latest version is shown below.')
+    setNotice('This Agreement Changed While You Were Signing. the Latest Version Is Shown Below.')
     load()
   }
 
@@ -140,7 +142,7 @@ export default function AgreementSigningPage() {
       <Centered>
         <section className={panel}>
           <h1 className="text-xl font-extrabold text-navy-950">{renewal ? 'This Agreement Is Not Waiting for Your Signature' : 'No Agreement Is Waiting for Your Signature'}</h1>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">It may have been signed already or replaced by our team.</p>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">It May Have Been Signed Already or Replaced by Our Team.</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {renewal && <Button variant="secondary" className={SMALL_BUTTON} onClick={() => navigate('/agreements')}><ArrowLeft size={15} /> Back to Agreements</Button>}
             <Button className={SMALL_BUTTON} onClick={() => { refreshProfile().catch(() => {}); load() }}><RefreshCw size={15} /> Refresh</Button>

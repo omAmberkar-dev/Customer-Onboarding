@@ -3,7 +3,7 @@
 LAS Central issues the agreement and is its system of record; the portal stores nothing about it. These routes read the
 customer's agreements and PDFs from Central, run the WhatsApp code with signed tokens (services/agreement_signing.py),
 stamp the signature and the certificate page in memory (services/agreement_stamp.py) and POST the signed copy to Central
-synchronously. The only local write is the customer's stage: agreement_sent -> agreement_signed once Central accepts.
+synchronously. The only local write is the customer's stage: agreement_sent -> active once Central accepts the first signature.
 
     GET  /vendors/me/agreements                                   Central's agreements, shaped for the UI
     GET  /vendors/me/agreements/<id>/document | /signed-document   PDFs proxied from Central
@@ -175,7 +175,13 @@ def list_my_agreements():
     except las_central.CentralUnavailable as err:
         log.warning("Agreements list unavailable for customer %s: %s", g.vendor["vendor_id"], err)
         return _err(503, "las_unavailable", UNAVAILABLE)
-    return jsonify({"items": [shape(item, g.vendor["stage"]) for item in items], "stage": g.vendor["stage"]}), 200
+    stage = g.vendor["stage"]
+    # A customer still gated although an agreement of theirs is signed (a later one was issued before they were unlocked): signing
+    # the first is all the gate asks for, so unlock now.
+    if stage == auth.STAGE_AGREEMENT and any(item.get("signed") for item in items):
+        _advance_stage(g.vendor["vendor_id"])
+        stage = auth.STAGE_ACTIVE
+    return jsonify({"items": [shape(item, stage) for item in items], "stage": stage}), 200
 
 
 def _pdf_response(content, filename, download):
@@ -372,7 +378,7 @@ def sign(agreement_id):
     if fresh is None or fresh.get("status") == "sent":  # Central accepted it; its list may lag a moment behind
         fresh = {**(fresh or item), "status": "signed", "signed": {"signed_at": event["signed_at"], "signed_sha256": signed_sha256,
                                                         "filename": event["document"]["filename"], "byte_size": len(result.content)}}
-    return jsonify(shape(fresh, auth.STAGE_AGREEMENT_SIGNED)), 200
+    return jsonify(shape(fresh, auth.STAGE_ACTIVE)), 200
 
 
 def build_signed_event(vid, item, who, method, proof, signed_at, signed_by, result, signed_sha256):
@@ -397,13 +403,14 @@ def build_signed_event(vid, item, who, method, proof, signed_at, signed_by, resu
 
 
 def _advance_stage(vid):
-    """agreement_sent -> agreement_signed (onboarding). A renewal signed by an active customer leaves the status alone."""
+    """agreement_sent -> active (onboarding): signing the first agreement unlocks the portal. A later agreement leaves the status alone."""
     conn = cursor = None
     try:
         conn = get_connection()
         cursor = conn.cursor()
-        cursor.execute("UPDATE vendor SET status = %s WHERE vendor_id = %s AND status = %s",
-                       (auth.STATUS_AGREEMENT_SIGNED, vid, auth.STATUS_AGREEMENT_SENT))
+        # agreement_signed is the earlier flow's resting status: moved on too, so every check of the raw status sees an open account.
+        cursor.execute("UPDATE vendor SET status = %s WHERE vendor_id = %s AND status IN (%s, %s)",
+                       (auth.STATUS_ACTIVE, vid, auth.STATUS_AGREEMENT_SENT, auth.STATUS_AGREEMENT_SIGNED))
         conn.commit()
     except MySQLError:
         # Central has the signature (the record that matters); the stage follows on the next las.agreement notice or retry.

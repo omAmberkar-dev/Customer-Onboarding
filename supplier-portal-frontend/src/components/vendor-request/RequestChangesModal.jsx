@@ -6,7 +6,7 @@ import Loader from '../common/Loader'
 import { getChangeRequestFields, requestChanges } from '../../api/vendorApi'
 
 const SECTION_ORDER = ['Contact', 'Vendor', 'Address', 'Bank', 'Documents']
-const SECTION_TITLES = { Contact: 'Contact', Vendor: 'Company & tax details', Address: 'Registered address', Bank: 'Bank details', Documents: 'Supporting documents' }
+const SECTION_TITLES = { Contact: 'Contact', Vendor: 'Company & Tax Details', Address: 'Registered Address', Bank: 'Bank Details', Documents: 'Supporting Documents' }
 
 // Lets a vendor whose application is under review pick the details they want to change. Sending the request tells the
 // maker or checker, who then sends the application back so the vendor can edit those fields themselves.
@@ -27,7 +27,7 @@ export default function RequestChangesModal({ open, onClose, onSent }) {
     setFields(null)
     getChangeRequestFields()
       .then((list) => { if (!ignore) setFields(list) })
-      .catch((err) => { if (!ignore) { setFields([]); setError(err.message || 'Unable to load the fields.') } })
+      .catch((err) => { if (!ignore) { setFields([]); setError(err.message || 'Unable to Load the Fields.') } })
     return () => { ignore = true }
   }, [open])
 
@@ -64,7 +64,7 @@ export default function RequestChangesModal({ open, onClose, onSent }) {
       await requestChanges([...selected])
       onSent()
     } catch (err) {
-      setError(err.message || 'Unable to send your request. Please try again.')
+      setError(err.message || 'Unable to Send Your Request. Please Try Again.')
     } finally {
       setBusy(false)
     }
@@ -82,11 +82,11 @@ export default function RequestChangesModal({ open, onClose, onSent }) {
           <div className="flex items-start gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-brand-700 shadow-sm ring-1 ring-[#d3e7fa]"><PencilLine size={19} /></span>
             <div>
-              <p className="eyebrow">Application under review</p>
-              <h2 id="request-changes-title" className="mt-0.5 text-xl font-extrabold tracking-[-0.02em] text-navy-950">Request changes</h2>
+              <p className="eyebrow">Application Under Review</p>
+              <h2 id="request-changes-title" className="mt-0.5 text-xl font-extrabold tracking-[-0.02em] text-navy-950">Request Changes</h2>
             </div>
           </div>
-          <button type="button" onClick={onClose} disabled={busy} aria-label="Close dialog" className="interactive-icon -mr-2 min-h-8! min-w-9!"><X size={18} /></button>
+          <button type="button" onClick={onClose} disabled={busy} aria-label="Close Dialog" className="interactive-icon -mr-2 min-h-8! min-w-9!"><X size={18} /></button>
         </header>
 
         <div className="space-y-2 border-b border-slate-100 px-5 py-2.5">
@@ -100,9 +100,9 @@ export default function RequestChangesModal({ open, onClose, onSent }) {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search, e.g. IFSC, address, PAN document"
+              placeholder="Search, e.g. IFSC, Address, PAN Document"
               className="app-field min-h-8! pl-9 text-[13px]!"
-              aria-label="Search the details you can change"
+              aria-label="Search the Details You Can Change"
             />
           </div>
         </div>
@@ -111,7 +111,7 @@ export default function RequestChangesModal({ open, onClose, onSent }) {
           {fields === null ? (
             <p className="flex items-center gap-2 text-sm font-semibold text-slate-600"><Loader /> Loading…</p>
           ) : sections.length === 0 ? (
-            <p className="py-4 text-center text-sm text-slate-600">{query ? `No details match “${query.trim()}”.` : 'There is nothing you can request to change right now.'}</p>
+            <p className="py-4 text-center text-sm text-slate-600">{query ? `No details match “${query.trim()}”.` : 'There Is Nothing You Can Request to Change Right Now.'}</p>
           ) : sections.map(([section, items]) => (
             <fieldset key={section}>
               <legend className="mb-1.5 flex w-full items-center justify-between text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">
@@ -137,13 +137,13 @@ export default function RequestChangesModal({ open, onClose, onSent }) {
           {error && <p role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">{error}</p>}
           <div className="flex items-center justify-between gap-3 text-[13px]">
             <p className="text-xs font-semibold text-slate-600" role="status">
-              {selected.size === 0 ? 'Nothing selected yet' : `${selected.size} detail${selected.size === 1 ? '' : 's'} selected`}
+              {selected.size === 0 ? 'Nothing Selected Yet' : `${selected.size} detail${selected.size === 1 ? '' : 's'} selected`}
               {selected.size > 0 && <button type="button" onClick={() => setSelected(new Set())} disabled={busy} className="ml-2 font-bold text-brand-700 hover:underline">Clear</button>}
             </p>
             <div className="flex gap-2">
               <Button variant="secondary" className="min-h-8! px-4! py-1.5! text-[13px]!" onClick={onClose} disabled={busy}>Cancel</Button>
               <Button className="min-h-8! px-4! py-1.5! text-[13px]!" onClick={send} disabled={busy || selected.size === 0} aria-busy={busy}>
-                {busy ? <><Loader /> Sending…</> : 'Send request'}
+                {busy ? <><Loader /> Sending…</> : 'Send Request'}
               </Button>
             </div>
           </div>

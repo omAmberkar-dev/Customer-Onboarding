@@ -14,7 +14,7 @@ function DocumentActions({ doc, onView }) {
   const download = async () => {
     setBusy(true)
     setError('')
-    try { await downloadLoanDocument(doc.kind, doc.id, doc.fileName) } catch (err) { setError(err.message || 'Unable to download the document.') } finally { setBusy(false) }
+    try { await downloadLoanDocument(doc.kind, doc.id, doc.fileName) } catch (err) { setError(err.message || 'Unable to Download the Document.') } finally { setBusy(false) }
   }
   return (
     <div className="mt-2 border-t border-[#eef0f3] pt-2">
@@ -55,15 +55,15 @@ function LoanCard({ eyebrow, title, status, statusLabel, facts, doc, onView, chi
 export function SanctionCard({ sanction: s, onView }) {
   return (
     <LoanCard
-      eyebrow={s.product || 'Loan against securities'}
+      eyebrow={s.product || 'Loan Against Securities'}
       title={s.sanctionNo ? `Sanction ${s.sanctionNo}` : `Application ${s.requestNo}`}
       status={s.status}
       statusLabel={s.statusLabel}
       facts={[
         [s.status === 'approved' ? 'Sanctioned limit' : 'Amount applied for', formatMoney(s.limit, s.currency)],
         ['Applied on', formatLoanDate(s.appliedOn)],
-        ['Valid from', formatLoanDate(s.startDate)],
-        ['Valid until', formatLoanDate(s.endDate)],
+        ['Valid From', formatLoanDate(s.startDate)],
+        ['Valid Until', formatLoanDate(s.endDate)],
         [s.status === 'approved' ? 'Approved on' : 'Decided on', s.status === 'under_review' ? '' : formatLoanDate(s.decidedOn)],
       ]}
       doc={s.hasDocument ? DOCUMENTS.sanction(s) : null}
@@ -84,8 +84,8 @@ export function DrawdownCard({ drawdown: d, onView }) {
       facts={[
         ['Amount', formatMoney(d.amount, d.currency)],
         ['Requested on', formatLoanDate(d.requestedOn)],
-        ['Interest rate', formatRate(d.rate)],
-        ['Interest paid', d.frequency || ''],
+        ['Interest Rate', formatRate(d.rate)],
+        ['Interest Paid', d.frequency || ''],
         ['From', formatLoanDate(d.startDate)],
         ['Repay by', formatLoanDate(d.endDate)],
       ]}
@@ -102,7 +102,7 @@ export function InvoiceCard({ invoice: i, onView }) {
       title={i.title}
       facts={[
         ['Amount', formatMoney(i.amount, i.currency)],
-        ['Due date', formatLoanDate(i.dueDate)],
+        ['Due Date', formatLoanDate(i.dueDate)],
         ['Drawdown', i.drawdownNo],
         ['Sanction', i.sanctionNo],
       ]}

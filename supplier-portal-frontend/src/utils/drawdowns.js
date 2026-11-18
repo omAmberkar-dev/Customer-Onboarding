@@ -175,7 +175,7 @@ export function validateDrawdown(values, { options, sanction, resubmit = false }
   const payload = {}
   let problem = ''
   if (!resubmit) {
-    if (!sanction) problem = 'Choose the sanction to draw from.'
+    if (!sanction) problem = 'Choose the Sanction to Draw From.'
     else if (sanction.drawable === false) problem = sanction.blockReason || 'This sanction cannot be drawn right now.'
     else payload.sanctionId = sanction.id
   }
@@ -185,7 +185,7 @@ export function validateDrawdown(values, { options, sanction, resubmit = false }
     const list = optionsFor(f, ctx)
     const required = Boolean(f.required) || (f.key === 'repaymentFreq' && isPeriodic(values.repaymentType))
     if (blank(raw)) {
-      if (required) errors[f.key] = list ? 'Select one.' : `${label} is required.`
+      if (required) errors[f.key] = list ? 'Select One.' : `${label} is required.`
       continue
     }
     if (list) {
@@ -197,23 +197,23 @@ export function validateDrawdown(values, { options, sanction, resubmit = false }
     }
     if (isNumberField(f)) {
       const n = parseAmount(raw)
-      if (!Number.isFinite(n)) { errors[f.key] = 'Enter a number.'; continue }
+      if (!Number.isFinite(n)) { errors[f.key] = 'Enter a Number.'; continue }
       if (f.key === 'amount' || String(f.type).toLowerCase() === 'amount') {
         const available = sanction?.availableAmount
-        if (n < 1) errors[f.key] = 'Must be at least 1.'
+        if (n < 1) errors[f.key] = 'Must Be at Least 1.'
         else if (available !== null && available !== undefined && Number.isFinite(Number(available)) && n > Number(available)) {
           errors[f.key] = `Cannot exceed the ${formatMoney(available, sanction.currency || 'INR')} this sanction may still draw.`
         }
       } else if (f.key === 'rate') {
-        if (n <= 0) errors[f.key] = 'Must be above 0%.'
-        else if (n > 50) errors[f.key] = 'Cannot be more than 50%.'
-      } else if (n < 0) errors[f.key] = 'Cannot be negative.'
+        if (n <= 0) errors[f.key] = 'Must Be Above 0%.'
+        else if (n > 50) errors[f.key] = 'Cannot Be More Than 50%.'
+      } else if (n < 0) errors[f.key] = 'Cannot Be Negative.'
       if (!errors[f.key]) payload[f.key] = n
       continue
     }
     if (isDateField(f)) {
       const day = String(raw).slice(0, 10)
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { errors[f.key] = 'Enter a date.'; continue }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { errors[f.key] = 'Enter a Date.'; continue }
       payload[f.key] = day
       continue
     }
@@ -223,7 +223,7 @@ export function validateDrawdown(values, { options, sanction, resubmit = false }
   const start = payload.startDate
   const end = payload.endDate
   if (start && sanction?.startDate && start < String(sanction.startDate).slice(0, 10)) errors.startDate = `Cannot be before the sanction starts (${shownDate(sanction.startDate)}).`
-  if (start && end && end < start) errors.endDate = 'Cannot be before the start date.'
+  if (start && end && end < start) errors.endDate = 'Cannot Be Before the Start Date.'
   else if (end && sanction?.endDate && end > String(sanction.endDate).slice(0, 10)) errors.endDate = `36 months from the start date (${shownDate(end)}) is after the sanction ends (${shownDate(sanction.endDate)}). Choose an earlier start date or contact your relationship manager.`
   // The Product Type rules: a further drawdown takes its sanction's; each product allows only its repayment types.
   const own = sanctionProduct(sanction)

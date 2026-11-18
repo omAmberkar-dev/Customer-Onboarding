@@ -1,15 +1,16 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { AlertCircle, Eye, FileText, UploadCloud, X } from 'lucide-react'
 import Loader from '../common/Loader'
 import FormSection from './FormSection'
 import FlagNote from '../common/FlagNote'
 import { DOCUMENT_ACCEPT, documentProblem, documentTypes } from '../../data/documentTypes'
-import { fileKey, newDocumentId, uploadedDocumentId } from '../../utils/documentPreview'
+import { documentPreviewItems, fileKey, isImageName, newDocumentId, uploadedDocumentId } from '../../utils/documentPreview'
+import { usePreviewFile } from './usePreviewFile'
 
 // `files` are this type's picked files that are not uploaded yet (uploading, or failed, see `uploadState`); `existing` are the uploaded ones.
 // `required`: a mandatory type (marked *); `missing`: a mandatory type still without an uploaded file once the customer tried to
 // go on, said under the slot until one is uploaded (LAS, 2026-11-11).
-function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadState = {}, existing = [], onDeleteExisting, onPreview, flag, onConfirm, onUnconfirm, required = false, missing = false }) {
+function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadState = {}, existing = [], onDeleteExisting, onPreview, flag, onConfirm, onUnconfirm, required = false, missing = false, hideHeader = false }) {
   const inputRef = useRef(null)
   const [dragActive, setDragActive] = useState(false)
   const [problem, setProblem] = useState('')
@@ -29,7 +30,7 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
       await onDeleteExisting(type.key, file)
       setConfirming('')
     } catch (err) {
-      setRowError({ [idOf(file)]: err.message || 'Unable to remove the document. Please try again.' })
+      setRowError({ [idOf(file)]: err.message || 'Unable to Remove the Document. Please Try Again.' })
     } finally {
       setDeleting('')
     }
@@ -59,14 +60,16 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
   }
 
   return (
-    <div id={`doc-${type.key}`} data-missing={missing || undefined} className={`flex h-full min-w-0 flex-col rounded-lg border bg-white px-2.5 py-2 ${flag?.status === 'open' || missing ? 'border-red-300 bg-red-50/40' : 'border-slate-200'}`}>
-      <div className="mb-1.5">
-        <p className="text-xs font-bold text-navy-900">
-          {type.label}
-          {required && <span className="ml-1 text-red-600" aria-label="mandatory">*</span>}
-        </p>
-        {type.hint && <p className="text-[11px] leading-4 text-slate-500">{type.hint}</p>}
-      </div>
+    <div id={`doc-${type.key}`} data-missing={missing || undefined} className={`flex h-full min-w-0 flex-col ${hideHeader ? '' : 'rounded-lg border bg-white px-2.5 py-2'} ${flag?.status === 'open' || missing ? 'rounded-lg border border-red-300 bg-red-50/40 p-2' : hideHeader ? '' : 'border-slate-200'}`}>
+      {!hideHeader && (
+        <div className="mb-1.5">
+          <p className="text-xs font-bold text-navy-900">
+            {type.label}
+            {required && <span className="ml-1 text-red-600" aria-label="Mandatory">*</span>}
+          </p>
+        </div>
+      )}
+      {hideHeader && type.hint && <p className="mb-2 text-[12px] leading-4 text-slate-500">{type.hint}</p>}
 
       <input
         ref={inputRef}
@@ -112,8 +115,8 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
                   )}
                 </div>
                 {confirming === id && (
-                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-1.5" role="group" aria-label="Confirm removal">
-                    <p className="text-[11px] font-semibold text-slate-700">Remove this document?</p>
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-1.5" role="group" aria-label="Confirm Removal">
+                    <p className="text-[11px] font-semibold text-slate-700">Remove This Document?</p>
                     <div className="flex gap-1.5">
                       <button type="button" onClick={() => removeExisting(file)} disabled={busy} className="inline-flex h-7 items-center gap-1.5 rounded-md border border-red-200 bg-white px-2.5 text-red-700 transition hover:bg-red-50 disabled:opacity-50" style={{ fontSize: '0.75rem', fontWeight: 700 }}>
                         {busy ? <Loader /> : null} Remove
@@ -146,7 +149,7 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
                   : <span className="block truncate font-bold text-navy-900" style={FILE_NAME_STYLE} title={file.name}>{file.name}</span>}
               </span>
               {failed
-                ? <span className="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">Not uploaded</span>
+                ? <span className="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">Not Uploaded</span>
                 : <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-slate-600" role="status"><Loader /> Uploading…</span>}
               {onPreview && (
                 <button type="button" onClick={() => onPreview(newDocumentId(type.key, index))} aria-label={`Preview ${file.name}`} title="Preview" className="grid size-6 shrink-0 place-items-center rounded-md text-slate-500 transition hover:bg-emerald-100 hover:text-brand-700">
@@ -185,11 +188,11 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
           onDragOver={(event) => { event.preventDefault(); setDragActive(true) }}
           onDragLeave={() => setDragActive(false)}
           onDrop={(event) => { event.preventDefault(); setDragActive(false); addFiles(event.dataTransfer.files) }}
-          aria-label={`${files.length === 0 && existing.length === 0 ? 'Upload' : multiple ? 'Add another file to' : 'Replace'} ${type.label}`}
+          aria-label={`${files.length === 0 && existing.length === 0 ? 'Upload' : multiple ? 'Add Another File to' : 'Replace'} ${type.label}`}
           className={`mt-auto flex min-h-8 w-full items-center justify-center gap-2 rounded-md border border-dashed px-3 text-xs font-bold transition ${dragActive ? 'border-brand-500 bg-[#eaf3ff] text-brand-700' : 'border-[#c5d5e5] bg-[#fafcfe] text-brand-600 hover:border-[#b7d4f5] hover:bg-[#eaf3ff]/40'}`}
         >
           <UploadCloud size={16} aria-hidden="true" />
-          {files.length === 0 && existing.length === 0 ? 'Click or drag a file' : multiple ? 'Add another file' : 'Replace file'}
+          {files.length === 0 && existing.length === 0 ? 'Click or Drag a File' : multiple ? 'Add Another File' : 'Replace File'}
         </button>
       )}
 
@@ -208,7 +211,8 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
   )
 }
 
-// Supporting documents for the onboarding request: PAN, Aadhaar, GST certificate, bank proof, CIN, and others. `required` are the
+// Supporting documents for the onboarding request: PAN, Aadhaar, GST certificate, bank proof, CIN, and others, laid out as a
+// list of the document types with the upload panel under it and the chosen document's preview beside it. `required` are the
 // mandatory types' keys (an Individual's Aadhaar card, an Organization's PAN card: mandatoryDocumentKeys), the rest optional;
 // `missing` those still without an uploaded file once the customer tried to go on.
 // `documents` is { [typeKey]: File[] } and lives in the page, so it survives moving between steps. `existing` is what is
@@ -217,34 +221,135 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
 // Buttons take the page's inherited font size (a global rule beats the Tailwind size class), so the file name's size is set here.
 const FILE_NAME_STYLE = { fontSize: '0.75rem', lineHeight: '1rem' }
 
-export default function SupportingDocuments({ documents, onPick, onRemovePicked, onRetry, uploadState = {}, uploading = false, existing = {}, onDeleteExisting, onPreview, flags = {}, onConfirm, onUnconfirm, required = [], missing = [] }) {
+function typeStatus({ picked, uploaded, uploadState, key, required, missing }) {
+  const failed = picked.some((file) => uploadState[fileKey(key, file)]?.status === 'failed')
+  if (failed) return { label: 'Failed', tone: 'bg-red-50 text-red-700' }
+  if (picked.length > 0) return { label: 'Uploading', tone: 'bg-brand-50 text-brand-700' }
+  if (uploaded.length > 0) return { label: 'Uploaded', tone: 'bg-emerald-50 text-emerald-700' }
+  if (missing) return { label: 'Needed', tone: 'bg-red-50 text-red-700' }
+  return required ? { label: 'Needed', tone: 'bg-amber-50 text-amber-800' } : { label: 'Optional', tone: 'bg-slate-100 text-slate-600' }
+}
+
+function InlinePreview({ item }) {
+  const [attempt, setAttempt] = useState(0)
+  const { url, error, loading } = usePreviewFile(item, attempt)
+  if (!item) {
+    return (
+      <div className="grid min-h-72 flex-1 place-items-center rounded-lg border border-dashed border-[#c5d5e5] bg-[#fafcfe] p-6 text-center">
+        <div>
+          <FileText size={28} className="mx-auto text-slate-400" aria-hidden="true" />
+          <p className="mt-2 text-[13px] font-semibold text-navy-900">No Document to Preview</p>
+          <p className="text-[12px] text-slate-500">Pick a Document Type and Upload a File to See It Here.</p>
+        </div>
+      </div>
+    )
+  }
   return (
-    <FormSection
-      title="Upload supporting documents"
-      description={`Attach documents that support the details above.${required.length ? ' Those marked * are mandatory; the rest are optional.' : ''} PDF, JPG or PNG, up to 5 MB each. Files upload as soon as you pick them. A new file replaces the one uploaded, or remove it with the x.`}
-    >
-      {uploading && <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-600" role="status"><Loader /> Uploading documents…</p>}
-      {/* LAS's compact slots: as many to a row as fit, never narrower than 220px. */}
-      <div className="vr-docs">
-        {documentTypes.map((type) => (
-          <DocumentSlot
-            key={type.key}
-            type={type}
-            files={documents[type.key] || []}
-            onPick={onPick}
-            onRemovePicked={onRemovePicked}
-            onRetry={onRetry}
-            uploadState={uploadState}
-            existing={existing[type.key] || []}
-            onDeleteExisting={onDeleteExisting}
-            onPreview={onPreview}
-            flag={flags[type.key]}
-            onConfirm={() => onConfirm?.(type.key)}
-            onUnconfirm={() => onUnconfirm?.(type.key)}
-            required={required.includes(type.key)}
-            missing={missing.includes(type.key)}
-          />
-        ))}
+    <div className="relative min-h-72 flex-1 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+      {loading && <div className="absolute inset-0 grid place-items-center"><Loader /></div>}
+      {error && (
+        <div className="absolute inset-0 grid place-items-center p-6 text-center">
+          <div>
+            <AlertCircle size={22} className="mx-auto text-red-600" aria-hidden="true" />
+            <p role="alert" className="mt-2 text-[13px] font-semibold text-red-700">{error}</p>
+            <button type="button" onClick={() => setAttempt((count) => count + 1)} className="mt-2 rounded-md border border-slate-300 bg-white px-3 py-1 text-[12px] font-semibold text-slate-700">Try Again</button>
+          </div>
+        </div>
+      )}
+      {url && (isImageName(item.name)
+        ? <img src={url} alt={item.name} className="absolute inset-0 size-full object-contain" />
+        : <iframe src={url} title={item.name} className="absolute inset-0 size-full border-0" />)}
+    </div>
+  )
+}
+
+export default function SupportingDocuments({ documents, onPick, onRemovePicked, onRetry, uploadState = {}, uploading = false, existing = {}, onDeleteExisting, flags = {}, onConfirm, onUnconfirm, required = [], missing = [] }) {
+  const [activeKey, setActiveKey] = useState(documentTypes[0].key)
+  const [previewId, setPreviewId] = useState(null)
+  const items = useMemo(() => documentPreviewItems(documents, existing), [documents, existing])
+  const active = documentTypes.find((type) => type.key === activeKey) || documentTypes[0]
+  const activeItems = items.filter((item) => item.type === active.key)
+  const shown = activeItems.find((item) => item.id === previewId) || activeItems[0] || null
+  const rows = documentTypes.map((type) => {
+    const picked = documents[type.key] || []
+    const uploaded = existing[type.key] || []
+    const first = items.find((item) => item.type === type.key)
+    return { type, first, status: typeStatus({ picked, uploaded, uploadState, key: type.key, required: required.includes(type.key), missing: missing.includes(type.key) }) }
+  })
+  const choose = (key) => { setActiveKey(key); setPreviewId(null) }
+
+  return (
+    <FormSection title="Upload Supporting Documents">
+      {uploading && <p className="mb-3 flex items-center gap-2 text-xs font-semibold text-slate-600" role="status"><Loader /> Uploading Documents…</p>}
+      <div className="vr-docs-split">
+        <div className="vr-docs-left">
+          <div className="vr-doctable" role="table" aria-label="Documents to Collect">
+            <div className="vr-doctable-head" role="row">
+              <span role="columnheader">Type</span><span role="columnheader">File</span><span role="columnheader">Status</span>
+            </div>
+            {rows.map(({ type, first, status }) => (
+              <div
+                key={type.key}
+                role="row"
+                tabIndex={0}
+                aria-selected={type.key === active.key}
+                data-flagged={flags[type.key]?.status === 'open' || missing.includes(type.key) || undefined}
+                className={`vr-docrow ${type.key === active.key ? 'active' : ''}`}
+                onClick={() => choose(type.key)}
+                onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(type.key) } }}
+              >
+                <span role="cell" className="vr-docrow-type" title={type.label}>
+                  {type.label}{required.includes(type.key) && <b aria-label="Mandatory"> *</b>}
+                </span>
+                <span role="cell" className="vr-docrow-file" title={first?.name}>{first?.name || '—'}</span>
+                <span role="cell"><em className={`vr-docstatus ${status.tone}`}>{status.label}</em></span>
+              </div>
+            ))}
+          </div>
+
+          <div className="vr-docpanel">
+            <label htmlFor="doc-type-select" className="vr-docpanel-label">Document Type</label>
+            <select id="doc-type-select" className="app-field" value={active.key} onChange={(event) => choose(event.target.value)}>
+              {documentTypes.map((type) => <option key={type.key} value={type.key}>{type.label}</option>)}
+            </select>
+            <DocumentSlot
+              key={active.key}
+              hideHeader
+              type={active}
+              files={documents[active.key] || []}
+              onPick={onPick}
+              onRemovePicked={onRemovePicked}
+              onRetry={onRetry}
+              uploadState={uploadState}
+              existing={existing[active.key] || []}
+              onDeleteExisting={onDeleteExisting}
+              onPreview={setPreviewId}
+              flag={flags[active.key]}
+              onConfirm={() => onConfirm?.(active.key)}
+              onUnconfirm={() => onUnconfirm?.(active.key)}
+              required={required.includes(active.key)}
+              missing={missing.includes(active.key)}
+            />
+          </div>
+        </div>
+
+        <div className="vr-docs-right">
+          <div className="vr-docview-head">
+            <span className="vr-section-icon" aria-hidden="true"><FileText size={18} /></span>
+            <div className="min-w-0">
+              <p className="truncate text-[14px] font-bold text-navy-900">{active.label}</p>
+              <p className="truncate text-[12px] text-slate-500" title={shown?.name}>{shown?.name || 'No File Yet'}</p>
+            </div>
+          </div>
+          {activeItems.length > 1 && (
+            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Files of This Type">
+              {activeItems.map((item) => (
+                <button key={item.id} type="button" role="tab" aria-selected={item.id === shown?.id} onClick={() => setPreviewId(item.id)} className={`max-w-48 truncate rounded-full border px-3 py-1 text-[12px] font-semibold ${item.id === shown?.id ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-slate-600'}`}>{item.name}</button>
+              ))}
+            </div>
+          )}
+          <InlinePreview item={shown} />
+        </div>
       </div>
     </FormSection>
   )

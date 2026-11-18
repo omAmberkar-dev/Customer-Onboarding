@@ -15,9 +15,9 @@ const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_
 // Each step's dot and the words a screen reader hears.
 const STEP_LOOK = {
   done: { dot: 'bg-emerald-500 text-white', icon: Check, words: 'Done' },
-  current: { dot: 'bg-[#1265c8] text-white ring-4 ring-[#1265c8]/15', icon: Clock, words: 'In progress' },
+  current: { dot: 'bg-[#1265c8] text-white ring-4 ring-[#1265c8]/15', icon: Clock, words: 'In Progress' },
   stopped: { dot: 'bg-red-500 text-white', icon: X, words: 'Rejected' },
-  upcoming: { dot: 'border border-[#c5d5e5] bg-white text-[#9aaabd]', icon: null, words: 'Not started' },
+  upcoming: { dot: 'border border-[#c5d5e5] bg-white text-[#9aaabd]', icon: null, words: 'Not Started' },
 }
 
 // Submitted to LAS -> Decision, as a compact stepper.
@@ -49,14 +49,14 @@ const securitiesText = (collateral) => (Array.isArray(collateral) ? collateral :
 function ApplicationCard({ app }) {
   const status = statusOf(app)
   const facts = [
-    ['Loan type', loanTypeText(app.loanType)],
+    ['Loan Type', loanTypeText(app.loanType)],
     ['Amount', formatMoney(app.requestedAmount, app.currency || 'INR')],
     ['Tenure', app.tenureMonths ? `${app.tenureMonths} month${Number(app.tenureMonths) === 1 ? '' : 's'}` : ''],
-    ['Start date', app.startDate ? formatLoanDate(app.startDate) : ''],
-    ['End date', app.endDate ? formatLoanDate(app.endDate) : ''],
+    ['Start Date', app.startDate ? formatLoanDate(app.startDate) : ''],
+    ['End Date', app.endDate ? formatLoanDate(app.endDate) : ''],
     ['Submitted', app.submittedAt ? formatServerDate(app.submittedAt) : ''],
     ['Sanction No.', app.sanctionNo || ''],
-    ['Penal interest', formatRate(app.penalInterest)],
+    ['Penal Interest', formatRate(app.penalInterest)],
   ].filter(([, value]) => value && value !== '—')
   return (
     <article className="min-w-0 rounded-lg border border-[#e6ebf2] bg-white px-3 py-2.5" aria-labelledby={`loan-app-${app.id}`}>
@@ -115,7 +115,7 @@ export default function LoanApplications() {
     return Promise.resolve()
       .then(() => getMyLoanApplications())
       .then((body) => setData({ items: Array.isArray(body?.applications) ? body.applications : [], lasUnavailable: Boolean(body?.lasUnavailable) }))
-      .catch((err) => setError(err?.message || 'Your loan applications can’t be loaded right now. Please try again in a little while.'))
+      .catch((err) => setError(err?.message || 'Your Loan Applications Can’t Be Loaded Right Now. Please Try Again in a Little While.'))
       .finally(() => setLoading(false))
   }, [])
   useEffect(() => { load() }, [load])
@@ -131,7 +131,7 @@ export default function LoanApplications() {
     setFormOpen(false)
     setNotice(application?.id
       ? `Sent to LAS. Application ${application.id} is Pending with the LAS maker.`
-      : 'Sent to LAS. Your application is Pending with the LAS maker.')
+      : 'Sent to LAS. Your Application Is Pending With the LAS Maker.')
     load()
   }
 
@@ -145,13 +145,13 @@ export default function LoanApplications() {
           </h2>
           <p className="text-[11.5px] text-slate-500">
             {open
-              ? 'You can apply again once LAS has decided your current application.'
-              : 'Apply here; your application goes straight to LAS, where the LAS maker and checker decide it.'}
+              ? 'You Can Apply Again Once LAS Has Decided Your Current Application.'
+              : 'Apply Here; Your Application Goes Straight to LAS, Where the LAS Maker and Checker Decide It.'}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {data && <button type="button" onClick={load} disabled={loading} aria-label="Refresh loan applications" title="Refresh" className="interactive-icon min-h-8! min-w-8!">{loading ? <Loader /> : <RefreshCw size={15} />}</button>}
-          <Button className="min-h-8! px-3! py-1! text-[12.5px]!" onClick={() => { setNotice(''); setFormOpen(true) }} disabled={!canApply} title={open ? 'You already have an application with LAS' : undefined}>
+          {data && <button type="button" onClick={load} disabled={loading} aria-label="Refresh Loan Applications" title="Refresh" className="interactive-icon min-h-8! min-w-8!">{loading ? <Loader /> : <RefreshCw size={15} />}</button>}
+          <Button className="min-h-8! px-3! py-1! text-[12.5px]!" onClick={() => { setNotice(''); setFormOpen(true) }} disabled={!canApply} title={open ? 'You Already Have an Application With LAS' : undefined}>
             <FilePlus2 size={15} /> Apply for a loan
           </Button>
         </div>

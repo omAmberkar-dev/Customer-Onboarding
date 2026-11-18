@@ -11,7 +11,7 @@ const TYPES = ['disbursement', 'principal_repayment', 'interest_payment', 'fee_p
 const STATUSES = ['posted', 'pending', 'scheduled', 'rejected', 'cancelled']
 const EMPTY = { from: '', to: '', type: '', disbursement: '', status: '', search: '' }
 // Which rows the screen shows: actual (posted) money, money still on its way, or both.
-const VIEWS = [['posted', 'Actual'], ['open', 'Pending & scheduled'], ['all', 'All']]
+const VIEWS = [['posted', 'Actual'], ['open', 'Pending & Scheduled'], ['all', 'All']]
 
 // What a row moved or billed: + paid out to the customer, − paid by them, or a charge billed (no money moved yet).
 const amountOf = (t) => (t.inflow ? `+${formatMoney(t.inflow, t.currency)}` : t.outflow ? `−${formatMoney(t.outflow, t.currency)}` : t.charged ? formatMoney(t.charged, t.currency) : '—')
@@ -20,18 +20,18 @@ const amountOf = (t) => (t.inflow ? `+${formatMoney(t.inflow, t.currency)}` : t.
 function TransactionDetail({ tx, all, onClose }) {
   const related = all.filter((t) => t.id !== tx.id && (tx.disbursementNo ? t.disbursementNo === tx.disbursementNo : t.reference === tx.reference && t.type !== 'disbursement'))
   return (
-    <Drawer title="Transaction details" titleId="tx-title" onClose={onClose} status={<StatusPill status={tx.status} />}>
+    <Drawer title="Transaction Details" titleId="tx-title" onClose={onClose} status={<StatusPill status={tx.status} />}>
       <Facts rows={[
         ['Date', formatDate(tx.date)], ['Reference', tx.reference], ['Sanction No.', tx.sanctionNo || '—'], ['Disbursement No.', tx.disbursementNo || '—'],
         ['Type', label(tx.type)], ['Description', tx.description], ['Inflow', tx.inflow ? formatMoney(tx.inflow, tx.currency) : '—'],
         ['Outflow', tx.outflow ? formatMoney(tx.outflow, tx.currency) : '—'], ...(tx.charged ? [['Charged', formatMoney(tx.charged, tx.currency)]] : []),
-        ['Payment reference / UTR', tx.paymentReference || '—'],
+        ['Payment Reference / UTR', tx.paymentReference || '—'],
       ]} />
       {tx.status !== 'posted' && <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-xs text-brand-800">Not counted in your totals until it is posted.</p>}
-      {tx.charged > 0 && <p className="mt-3 rounded-lg bg-[#f7fafd] px-3 py-2 text-xs text-slate-600">A charge the bank has billed on your loan. It is paid from your receipts and is not counted as money moved.</p>}
+      {tx.charged > 0 && <p className="mt-3 rounded-lg bg-[#f7fafd] px-3 py-2 text-xs text-slate-600">A Charge the Bank Has Billed on Your Loan. It Is Paid From Your Receipts and Is Not Counted as Money Moved.</p>}
       <SubHeading>{tx.disbursementNo ? `History of drawdown ${tx.disbursementNo}` : `History of receipt ${tx.reference}`}</SubHeading>
       {related.length ? (
-        <ul className="max-h-56 divide-y divide-[#edf0f4] overflow-y-auto rounded-lg border border-[#e9eff6] text-[12.5px]" aria-label="Related transactions">
+        <ul className="max-h-56 divide-y divide-[#edf0f4] overflow-y-auto rounded-lg border border-[#e9eff6] text-[12.5px]" aria-label="Related Transactions">
           {[...related].sort((a, b) => b.date.localeCompare(a.date)).map((t) => (
             <li key={t.id} className="flex items-center justify-between gap-3 px-2.5 py-1.5">
               <span className="min-w-0"><b className="block text-navy-900">{label(t.type)}</b><span className="block truncate text-[11px] text-slate-500">{formatDate(t.date)} · {t.description}</span></span>
@@ -39,7 +39,7 @@ function TransactionDetail({ tx, all, onClose }) {
             </li>
           ))}
         </ul>
-      ) : <p className="text-xs text-slate-500">Nothing else recorded on it yet.</p>}
+      ) : <p className="text-xs text-slate-500">Nothing Else Recorded on It Yet.</p>}
     </Drawer>
   )
 }
@@ -89,25 +89,25 @@ function Body({ data, filters, setFilters, view, setView, onOpen }) {
   return (
     <>
       <div className={KPI_GRID}>
-        <KpiCard label="Total inflows" value={formatMoney(s.inflows)} caption="Disbursements posted to you" icon={ArrowDownLeft} tone="blue" unavailable={!data.available.flows} />
-        <KpiCard label="Total outflows" value={formatMoney(s.outflows)} caption={s.pendingPayments ? `${formatMoney(s.pendingPayments)} more being verified` : 'Your confirmed payments'} icon={ArrowUpRight} tone="amber" unavailable={!data.available.payments} />
-        <KpiCard label="Net cashflow" value={formatMoney(s.net)} caption="Actual inflows − actual outflows" icon={Scale} tone="navy" unavailable={!data.available.flows || !data.available.payments} />
-        <KpiCard label="Current outstanding" value={formatMoney(s.outstanding)} caption="Principal + interest and charges already due" icon={Landmark} tone="red" unavailable={s.outstanding === null} />
+        <KpiCard label="Total Inflows" value={formatMoney(s.inflows)} caption="Disbursements posted to you" icon={ArrowDownLeft} tone="blue" unavailable={!data.available.flows} />
+        <KpiCard label="Total Outflows" value={formatMoney(s.outflows)} caption={s.pendingPayments ? `${formatMoney(s.pendingPayments)} more being verified` : 'Your Confirmed Payments'} icon={ArrowUpRight} tone="amber" unavailable={!data.available.payments} />
+        <KpiCard label="Net Cashflow" value={formatMoney(s.net)} caption="Actual inflows − actual outflows" icon={Scale} tone="navy" unavailable={!data.available.flows || !data.available.payments} />
+        <KpiCard label="Current Outstanding" value={formatMoney(s.outstanding)} caption="Principal + interest and charges already due" icon={Landmark} tone="red" unavailable={s.outstanding === null} />
       </div>
       {(!data.available.flows || !data.available.payments) && <Unavailable what="Some of your money movements" />}
 
       <div className="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <Panel title="Monthly inflow vs outflow" subtitle="Posted money only, last 12 months">
+        <Panel title="Monthly Inflow vs Outflow" subtitle="Posted money only, last 12 months">
           <MonthlyChart monthly={s.monthly} />
         </Panel>
         <div className="grid min-w-0 gap-3">
-          <Panel title="Net cashflow trend" subtitle="Inflow − outflow, by month"><NetTrendChart monthly={s.monthly} /></Panel>
-          <Panel title="By transaction type" subtitle="Posted amounts"><CategoryBars rows={breakdown} color={CHART_COLORS.inflow} /></Panel>
+          <Panel title="Net Cashflow Trend" subtitle="Inflow − outflow, by month"><NetTrendChart monthly={s.monthly} /></Panel>
+          <Panel title="By Transaction Type" subtitle="Posted amounts"><CategoryBars rows={breakdown} color={CHART_COLORS.inflow} /></Panel>
         </div>
       </div>
 
-      <Panel title="Transaction history" subtitle="Open a row for its drawdown's history. Pending and scheduled items, and charges billed, are never counted in the money totals." action={<StatementButtons section="transactions" filters={{ ...filters, status: filters.status || (view === 'posted' ? 'posted' : '') }} />}>
-        <div className="mb-2 flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Which transactions">
+      <Panel title="Transaction History" subtitle="Open a row for its drawdown's history. Pending and scheduled items, and charges billed, are never counted in the money totals." action={<StatementButtons section="transactions" filters={{ ...filters, status: filters.status || (view === 'posted' ? 'posted' : '') }} />}>
+        <div className="mb-2 flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Which Transactions">
           {VIEWS.map(([value, text]) => (
             <button key={value} type="button" role="tab" aria-selected={view === value} onClick={() => setView(value)} className={`rounded-full border px-3 py-1 text-xs transition ${view === value ? 'border-brand-600 bg-brand-600 font-bold text-white' : 'border-[#c5d5e5] bg-white font-medium text-navy-900 hover:bg-brand-50'}`}>{text}</button>
           ))}
@@ -120,7 +120,7 @@ function Body({ data, filters, setFilters, view, setView, onOpen }) {
           ]} />
         </div>
         <DataTable columns={columns} rows={rows} rowKey={(t) => t.id} onRowClick={onOpen} minWidth={1080} caption="Transaction history"
-          initialSort={{ key: 'date', dir: 'desc' }} empty={all.length ? 'No transactions match these filters.' : 'No transactions yet. Disbursements, your payments and charges appear here once the bank records them.'} />
+          initialSort={{ key: 'date', dir: 'desc' }} empty={all.length ? 'No Transactions Match These Filters.' : 'No Transactions Yet. Disbursements, Your Payments and Charges Appear Here Once the Bank Records Them.'} />
       </Panel>
     </>
   )

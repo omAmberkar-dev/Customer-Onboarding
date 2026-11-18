@@ -2,11 +2,11 @@ import { useMemo } from 'react'
 import { statusDetails } from '../../utils/invoiceStatus'
 
 // The same dot colours as the status summary in the enterprise app (approved green, in-progress amber, problems red, other blue).
-const DOT = { Approved: '#2e9b5b', 'Under review': '#936716', 'Returned for correction': '#c53b3b', Failed: '#c53b3b', Rejected: '#c53b3b', Draft: '#1265c8' }
+const DOT = { Approved: '#2e9b5b', 'Under Review': '#936716', 'Returned for Correction': '#c53b3b', Failed: '#c53b3b', Rejected: '#c53b3b', Draft: '#1265c8' }
 
 // Total first, then what needs the vendor to act (correct, retry, submit), then what is in progress, then the outcomes,
 // with Rejected last. A status that is not listed goes after these, biggest first.
-const ORDER = ['Returned for correction', 'Failed', 'Draft', 'Under review', 'Approved', 'Rejected']
+const ORDER = ['Returned for Correction', 'Failed', 'Draft', 'Under Review', 'Approved', 'Rejected']
 const position = (label) => (ORDER.includes(label) ? ORDER.indexOf(label) : ORDER.length)
 
 // Total plus a count per status that actually has invoices, in that order.
@@ -22,7 +22,7 @@ export default function InvoiceKpis({ invoices }) {
 
   if (!invoices.length) return null
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-[#637690]" aria-label="Invoice summary">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-[#637690]" aria-label="Invoice Summary">
       <span><b className="font-bold text-[#22354c]">{invoices.length}</b> Total Invoices</span>
       {summary.map(([label, count]) => (
         <span key={label} className="inline-flex items-center gap-1.5">

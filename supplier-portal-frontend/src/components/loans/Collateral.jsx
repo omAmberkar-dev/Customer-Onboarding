@@ -23,7 +23,7 @@ export function CollateralTable({ items, label = 'Collateral', note = '' }) {
             <tr className="border-b border-[#eef0f3]">
               <th scope="col" className={TH}>Security</th>
               <th scope="col" className={`${TH} text-right`}>Qty</th>
-              <th scope="col" className={`${TH} text-right`}>Unit value</th>
+              <th scope="col" className={`${TH} text-right`}>Unit Value</th>
               <th scope="col" className={`${TH} text-right`}>Value</th>
               <th scope="col" className={`${TH} text-right`}>LTV</th>
               <th scope="col" className={`${TH} text-right`}>Eligible</th>
@@ -57,7 +57,7 @@ function CollateralRequests({ items }) {
   const rows = lines(items)
   if (!rows.length) return null
   return (
-    <ul aria-label="Collateral requests" className="mt-2 grid gap-1 border-t border-[#eef0f3] pt-2">
+    <ul aria-label="Collateral Requests" className="mt-2 grid gap-1 border-t border-[#eef0f3] pt-2">
       {rows.map((req, index) => {
         const status = requestStatus(req.status)
         const securities = lines(req.lines)
@@ -84,8 +84,8 @@ export function CollateralHealth({ journey }) {
   const summary = collateralHealth(journey)
   const currency = summary?.currency || 'INR'
   const facts = summary ? [
-    ['Total value', formatMoney(summary.totalValue, currency)],
-    ['Eligible amount', formatMoney(summary.eligibleLoanAmount, currency)],
+    ['Total Value', formatMoney(summary.totalValue, currency)],
+    ['Eligible Amount', formatMoney(summary.eligibleLoanAmount, currency)],
     ['Sanctioned', formatMoney(summary.sanctionedAmount, currency)],
     ['Outstanding', formatMoney(summary.outstanding, currency)],
     ['Current LTV', formatPct(summary.ltvPct)],

@@ -42,10 +42,10 @@ export default function AppRoutes() {
         <Route path="/agreement" element={<ProtectedRoute stages={AGREEMENT_STAGES}><AgreementSigningPage /></ProtectedRoute>} />
         <Route path="/agreements" element={<ProtectedRoute stages={[STAGES.active, STAGES.agreementSigned, STAGES.makerReview, STAGES.checkerReview, STAGES.changeRequested, STAGES.returned]}><AgreementsPage /></ProtectedRoute>} />
         <Route path="/agreements/:id/sign" element={<ProtectedRoute stages={[STAGES.active]}><AgreementSigningPage /></ProtectedRoute>} />
-        {/* Every signed-in customer: before onboarding is approved it says so. */}
-        <Route path="/loans" element={<ProtectedRoute><MyLoansPage /></ProtectedRoute>} />
-        {/* Every signed-in customer: every communication sent to them (notification_center.py). */}
-        <Route path="/notifications" element={<ProtectedRoute><NotificationCenterPage /></ProtectedRoute>} />
+        {/* Only once onboarding is complete (the active stage): before that these are neither shown nor reachable by address. */}
+        <Route path="/loans" element={<ProtectedRoute stages={[STAGES.active]}><MyLoansPage /></ProtectedRoute>} />
+        {/* Every communication sent to the customer (notification_center.py). */}
+        <Route path="/notifications" element={<ProtectedRoute stages={[STAGES.active]}><NotificationCenterPage /></ProtectedRoute>} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </AuthProvider>

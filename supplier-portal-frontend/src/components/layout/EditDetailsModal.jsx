@@ -94,11 +94,11 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
     const problems = {}
     const cin = String(draft.cin ?? '').trim()
     if (cinApplies(draft.msme_status) && (changedKeys.has('msme_status') || changedKeys.has('cin'))) {
-      if (!cin) problems.cin = 'CIN is required'
-      else if (!CIN_PATTERN.test(cin)) problems.cin = 'Enter a valid 21-character CIN'
+      if (!cin) problems.cin = 'CIN Is Required'
+      else if (!CIN_PATTERN.test(cin)) problems.cin = 'Enter a Valid 21-Character CIN'
     }
     if (udyamApplies(draft.msme_status) && (changedKeys.has('msme_status') || changedKeys.has('udyam_number')) && !String(draft.udyam_number ?? '').trim()) {
-      problems.udyam_number = 'Udyam registration number is required'
+      problems.udyam_number = 'Udyam Registration Number Is Required'
     }
     if (changedKeys.has('contact_no') && !phoneRuleFor(phoneCode).pattern.test(phoneNumber)) problems.contact_no = phoneRuleFor(phoneCode).message
     if (changedKeys.has('aadhaar_no') && aadhaarDigits(draft.aadhaar_no) && !/^[2-9]\d{11}$/.test(aadhaarDigits(draft.aadhaar_no))) problems.aadhaar_no = 'Enter a valid 12-digit Aadhaar number'
@@ -108,7 +108,7 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
   const submit = async (event) => {
     event.preventDefault()
     if (changedKeys.size === 0) {
-      setError('Change at least one detail to send a request.')
+      setError('Change at Least One Detail to Send a Request.')
       return
     }
     const problems = validate()
@@ -128,7 +128,7 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
       onSent()
     } catch (saveError) {
       if (saveError?.code === 'details_locked') setLockReason(saveError.message || 'Your details can’t be changed right now.')
-      else setError(saveError?.message || 'Unable to send the update request.')
+      else setError(saveError?.message || 'Unable to Send the Update Request.')
     } finally {
       setSaving(false)
     }
@@ -136,11 +136,11 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-2 sm:p-4" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !saving && onClose()}>
-      <form onSubmit={submit} className="flex h-[90dvh] max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label="Edit details">
+      <form onSubmit={submit} className="flex h-[90dvh] max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label="Edit Details">
         <header className="flex shrink-0 items-start justify-between gap-3 border-b-2 border-[#3f8fe0] bg-[#eaf3ff] px-4 py-3.5">
           <div>
-            <h2 className="text-[17px] font-bold text-[#22354c]">Edit details</h2>
-            <p className="mt-1 text-xs text-[#637690]">Update the details on the right. Your changes are sent for approval, and your current details stay active until then.</p>
+            <h2 className="text-[17px] font-bold text-[#22354c]">Edit Details</h2>
+            <p className="mt-1 text-xs text-[#637690]">Update the Details on the Right. Your Changes Are Sent for Approval, and Your Current Details Stay Active Until Then.</p>
           </div>
           <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="grid size-8 shrink-0 place-items-center rounded-full bg-white/80 text-[#637690] transition hover:bg-white hover:text-[#22354c]"><X size={18} /></button>
         </header>
@@ -201,7 +201,7 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
                             {changed && <span className="rounded-full bg-[#1265c8] px-1.5 text-[9px] font-bold normal-case leading-4 tracking-normal text-white">Changed</span>}
                           </label>
                           {locked ? (
-                            <input id={`edit-${key}`} className={`app-field app-field--locked ${fieldBox}`} value={String(profile[key])} readOnly disabled aria-readonly="true" title="This detail can't be changed" />
+                            <input id={`edit-${key}`} className={`app-field app-field--locked ${fieldBox}`} value={String(profile[key])} readOnly disabled aria-readonly="true" title="This Detail Can't be changed" />
                           ) : key === 'contact_no' ? (
                             <PhoneField
                               id={`edit-${key}`}
@@ -229,7 +229,7 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
                             />
                           ) : type === 'select' ? (
                             <select id={`edit-${key}`} className={`app-field ${fieldBox}${highlight}`} value={draft[key]} onChange={(event) => setValue(key, event.target.value)} required={required}>
-                              <option value="">Select an option</option>
+                              <option value="">Select an Option</option>
                               {(draft[key] && !options.includes(draft[key]) ? [draft[key], ...options] : options).map((option) => <option key={option} value={option}>{option}</option>)}
                             </select>
                           ) : (

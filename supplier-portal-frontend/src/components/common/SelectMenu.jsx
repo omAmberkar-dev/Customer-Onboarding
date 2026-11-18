@@ -1,3 +1,4 @@
+import FieldTip from './FieldTip'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown, Search } from 'lucide-react'
@@ -14,7 +15,7 @@ const MIN_WIDTH = 200
 // below the field (upwards only when there is no room), can be filtered by typing, and works from the keyboard.
 // Optional fields get a first row that clears the choice. Plugs into react-hook-form the way Input does (`register`),
 // plus `watch` and `setValue` to read and set the value.
-export default function SelectMenu({ label, name, register, watch, setValue, error, options, required, locked = false, placeholder = 'Select an option', className = '' }) {
+export default function SelectMenu({ tooltip, label, name, register, watch, setValue, error, options, required, locked = false, placeholder = 'Select an option', className = '' }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -111,10 +112,11 @@ export default function SelectMenu({ label, name, register, watch, setValue, err
   }
 
   return (
-    <div className={className}>
-      <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.04em] text-navy-900" htmlFor={name}>
+    <div className={`relative ${className}`}>
+      <label className="mb-1.5 block text-[13px] font-semibold text-navy-900" htmlFor={name}>
         {label}{required && <span className="ml-1 text-red-600" aria-hidden="true">*</span>}
       </label>
+      <FieldTip name={name} tooltip={tooltip} />
       <input type="hidden" {...register(name)} />
       <button
         ref={triggerRef}
@@ -160,7 +162,7 @@ export default function SelectMenu({ label, name, register, watch, setValue, err
             />
           </div>
           <ul ref={listRef} id={listId} role="listbox" aria-label={label} className="overflow-y-auto p-1" style={{ maxHeight: placement.listHeight }}>
-            {rows.length === 0 && <li className="px-3 py-4 text-center text-xs text-slate-500">No matches</li>}
+            {rows.length === 0 && <li className="px-3 py-4 text-center text-xs text-slate-500">No Matches</li>}
             {rows.map((row, index) => {
               const isPlaceholder = row.value === ''
               // The placeholder row only clears the choice; it is never shown as the selected one.

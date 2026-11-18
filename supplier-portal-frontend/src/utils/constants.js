@@ -1,5 +1,5 @@
 // Shown when the PAN (which comes from the GSTIN, so it is read-only) already belongs to another vendor.
-export const PAN_TAKEN_MESSAGE = 'A customer with this PAN is already registered. The PAN comes from your GSTIN, so please check the GSTIN you entered.'
+export const PAN_TAKEN_MESSAGE = 'A Customer With This PAN Is Already Registered. The PAN Comes From Your GSTIN, So Please Check the GSTIN You Entered.'
 
 export const FORM_STEPS = [
   { id: 1, title: 'Customer', longTitle: 'Customer Information' },

@@ -7,11 +7,11 @@ import { VERIFIED_CHIP } from './VerifyControls'
 // here; the phone number can.
 export default function ContactDetails({ register, errors, watch, setValue }) {
   return (
-    <FormSection title="Contact details" description="Your email was verified when you signed up. You can update your phone number.">
+    <FormSection title="Contact Details">
       <div className="vr-grid">
         <Input
           className="vr-field"
-          label="Email address"
+          label="Email Address"
           name="vendorEmail"
           type="email"
           register={register}
@@ -23,14 +23,14 @@ export default function ContactDetails({ register, errors, watch, setValue }) {
         />
         <PhoneInput
           className="vr-field"
-          label="Phone number"
+          label="Phone Number"
           name="vendorPhone"
           codeName="vendorPhoneCode"
           register={register}
           watch={watch}
           setValue={setValue}
           error={errors.vendorPhone}
-          hint={watch('vendorPhoneCode') === '+91' ? '10-digit mobile number' : 'Number without the country code'}
+          hint={watch('vendorPhoneCode') === '+91' ? '10-Digit Mobile Number' : 'Number Without the Country Code'}
           required
         />
       </div>

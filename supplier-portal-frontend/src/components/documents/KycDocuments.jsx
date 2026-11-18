@@ -21,7 +21,7 @@ export function Chip({ chip }) {
   return <span className={`inline-block shrink-0 rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${TONES[chip.tone]}`}>{chip.label}</span>
 }
 
-export const LAS_UNAVAILABLE = 'The documents our loan system holds can’t be shown right now. Please try again later.'
+export const LAS_UNAVAILABLE = 'The Documents Our Loan System Holds Can’t Be Shown Right Now. Please Try Again Later.'
 const btn = 'grid size-9 shrink-0 place-items-center rounded-lg text-brand-700 transition hover:bg-[#eaf3ff] disabled:opacity-50'
 
 // Opens a file in a new tab (view) or saves it under its name (download).
@@ -51,7 +51,7 @@ function FileActions({ row }) {
   const run = async (download) => {
     setBusy(download ? 'download' : 'view')
     setError('')
-    try { openBlob(await fileOf(row, download), row.name, download) } catch (err) { setError(err.message || 'Unable to load the document.') } finally { setBusy('') }
+    try { openBlob(await fileOf(row, download), row.name, download) } catch (err) { setError(err.message || 'Unable to Load the Document.') } finally { setBusy('') }
   }
   return (
     <>
@@ -80,7 +80,7 @@ export default function KycDocuments() {
         transfers: transfers.value?.transfers || {},
         requests: changes.value?.requests || [],
         allowed: Boolean(changes.value?.allowed),
-        reason: changes.error ? 'Document requests can’t be made right now. Please try again later.' : changes.value?.reason || '',
+        reason: changes.error ? 'Document Requests Can’t Be Made Right Now. Please Try Again Later.' : changes.value?.reason || '',
       })
     })
   }, [])
@@ -94,7 +94,7 @@ export default function KycDocuments() {
   return (
     <section className={`${card} px-3 py-3`} aria-labelledby="kyc-docs">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
-        <h2 id="kyc-docs" className="text-sm font-extrabold text-navy-950">Your KYC documents <span className="ml-1 rounded-full bg-[#eaf3ff] px-2 py-0.5 text-[11px] font-bold text-brand-700">{rows.length}</span></h2>
+        <h2 id="kyc-docs" className="text-sm font-extrabold text-navy-950">Your KYC Documents <span className="ml-1 rounded-full bg-[#eaf3ff] px-2 py-0.5 text-[11px] font-bold text-brand-700">{rows.length}</span></h2>
         <button type="button" onClick={() => setDialog({})} disabled={!state.allowed} title={state.allowed ? undefined : state.reason}
           className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eaf3ff] disabled:opacity-50">
           <FilePlus2 size={14} /> Request document change
@@ -104,7 +104,7 @@ export default function KycDocuments() {
       {state.las === null && <p role="status" className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{LAS_UNAVAILABLE}</p>}
       {state.uploadedError && <p role="status" className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">The documents you uploaded can’t be shown right now.</p>}
       {rows.length ? (
-        <ul className="grid gap-1.5" aria-label="KYC documents">
+        <ul className="grid gap-1.5" aria-label="KYC Documents">
           {rows.map((row) => (
             <li key={row.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-[#e9eff6] bg-white px-3 py-2">
               <FileText size={17} className="shrink-0 text-brand-700" aria-hidden="true" />
@@ -120,12 +120,12 @@ export default function KycDocuments() {
             </li>
           ))}
         </ul>
-      ) : <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">No KYC documents yet.</p>}
+      ) : <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">No KYC Documents Yet.</p>}
 
       {state.requests.length > 0 && (
         <>
-          <h3 className="mb-1.5 mt-4 px-1 text-[13px] font-extrabold text-navy-950">Your document requests</h3>
-          <ul className="grid gap-1.5" aria-label="Document requests">
+          <h3 className="mb-1.5 mt-4 px-1 text-[13px] font-extrabold text-navy-950">Your Document Requests</h3>
+          <ul className="grid gap-1.5" aria-label="Document Requests">
             {state.requests.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-[#e9eff6] bg-white px-3 py-2">
                 <span className="min-w-0 flex-1">

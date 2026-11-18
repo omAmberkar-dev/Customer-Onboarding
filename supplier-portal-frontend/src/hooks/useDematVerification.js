@@ -3,7 +3,7 @@ import { verifyIdentity } from '../api/vendorApi'
 import { DEMAT_RULES, dematText } from '../utils/demat'
 
 const IDLE = { loading: false, dematId: '', verified: false, failed: false, message: '' }
-const NOT_FOUND = 'No Demat details found for this Demat ID.'
+const NOT_FOUND = 'No Demat Details Found for This Demat ID.'
 // The backend's fill (column names) -> the form's fields.
 const FILLED = { dp_id: 'dpId', bo_id: 'boId', depository: 'depository' }
 

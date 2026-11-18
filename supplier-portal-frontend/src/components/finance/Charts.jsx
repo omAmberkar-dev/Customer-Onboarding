@@ -42,11 +42,11 @@ function Tooltip({ tip }) {
 // Loan utilisation: one bar per facility, utilised then available, on a track to the sanctioned limit.
 export function UtilisationChart({ facilities }) {
   const [tip, setTip] = useState(null)
-  if (!facilities.length) return <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">No approved facility yet.</p>
+  if (!facilities.length) return <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">No Approved Facility Yet.</p>
   return (
     <div className="relative">
-      <Legend items={[['Utilised', SERIES.utilised], ['Available to draw', SERIES.available], ['Rest of sanctioned limit', SERIES.track]]} />
-      <ul className="mt-2 grid gap-2.5" aria-label="Loan utilisation by facility">
+      <Legend items={[['Utilised', SERIES.utilised], ['Available to Draw', SERIES.available], ['Rest of Sanctioned Limit', SERIES.track]]} />
+      <ul className="mt-2 grid gap-2.5" aria-label="Loan Utilisation by Facility">
         {facilities.map((f) => {
           const scale = Math.max(f.sanctionedAmount || 0, (f.utilised || 0) + (f.available || 0)) || 1
           const used = ((f.utilised || 0) / scale) * 100
@@ -90,7 +90,7 @@ export function MonthlyChart({ monthly, height = 180 }) {
   const [ref, width] = useWidth()
   const [hover, setHover] = useState(null)
   const months = monthly.slice(-12)
-  if (!months.length) return <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">No posted money movements yet.</p>
+  if (!months.length) return <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">No Posted Money Movements Yet.</p>
   const pad = { l: 52, r: 8, t: 8, b: 22 }
   const ticks = ticksFor(Math.max(...months.flatMap((m) => [m.inflow, m.outflow])))
   const top = ticks.at(-1) || 1
@@ -108,8 +108,8 @@ export function MonthlyChart({ monthly, height = 180 }) {
   const m = hover !== null ? months[hover] : null
   return (
     <div className="relative" ref={ref}>
-      <Legend items={[['Inflow (disbursed to you)', SERIES.inflow], ['Outflow (your payments)', SERIES.outflow]]} />
-      <svg width={width} height={height} className="mt-1 block" role="img" aria-label="Monthly inflow and outflow">
+      <Legend items={[['Inflow (Disbursed to You)', SERIES.inflow], ['Outflow (Your Payments)', SERIES.outflow]]} />
+      <svg width={width} height={height} className="mt-1 block" role="img" aria-label="Monthly Inflow and Outflow">
         {ticks.map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#c5d5e5' : SERIES.grid} />
@@ -139,7 +139,7 @@ export function NetTrendChart({ monthly, height = 150 }) {
   const [ref, width] = useWidth()
   const [hover, setHover] = useState(null)
   const months = monthly.slice(-12)
-  if (months.length < 2) return <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">A trend shows once there are two months of posted movements.</p>
+  if (months.length < 2) return <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">A Trend Shows Once There Are Two Months of Posted Movements.</p>
   const pad = { l: 52, r: 12, t: 10, b: 22 }
   const values = months.map((m) => m.net)
   const lo = Math.min(0, ...values), hi = Math.max(0, ...values)
@@ -151,7 +151,7 @@ export function NetTrendChart({ monthly, height = 150 }) {
   const m = hover !== null ? months[hover] : null
   return (
     <div className="relative" ref={ref}>
-      <svg width={width} height={height} className="block" role="img" aria-label="Net cashflow by month">
+      <svg width={width} height={height} className="block" role="img" aria-label="Net Cashflow by Month">
         {[hi, 0, lo].filter((v, i, a) => a.indexOf(v) === i).map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#c5d5e5' : SERIES.grid} />
@@ -176,10 +176,10 @@ export function NetTrendChart({ monthly, height = 150 }) {
 // A breakdown by category: one horizontal bar each, single hue, its amount written beside it.
 export function CategoryBars({ rows, color = SERIES.inflow }) {
   const shown = rows.filter((r) => r.value > 0)
-  if (!shown.length) return <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">Nothing to break down yet.</p>
+  if (!shown.length) return <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">Nothing to Break Down Yet.</p>
   const max = Math.max(...shown.map((r) => r.value))
   return (
-    <ul className="grid gap-2" aria-label="Breakdown by category">
+    <ul className="grid gap-2" aria-label="Breakdown by Category">
       {shown.map((r) => (
         <li key={r.label} className="grid grid-cols-[minmax(0,140px)_minmax(0,1fr)_auto] items-center gap-2 text-[11.5px]" title={`${r.label}: ${formatMoney(r.value)}`}>
           <span className="truncate text-slate-600">{r.label}</span>

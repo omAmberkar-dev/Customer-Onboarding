@@ -5,9 +5,9 @@ const IDLE = { phase: 'idle', phone: '', verificationId: '', resendAt: 0, attemp
 
 // Terminal statuses from the server, with what to tell the vendor. All of them need a fresh code.
 const DEAD_STATUS_MESSAGES = {
-  expired: 'This code has expired. Send a new one.',
-  locked: 'Too many incorrect attempts. Send a new code.',
-  superseded: 'A newer code was sent. Use the latest one, or send a new code.',
+  expired: 'This Code Has Expired. Send a New One.',
+  locked: 'Too Many Incorrect Attempts. Send a New Code.',
+  superseded: 'A Newer Code Was Sent. Use the Latest One, or Send a New Code.',
 }
 
 const normalise = (phone) => String(phone ?? '').replace(/[\s-]/g, '')

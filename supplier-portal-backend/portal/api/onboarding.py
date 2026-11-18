@@ -49,7 +49,7 @@ def get_vendors():
 # Form fields a vendor fills in during onboarding. The email is the login name and is fixed at signup.
 ONBOARDING_FIELDS = [
     "vendor_legal_name", "contact_no", "vendor_type", "year_established", "currency",
-    "registration_number", "msme_status", "udyam_number", "assigned_rm", "gstin", "pan", "aadhaar_no", "cin",
+    "msme_status", "udyam_number", "assigned_rm", "gstin", "pan", "aadhaar_no", "cin",
     "street", "city", "district", "region", "postal_code",
     "account_holder_name", "bank_name", "branch_name", "bank_account_no", "ifsc_code",
 ]

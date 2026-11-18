@@ -27,17 +27,17 @@ export async function loadInvoicePdfUrl(invoice) {
     }
   }
   if (!response) return sourceUrl
-  if (!response.ok) throw new Error('The invoice file could not be found. It may not have been uploaded properly.')
+  if (!response.ok) throw new Error('The Invoice File Could Not Be Found. It May Not Have Been Uploaded Properly.')
   const buffer = await response.arrayBuffer()
   const isPdf = new TextDecoder().decode(buffer.slice(0, 1024)).includes('%PDF-')
-  if (!buffer.byteLength || !isPdf) throw new Error('This invoice file is empty or is not a valid PDF, so it cannot be previewed.')
+  if (!buffer.byteLength || !isPdf) throw new Error('This Invoice File Is Empty or Is Not a Valid PDF, So It Cannot Be Previewed.')
   return URL.createObjectURL(new Blob([buffer], { type: 'application/pdf' }))
 }
 
 // The invoice being replaced next to the file about to replace it, so the user can check it is the right one before overwriting.
 // One switch in the header chooses Details (the invoice details of each side stacked in one scroll, scrolling together, with a
 // row of links to jump to a section) or the two PDFs. The new file's details are read from it; nothing is saved.
-const SECTIONS = [['vendor', 'Customer'], ['customer', 'Customer / Billing'], ['invoice', 'Invoice / Payment'], ['amounts', 'Amounts'], ['line-items', 'Line items']]
+const SECTIONS = [['vendor', 'Customer'], ['customer', 'Customer / Billing'], ['invoice', 'Invoice / Payment'], ['amounts', 'Amounts'], ['line-items', 'Line Items']]
 
 export function CompareOverlay({ invoice, currentUrl, loading, file, invoiceNumber, onClose, onOverwrite }) {
   // Created in an effect (not during render) so the cleanup that revokes it cannot kill the URL still on screen, e.g. when React
@@ -57,7 +57,7 @@ export function CompareOverlay({ invoice, currentUrl, loading, file, invoiceNumb
     setReading({ state: 'loading', invoice: null, error: '' })
     previewInvoiceReplacement(invoice.id, file)
       .then((data) => { if (!ignore) setReading({ state: 'ready', invoice: data, error: '' }) })
-      .catch((err) => { if (!ignore) setReading({ state: 'error', invoice: null, error: err.message || 'The new file could not be read.' }) })
+      .catch((err) => { if (!ignore) setReading({ state: 'error', invoice: null, error: err.message || 'The New File Could Not Be Read.' }) })
     return () => { ignore = true }
   }, [invoice.id, file])
 
@@ -92,7 +92,7 @@ export function CompareOverlay({ invoice, currentUrl, loading, file, invoiceNumb
   }, [])
 
   const switcher = (
-    <div className="inline-flex shrink-0 gap-0.5 rounded-lg bg-[#f4f7fb] p-1" role="tablist" aria-label="What to compare">
+    <div className="inline-flex shrink-0 gap-0.5 rounded-lg bg-[#f4f7fb] p-1" role="tablist" aria-label="What to Compare">
       {[['details', 'Details', LayoutList], ['pdf', 'PDFs', FileText]].map(([value, label, Icon]) => (
         <button
           key={value}
@@ -130,22 +130,22 @@ export function CompareOverlay({ invoice, currentUrl, loading, file, invoiceNumb
   )
 
   const currentBody = mode === 'pdf'
-    ? (loading ? message(<LoaderCircle size={24} className="animate-spin text-[#1265c8]" />, 'Loading the current invoice…')
-      : currentUrl ? <iframe src={pdfSrc(currentUrl)} title="Current invoice" className="h-full min-h-[300px] w-full border-0" />
-        : message(null, 'The current file could not be shown.'))
+    ? (loading ? message(<LoaderCircle size={24} className="animate-spin text-[#1265c8]" />, 'Loading the Current Invoice…')
+      : currentUrl ? <iframe src={pdfSrc(currentUrl)} title="Current Invoice" className="h-full min-h-[300px] w-full border-0" />
+        : message(null, 'The Current File Could Not Be Shown.'))
     : details('current', invoice)
   const nextBody = mode === 'pdf'
-    ? (!nextUrl ? null : nextIsImage ? <img src={nextUrl} alt="New invoice" className="h-full w-full object-contain" /> : <iframe src={pdfSrc(nextUrl)} title="New invoice" className="h-full min-h-[300px] w-full border-0" />)
+    ? (!nextUrl ? null : nextIsImage ? <img src={nextUrl} alt="New invoice" className="h-full w-full object-contain" /> : <iframe src={pdfSrc(nextUrl)} title="New Invoice" className="h-full min-h-[300px] w-full border-0" />)
     : reading.state === 'loading' ? message(<LoaderCircle size={24} className="animate-spin text-[#1265c8]" />, 'Reading the new file…')
       : reading.state === 'error' ? message(null, `${reading.error} You can still compare the PDFs, or overwrite the invoice.`, 'text-red-600')
         : details('next', reading.invoice)
 
   return createPortal(
     <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-950/55 p-3 sm:p-3.5" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="flex h-[94dvh] w-full max-w-[1600px] flex-col overflow-hidden rounded-xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label="Compare invoices">
+      <div className="flex h-[94dvh] w-full max-w-[1600px] flex-col overflow-hidden rounded-xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label="Compare Invoices">
       <header className="flex shrink-0 items-center justify-between gap-3 border-b-2 border-[#3f8fe0] bg-[#eaf3ff] px-5 py-2.5">
         <div>
-          <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#637690]">Compare invoices</p>
+          <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#637690]">Compare Invoices</p>
           <p className="text-sm font-bold text-[#22354c]">{invoiceNumber}</p>
         </div>
         <div className="flex items-center gap-3">
@@ -154,7 +154,7 @@ export function CompareOverlay({ invoice, currentUrl, loading, file, invoiceNumb
         </div>
       </header>
       {mode === 'details' && (
-        <nav className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-[#e6ebf2] bg-white px-5 py-2" aria-label="Jump to a section">
+        <nav className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-[#e6ebf2] bg-white px-5 py-2" aria-label="Jump to a Section">
           <span className="mr-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#637690]">Jump to</span>
           {SECTIONS.map(([anchor, label]) => (
             <button key={anchor} type="button" onClick={() => jumpTo(anchor)} className="inline-flex h-6 items-center rounded-full border border-[#c5d5e5] bg-white px-2.5 text-[#637690] transition hover:border-[#1265c8] hover:text-[#1265c8]" style={{ fontSize: '0.75rem', lineHeight: '1rem', fontWeight: 600 }}>{label}</button>
@@ -162,9 +162,9 @@ export function CompareOverlay({ invoice, currentUrl, loading, file, invoiceNumb
         </nav>
       )}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        {pane('Current invoice', 'Will be replaced', 'border-t-[#9aaabd]', currentBody)}
+        {pane('Current Invoice', 'Will Be Replaced', 'border-t-[#9aaabd]', currentBody)}
         <div className="hidden w-px bg-[#e6ebf2] lg:block" />
-        {pane('New file', file.name, 'border-t-[#1265c8]', nextBody)}
+        {pane('New File', file.name, 'border-t-[#1265c8]', nextBody)}
       </div>
       <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-[#e6ebf2] bg-[#fafcfe] px-5 py-3">
         <button type="button" onClick={onClose} className="inline-flex h-8 items-center rounded-md border border-[#b7d4f5] bg-white px-3.5 text-xs font-semibold text-[#0e50a1] transition hover:bg-[#eaf3ff]" style={BTN}>Back</button>

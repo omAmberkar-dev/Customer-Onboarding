@@ -10,11 +10,11 @@ const EMPTY = { from: '', to: '', disbursement: '', status: '', search: '' }
 
 const COLUMNS = [
   { key: 'instalment', label: 'No.', align: 'right', sort: (r) => r.instalment },
-  { key: 'dueDate', label: 'Due date', render: (r) => formatDate(r.dueDate) },
+  { key: 'dueDate', label: 'Due Date', render: (r) => formatDate(r.dueDate) },
   { key: 'principal', label: 'Principal', align: 'right', render: (r) => formatMoney(r.principal, r.currency) },
   { key: 'interest', label: 'Interest', align: 'right', render: (r) => formatMoney(r.interest, r.currency) },
-  { key: 'charges', label: 'Fees / charges', align: 'right', render: (r) => formatMoney(r.charges, r.currency) },
-  { key: 'total', label: 'Amount due', align: 'right', render: (r) => <b>{formatMoney(r.total, r.currency)}</b> },
+  { key: 'charges', label: 'Fees / Charges', align: 'right', render: (r) => formatMoney(r.charges, r.currency) },
+  { key: 'total', label: 'Amount Due', align: 'right', render: (r) => <b>{formatMoney(r.total, r.currency)}</b> },
   { key: 'paid', label: 'Paid', align: 'right', render: (r) => formatMoney(r.paid, r.currency) },
   { key: 'outstanding', label: 'Remaining', align: 'right', render: (r) => <span className={r.status === 'overdue' ? 'font-bold text-red-700' : ''}>{formatMoney(r.outstanding, r.currency)}</span> },
   { key: 'status', label: 'Status', render: (r) => <StatusPill status={r.status} />, sort: (r) => STATUSES.indexOf(r.status) },
@@ -54,23 +54,23 @@ function Body({ data, filters, setFilters }) {
   return (
     <>
       <div className={KPI_GRID}>
-        <KpiCard label="Next payment" value={next ? formatMoney(next.total) : '—'} caption={next ? `Due ${formatDate(next.date)}` : 'Nothing scheduled'} icon={CalendarClock} />
-        <KpiCard label="Overdue amount" value={formatMoney(s.overdue)} caption={s.overdue ? 'Past its due date, still unpaid' : 'Nothing overdue'} icon={AlertTriangle} tone={s.overdue ? 'red' : 'green'} />
-        <KpiCard label="Outstanding principal" value={formatMoney(s.outstandingPrincipal)} caption={`${formatMoney(s.principalRepaid)} principal repaid`} icon={Landmark} tone="navy" />
-        <KpiCard label="Interest paid" value={formatMoney(s.interestPaid)} caption={`${formatMoney(s.interestCharged)} interest charged so far`} icon={Percent} tone="amber" />
+        <KpiCard label="Next Payment" value={next ? formatMoney(next.total) : '—'} caption={next ? `Due ${formatDate(next.date)}` : 'Nothing Scheduled'} icon={CalendarClock} />
+        <KpiCard label="Overdue Amount" value={formatMoney(s.overdue)} caption={s.overdue ? 'Past Its Due Date, Still Unpaid' : 'Nothing Overdue'} icon={AlertTriangle} tone={s.overdue ? 'red' : 'green'} />
+        <KpiCard label="Outstanding Principal" value={formatMoney(s.outstandingPrincipal)} caption={`${formatMoney(s.principalRepaid)} principal repaid`} icon={Landmark} tone="navy" />
+        <KpiCard label="Interest Paid" value={formatMoney(s.interestPaid)} caption={`${formatMoney(s.interestCharged)} interest charged so far`} icon={Percent} tone="amber" />
       </div>
 
-      <Panel title="Upcoming payment" subtitle="The next due date across your drawdowns">
+      <Panel title="Upcoming Payment" subtitle="The next due date across your drawdowns">
         {next ? (
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {[['Due date', formatDate(next.date)], ['Principal due', formatMoney(next.principal)], ['Interest due', formatMoney(next.interest)], ['Other charges', formatMoney(next.charges)], ['Total payable', formatMoney(next.total)]].map(([term, value]) => (
+            {[['Due Date', formatDate(next.date)], ['Principal Due', formatMoney(next.principal)], ['Interest Due', formatMoney(next.interest)], ['Other Charges', formatMoney(next.charges)], ['Total Payable', formatMoney(next.total)]].map(([term, value]) => (
               <div key={term} className="rounded-lg bg-[#f7fafd] px-2.5 py-1.5"><dt className="text-[10.5px] font-semibold text-slate-500">{term}</dt><dd className="text-sm font-extrabold text-navy-950">{value}</dd></div>
             ))}
           </dl>
-        ) : <p className="text-xs text-slate-500">No upcoming payment is scheduled.</p>}
+        ) : <p className="text-xs text-slate-500">No Upcoming Payment Is Scheduled.</p>}
       </Panel>
 
-      <Panel title="Repayment schedule" subtitle="By sanction, then drawdown. Paid amounts are what the bank has applied from your approved payments." action={<StatementButtons section="schedule" filters={filters} />}>
+      <Panel title="Repayment Schedule" subtitle="By sanction, then drawdown. Paid amounts are what the bank has applied from your approved payments." action={<StatementButtons section="schedule" filters={filters} />}>
         <div className="mb-2">
           <FilterBar filters={filters} onChange={setFilters} dateLabel="Due" selects={[
             { key: 'disbursement', label: 'Disbursement No.', options: disbursementsOf(instalments).map((d) => [d, d]) },
@@ -78,13 +78,13 @@ function Body({ data, filters, setFilters }) {
           ]} />
         </div>
         {!loans.length ? (
-          <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">{instalments.length ? 'No instalments match these filters.' : 'No repayment schedule yet. It appears once a drawdown is disbursed.'}</p>
+          <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">{instalments.length ? 'No Instalments Match These Filters.' : 'No Repayment Schedule Yet. It Appears Once a Drawdown Is Disbursed.'}</p>
         ) : (
           <div className="grid gap-2.5">
             {loans.map((loan) => (
-              <section key={loan.sanctionNo || 'none'} aria-label={loan.sanctionNo ? `Sanction ${loan.sanctionNo}` : 'Sanction not known'} className="min-w-0 rounded-lg border border-[#e9eff6]">
+              <section key={loan.sanctionNo || 'none'} aria-label={loan.sanctionNo ? `Sanction ${loan.sanctionNo}` : 'Sanction Not Known'} className="min-w-0 rounded-lg border border-[#e9eff6]">
                 <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e9eff6] bg-[#f7fafd] px-3 py-1.5">
-                  <h3 className="text-[13px] font-extrabold text-navy-950">{loan.sanctionNo ? `Sanction ${loan.sanctionNo}` : 'Sanction not known'}</h3>
+                  <h3 className="text-[13px] font-extrabold text-navy-950">{loan.sanctionNo ? `Sanction ${loan.sanctionNo}` : 'Sanction Not Known'}</h3>
                   <Totals g={loan} />
                 </header>
                 <div className="grid gap-1 p-1.5">

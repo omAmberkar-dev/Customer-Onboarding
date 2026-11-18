@@ -1,44 +1,36 @@
-import { CheckCircle2 } from 'lucide-react'
-import { Illustration } from '../common/Illustration'
+import { Check } from 'lucide-react'
 import { FORM_STEPS } from '../../utils/constants'
 
-// What each step asks for, beside the form on a wide screen: a LAS spot illustration, the step and a short checklist.
-// Only describes the fields the step really has; hidden on narrow screens so the form keeps the whole width.
-const STEP_GUIDE = {
-  1: {
-    art: 'customers',
-    lead: 'Tell us who the account is for.',
-    points: ['Contact details from your sign-up', 'Customer type, PAN, GSTIN and Aadhaar, each with its own Verify button', 'Your demat account for pledging securities'],
-  },
-  2: {
-    art: 'onboarding',
-    lead: 'Where is the customer registered?',
-    points: ['The address on the official registration', 'The PIN code fills district, city and state', 'Check the filled values before you continue'],
-  },
-  3: {
-    art: 'bank',
-    lead: 'Where should we send your loan money?',
-    points: ['Bank account and IFSC for disbursements', 'Type the account number twice to confirm it', 'Upload the mandatory documents'],
-  },
-  4: {
-    art: 'approval',
-    lead: 'Check everything once more.',
-    points: ['Edit any section before you submit', 'Accept the declarations', 'Our team reviews your request'],
-  },
-}
-
-export default function StepAside({ step, returned = false }) {
-  const guide = STEP_GUIDE[step] || STEP_GUIDE[1]
+// The progress panel beside the form on a wide screen: the share of steps done and the steps stacked, each marked
+// Completed, In Progress or Not Started (Needs Correction on a returned application). Click a step to go back to it, or on to the next. Hidden on narrow screens, where
+// the horizontal step bar above the form takes over.
+export default function StepAside({ step, flaggedSteps = [], onSelect }) {
+  const percent = Math.round(((step - 1) / FORM_STEPS.length) * 100)
   return (
-    <aside className="vr-aside" aria-label="About this step">
-      {/* Kept small (2026-11-17): a spot illustration, not a hero image. */}
-      <Illustration name={returned ? 'search' : guide.art} size={96} />
-      <p className="vr-aside-step">Step {step} of {FORM_STEPS.length}</p>
-      <h2>{FORM_STEPS[step - 1]?.longTitle}</h2>
-      <p className="vr-aside-lead">{returned ? 'Fix the items marked in red, then submit again.' : guide.lead}</p>
-      <ul>
-        {guide.points.map((point) => <li key={point}><CheckCircle2 size={13} aria-hidden="true" /> {point}</li>)}
-      </ul>
+    <aside className="vr-aside" aria-label="Application Progress">
+      <div className="vr-aside-top"><span>Application Progress</span><b>{percent}%</b></div>
+      <div className="vr-aside-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label="Application Progress">
+        <i style={{ width: `${percent}%` }} />
+      </div>
+      <ol className="vr-aside-steps">
+        {FORM_STEPS.map((item) => {
+          const done = item.id < step
+          const active = item.id === step
+          const flagged = flaggedSteps.includes(item.id)
+          const status = flagged ? 'Needs Correction' : done ? 'Completed' : active ? 'In Progress' : 'Not Started'
+          return (
+            <li key={item.id} className={`${done ? 'done' : active ? 'active' : ''} ${flagged ? 'flagged' : ''}`} aria-current={active ? 'step' : undefined}>
+              <button type="button" className="vr-step-btn" onClick={() => onSelect?.(item.id)} disabled={!onSelect || item.id > step + 1}>
+                <i>{done ? <Check size={16} aria-hidden="true" /> : item.id}</i>
+                <div>
+                  <strong>{item.title}</strong>
+                  <small>{status}</small>
+                </div>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
     </aside>
   )
 }

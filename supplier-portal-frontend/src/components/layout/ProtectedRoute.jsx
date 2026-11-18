@@ -18,10 +18,10 @@ export default function ProtectedRoute({ children, stages }) {
     return (
       <div className="grid min-h-screen place-items-center px-4 text-center">
         <div>
-          <p className="text-sm font-semibold text-navy-900">We couldn’t load your account.</p>
+          <p className="text-sm font-semibold text-navy-900">We Couldn’t Load Your Account.</p>
           <div className="mt-4 flex justify-center gap-2">
-            <Button onClick={() => refreshProfile().catch(() => {})}>Try again</Button>
-            <Button variant="secondary" onClick={logout}>Log out</Button>
+            <Button onClick={() => refreshProfile().catch(() => {})}>Try Again</Button>
+            <Button variant="secondary" onClick={logout}>Log Out</Button>
           </div>
         </div>
       </div>

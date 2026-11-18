@@ -27,22 +27,22 @@ export const monthLabel = (ym) => {
 
 // The words for LAS's codes, as the statements use them too (customer_finance.py LABELS).
 export const LABELS = {
-  disbursement: 'Loan disbursement', principal_repayment: 'Principal repayment', interest_payment: 'Interest payment',
-  fee_payment: 'Fees and charges', payment: 'Payment', reversal: 'Reversal', interest_charge: 'Interest charged', fee_charge: 'Fees and GST charged',
-  posted: 'Posted', scheduled: 'Scheduled', pending: 'Pending verification', rejected: 'Not accepted', cancelled: 'Cancelled',
-  confirmed: 'Confirmed', allocated: 'Applied to dues',
-  principal: 'Principal', interest: 'Interest', fee: 'Fees and charges', tax: 'GST',
-  paid: 'Paid', overdue: 'Overdue', due: 'Due', partially_paid: 'Partially paid', upcoming: 'Upcoming',
-  submitted: 'Submitted', pending_approval: 'Pending approval', approved: 'Approved', disbursed: 'Disbursed',
+  disbursement: 'Loan Disbursement', principal_repayment: 'Principal Repayment', interest_payment: 'Interest Payment',
+  fee_payment: 'Fees and Charges', payment: 'Payment', reversal: 'Reversal', interest_charge: 'Interest Charged', fee_charge: 'Fees and GST Charged',
+  posted: 'Posted', scheduled: 'Scheduled', pending: 'Pending Verification', rejected: 'Not Accepted', cancelled: 'Cancelled',
+  confirmed: 'Confirmed', allocated: 'Applied to Dues',
+  principal: 'Principal', interest: 'Interest', fee: 'Fees and Charges', tax: 'GST',
+  paid: 'Paid', overdue: 'Overdue', due: 'Due', partially_paid: 'Partially Paid', upcoming: 'Upcoming',
+  submitted: 'Submitted', pending_approval: 'Pending Approval', approved: 'Approved', disbursed: 'Disbursed',
   active: 'Active', expired: 'Expired',
-  unallocated: 'Unallocated', partially_allocated: 'Partially allocated',
+  unallocated: 'Unallocated', partially_allocated: 'Partially Allocated',
 }
 export const label = (code) => LABELS[code] || code || '—'
 
 // A receipt's allocation state (LAS allocationStatus) has its own words: there "allocated" means fully allocated.
 export const ALLOCATION_LABELS = {
-  pending_approval: 'Pending approval', unallocated: 'Unallocated', partially_allocated: 'Partially allocated', allocated: 'Allocated',
-  rejected: 'Not accepted', cancelled: 'Cancelled',
+  pending_approval: 'Pending Approval', unallocated: 'Unallocated', partially_allocated: 'Partially Allocated', allocated: 'Allocated',
+  rejected: 'Not Accepted', cancelled: 'Cancelled',
 }
 
 // Status pill colours: green done, blue in progress, amber needs attention soon, red overdue/refused, grey otherwise.
@@ -94,7 +94,7 @@ export function useFinance() {
     setState((s) => ({ ...s, loading: true, error: '' }))
     loadFinance({ fresh })
       .then((data) => setState({ data, error: '', loading: false }))
-      .catch((err) => setState({ data: null, error: err.message || 'Unable to load your loan figures.', loading: false }))
+      .catch((err) => setState({ data: null, error: err.message || 'Unable to Load Your Loan Figures.', loading: false }))
   }, [])
   useEffect(() => { run(false) }, [run])
   return { ...state, reload: () => run(true) }
@@ -156,4 +156,4 @@ export function approvalSteps(approval) {
   const at = APPROVAL_STEPS.findIndex(([key]) => key === approval)
   return APPROVAL_STEPS.map(([key, text], i) => [key, text, approval === 'approved' || i < at ? 'done' : i === at ? 'current' : 'upcoming'])
 }
-export const APPROVAL_LABELS = { maker: 'With the maker', checker: 'With the checker', approved: 'Approved', rejected: 'Rejected' }
+export const APPROVAL_LABELS = { maker: 'With the Maker', checker: 'With the Checker', approved: 'Approved', rejected: 'Rejected' }

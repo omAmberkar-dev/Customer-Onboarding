@@ -43,10 +43,10 @@ export default function TermsPolicyModal({ open, onClose, onAccept }) {
         {/* LAS's dialog frame: the title and subtitle with a close button, a scrolling body, a footer of actions. */}
         <header className="vr-modal-head">
           <div className="min-w-0">
-            <h2 id="terms-policy-title">Terms and policies</h2>
-            <p id="terms-policy-intro">Please read this document completely before accepting.</p>
+            <h2 id="terms-policy-title">Terms and Policies</h2>
+            <p id="terms-policy-intro">Please Read This Document Completely Before Accepting.</p>
           </div>
-          <button ref={closeRef} type="button" onClick={onClose} className="interactive-icon shrink-0" aria-label="Close terms and policies">
+          <button ref={closeRef} type="button" onClick={onClose} className="interactive-icon shrink-0" aria-label="Close Terms and Policies">
             <X size={18} />
           </button>
         </header>
@@ -58,53 +58,53 @@ export default function TermsPolicyModal({ open, onClose, onAccept }) {
           tabIndex="0"
         >
           <div className="rounded-xl border border-[#d3e7fa] bg-brand-50 p-4 text-sm leading-6 text-navy-900">
-            By accepting these terms, you confirm that you are authorised to submit information on behalf of the supplier and that the information provided is complete and accurate.
+            By accepting these terms, you confirm that you are authorised to submit information on behalf of the customer and that the information provided is complete and accurate.
           </div>
 
           <div className="mt-3 space-y-3">
-            <PolicySection number="1" title="Purpose and scope">
-              These terms govern the use of this portal to apply for supplier registration, provide onboarding information, complete verification checks, and maintain an approved supplier profile. Submitting an application does not guarantee appointment, approval, purchase orders, or any minimum volume of business.
+            <PolicySection number="1" title="Purpose and Scope">
+              These terms govern the use of this portal to apply for customer registration, provide onboarding information, complete verification checks, and maintain an approved customer profile. Submitting an application does not guarantee appointment, approval, purchase orders, or any minimum volume of business.
             </PolicySection>
-            <PolicySection number="2" title="Authority and accurate information">
-              You confirm that you have authority to act for the supplier. All company, ownership, contact, registration, tax, address, and banking information must be current, truthful, and complete. You must promptly correct any information that becomes inaccurate or outdated.
+            <PolicySection number="2" title="Authority and Accurate Information">
+              You confirm that you have authority to act for the customer. All company, ownership, contact, registration, tax, address, and banking information must be current, truthful, and complete. You must promptly correct any information that becomes inaccurate or outdated.
             </PolicySection>
-            <PolicySection number="3" title="Verification and due diligence">
+            <PolicySection number="3" title="Verification and Due Diligence">
               You authorise the organisation and its approved service providers to validate submitted information against government, tax, banking, sanctions, fraud-prevention, and other lawful verification sources. Additional documents or clarification may be requested before or after approval.
             </PolicySection>
-            <PolicySection number="4" title="Tax and banking details">
-              GSTIN, PAN, registration records, account-holder information, account numbers, and IFSC details must belong to the applying supplier. The supplier is responsible for ensuring payment instructions are correct. Any bank-detail change may be held for additional verification before it becomes effective.
+            <PolicySection number="4" title="Tax and Banking Details">
+              GSTIN, PAN, registration records, account-holder information, account numbers, and IFSC details must belong to the applying customer. The customer is responsible for ensuring payment instructions are correct. Any bank-detail change may be held for additional verification before it becomes effective.
             </PolicySection>
-            <PolicySection number="5" title="Legal and ethical compliance">
-              The supplier agrees to comply with applicable laws, tax obligations, labour and environmental requirements, anti-bribery and anti-corruption rules, sanctions, competition law, and the organisation’s supplier code of conduct. Fraudulent, misleading, or unlawful submissions may be rejected or reported to the appropriate authorities.
+            <PolicySection number="5" title="Legal and Ethical Compliance">
+              The customer agrees to comply with applicable laws, tax obligations, labour and environmental requirements, anti-bribery and anti-corruption rules, sanctions, competition law, and the organisation’s customer code of conduct. Fraudulent, misleading, or unlawful submissions may be rejected or reported to the appropriate authorities.
             </PolicySection>
-            <PolicySection number="6" title="Privacy and information security">
-              Submitted personal and business information may be collected, stored, reviewed, and shared with authorised teams and service providers for onboarding, risk assessment, payment, audit, compliance, and supplier-management purposes. Access credentials must be kept confidential, and suspected unauthorised access must be reported promptly.
+            <PolicySection number="6" title="Privacy and Information Security">
+              Submitted personal and business information may be collected, stored, reviewed, and shared with authorised teams and service providers for onboarding, risk assessment, payment, audit, compliance, and customer-management purposes. Access credentials must be kept confidential, and suspected unauthorised access must be reported promptly.
             </PolicySection>
-            <PolicySection number="7" title="Application decisions and suspension">
-              The organisation may approve, reject, pause, request changes to, suspend, or deactivate a supplier profile based on its procurement requirements, risk controls, incomplete verification, policy violations, inactivity, or applicable law. Where appropriate, the supplier may be asked to remediate an issue before reconsideration.
+            <PolicySection number="7" title="Application Decisions and Suspension">
+              The organisation may approve, reject, pause, request changes to, suspend, or deactivate a customer profile based on its procurement requirements, risk controls, incomplete verification, policy violations, inactivity, or applicable law. Where appropriate, the customer may be asked to remediate an issue before reconsideration.
             </PolicySection>
-            <PolicySection number="8" title="Ongoing responsibilities">
-              Approved suppliers must maintain accurate profile information and supporting records throughout the relationship. Material changes—including ownership, legal status, tax registration, address, contacts, or bank details—must be updated through the portal and may trigger renewed verification.
+            <PolicySection number="8" title="Ongoing Responsibilities">
+              Approved customers must maintain accurate profile information and supporting records throughout the relationship. Material changes—including ownership, legal status, tax registration, address, contacts, or bank details—must be updated through the portal and may trigger renewed verification.
             </PolicySection>
-            <PolicySection number="9" title="Electronic acceptance">
-              Selecting “Yes, I agree” constitutes an electronic acknowledgement of these terms on behalf of the supplier. The date, time, user, and application reference may be recorded as evidence of acceptance.
+            <PolicySection number="9" title="Electronic Acceptance">
+              Selecting “Yes, I agree” constitutes an electronic acknowledgement of these terms on behalf of the customer. The date, time, user, and application reference may be recorded as evidence of acceptance.
             </PolicySection>
           </div>
 
           <div className="mt-4 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
             <LockKeyhole size={18} className="mt-0.5 shrink-0" />
             <p className="m-0 text-xs leading-5">
-              You have reached the end of the supplier onboarding terms. You may now confirm your acceptance below.
+              You have reached the end of the customer onboarding terms. You may now confirm your acceptance below.
             </p>
           </div>
         </div>
 
         <footer className="vr-modal-foot">
-          <small>{reachedEnd ? 'Terms reviewed. You can now accept.' : 'Scroll to the end to enable acceptance.'}</small>
+          <small>{reachedEnd ? 'Terms Reviewed. You Can Now Accept.' : 'Scroll to the End to Enable Acceptance.'}</small>
           <div className="flex gap-2">
             <Button type="button" variant="secondary" className="vr-btn" onClick={onClose}>Cancel</Button>
             <Button type="button" className="vr-btn" onClick={onAccept} disabled={!reachedEnd}>
-              <Check size={16} /> {reachedEnd ? 'Yes, I agree' : 'Scroll to continue'}
+              <Check size={16} /> {reachedEnd ? 'Yes, I Agree' : 'Scroll to Continue'}
             </Button>
           </div>
         </footer>

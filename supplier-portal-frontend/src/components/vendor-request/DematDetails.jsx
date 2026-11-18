@@ -12,7 +12,7 @@ export default function DematDetails({ register, errors, watch, setValue, demat,
   const dematHint = demat.verified ? demat.message : demat.loading ? 'Verifying the Demat ID…' : '8–16 letters or digits. Verify to fill in the DP ID, BO ID and depository.'
 
   return (
-    <FormSection title="Demat account details" description="The customer’s demat account, if they have one. All fields are optional.">
+    <FormSection title="Demat Account Details">
       <fieldset disabled={disabled} className={`vr-grid vr-fieldset ${disabled ? 'vr-dim' : ''}`}>
         <Input
           className="vr-field"
@@ -56,7 +56,7 @@ export default function DematDetails({ register, errors, watch, setValue, demat,
           setValue={setValue}
           error={errors.depository}
           options={DEPOSITORIES}
-          placeholder="Select depository"
+          placeholder="Select Depository"
         />
       </fieldset>
     </FormSection>

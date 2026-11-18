@@ -16,8 +16,8 @@ export default function ReadFailureModal({ failures, onClose, onRetry }) {
           <div className="flex min-w-0 items-center gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#fff0f1] text-[#c53b3b]"><AlertCircle size={19} /></span>
             <div className="min-w-0">
-              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#637690]">Upload failed</p>
-              <h2 id="read-failure-title" className="text-[17px] font-bold text-[#22354c]">{many ? `${failures.length} invoices could not be read` : 'We could not read this invoice'}</h2>
+              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#637690]">Upload Failed</p>
+              <h2 id="read-failure-title" className="text-[17px] font-bold text-[#22354c]">{many ? `${failures.length} invoices could not be read` : 'We Could Not Read This Invoice'}</h2>
             </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 shrink-0 place-items-center rounded-full bg-white/80 text-[#637690] transition hover:bg-white hover:text-[#22354c]"><X size={18} /></button>
@@ -36,12 +36,12 @@ export default function ReadFailureModal({ failures, onClose, onRetry }) {
             ))}
           </div>
           <div className="text-[#637690]">
-            <p className="font-semibold text-[#3d5068]">What you can do</p>
+            <p className="font-semibold text-[#3d5068]">What You Can Do</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-4">
               <li>Try uploading {many ? 'them' : 'it'} again, in case it was a temporary problem.</li>
-              <li>Upload a clearer, readable PDF: not blurred, cut off or password protected, with the text selectable if possible.</li>
+              <li>Upload a Clearer, Readable PDF: Not Blurred, Cut Off or Password Protected, With the Text Selectable if Possible.</li>
             </ul>
-            <p className="mt-2">{many ? 'These files have' : 'This file has'} not been added to your invoices.</p>
+            <p className="mt-2">{many ? 'These Files Have' : 'This File Has'} not been added to your invoices.</p>
           </div>
         </div>
 

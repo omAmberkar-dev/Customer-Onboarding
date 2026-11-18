@@ -20,7 +20,7 @@ bp = Blueprint("profile", __name__)
 # Profile fields a vendor may ask to change. Email is the login name, so it is not editable here.
 PROFILE_FIELDS = [
     "vendor_legal_name", "contact_no", "vendor_type", "year_established", "currency",
-    "registration_number", "msme_status", "udyam_number", "gstin", "pan", "aadhaar_no", "cin",
+    "msme_status", "udyam_number", "gstin", "pan", "aadhaar_no", "cin",
     "street", "city", "district", "region", "postal_code",
     "account_holder_name", "bank_name", "branch_name", "bank_account_no", "ifsc_code",
 ]

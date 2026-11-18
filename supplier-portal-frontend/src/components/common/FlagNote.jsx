@@ -10,6 +10,9 @@ export default function FlagNote({ name, flag: flagProp, onConfirm, onUnconfirm 
   const markCorrect = onConfirm || (() => confirm(name))
   const undo = onUnconfirm || (() => unconfirm(name))
 
+  // A field's own "updated" and "marked as correct" status is the tip at the end of its label (FieldTip); only a flag passed in (a document) shows it here.
+  if (!flagProp && (flag.status === 'changed' || flag.status === 'confirmed')) return null
+
   if (flag.status === 'changed') {
     return (
       <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-emerald-700">

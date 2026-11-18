@@ -19,15 +19,15 @@ function ReceiptDetail({ receipt: p, onClose }) {
   return (
     <Drawer title={`Receipt ${p.receiptNo}`} titleId="receipt-title" onClose={onClose} status={<><StatusPill status={p.status} />{p.allocationStatus && <AllocationPill status={p.allocationStatus} />}</>}>
       <Facts rows={[
-        ['Payment date', formatDate(p.paymentDate)], ['Amount', formatMoney(p.amount, p.currency)],
-        ['Payment reference / UTR', p.reference || '—'], ['Mode', p.referenceType || '—'],
+        ['Payment Date', formatDate(p.paymentDate)], ['Amount', formatMoney(p.amount, p.currency)],
+        ['Payment Reference / UTR', p.reference || '—'], ['Mode', p.referenceType || '—'],
         ['Purpose', p.purpose || '—'], ['Sanction No.', p.sanctionNo || '—'], ['Disbursement No.', p.disbursementNo || '—'],
-        ['Recorded by the bank', formatDate(p.recordedOn)], ['Confirmed', formatDate(p.confirmedOn)], ['Last allocated', formatDate(p.allocatedOn)],
+        ['Recorded by the Bank', formatDate(p.recordedOn)], ['Confirmed', formatDate(p.confirmedOn)], ['Last Allocated', formatDate(p.allocatedOn)],
         ['Applied to dues', p.applied === null ? 'Can’t be shown now' : formatMoney(p.applied, p.currency)], ['Not yet applied', formatMoney(p.unapplied, p.currency)],
       ]} />
-      <SubHeading>Allocation history</SubHeading>
+      <SubHeading>Allocation History</SubHeading>
       {p.allocations?.length ? (
-        <ul className="divide-y divide-[#edf0f4] rounded-lg border border-[#e9eff6] text-[12.5px]" aria-label="Allocation history">
+        <ul className="divide-y divide-[#edf0f4] rounded-lg border border-[#e9eff6] text-[12.5px]" aria-label="Allocation History">
           {p.allocations.map((a, i) => (
             <li key={i} className="flex items-center justify-between gap-3 px-2.5 py-1.5">
               <span className="min-w-0">
@@ -65,7 +65,7 @@ function Body({ data, filters, setFilters, onOpen }) {
   const rows = useMemo(() => filterRows(all, filters, { dateField: 'paymentDate', typeField: 'allocationStatus', searchFields: ['receiptNo', 'reference', 'disbursementNo', 'sanctionNo'] }), [all, filters])
   const confirmed = all.filter((p) => CONFIRMED.includes(p.status))
   const columns = [
-    { key: 'paymentDate', label: 'Payment date', render: (p) => formatDate(p.paymentDate) },
+    { key: 'paymentDate', label: 'Payment Date', render: (p) => formatDate(p.paymentDate) },
     { key: 'receiptNo', label: 'Receipt No.', render: (p) => <b className="text-navy-900">{p.receiptNo}</b> },
     { key: 'reference', label: 'UTR', render: (p) => p.reference || '—' },
     { key: 'sanctionNo', label: 'Sanction No.', render: (p) => p.sanctionNo || '—' },
@@ -79,15 +79,15 @@ function Body({ data, filters, setFilters, onOpen }) {
     <>
       <div className={KPI_GRID}>
         <KpiCard label="Received" value={formatMoney(total(confirmed, (p) => p.amount))} caption={`${confirmed.length} approved by the bank`} icon={CheckCircle2} tone="green" />
-        <KpiCard label="Pending approval" value={formatMoney(total(all.filter((p) => p.status === 'pending'), (p) => p.amount))} caption="Not counted until approved" icon={Clock} tone="amber" />
-        <KpiCard label="Allocated to dues" value={formatMoney(total(confirmed, (p) => p.applied))} caption="Principal, interest and charges paid" icon={ListChecks} unavailable={!data.available.allocations} />
+        <KpiCard label="Pending Approval" value={formatMoney(total(all.filter((p) => p.status === 'pending'), (p) => p.amount))} caption="Not counted until approved" icon={Clock} tone="amber" />
+        <KpiCard label="Allocated to Dues" value={formatMoney(total(confirmed, (p) => p.applied))} caption="Principal, interest and charges paid" icon={ListChecks} unavailable={!data.available.allocations} />
         <KpiCard label="Unallocated" value={formatMoney(total(confirmed, (p) => p.unapplied))} caption="Held for your next dues" icon={Wallet} tone="navy" />
       </div>
       <p className="flex items-start gap-2 rounded-lg border border-[#e6ebf2] bg-white px-3 py-2 text-xs text-slate-600">
         <Info size={14} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
         <span>The bank records each payment when it reaches its account, approves it, then allocates it to your dues. To tell us about a payment you have made, <Link to="/support" className="font-semibold text-brand-700 hover:underline">contact support</Link>.</span>
       </p>
-      <Panel title="Payment history" subtitle="Open a receipt to see its details and which drawdown and due it paid." action={<StatementButtons section="payments" filters={filters} />}>
+      <Panel title="Payment History" subtitle="Open a receipt to see its details and which drawdown and due it paid." action={<StatementButtons section="payments" filters={filters} />}>
         <div className="mb-2">
           <FilterBar filters={filters} onChange={setFilters} dateLabel="Paid" selects={[
             { key: 'disbursement', label: 'Disbursement No.', options: disbursementsOf(all).map((d) => [d, d]) },
@@ -95,7 +95,7 @@ function Body({ data, filters, setFilters, onOpen }) {
           ]} />
         </div>
         <DataTable columns={columns} rows={rows} rowKey={(p) => p.id} onRowClick={onOpen} minWidth={900} caption="Payment history" initialSort={{ key: 'paymentDate', dir: 'desc' }}
-          empty={all.length ? 'No receipts match these filters.' : 'No payments received yet.'} />
+          empty={all.length ? 'No Receipts Match These Filters.' : 'No Payments Received Yet.'} />
       </Panel>
     </>
   )

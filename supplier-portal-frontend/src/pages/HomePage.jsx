@@ -25,7 +25,7 @@ function useSection(load) {
   const [state, setState] = useState({ data: null, error: '', loading: true })
   const reload = useCallback(() => {
     setState((s) => ({ ...s, loading: true, error: '' }))
-    load().then((data) => setState({ data, error: '', loading: false })).catch((err) => setState({ data: null, error: err.message || 'Unable to load this.', loading: false }))
+    load().then((data) => setState({ data, error: '', loading: false })).catch((err) => setState({ data: null, error: err.message || 'Unable to Load This.', loading: false }))
   }, [load])
   useEffect(() => { reload() }, [reload])
   return { ...state, reload }
@@ -67,17 +67,17 @@ function FinanceOverview({ finance }) {
   const { data, error, loading, reload } = finance
   if (loading && !data) return <p className="flex items-center gap-2 px-1 text-xs text-slate-600"><Loader /> Loading your loan figures…</p>
   if (error) return <Unavailable what="Your loan figures" onRetry={reload} />
-  if (!data?.onboarded) return <p className={`${card} px-3.5 py-3 text-xs text-slate-600`}>Your loan account is being set up. Your facilities and figures will appear here once it is ready.</p>
+  if (!data?.onboarded) return <p className={`${card} px-3.5 py-3 text-xs text-slate-600`}>Your Loan Account Is Being Set Up. Your Facilities and Figures Will Appear Here Once It Is Ready.</p>
   const s = data.summary
   const next = s.nextDue
   return (
-    <section aria-label="Financial overview" className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
-      <FinanceKpi label="Total sanctioned" value={formatMoney(s.sanctioned)} caption={`${data.facilities.length} approved facilit${data.facilities.length === 1 ? 'y' : 'ies'}`} icon={Landmark} />
-      <FinanceKpi label="Total disbursed" value={formatMoney(s.disbursed)} caption="Posted payouts" icon={Banknote} tone="navy" unavailable={!data.available.flows} />
-      <FinanceKpi label="Total outstanding" value={formatMoney(s.outstanding)} caption="Principal + dues already due" icon={Scale} tone="amber" unavailable={s.outstanding === null} />
-      <FinanceKpi label="Available limit" value={formatMoney(s.available)} caption="Drawing power, less pending" icon={Wallet} tone="green" />
-      <FinanceKpi label="Upcoming payment" value={next ? formatMoney(next.total) : '—'} caption={next ? `Due ${formatLoanDate(next.date)}` : 'Nothing scheduled'} icon={CalendarClock} unavailable={next === null} />
-      <FinanceKpi label="Overdue amount" value={formatMoney(s.overdue)} caption={s.overdue ? 'Past its due date' : 'Nothing overdue'} icon={AlertTriangle} tone={s.overdue ? 'red' : 'green'} unavailable={s.overdue === null} />
+    <section aria-label="Financial Overview" className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
+      <FinanceKpi label="Total Sanctioned" value={formatMoney(s.sanctioned)} caption={`${data.facilities.length} approved facilit${data.facilities.length === 1 ? 'y' : 'ies'}`} icon={Landmark} />
+      <FinanceKpi label="Total Disbursed" value={formatMoney(s.disbursed)} caption="Posted payouts" icon={Banknote} tone="navy" unavailable={!data.available.flows} />
+      <FinanceKpi label="Total Outstanding" value={formatMoney(s.outstanding)} caption="Principal + dues already due" icon={Scale} tone="amber" unavailable={s.outstanding === null} />
+      <FinanceKpi label="Available Limit" value={formatMoney(s.available)} caption="Drawing power, less pending" icon={Wallet} tone="green" />
+      <FinanceKpi label="Upcoming Payment" value={next ? formatMoney(next.total) : '—'} caption={next ? `Due ${formatLoanDate(next.date)}` : 'Nothing scheduled'} icon={CalendarClock} unavailable={next === null} />
+      <FinanceKpi label="Overdue Amount" value={formatMoney(s.overdue)} caption={s.overdue ? 'Past its due date' : 'Nothing overdue'} icon={AlertTriangle} tone={s.overdue ? 'red' : 'green'} unavailable={s.overdue === null} />
     </section>
   )
 }
@@ -88,8 +88,8 @@ function Obligations({ finance }) {
   const today = new Date().toISOString().slice(0, 10)
   const rows = schedule ? instalmentsOf(schedule).filter((r) => r.outstanding > 0 && r.dueDate >= today).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 4) : []
   return (
-    <Panel title="Upcoming obligations" subtitle="Your next instalments">
-      {!finance.data?.onboarded ? <p className="text-xs text-slate-500">Nothing scheduled yet.</p>
+    <Panel title="Upcoming Obligations" subtitle="Your next instalments">
+      {!finance.data?.onboarded ? <p className="text-xs text-slate-500">Nothing Scheduled Yet.</p>
         : schedule === null ? <p className="text-xs text-slate-500">Your schedule can’t be shown right now.</p>
           : rows.length === 0 ? <p className="rounded-lg bg-[#f7fafd] px-3 py-3 text-center text-xs text-slate-500">No upcoming instalments.</p>
             : (
@@ -111,7 +111,7 @@ function financeEvents(data) {
   if (!data?.onboarded) return []
   const events = []
   for (const d of data.drawdowns || []) {
-    if (d.approvedOn) events.push({ at: d.approvedOn, category: 'loan', title: 'Drawdown approved', reference: d.applicationNo })
+    if (d.approvedOn) events.push({ at: d.approvedOn, category: 'loan', title: 'Drawdown Approved', reference: d.applicationNo })
     if (d.disbursedOn) events.push({ at: d.disbursedOn, category: 'loan', title: `${formatMoney(d.disbursedAmount, d.currency)} disbursed`, reference: d.disbursementNo })
   }
   for (const p of data.payments || []) {
@@ -123,7 +123,7 @@ function financeEvents(data) {
 const CATEGORY = {
   invoice: { icon: FileText, label: 'Invoice', tone: 'bg-brand-50 text-brand-700' },
   agreement: { icon: Handshake, label: 'Agreement', tone: 'bg-emerald-50 text-emerald-700' },
-  change_request: { icon: Replace, label: 'Change request', tone: 'bg-violet-50 text-violet-700' },
+  change_request: { icon: Replace, label: 'Change Request', tone: 'bg-violet-50 text-violet-700' },
   onboarding: { icon: BadgeCheck, label: 'Onboarding', tone: 'bg-amber-50 text-amber-700' },
   support: { icon: LifeBuoy, label: 'Support', tone: 'bg-sky-50 text-sky-700' },
   loan: { icon: Banknote, label: 'Loan', tone: 'bg-[#eaf3ff] text-[#173a65]' },
@@ -139,7 +139,7 @@ function RecentActivity({ finance }) {
     <section className={`${card} min-w-0 px-3.5 py-3`} aria-labelledby="home-activity">
       <div className="mb-1.5 flex items-center justify-between gap-3">
         <h2 id="home-activity" className="flex items-center gap-2 text-sm font-extrabold text-navy-950"><Clock3 size={16} className="text-brand-600" /> Recent activity</h2>
-        {events.length >= 5 && limit === 5 && <button type="button" onClick={() => setLimit(50)} className="inline-flex min-h-7 items-center gap-1 text-xs font-semibold text-brand-700 hover:underline">View all <ArrowRight size={13} /></button>}
+        {events.length >= 5 && limit === 5 && <button type="button" onClick={() => setLimit(50)} className="inline-flex min-h-7 items-center gap-1 text-xs font-semibold text-brand-700 hover:underline">View All <ArrowRight size={13} /></button>}
       </div>
       {loading && !data ? <p className="flex items-center gap-2 text-xs text-slate-600"><Loader /> Loading your activity…</p>
         : error ? <Unavailable what="Your recent activity" onRetry={reload} />
@@ -147,7 +147,7 @@ function RecentActivity({ finance }) {
             : (
               <div className={`overflow-x-auto ${limit > 5 ? 'max-h-72 overflow-y-auto' : ''}`}>
                 <table className="w-full min-w-[520px] text-left text-[12.5px]">
-                  <thead><tr className="border-b border-[#e9eff6] text-[11px] font-semibold text-slate-500"><th className="py-1.5 pr-3 font-semibold">Date &amp; time</th><th className="py-1.5 pr-3 font-semibold">Activity</th><th className="py-1.5 pr-3 font-semibold">Type</th><th className="py-1.5 font-semibold">Reference</th></tr></thead>
+                  <thead><tr className="border-b border-[#e9eff6] text-[11px] font-semibold text-slate-500"><th className="py-1.5 pr-3 font-semibold">Date &Amp; Time</th><th className="py-1.5 pr-3 font-semibold">Activity</th><th className="py-1.5 pr-3 font-semibold">Type</th><th className="py-1.5 font-semibold">Reference</th></tr></thead>
                   <tbody>
                     {events.map((e, index) => {
                       const c = CATEGORY[e.category] || CATEGORY.onboarding
@@ -164,7 +164,7 @@ function RecentActivity({ finance }) {
                 </table>
               </div>
             )}
-      {data?.unavailable?.length > 0 && <p className="mt-2 text-[11.5px] text-slate-500">Some activity can’t be shown right now.</p>}
+      {data?.unavailable?.length > 0 && <p className="mt-2 text-[11.5px] text-slate-500">Some Activity Can’t Be Shown Right Now.</p>}
     </section>
   )
 }
@@ -202,17 +202,17 @@ function Upcoming({ home, loans }) {
 }
 
 const QUICK_ACTIONS = [
-  { icon: FilePlus2, title: 'Upload invoice', text: 'Submit your invoice for processing', to: '/invoices' },
-  { icon: Landmark, title: 'Loans & Sanctions', text: 'Your sanctions, drawdowns and their memos', to: '/loans' },
-  { icon: Replace, title: 'Request a change', text: 'Ask to update your details', profile: true },
-  { icon: UserRound, title: 'View profile', text: 'Your account and company details', profile: true },
+  { icon: FilePlus2, title: 'Upload Invoice', text: 'Submit Your Invoice for Processing', to: '/invoices' },
+  { icon: Landmark, title: 'Loans & Sanctions', text: 'Your Sanctions, Drawdowns and Their Memos', to: '/loans' },
+  { icon: Replace, title: 'Request a Change', text: 'Ask to Update Your Details', profile: true },
+  { icon: UserRound, title: 'View Profile', text: 'Your Account and Company Details', profile: true },
 ]
 
 // Quick actions as a 2 x 2 grid of small tiles: the title shows, the longer text is the tooltip.
 function QuickActions() {
   return (
     <section className={`${card} px-3.5 py-3`} aria-labelledby="home-actions">
-      <h2 id="home-actions" className="mb-2 text-sm font-extrabold text-navy-950">Quick actions</h2>
+      <h2 id="home-actions" className="mb-2 text-sm font-extrabold text-navy-950">Quick Actions</h2>
       <div className="grid grid-cols-2 gap-2">
         {QUICK_ACTIONS.map((a) => {
           const inner = (
@@ -246,20 +246,20 @@ export default function HomePage() {
         <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_400px]">
           <section className="relative overflow-hidden rounded-[10px] border border-[#e6ebf2] bg-gradient-to-br from-[#f0f6fd] to-[#e8efff] px-5 py-4">
             <h1 className="break-words text-xl font-extrabold text-navy-950">Hello, {greetingName(profile, user)}!</h1>
-            <p className="mt-1 max-w-xl text-[13px] leading-5 text-slate-700">Welcome to your Customer Central portal. Follow your loans, invoices and requests, all in one place.</p>
+            <p className="mt-1 max-w-xl text-[13px] leading-5 text-slate-700">Welcome to Your Customer Central Portal. Follow Your Loans, Invoices and Requests, All in One Place.</p>
             <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800"><BadgeCheck size={15} aria-hidden="true" /> Your account is active.</p>
             <FileCheck2 size={80} strokeWidth={1.2} className="pointer-events-none absolute -bottom-3 right-6 hidden text-brand-600/15 sm:block" aria-hidden="true" />
           </section>
           <section className={`${card} px-3.5 py-2.5`} aria-labelledby="home-account">
             <button type="button" onClick={openProfile} className="mb-1 flex min-h-8 w-full items-center justify-between gap-2 text-left">
-              <h2 id="home-account" className="text-sm font-extrabold text-navy-950">Account overview</h2>
-              <ChevronRight size={16} className="text-slate-400" aria-hidden="true" /><span className="sr-only">Open profile</span>
+              <h2 id="home-account" className="text-sm font-extrabold text-navy-950">Account Overview</h2>
+              <ChevronRight size={16} className="text-slate-400" aria-hidden="true" /><span className="sr-only">Open Profile</span>
             </button>
             <dl className="grid gap-1.5 text-[12.5px]">
               <div className="flex justify-between gap-3"><dt className="text-slate-500">Customer ID</dt><dd className="font-semibold text-navy-900">{profile?.vendor_id ?? '—'}</dd></div>
-              {loans.data?.customerNo && <div className="flex justify-between gap-3"><dt className="text-slate-500">Loan customer no.</dt><dd className="font-semibold text-navy-900">{loans.data.customerNo}</dd></div>}
-              <div className="flex items-center justify-between gap-3"><dt className="text-slate-500">Account status</dt><dd><span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11.5px] font-bold text-emerald-800">Active</span></dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-slate-500">Customer since</dt><dd className="font-semibold text-navy-900">{formatLoanDate(profile?.created_at)}</dd></div>
+              {loans.data?.customerNo && <div className="flex justify-between gap-3"><dt className="text-slate-500">Loan Customer No.</dt><dd className="font-semibold text-navy-900">{loans.data.customerNo}</dd></div>}
+              <div className="flex items-center justify-between gap-3"><dt className="text-slate-500">Account Status</dt><dd><span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11.5px] font-bold text-emerald-800">Active</span></dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-slate-500">Customer Since</dt><dd className="font-semibold text-navy-900">{formatLoanDate(profile?.created_at)}</dd></div>
             </dl>
           </section>
         </div>
@@ -268,10 +268,10 @@ export default function HomePage() {
 
         {home.error && <Unavailable what="Your summary" onRetry={home.reload} />}
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <KpiCard icon={FileText} tone="bg-brand-50 text-brand-700" label="Total invoices" value={h?.invoices?.total ?? '…'} to="/invoices" linkLabel="View all invoices" unavailable={unavailable('invoices')} />
-          <KpiCard icon={Clock3} tone="bg-amber-50 text-amber-700" label="Invoices in review" value={h?.invoices?.in_review ?? '…'} to="/invoices" linkLabel="View invoices" unavailable={unavailable('invoices')} />
-          <KpiCard icon={FileCheck2} tone="bg-emerald-50 text-emerald-700" label="Approved invoices" value={h?.invoices?.approved ?? '…'} to="/invoices" linkLabel="View invoices" unavailable={unavailable('invoices')} />
-          <KpiCard icon={Replace} tone="bg-violet-50 text-violet-700" label="Open change requests" value={h?.change_requests?.open ?? '…'} to="/update-requests" linkLabel="View requests" unavailable={unavailable('change_requests')} />
+          <KpiCard icon={FileText} tone="bg-brand-50 text-brand-700" label="Total Invoices" value={h?.invoices?.total ?? '…'} to="/invoices" linkLabel="View all invoices" unavailable={unavailable('invoices')} />
+          <KpiCard icon={Clock3} tone="bg-amber-50 text-amber-700" label="Invoices in Review" value={h?.invoices?.in_review ?? '…'} to="/invoices" linkLabel="View invoices" unavailable={unavailable('invoices')} />
+          <KpiCard icon={FileCheck2} tone="bg-emerald-50 text-emerald-700" label="Approved Invoices" value={h?.invoices?.approved ?? '…'} to="/invoices" linkLabel="View invoices" unavailable={unavailable('invoices')} />
+          <KpiCard icon={Replace} tone="bg-violet-50 text-violet-700" label="Open Change Requests" value={h?.change_requests?.open ?? '…'} to="/update-requests" linkLabel="View requests" unavailable={unavailable('change_requests')} />
         </div>
 
         {/* Left: loans and activity; right: what needs attention and the quick actions, so no band sits below. */}
@@ -279,8 +279,8 @@ export default function HomePage() {
           <div className="grid min-w-0 gap-3">
             {finance.data?.onboarded && (
               <div className="grid min-w-0 gap-3 2xl:grid-cols-2">
-                <Panel title="Loan utilisation" subtitle="Sanctioned limit, utilised and available, by facility"><UtilisationChart facilities={finance.data.facilities} /></Panel>
-                <Panel title="Monthly financial activity" subtitle="Posted inflows and outflows">
+                <Panel title="Loan Utilisation" subtitle="Sanctioned limit, utilised and available, by facility"><UtilisationChart facilities={finance.data.facilities} /></Panel>
+                <Panel title="Monthly Financial Activity" subtitle="Posted inflows and outflows">
                   <MonthlyChart monthly={finance.data.summary.monthly} height={160} />
                 </Panel>
               </div>

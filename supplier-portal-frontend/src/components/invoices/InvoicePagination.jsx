@@ -36,15 +36,15 @@ export default function InvoicePagination({ total, page, rowsPerPage, rowsPerPag
     <div className="grid grid-cols-1 items-center gap-3 border-t border-[#c5d5e5] bg-[#fafcff] px-3.5 py-3 text-[#3d5068] sm:grid-cols-[1fr_auto_1fr]" style={SMALL}>
       <span role="status" className="whitespace-nowrap" style={SMALL}>Showing {start}&ndash;{end} of {total} {itemLabel}</span>
       <div className="flex items-center gap-1.5 sm:justify-self-center">
-        <IconButton label="First page" disabled={current <= 1} onClick={() => onPageChange(1)}><ChevronsLeft size={14} /></IconButton>
-        <IconButton label="Previous page" disabled={current <= 1} onClick={() => onPageChange(current - 1)}><ChevronLeft size={14} /></IconButton>
+        <IconButton label="First Page" disabled={current <= 1} onClick={() => onPageChange(1)}><ChevronsLeft size={14} /></IconButton>
+        <IconButton label="Previous Page" disabled={current <= 1} onClick={() => onPageChange(current - 1)}><ChevronLeft size={14} /></IconButton>
         {pageNumbers(current, pageCount).map((entry, index) => entry === 'ellipsis' ? (
           <span key={`ellipsis-${index}`} className="px-0.5" style={SMALL}>&hellip;</span>
         ) : (
           <button key={entry} type="button" aria-label={`Page ${entry}`} aria-current={entry === current ? 'page' : undefined} onClick={() => onPageChange(entry)} style={NUMBER} className={`inline-flex h-[26px] min-w-[26px] shrink-0 items-center justify-center rounded-[5px] border px-1.5 ${entry === current ? 'border-[#0e50a1] bg-[#0e50a1] text-white' : 'border-[#c5d5e5] bg-white text-[#0e50a1] hover:bg-[#eaf3ff]'}`}>{entry}</button>
         ))}
-        <IconButton label="Next page" disabled={current >= pageCount} onClick={() => onPageChange(current + 1)}><ChevronRight size={14} /></IconButton>
-        <IconButton label="Last page" disabled={current >= pageCount} onClick={() => onPageChange(pageCount)}><ChevronsRight size={14} /></IconButton>
+        <IconButton label="Next Page" disabled={current >= pageCount} onClick={() => onPageChange(current + 1)}><ChevronRight size={14} /></IconButton>
+        <IconButton label="Last Page" disabled={current >= pageCount} onClick={() => onPageChange(pageCount)}><ChevronsRight size={14} /></IconButton>
       </div>
       <div className="flex items-center gap-2 sm:justify-self-end">
         <span style={SMALL}>Rows</span>

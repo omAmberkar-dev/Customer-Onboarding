@@ -63,7 +63,7 @@ export default function useInvoiceUploads(vendorId) {
 
     if (!vendorId) {
       setInvoices([])
-      setLoadError('Customer ID is missing. Please log in again.')
+      setLoadError('Customer ID Is Missing. Please Log in Again.')
       setIsLoading(false)
       return () => { ignore = true }
     }
@@ -78,7 +78,7 @@ export default function useInvoiceUploads(vendorId) {
         setInvoices((current) => [...current.filter((invoice) => invoice.source !== 'api'), ...remoteInvoices])
       })
       .catch((requestError) => {
-        if (!ignore) setLoadError(requestError?.message || 'Unable to load uploaded invoices.')
+        if (!ignore) setLoadError(requestError?.message || 'Unable to Load Uploaded Invoices.')
       })
       .finally(() => {
         if (!ignore) setIsLoading(false)
@@ -141,7 +141,7 @@ export default function useInvoiceUploads(vendorId) {
 
   const extractItem = useCallback(async (item) => {
     if (!vendorId) {
-      failRead(item, 'Your session has expired. Please sign in again.')
+      failRead(item, 'Your Session Has Expired. Please Sign in Again.')
       return
     }
 

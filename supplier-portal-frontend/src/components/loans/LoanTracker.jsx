@@ -9,10 +9,10 @@ const PHASE_ICON = { origination: Users, sanction: ShieldCheck, disbursement: Wa
 // Each state's marker, colours and words (for the badge and for screen readers).
 const LOOK = {
   done: { icon: Check, mark: 'border-emerald-600 bg-emerald-600 text-white', badge: 'border-emerald-200 bg-emerald-50 text-emerald-800', words: 'Done' },
-  current: { icon: CircleDot, mark: 'border-brand-600 bg-white text-brand-600 ring-4 ring-brand-100', badge: 'border-brand-100 bg-brand-50 text-brand-700', words: 'In progress' },
-  upcoming: { icon: Circle, mark: 'border-[#e6ebf2] bg-white text-slate-300', badge: 'border-slate-200 bg-slate-50 text-slate-600', words: 'Not started' },
-  stopped: { icon: XCircle, mark: 'border-slate-300 bg-slate-100 text-slate-500', badge: 'border-slate-300 bg-slate-100 text-slate-700', words: 'Not approved' },
-  unknown: { icon: HelpCircle, mark: 'border-amber-300 bg-amber-50 text-amber-700', badge: 'border-amber-200 bg-amber-50 text-amber-800', words: 'Can’t be checked now' },
+  current: { icon: CircleDot, mark: 'border-brand-600 bg-white text-brand-600 ring-4 ring-brand-100', badge: 'border-brand-100 bg-brand-50 text-brand-700', words: 'In Progress' },
+  upcoming: { icon: Circle, mark: 'border-[#e6ebf2] bg-white text-slate-300', badge: 'border-slate-200 bg-slate-50 text-slate-600', words: 'Not Started' },
+  stopped: { icon: XCircle, mark: 'border-slate-300 bg-slate-100 text-slate-500', badge: 'border-slate-300 bg-slate-100 text-slate-700', words: 'Not Approved' },
+  unknown: { icon: HelpCircle, mark: 'border-amber-300 bg-amber-50 text-amber-700', badge: 'border-amber-200 bg-amber-50 text-amber-800', words: 'Can’t Be Checked Now' },
 }
 
 const money = (sum) => (sum.amount === null ? 'Several currencies' : formatMoney(sum.amount, sum.currency))
@@ -20,8 +20,8 @@ const money = (sum) => (sum.amount === null ? 'Several currencies' : formatMoney
 function Totals({ totals }) {
   const items = [
     [FileCheck2, 'Applications', String(totals.applications)],
-    [Landmark, 'Active facilities', String(totals.activeFacilities)],
-    [ShieldCheck, 'Sanctioned limit', money(totals.sanctionedLimit)],
+    [Landmark, 'Active Facilities', String(totals.activeFacilities)],
+    [ShieldCheck, 'Sanctioned Limit', money(totals.sanctionedLimit)],
     [WalletCards, 'Disbursed', money(totals.disbursed)],
   ]
   return (
@@ -80,13 +80,13 @@ function Phase({ phase, index, current, last }) {
 function Register({ journey, focus, onFocus }) {
   return (
     <section className={`${card} min-w-0 px-3.5 py-3`} aria-labelledby="tracker-register">
-      <h3 id="tracker-register" className="text-sm font-extrabold text-navy-950">Your applications</h3>
-      <p className="mb-1.5 text-[11.5px] text-slate-500">Each application in its current phase. Choose one to follow it on its own.</p>
+      <h3 id="tracker-register" className="text-sm font-extrabold text-navy-950">Your Applications</h3>
+      <p className="mb-1.5 text-[11.5px] text-slate-500">Each Application in Its Current Phase. Choose One to Follow It on Its Own.</p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-left text-[12.5px]">
           <thead>
             <tr className="border-b border-[#e9eff6] text-[11px] text-slate-500">
-              {['Request No.', 'Sanction No.', 'Product', 'Current phase', 'Limit', 'Applied on', 'Drawdowns'].map((h) => <th key={h} className="py-1.5 pr-3 font-semibold">{h}</th>)}
+              {['Request No.', 'Sanction No.', 'Product', 'Current Phase', 'Limit', 'Applied on', 'Drawdowns'].map((h) => <th key={h} className="py-1.5 pr-3 font-semibold">{h}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -129,15 +129,15 @@ export default function LoanTracker({ journey }) {
       <section className="flex flex-col gap-3 rounded-xl border border-[#c9d7f5] bg-gradient-to-r from-[#f0f6fd] to-[#eaf0ff] px-4 py-3 lg:flex-row lg:items-center lg:justify-between" aria-labelledby="tracker-title">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-[11px] font-bold text-brand-700"><GitBranch size={13} aria-hidden="true" /> Loan against securities</p>
-          <h2 id="tracker-title" className="mt-0.5 text-base font-extrabold text-navy-950">From application to closure</h2>
-          <p className="mt-0.5 text-xs text-slate-600">{chosen ? `Sanction Request No. ${chosen.requestNo}${chosen.sanctionNo ? ` · Sanction No. ${chosen.sanctionNo}` : ''}` : 'Every step of your loan, as the bank records it.'}</p>
+          <h2 id="tracker-title" className="mt-0.5 text-base font-extrabold text-navy-950">From Application to Closure</h2>
+          <p className="mt-0.5 text-xs text-slate-600">{chosen ? `Sanction Request No. ${chosen.requestNo}${chosen.sanctionNo ? ` · Sanction No. ${chosen.sanctionNo}` : ''}` : 'Every Step of Your Loan, as the Bank Records It.'}</p>
         </div>
         <Totals totals={tracker.totals} />
       </section>
 
       {journey.sanctions.length > 1 && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Show applications">
-          <button type="button" className={chip(focus === 'all')} aria-pressed={focus === 'all'} onClick={() => setFocus('all')}>All applications <b>{journey.sanctions.length}</b></button>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Show Applications">
+          <button type="button" className={chip(focus === 'all')} aria-pressed={focus === 'all'} onClick={() => setFocus('all')}>All Applications <b>{journey.sanctions.length}</b></button>
           {journey.sanctions.map((s) => (
             <button key={s.id} type="button" className={chip(focus === s.id)} aria-pressed={focus === s.id} onClick={() => setFocus(s.id)}>
               Request {s.requestNo}{s.sanctionNo ? ` · Sanction ${s.sanctionNo}` : ''}
@@ -146,12 +146,12 @@ export default function LoanTracker({ journey }) {
         </div>
       )}
 
-      <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-4" aria-label="Your loan journey">
+      <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-4" aria-label="Your Loan Journey">
         {tracker.phases.map((phase, index) => (
           <Phase key={phase.id} phase={phase} index={index} current={phase.id === tracker.current} last={index === tracker.phases.length - 1} />
         ))}
       </ol>
-      <p className="-mt-1 text-[11px] text-slate-500">Updated each time you open this page or press Refresh. Disbursed is the amount paid out to you; repayments are not deducted from it.</p>
+      <p className="-mt-1 text-[11px] text-slate-500">Updated Each Time You Open This Page or Press Refresh. Disbursed Is the Amount Paid Out to You; Repayments Are Not Deducted From It.</p>
 
       {journey.sanctions.length > 0 && <Register journey={journey} focus={focus} onFocus={setFocus} />}
     </div>

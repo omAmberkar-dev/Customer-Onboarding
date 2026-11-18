@@ -28,18 +28,18 @@ export default function AddressFields({ prefix, register, errors, watch, setValu
         name={`${prefix}Address1`}
         register={register}
         error={errors[`${prefix}Address1`]}
-        hint={lockedFields.includes(`${prefix}Address1`) ? 'Filled automatically from GSTIN verification' : undefined}
+        hint={lockedFields.includes(`${prefix}Address1`) ? 'Filled Automatically From GSTIN Verification' : undefined}
         locked={lockedFields.includes(`${prefix}Address1`)}
         required
       />
       <Input
         className="vr-field vr-narrow"
-        label="Postal / PIN code"
+        label="Postal / PIN Code"
         name={postalName}
         register={register}
         error={errors[postalName]}
         inputMode="numeric"
-        hint={pincodeStatusHint[pincodeStatus] || (lockedFields.includes(postalName) ? 'Filled automatically from GSTIN verification' : 'City and district fill in from the PIN code')}
+        hint={pincodeStatusHint[pincodeStatus] || (lockedFields.includes(postalName) ? 'Filled Automatically From GSTIN Verification' : 'City and District Fill in From the PIN Code')}
         locked={lockedFields.includes(postalName)}
         required
       />

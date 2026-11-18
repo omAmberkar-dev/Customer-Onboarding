@@ -117,11 +117,11 @@ export function PageHeader({ title, subtitle, onRefresh, loading, children }) {
 // What a screen shows before or instead of its figures.
 export function LoadState({ finance, children }) {
   const { data, error, loading, reload } = finance
-  if (loading && !data) return <section role="status" className={card}><EmptyState art="processing" title="Loading your loan figures…" detail="Fetching the latest position from Loans Against Securities." /></section>
+  if (loading && !data) return <section role="status" className={card}><EmptyState art="processing" title="Loading Your Loan Figures…" detail="Fetching the latest position from Loans Against Securities." /></section>
   if (error && !data) {
     return (
       <section className={card}>
-        <EmptyState art="error" title="We couldn’t load this screen">
+        <EmptyState art="error" title="We Couldn’t Load This Screen">
         <p role="alert" className="text-xs font-semibold text-red-700">{error}</p>
         <button type="button" onClick={reload} className="mt-1 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-xs font-semibold text-navy-900 hover:bg-[#eaf3ff]"><RefreshCw size={14} /> Try again</button>
         </EmptyState>
@@ -129,7 +129,7 @@ export function LoadState({ finance, children }) {
     )
   }
   if (!data?.onboarded) {
-    return <section className={card}><EmptyState art="onboarding" title="Your loan account is being set up." detail="Your facilities and transactions will appear here once it is ready." /></section>
+    return <section className={card}><EmptyState art="onboarding" title="Your Loan Account Is Being Set Up." detail="Your facilities and transactions will appear here once it is ready." /></section>
   }
   return children(data)
 }
@@ -158,7 +158,7 @@ export function FilterBar({ filters, onChange, selects = [], search = true, date
       {search && (
         <label className="relative grid min-w-44 flex-1 gap-0.5 text-[10.5px] font-semibold text-slate-500 sm:max-w-64">Search
           <Search size={14} className="pointer-events-none absolute bottom-2.5 left-2.5 text-slate-400" aria-hidden="true" />
-          <input value={filters.search} onChange={set('search')} placeholder="Reference, UTR, description…" className={`${field} pl-8`} />
+          <input value={filters.search} onChange={set('search')} placeholder="Reference, UTR, Description…" className={`${field} pl-8`} />
         </label>
       )}
       {active && <button type="button" onClick={() => onChange(Object.fromEntries(Object.keys(filters).map((k) => [k, ''])))} className="h-9 px-2 text-xs font-semibold text-brand-700 hover:underline">Clear</button>}
@@ -238,8 +238,8 @@ export function DataTable({ columns, rows, empty, initialSort, rowKey = (r) => r
         <div className="flex items-center justify-between gap-2 border-t border-[#edf0f4] pt-2 text-xs text-slate-600">
           <span>{current * PAGE + 1}–{Math.min(sorted.length, current * PAGE + PAGE)} of {sorted.length}</span>
           <span className="flex gap-1">
-            <button type="button" aria-label="Previous page" disabled={current === 0} onClick={() => setPage(current - 1)} className="grid size-8 place-items-center rounded-md border border-[#e6ebf2] disabled:opacity-40"><ChevronLeft size={14} /></button>
-            <button type="button" aria-label="Next page" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="grid size-8 place-items-center rounded-md border border-[#e6ebf2] disabled:opacity-40"><ChevronRight size={14} /></button>
+            <button type="button" aria-label="Previous Page" disabled={current === 0} onClick={() => setPage(current - 1)} className="grid size-8 place-items-center rounded-md border border-[#e6ebf2] disabled:opacity-40"><ChevronLeft size={14} /></button>
+            <button type="button" aria-label="Next Page" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="grid size-8 place-items-center rounded-md border border-[#e6ebf2] disabled:opacity-40"><ChevronRight size={14} /></button>
           </span>
         </div>
       )}

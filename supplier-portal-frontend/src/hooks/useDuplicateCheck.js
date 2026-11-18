@@ -50,9 +50,9 @@ export default function useDuplicateCheck({ value, isValid, checkFn, message, fi
         // If the check itself fails the value stays blocked (and the message stays) until it can be verified.
         if (takenRef) {
           takenRef.current[fieldName] = String(value).trim()
-          takenRef.current[`${fieldName}Message`] = 'Could not verify availability. Please try again.'
+          takenRef.current[`${fieldName}Message`] = 'Could Not Verify Availability. Please Try Again.'
         }
-        setError(fieldName, { type: 'manual', message: 'Could not verify availability. Please try again.' })
+        setError(fieldName, { type: 'manual', message: 'Could Not Verify Availability. Please Try Again.' })
         onChecked?.(true)
         onTakenChange?.(true)
       } finally {

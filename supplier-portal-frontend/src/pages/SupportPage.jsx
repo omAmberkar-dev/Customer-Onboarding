@@ -13,20 +13,20 @@ const field = 'mt-1.5 w-full rounded-lg border bg-white px-3 text-[13px] text-na
 
 // The topics the backend accepts (support_requests.TOPICS).
 const SUPPORT_TOPICS = [
-  ['general', 'General question'],
+  ['general', 'General Question'],
   ['invoice', 'Invoices'],
-  ['loan', 'Loans, sanctions and drawdowns'],
-  ['change_request', 'Changing my details'],
-  ['account', 'My account and sign-in'],
+  ['loan', 'Loans, Sanctions and Drawdowns'],
+  ['change_request', 'Changing My Details'],
+  ['account', 'My Account and Sign-In'],
 ]
 const MESSAGE_MIN = 10
 const MESSAGE_MAX = 2000
 
 // Where each common question is answered in the portal itself.
 const TOPICS = [
-  { icon: Replace, title: 'Change my details', text: 'Address, bank or contact details: send a change request from your profile. Your current details stay active until it is approved.', profile: true },
-  { icon: FileText, title: 'An invoice was returned', text: 'Open Invoices, read the reasons on the returned invoice, and replace it with a corrected one.', to: '/invoices' },
-  { icon: Landmark, title: 'My loan, sanction or drawdown', text: 'Follow your loan application, sanction and drawdowns, and download their memos.', to: '/loans' },
+  { icon: Replace, title: 'Change My Details', text: 'Address, Bank or Contact Details: Send a Change Request From Your Profile. Your Current Details Stay Active Until It Is Approved.', profile: true },
+  { icon: FileText, title: 'An Invoice Was Returned', text: 'Open Invoices, Read the Reasons on the Returned Invoice, and Replace It With a Corrected One.', to: '/invoices' },
+  { icon: Landmark, title: 'My Loan, Sanction or Drawdown', text: 'Follow Your Loan Application, Sanction and Drawdowns, and Download Their Memos.', to: '/loans' },
 ]
 
 // The message form: sent by the backend through the portal's email service (never an email app on this device). Success
@@ -55,7 +55,7 @@ function SupportForm({ customerId }) {
       setSent(await sendSupportRequest({ topic: values.topic, reference: values.reference.trim(), message: values.message.trim() }))
       setValues({ topic: '', reference: '', message: '' })
     } catch (err) {
-      setError(err.message || 'Your message could not be sent. Please try again.')
+      setError(err.message || 'Your Message Could Not Be Sent. Please Try Again.')
       setFieldErrors(err.body?.fields || {})
     } finally {
       setSending(false)
@@ -67,7 +67,7 @@ function SupportForm({ customerId }) {
       <div role="status" className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
         <p className="flex items-center gap-2 text-[13px] font-bold text-emerald-900"><CheckCircle2 size={18} aria-hidden="true" /> Your message has been sent to our support team.</p>
         <p className="mt-1 text-xs text-emerald-900">Reference <b>{sent.request_id}</b>, sent {sent.submitted_at}. Quote it if you write to us again about this.</p>
-        <button type="button" onClick={() => setSent(null)} className="mt-2 inline-flex min-h-9 items-center rounded-lg border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100">Send another message</button>
+        <button type="button" onClick={() => setSent(null)} className="mt-2 inline-flex min-h-9 items-center rounded-lg border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100">Send Another Message</button>
       </div>
     )
   }
@@ -79,14 +79,14 @@ function SupportForm({ customerId }) {
         <label className="text-xs font-semibold text-slate-700">
           What is it about? <span className="text-red-600" aria-hidden="true">*</span>
           <select value={values.topic} onChange={set('topic')} required disabled={sending} aria-invalid={Boolean(fieldErrors.topic) || undefined} className={`${field} ${border('topic')} min-h-9 sm:min-h-9`}>
-            <option value="">Choose a topic</option>
+            <option value="">Choose a Topic</option>
             {SUPPORT_TOPICS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
           {fieldErrors.topic && <span className="mt-1 block text-[11.5px] font-medium text-red-700">{fieldErrors.topic}</span>}
         </label>
         <label className="text-xs font-semibold text-slate-700">
           Invoice, request or loan number <span className="font-normal text-slate-500">(optional)</span>
-          <input value={values.reference} onChange={set('reference')} maxLength={60} disabled={sending} placeholder="e.g. INV-2026-0043" aria-invalid={Boolean(fieldErrors.reference) || undefined} className={`${field} ${border('reference')} min-h-9 sm:min-h-9`} />
+          <input value={values.reference} onChange={set('reference')} maxLength={60} disabled={sending} placeholder="E.g. INV-2026-0043" aria-invalid={Boolean(fieldErrors.reference) || undefined} className={`${field} ${border('reference')} min-h-9 sm:min-h-9`} />
           {fieldErrors.reference && <span className="mt-1 block text-[11.5px] font-medium text-red-700">{fieldErrors.reference}</span>}
         </label>
       </div>
@@ -101,7 +101,7 @@ function SupportForm({ customerId }) {
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">{error}</p>}
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={!ready || sending} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-brand-600 px-4 text-[13px] sm:min-h-9 font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50">
-          {sending ? <Loader /> : <Send size={15} />} {sending ? 'Sending…' : 'Send message'}
+          {sending ? <Loader /> : <Send size={15} />} {sending ? 'Sending…' : 'Send Message'}
         </button>
         <p className="text-[11.5px] text-slate-500">Sent with your customer ID{customerId ? ` (${customerId})` : ''}, name and email so we can reply.</p>
       </div>
@@ -119,13 +119,13 @@ export default function SupportPage() {
       <PageContainer className="grid gap-3 pb-4">
         <div>
           <h1 className="text-base font-extrabold text-navy-950">Support</h1>
-          <p className="text-xs text-slate-600">Send our team a message, or find where your question is answered.</p>
+          <p className="text-xs text-slate-600">Send Our Team a Message, or Find Where Your Question Is Answered.</p>
         </div>
         {/* Left: the message form; right: the relationship manager and the common questions, so nothing sits below. */}
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
           <section className={`${card} px-4 py-3.5`} aria-labelledby="support-email">
             <h2 id="support-email" className="flex items-center gap-2 text-sm font-extrabold text-navy-950"><span className="grid size-7 place-items-center rounded-md bg-brand-50 text-brand-700"><Mail size={15} aria-hidden="true" /></span> Message our support team</h2>
-            <p className="mt-1 text-xs text-slate-600">Tell us what you need. Mention the invoice, request or loan number where it applies.</p>
+            <p className="mt-1 text-xs text-slate-600">Tell Us What You Need. Mention the Invoice, Request or Loan Number Where It Applies.</p>
             <SupportForm customerId={profile?.vendor_id} />
           </section>
           <div className="grid min-w-0 gap-3">
@@ -133,10 +133,10 @@ export default function SupportPage() {
               <h2 id="support-rm" className="flex items-center gap-2 text-sm font-extrabold text-navy-950"><span className="grid size-7 place-items-center rounded-md bg-emerald-50 text-emerald-700"><UserRound size={15} aria-hidden="true" /></span> Your relationship manager</h2>
               {rm
                 ? <p className="mt-1.5 text-xs leading-5 text-slate-600"><b className="text-navy-900">{rm}</b> looks after your account. To reach them, send a message here and the support team will pass it on.</p>
-                : <p className="mt-1.5 text-xs leading-5 text-slate-600">No relationship manager is assigned to your account yet. The support team can help in the meantime.</p>}
+                : <p className="mt-1.5 text-xs leading-5 text-slate-600">No Relationship Manager Is Assigned to Your Account Yet. the Support Team Can Help in the Meantime.</p>}
             </section>
             <section className={`${card} px-4 py-3`} aria-labelledby="support-topics">
-              <h2 id="support-topics" className="mb-2 text-sm font-extrabold text-navy-950">Common questions</h2>
+              <h2 id="support-topics" className="mb-2 text-sm font-extrabold text-navy-950">Common Questions</h2>
               <ul className="grid gap-2">
                 {TOPICS.map((t) => {
                   const inner = (

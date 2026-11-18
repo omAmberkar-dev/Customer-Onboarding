@@ -28,7 +28,7 @@ function ChangesDialog({ from, to, changes, onClose }) {
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {changes.length === 0 ? (
-            <p className="text-xs text-[#637690]">None of the compared details differ between these versions.</p>
+            <p className="text-xs text-[#637690]">None of the Compared Details Differ Between These Versions.</p>
           ) : (
             <table className="w-full text-left text-xs">
               <thead>
@@ -92,15 +92,15 @@ export function VersionPill({ versions }) {
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        title="Version history"
+        title="Version History"
         className="inline-flex h-6 items-center gap-1 rounded-full border border-[#b7d4f5] bg-white px-2.5 text-[#0e50a1] transition hover:bg-[#eaf3ff] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1265c8]/40"
         style={CHIP}
       >
         <History size={12} /> v{info.current_version}
       </button>
       {open && (
-        <div role="dialog" aria-label="Version history" className="absolute left-0 top-full z-30 mt-1.5 w-[340px] max-w-[85vw] overflow-hidden rounded-lg border border-[#e6ebf2] bg-white shadow-[0_8px_24px_rgba(16,42,76,0.14)]">
-          <p className="border-b border-[#f4f7fb] px-4 py-2.5 text-slate-500" style={{ fontSize: '0.6875rem', lineHeight: '1rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Version history</p>
+        <div role="dialog" aria-label="Version History" className="absolute left-0 top-full z-30 mt-1.5 w-[340px] max-w-[85vw] overflow-hidden rounded-lg border border-[#e6ebf2] bg-white shadow-[0_8px_24px_rgba(16,42,76,0.14)]">
+          <p className="border-b border-[#f4f7fb] px-4 py-2.5 text-slate-500" style={{ fontSize: '0.6875rem', lineHeight: '1rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Version History</p>
           <ul className="divide-y divide-[#f4f7fb]">
             <li className="px-4 py-3">
               <div className="flex items-center justify-between gap-3">
@@ -122,7 +122,7 @@ export function VersionPill({ versions }) {
               </li>
             ))}
           </ul>
-          {info.earlier_versions_not_kept > 0 && <p className="border-t border-[#f4f7fb] px-4 py-2.5 text-[11px] text-slate-400">Earlier versions of this invoice were not kept.</p>}
+          {info.earlier_versions_not_kept > 0 && <p className="border-t border-[#f4f7fb] px-4 py-2.5 text-[11px] text-slate-400">Earlier Versions of This Invoice Were Not Kept.</p>}
         </div>
       )}
       {compare && latest && <ChangesDialog from={latest.version_no} to={info.current_version} changes={latest.changes} onClose={() => setCompare(false)} />}
@@ -139,7 +139,7 @@ export function VersionLabel({ versions }) {
 export function VersionHeaderActions({ versions }) {
   return (
     <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
-      <button type="button" onClick={() => versions.select(null)} className="inline-flex h-8 items-center rounded-md bg-[#0e50a1] px-2.5 text-white transition hover:bg-[#0e50a1]" style={BTN}>Back to current</button>
+      <button type="button" onClick={() => versions.select(null)} className="inline-flex h-8 items-center rounded-md bg-[#0e50a1] px-2.5 text-white transition hover:bg-[#0e50a1]" style={BTN}>Back to Current</button>
     </div>
   )
 }

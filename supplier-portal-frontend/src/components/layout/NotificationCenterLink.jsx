@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Inbox, Paperclip, X } from 'lucide-react'
-import { NOTIFICATION_CENTER_ARRIVED_EVENT, NOTIFICATION_CENTER_CHANGED_EVENT, getNotificationCenter } from '../../api/vendorApi'
+import { NOTIFICATION_CENTER_CHANGED_EVENT, getNotificationCenter } from '../../api/vendorApi'
+import { NOTIFICATION_CENTER_ARRIVED_EVENT } from '../../utils/liveEvents'
 
-export const REFRESH_MS = 30000
+// Every 10 seconds while the tab is visible: it asks only for the unread messages (one cheap database read on the backend), and
+// LAS pushes each maker or checker action the moment it happens, so this is how long the customer waits to hear of it.
+export const REFRESH_MS = 10000
 export const ALERT_MS = 10000
 
 // The header's Notification Center icon (beside the bell): every communication sent to the customer, with the unread
-// count. Like the bell it loads with the page; it also refreshes when the tab comes back into view, every 30 seconds
+// count. Like the bell it loads with the page; it also refreshes when the tab comes back into view, every 10 seconds
 // while visible, and as soon as the Notification Center marks items read.
 // When a message LAS emailed arrives while the customer is signed in (an unread item not seen on an earlier check), it
 // says so at once: a short alert under the icon naming the message (and its PDF) with a link to open it, and an open

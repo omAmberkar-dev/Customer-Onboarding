@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS customer_notification (
   notification_id   BIGINT         NOT NULL AUTO_INCREMENT,
   vendor_id         INT            NOT NULL,
   source_key        VARCHAR(160)   NOT NULL,              -- LAS's key for the communication (dedupe)
-  type              VARCHAR(20)    NOT NULL,              -- memo | invoice | email | agreement
+  type              VARCHAR(20)    NOT NULL,              -- memo | invoice | email | agreement | receipt | allocation (2026-11-19: no schema change, the column is free text)
   subject           VARCHAR(300)   NOT NULL,
   summary           VARCHAR(1000)  NULL,
   body              MEDIUMTEXT     NULL,                  -- the email's content as sent (plain text or sanitised HTML)

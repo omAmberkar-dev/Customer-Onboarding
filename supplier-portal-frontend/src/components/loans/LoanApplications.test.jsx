@@ -26,12 +26,13 @@ const REVERSED = { ...APP, id: '1000-52', status: '04', statusLabel: 'Reversed',
 
 async function renderSection() {
   await act(async () => { render(<LoanApplications />) })
-  return screen.getByRole('region', { name: /My loan applications/ })
+  return screen.getByRole('region', { name: /My loan applications/i })
 }
-const card = (id) => screen.getByRole('article', { name: `LAS application ${id}` })
+// An application is one table row group (a row of facts, and its details once opened).
+const card = (id) => document.querySelector(`tbody[data-application="${id}"]`)
+const openDetails = async (id) => { await act(async () => { fireEvent.click(within(card(id)).getByRole('button', { name: /Details/ })) }) }
 const pill = (id) => card(id).querySelector('[data-status]')
-const stepStates = (id) => within(screen.getByRole('list', { name: `Application ${id} progress` })).getAllByRole('listitem').map((li) => li.dataset.state)
-const applyButton = () => screen.getByRole('button', { name: /Apply for a loan/ })
+const applyButton = () => screen.getByRole('button', { name: /Apply for a loan/i })
 const dialog = () => screen.getByRole('dialog')
 const type = (label, value) => fireEvent.change(within(dialog()).getByLabelText(label), { target: { value } })
 const fillValidForm = () => {
@@ -54,20 +55,33 @@ describe('My loan applications', () => {
       ['01', 'Pending'], ['02', 'Approved'], ['03', 'Rejected'], ['04', 'Correction Required'],
     ])
     expect(within(section).getAllByText('₹25,00,000.00').length).toBe(4)
-    expect(within(card('1000-55')).getByText(/Reliance Industries \(INE002A01018\) × 1000/)).toBeTruthy()
     expect(within(card('1000-55')).getByText('12 months')).toBeTruthy()
-    expect(stepStates('1000-55')).toEqual(['done', 'current'])
+    // The securities the customer listed sit under the row's Details.
+    await openDetails('1000-55')
+    expect(within(card('1000-55')).getByText(/Reliance Industries \(INE002A01018\) × 1000/)).toBeTruthy()
     // Approved: the sanction number.
-    expect(within(card('1000-54')).getByText(/Sanction No\. SN-77/, { selector: 'p' })).toBeTruthy()
-    expect(stepStates('1000-54')).toEqual(['done', 'done'])
+    expect(within(card('1000-54')).getByText('SN-77')).toBeTruthy()
     // Rejected: LAS's remark, and the customer may apply again.
-    expect(within(card('1000-53')).getByText(/Reason: Not eligible/, { selector: 'p' }).textContent).toBe('Rejected. Reason: Not eligible You can apply again.')
-    expect(stepStates('1000-53')).toEqual(['done', 'stopped'])
+    expect(within(card('1000-53')).getByText(/Reason: Not eligible/).textContent).toBe('Reason: Not eligible. You can apply again.')
     // Correction Required: LAS's maker is correcting it.
     expect(within(card('1000-52')).getByText(/LAS is correcting this application/)).toBeTruthy()
-    expect(stepStates('1000-52')).toEqual(['done', 'current'])
+    // There is no Submitted-to-LAS / Decision stepper any more (removed 2026-11-19): the status pill says where it stands.
+    expect(screen.queryByRole('list', { name: /progress/ })).toBeNull()
+    expect(screen.queryByText('Submitted to LAS')).toBeNull()
     // The old portal-only workflow is gone.
     expect(screen.queryByRole('button', { name: /Correct & resubmit/ })).toBeNull()
+  })
+
+  it('lists the applications as one table, a row each, with clear headings', async () => {
+    api.getMyLoanApplications.mockResolvedValue({ applications: [APP, APPROVED], lasUnavailable: false })
+    await renderSection()
+    const table = screen.getByRole('table', { name: 'My loan applications' })
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Application', 'Loan Type', 'Amount', 'Tenure', 'Start Date', 'End Date', 'Submitted', 'Penal Interest', 'Sanction No.', 'Status', 'Details',
+    ])
+    expect(within(table).getAllByRole('row').length).toBe(3) // the headings and one row per application
+    // The details stay closed until asked for, so the list reads as a table, not a stack of cards.
+    expect(within(card('1000-55')).queryByText(/Securities:/)).toBeNull()
   })
 
   it('keeps Apply on when every application is decided (Approved / Rejected)', async () => {
@@ -170,6 +184,7 @@ describe('What the LAS maker set', () => {
     await renderSection()
     expect(within(card('1000-55')).getByText('Loan against shares')).toBeTruthy()
     expect(within(card('1000-55')).getByText('2% p.a.')).toBeTruthy()
+    await openDetails('1000-55')
     const table = within(card('1000-55')).getByRole('table', { name: 'Collateral (Set by LAS)' })
     const [row] = within(table).getAllByRole('row').slice(1)
     expect(within(row).getAllByRole('cell').map((c) => c.textContent)).toEqual(['InfosysINE009A01021', '200', '₹1,500.00', '₹3,00,000.00', '50%', '₹1,50,000.00', 'Pending'])

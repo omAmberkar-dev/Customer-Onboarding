@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Clock, Info, ListChecks, Wallet } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
@@ -49,6 +49,15 @@ export default function PaymentsPage() {
   const finance = useFinance()
   const [filters, setFilters] = useState(EMPTY)
   const [detail, setDetail] = useState(null)
+  // A notification for one receipt (/payments?receipt=<receipt no.>) opens that receipt's details, once the receipts are loaded.
+  const [params] = useSearchParams()
+  const wanted = params.get('receipt') || ''
+  const payments = finance.data?.payments
+  useEffect(() => {
+    if (!wanted || !Array.isArray(payments)) return
+    const found = payments.find((p) => String(p.receiptNo) === wanted)
+    if (found) setDetail(found)
+  }, [wanted, payments])
   return (
     <AppShell breadcrumb="Receipts">
       <PageContainer className="grid gap-3 pb-4">

@@ -7,6 +7,8 @@ calls server to server with the shared key in X-Portal-Key (PORTAL_JOURNEY_KEY, 
 browser never sees the key, and only ever asks about its own account: the vendor id is the signed-in one's.
 
     GET /vendors/me/loans                                  the journey (an empty one before onboarding is approved)
+    GET /vendors/me/loans/invoices                         the customer's LAS invoices (Invoice screen): SAP's invoice number,
+                                                           amount, due date and payment status (LAS customer-journey.mjs)
     GET /vendors/me/loans/documents/<kind>/<doc_id>       a Sanction Memo, Drawdown Memo or invoice PDF, streamed through;
                                                            inline to view, ?download=1 to save (Content-Disposition attachment)
 
@@ -80,6 +82,27 @@ def my_loans():
     if not isinstance(journey, dict):
         return _unavailable(f"LAS answered HTTP {response.status_code} ({response.headers.get('Content-Type', '')})")
     return jsonify({**journey, "stage": stage}), 200
+
+
+@bp.get("/vendors/me/loans/invoices")
+@auth.vendor_required()
+def my_las_invoices():
+    """The invoices LAS's maker and checker issued to this customer, as LAS words them; empty before onboarding is approved.
+    Read only: the portal never creates, edits or deletes one, and the customer's own uploaded invoices stay at /invoices."""
+    stage = g.vendor["stage"]
+    if stage != auth.STAGE_ACTIVE:
+        return jsonify({"onboarded": False, "stage": stage, "invoices": [], "invoicesAvailable": True, "statusAvailable": True}), 200
+    try:
+        response = _las("/invoices", params={"portalId": g.vendor["vendor_id"]})
+    except LasUnavailable as err:
+        return _unavailable(err)
+    try:
+        body = response.json() if response.status_code == 200 else None
+    except ValueError:
+        body = None
+    if not isinstance(body, dict) or not isinstance(body.get("invoices"), list):
+        return _unavailable(f"LAS answered HTTP {response.status_code} ({response.headers.get('Content-Type', '')}) for the invoices")
+    return jsonify({**body, "stage": stage}), 200
 
 
 _FILE_NAME = re.compile(r'filename\*?=(?:UTF-8\'\')?"?([^";]+)"?', re.I)

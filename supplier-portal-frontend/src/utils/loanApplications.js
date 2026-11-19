@@ -17,16 +17,6 @@ export const statusOf = (app) => LAS_STATUS[app?.status] || { text: app?.statusT
 export const BLOCKING_STATUSES = ['01', '04']
 export const blocksNewApplication = (app) => BLOCKING_STATUSES.includes(app?.status)
 
-// Two steps: Submitted to LAS -> Decision. A step is done, current, stopped (rejected) or upcoming.
-export function applicationSteps(app) {
-  const submitted = { key: 'submitted', label: 'Submitted to LAS', state: 'done', at: app?.submittedAt || '', note: '' }
-  const decision = { key: 'decision', label: 'Decision', state: 'current', at: '', note: 'With the LAS Maker' }
-  if (app?.status === '02') Object.assign(decision, { state: 'done', note: 'Approved' })
-  else if (app?.status === '03') Object.assign(decision, { state: 'stopped', note: 'Rejected' })
-  else if (app?.status === '04') decision.note = 'LAS is correcting it'
-  return [submitted, decision]
-}
-
 // ---- the form ---------------------------------------------------------------------------------------------------------
 
 export const MAX_COLLATERAL = 50

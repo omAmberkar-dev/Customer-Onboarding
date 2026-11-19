@@ -22,6 +22,11 @@ JOURNEY = {"onboarded": True, "customerNo": "100440", "steps": [{"key": "onboard
            "invoicesAvailable": True}
 
 
+INVOICES = {"onboarded": True, "customerNo": "100440", "invoicesAvailable": True, "statusAvailable": True, "invoices": [
+    {"id": "aW52LTEw", "invoiceNo": "FY:26-27/12", "invoiceDate": "2026-11-01", "kind": "Dues", "title": "Dues for Oct 2026",
+     "month": "2026-10", "dueDate": "2026-10-31", "amount": 5000, "currency": "INR", "status": "overdue", "sanctionNo": "100411",
+     "drawdownNo": "23000068", "hasDocument": True}]}
+
 OWN_DOCUMENTS = {"/api/customer-portal/documents/sanction/1000-11", "/api/customer-portal/documents/drawdown/1000-501",
                  "/api/customer-portal/documents/invoice/aW52LTEw"}
 
@@ -40,6 +45,8 @@ class FakeLas(BaseHTTPRequestHandler):
         portal_id = parse_qs(url.query).get("portalId", [""])[0]
         if url.path == "/api/customer-portal/journey":
             return self._send(200, "application/json", json.dumps(JOURNEY).encode())
+        if url.path == "/api/customer-portal/invoices":
+            return self._send(200, "application/json", json.dumps(INVOICES).encode())
         # LAS answers a document only for the customer it belongs to (here everything is portal 84's).
         if url.path in OWN_DOCUMENTS and portal_id == "84":
             return self._send(200, "application/pdf", PDF, {"Content-Disposition": 'inline; filename="Sanction_Memo_100411.pdf"'})
@@ -191,3 +198,35 @@ def test_an_older_las_without_collateral_keys_still_answers(client):
     body = client.get("/vendors/me/loans", headers=signed_in(84)).get_json()
     assert body["sanctions"] == JOURNEY["sanctions"]
     assert not {"collateralSummary", "collateralAvailable", "collateralRequests"} & body.keys()
+
+
+# --- the Invoice screen's LAS invoices (2026-11-19) --------------------------------------------------------------------
+
+def test_las_invoices_are_the_signed_in_customers_with_the_key_server_side(client):
+    r = client.get("/vendors/me/loans/invoices", headers=signed_in(84))
+    assert r.status_code == 200
+    body = r.get_json()
+    assert body["invoices"][0]["invoiceNo"] == "FY:26-27/12" and body["invoices"][0]["status"] == "overdue" and body["stage"] == "active"
+    assert FakeLas.calls == [{"path": "/api/customer-portal/invoices", "query": {"portalId": ["84"]}, "key": KEY}]
+    assert KEY not in r.get_data(as_text=True)
+
+
+def test_las_invoices_need_sign_in_and_never_take_another_customers_id(client):
+    assert client.get("/vendors/me/loans/invoices").status_code == 401
+    assert client.get("/vendors/me/loans/invoices?vendor_id=85", headers=signed_in(84)).status_code == 403
+    assert FakeLas.calls == []
+
+
+def test_before_onboarding_there_are_no_las_invoices_and_no_call(client):
+    r = client.get("/vendors/me/loans/invoices", headers=signed_in(85))
+    assert r.status_code == 200 and r.get_json()["invoices"] == [] and r.get_json()["onboarded"] is False
+    assert FakeLas.calls == []
+
+
+@pytest.mark.parametrize("answer", [(200, "application/json", b"not json"), (200, "application/json", b'{"onboarded": true}'),
+                                    (503, "application/json", b'{"error": "SAP said no"}')])
+def test_unreadable_las_invoices_are_a_plain_503(client, answer):
+    FakeLas.answer = answer
+    r = client.get("/vendors/me/loans/invoices", headers=signed_in(84))
+    assert r.status_code == 503 and r.get_json()["error"] == customer_journey.UNAVAILABLE
+    assert "SAP" not in r.get_data(as_text=True)

@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applicationSteps, blocksNewApplication, emptyApplication, statusOf, validateApplication } from './loanApplications'
-
-// Test data in the shape of LAS's application (passed on by GET /vendors/me/loan-applications), never presented as live.
-const base = {
-  id: '1000-55', status: '01', statusLabel: 'Pending', statusText: 'Pending', requestedAmount: 2500000, currency: 'INR', tenureMonths: 12,
-  startDate: null, endDate: null, purpose: 'Working capital for the season', remarks: '', submittedAt: '2026-11-16T05:00:00Z',
-  collateral: [{ security_name: 'Reliance Industries', isin: 'INE002A01018', quantity: '1000' }], sanctionNo: '', decisionRemark: '',
-}
-const states = (app) => applicationSteps(app).map((s) => s.state)
+import { blocksNewApplication, emptyApplication, statusOf, validateApplication } from './loanApplications'
 
 describe('LAS statuses', () => {
   it('labels each LAS status in the customer’s words', () => {
@@ -18,17 +10,6 @@ describe('LAS statuses', () => {
 
   it('holds a new application while one is Pending or Correction Required', () => {
     expect(['01', '02', '03', '04'].map((status) => blocksNewApplication({ status }))).toEqual([true, false, false, true])
-  })
-
-  it('tracks Submitted to LAS -> Decision', () => {
-    expect(applicationSteps(base).map((s) => s.label)).toEqual(['Submitted to LAS', 'Decision'])
-    expect(applicationSteps(base)[0].at).toBe('2026-11-16T05:00:00Z')
-    expect(states(base)).toEqual(['done', 'current'])
-    expect(states({ ...base, status: '02', sanctionNo: 'SN-77' })).toEqual(['done', 'done'])
-    expect(states({ ...base, status: '03' })).toEqual(['done', 'stopped'])
-    const reversed = applicationSteps({ ...base, status: '04' })
-    expect(reversed.map((s) => s.state)).toEqual(['done', 'current'])
-    expect(reversed[1].note).toBe('LAS is correcting it')
   })
 })
 

@@ -3,6 +3,12 @@ import { agreementCall, agreementError, authFetch, jsonRequest, savePdf } from '
 
 export const getMyLoans = () => agreementCall('/vendors/me/loans', undefined, 'Unable to load your loans. Please try again.')
 
+// The invoices LAS's maker and checker issued to the customer, for the Invoice screen (customer_journey.py): { onboarded,
+// invoices: [{ id, invoiceNo, invoiceDate, kind, title, month, dueDate, amount, currency, status 'issued' | 'partially_paid' |
+// 'paid' | 'overdue', sanctionNo, drawdownNo, hasDocument }], invoicesAvailable, statusAvailable }. Each opens its PDF through
+// fetchLoanDocumentUrl('invoice', id). View and download only: the portal never changes a LAS invoice.
+export const getMyLasInvoices = () => agreementCall('/vendors/me/loans/invoices', undefined, 'Your LAS invoices can’t be loaded right now. Please try again.')
+
 // Loan applications the customer sent to LAS, read back from LAS through the backend (loan_applications.py; the portal
 // keeps none): { applications: [{ id, status '01'..'04', statusText, requestedAmount, ... }], lasUnavailable }.
 // lasUnavailable: LAS could not be read, so the list is empty for now.

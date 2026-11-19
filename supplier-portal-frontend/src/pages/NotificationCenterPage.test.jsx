@@ -27,7 +27,7 @@ vi.mock('../api/vendorApi', async (importOriginal) => (await import('../test/ven
 const EMAIL = {
   id: 'comm-3', type: 'email', subject: 'Your drawdown DD-501 is approved', summary: 'Drawdown DD-501 for INR 5,00,000 is approved.',
   at: '2026-11-16T08:00:00', sentTo: 'a@x.test', applicationRef: '1000-55', sanctionNo: 'SN-77', drawdownNo: 'DD-501', attachment: null,
-  document: null, hasBody: true, link: '/loans', source: 'LAS', read: false,
+  document: null, hasBody: true, files: [{ index: 1, fileName: 'Drawdown_Memo_DD-501.pdf', size: 2048 }], link: '/loans', source: 'LAS', read: false,
 }
 const INVOICE = {
   id: 'comm-2', type: 'invoice', subject: 'Interest invoice for October 2026', summary: 'Your interest invoice is attached.', at: '2026-11-16T07:00:00',
@@ -68,8 +68,9 @@ async function renderCenter() {
 const list = () => screen.getByRole('region', { name: 'Notifications' })
 const rows = () => within(list()).getAllByTestId('nc-item')
 const row = (subject) => rows().find((r) => r.textContent.includes(subject))
-const header = (subject) => within(row(subject)).getAllByRole('button')[0]
-const filter = (name) => within(screen.getByRole('group', { name: 'Filter notifications' })).getByRole('button', { name: new RegExp(`^${name}`) })
+// A row is two buttons (2026-11-19): the row itself goes to the notification's record; the arrow shows its content and PDFs in place.
+const main = (subject) => within(row(subject)).getAllByRole('button')[0]
+const header = (subject) => within(row(subject)).getByRole('button', { name: /details of/ })
 const open = async (subject) => { await act(async () => { fireEvent.click(header(subject)) }) }
 
 beforeEach(() => {
@@ -90,23 +91,21 @@ describe('Notification Center', () => {
       expect.stringContaining('Your drawdown DD-501 is approved (unread)'),
       expect.stringContaining('Interest invoice for October 2026'),
       expect.stringContaining('Sanction SN-77 approved - Sanction Memo attached (unread)'),
-      expect.stringContaining('Agreement AGR-1 signed'),
     ])
-    expect(['Email', 'Invoice', 'Memo', 'Agreement'].map((label, i) => within(rows()[i]).getByText(label))).toHaveLength(4)
-    const email = header('Your drawdown DD-501')
-    expect(email.getAttribute('aria-expanded')).toBe('false')
-    expect(email.textContent).toContain('Application1000-55')
-    expect(email.textContent).toContain('SanctionSN-77')
-    expect(email.textContent).toContain('DrawdownDD-501')
-    expect(within(email).getByText('16 Nov 2026', { exact: false })).toBeTruthy()
-    expect(header('Agreement AGR-1').textContent).not.toContain('Application')
+    // Documents only: the agreement event is a message, the bell's, not listed here.
+    expect(screen.queryByText(/Agreement AGR-1 signed/)).toBeNull()
+    expect(['Email', 'Invoice', 'Memo'].map((label, i) => within(rows()[i]).getByText(label))).toHaveLength(3)
+    expect(header('Your drawdown DD-501').getAttribute('aria-expanded')).toBe('false')
+    // A table: its own columns for the application, sanction and drawdown.
+    expect(within(screen.getByRole('table', { name: 'Documents' })).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Unread', 'Type', 'Document', 'Application', 'Sanction', 'Drawdown', 'Date', 'Actions'])
+    const cells = within(row('Your drawdown DD-501')).getAllByRole('cell').map((c) => c.textContent)
+    expect(cells).toEqual(expect.arrayContaining(['1000-55', 'SN-77', 'DD-501']))
+    expect(within(row('Your drawdown DD-501')).getByText('16 Nov 2026', { exact: false })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Notification Center: 2 unread' }).getAttribute('href')).toBe('/notifications')
-    expect(filter('All').textContent).toBe('All4')
-    expect(filter('Emails').textContent).toBe('Emails1')
-    expect(filter('Memos').textContent).toBe('Memos1')
-    expect(filter('Invoices').textContent).toBe('Invoices1')
-    expect(filter('Agreements').textContent).toBe('Agreements1')
-    expect(filter('Unread').textContent).toBe('Unread2')
+    // ONE list: no category tabs (Emails, Memos, Invoices, Agreements, Receipts, ...), only the unread toggle.
+    for (const tab of ['All', 'Emails', 'Memos', 'Invoices', 'Agreements', 'Receipts', 'Allocations', 'Drawdowns', 'Sanctions'])
+      expect(screen.queryByRole('button', { name: new RegExp(`^${tab}\\d*$`) })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Unread Only/ }).textContent).toBe('Unread Only2')
     // Nothing anywhere uploads, replaces or deletes a document.
     expect(screen.queryByRole('button', { name: /upload|delete|replace|remove|edit/i })).toBeNull()
     expect(document.querySelector('input[type="file"]')).toBeNull()
@@ -190,31 +189,64 @@ describe('Notification Center', () => {
     expect(screen.queryByRole('button', { name: /upload|delete|replace|remove|edit/i })).toBeNull()
   })
 
-  it('filters by type and by unread, asking the backend for each view', async () => {
+  it('has a small View and Download on each document’s own row, no need to open it', async () => {
     await renderCenter()
-    await act(async () => { fireEvent.click(filter('Agreements')) })
-    expect(api.getNotificationCenter).toHaveBeenLastCalledWith({ type: 'agreement', unread: false })
-    expect(rows().map((r) => r.textContent)).toEqual([expect.stringContaining('Agreement AGR-1 signed')])
-    expect(filter('Agreements').getAttribute('aria-pressed')).toBe('true')
-    await act(async () => { fireEvent.click(filter('Emails')) })
-    expect(api.getNotificationCenter).toHaveBeenLastCalledWith({ type: 'email', unread: false })
-    expect(rows()).toHaveLength(1)
-    await act(async () => { fireEvent.click(filter('Invoices')) })
-    expect(rows().map((r) => r.textContent)).toEqual([expect.stringContaining('Interest invoice')])
-    answer({ items: [EMAIL, MEMO, AGREEMENT], counts: { memo: 1, email: 1, agreement: 1 } })
-    await act(async () => { fireEvent.click(filter('Memos')) })
-    await act(async () => { fireEvent.click(filter('Invoices')) })
-    expect(within(list()).getByText('Nothing in this view')).toBeTruthy()
-    await act(async () => { fireEvent.click(filter('All')) })
-    await act(async () => { fireEvent.click(filter('Unread')) })
-    expect(api.getNotificationCenter).toHaveBeenLastCalledWith({ type: '', unread: true })
-    expect(rows()).toHaveLength(2)
+    const memo = row('Sanction SN-77 approved')
+    await act(async () => { fireEvent.click(within(memo).getByRole('button', { name: 'Download Sanction Memo' })) })
+    expect(api.downloadLoanDocument).toHaveBeenCalledWith('sanction', '1000-55', expect.stringMatching(/\.pdf$/))
+    await act(async () => { fireEvent.click(within(memo).getByRole('button', { name: 'View Sanction Memo' })) })
+    expect(api.fetchLoanDocumentUrl).toHaveBeenCalledWith('sanction', '1000-55')
+    // A message with a kept PDF views that very copy.
+    await act(async () => { fireEvent.click(within(row('Your drawdown DD-501')).getByRole('button', { name: 'View Drawdown_Memo_DD-501.pdf' })) })
+    expect(api.fetchNotificationFileUrl).toHaveBeenCalledWith('comm-3', 1)
+  })
+
+  it('shows only the unread ones when asked, and everything again when not', async () => {
+    await renderCenter()
+    expect(rows()).toHaveLength(3)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Unread Only/ })) })
+    expect(rows().map((r) => r.textContent)).toEqual([expect.stringContaining('Your drawdown DD-501'), expect.stringContaining('Sanction SN-77 approved')])
+    expect(screen.getByRole('button', { name: /^Unread Only/ }).getAttribute('aria-pressed')).toBe('true')
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Unread Only/ })) })
+    expect(rows()).toHaveLength(3)
+  })
+
+  it('puts the newest at the top whatever order the backend answered in, and a new one arrives there by itself', async () => {
+    answer({ items: [AGREEMENT, MEMO, INVOICE, EMAIL] })
+    await renderCenter()
+    expect(rows().map((r) => [EMAIL, INVOICE, MEMO].findIndex((i) => r.textContent.includes(i.subject)))).toEqual([0, 1, 2])
+    const NEW = { ...EMAIL, id: 'comm-9', type: 'receipt', subject: 'Receipt 30000005: payment of Rs.25,000.00 approved', at: '2026-11-19T09:00:00', read: false, link: '/payments?receipt=30000005', hasBody: true }
+    answer({ items: [NEW, ...ALL.items], unread: 3 })
+    await act(async () => { window.dispatchEvent(new Event(api.NOTIFICATION_CENTER_ARRIVED_EVENT)) })
+    expect(rows()[0].textContent).toContain('Receipt 30000005')
+    expect(rows()[0].textContent).toContain('(unread)')
+    expect(rows()).toHaveLength(4) // the history stays
+  })
+
+  it('goes to the notification’s own record when its row is opened, marking it read', async () => {
+    const RECEIPT = { ...EMAIL, id: 'comm-8', type: 'receipt', subject: 'Receipt 30000005 approved', link: '/payments?receipt=30000005', hasBody: false, read: false }
+    answer({ items: [RECEIPT, ...ALL.items], unread: 3 })
+    await renderCenter()
+    await act(async () => { fireEvent.click(main('Receipt 30000005 approved')) })
+    expect(api.markNotificationCenterRead).toHaveBeenCalledWith(['comm-8'])
+    // Receipts (the page the link names), not the Notification Center any more.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Receipts' })).toBeTruthy()
+  })
+
+  it('lists documents only: memos, invoices, receipts and anything with a PDF; a plain message is the bell’s', async () => {
+    const PLAIN = { ...EMAIL, id: 'comm-20', type: 'drawdown', subject: 'Drawdown request 10000257 raised by your relationship manager', files: [], hasBody: true, attachment: null, document: null, read: false }
+    const RECEIPT = { ...PLAIN, id: 'comm-21', type: 'receipt', subject: 'Receipt 30000005 approved' }
+    answer({ items: [PLAIN, RECEIPT, ...ALL.items], unread: 5 })
+    await renderCenter()
+    expect(row('Receipt 30000005 approved')).toBeTruthy() // a receipt is a document kind
+    expect(screen.queryByText(/raised by your relationship manager/)).toBeNull()
+    expect(screen.queryByText(/Agreement AGR-1 signed/)).toBeNull()
   })
 
   it('marks everything read at once', async () => {
     await renderCenter()
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Mark all read/ })) })
-    expect(api.markNotificationCenterRead).toHaveBeenCalledWith('all')
+    expect(api.markNotificationCenterRead).toHaveBeenCalledWith(expect.arrayContaining(['comm-3', 'comm-1']))
     expect(within(list()).queryByText('(unread)')).toBeNull()
     expect(screen.queryByRole('button', { name: /Mark all read/ })).toBeNull()
   })

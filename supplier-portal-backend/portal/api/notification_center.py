@@ -10,12 +10,13 @@ Which ones the customer has read is kept in customer_notification_read, as for t
 
     POST /las/notifications                         (LAS, X-LAS-Key) one communication; 201, or 200 {"duplicate": true};
                                                     404 for an unknown portal_id; 503 while the table is missing (LAS retries)
-    GET  /vendors/me/notification-center            {items, unread, counts, unavailable}; ?type=memo|invoice|email|agreement&unread=1
+    GET  /vendors/me/notification-center            {items, unread, counts, unavailable}, newest first; ?limit=10 for the latest ten; ?type=memo|invoice|email|agreement|receipt|allocation|drawdown|sanction|collateral&unread=1
     GET  /vendors/me/notification-center/<id>       one of the customer's own communications with its content (body, sanitised)
     GET  /vendors/me/notification-center/<id>/files/<n>   one of its PDFs as emailed; ?download=1 to save it
     POST /vendors/me/notification-center/read       {ids: [...]} or {all: true}
 
-LAS's push: {portal_id, source_key, type, subject, summary, body, sent_to, application_ref, sanction_no, drawdown_no, doc_kind,
+LAS's push (type memo | invoice | email | receipt | allocation | drawdown | sanction | collateral; the last five have no PDF, their body is plain text; a collateral notice may carry the shortfall email as sent):
+{portal_id, source_key, type, subject, summary, body, sent_to, application_ref, sanction_no, drawdown_no, doc_kind,
 doc_id, attachment, sent_at, sent_by, attachments}. body is the email's content (plain text or HTML, kept as sent up to MAX_BODY
 characters); HTML is sanitised (safe_html.py, a strict allowlist) every time it is returned, never trusted as stored.
 attachments (2026-11-17) is the PDFs the email carried, [{file_name, content_type, content_base64}], the very bytes the customer
@@ -52,8 +53,45 @@ bp = Blueprint("notification_center", __name__)
 las_bp = Blueprint("las_notifications", __name__, url_prefix="/las")
 las_bp.before_request(las_integration._require_key)
 
-TYPES = ("memo", "invoice", "email", "agreement")
+# receipt / allocation / drawdown / sanction (2026-11-19): LAS tells the customer when their payment is recorded, decided or applied to
+# their dues, when its maker or checker raises, changes, corrects, returns or turns down their drawdown or loan application, and when a
+# collateral shortfall is notified or acted on (a sale of securities, collateral added, a repayment): type collateral.
+TYPES = ("memo", "invoice", "email", "agreement", "receipt", "allocation", "drawdown", "sanction", "collateral")
 DOC_KINDS = ("sanction", "drawdown", "invoice")
+# Where a notification takes the customer: the screen and the very record (2026-11-19). LAS names the record in fields it already sends:
+# a memo's doc_kind / doc_id and a drawdown's or sanction's application_ref are the journey's own ids (customer-journey.mjs rowId, the same
+# ids the Drawdown Requests and Sanctions lists use), an invoice's doc_id is the invoice's id on the Invoice screen, a receipt's or
+# allocation's number is in its source_key (receipt:<company>-<receipt no.>:...), and a collateral notice names its sanction.
+# The link is only ever built from those, quoted, and answers the page alone when a field is missing; the pages open the record when
+# it is the customer's own (their own data is all they can load), so a link to another customer's record opens nothing.
+_RECEIPT_KEY = re.compile(r"^(?:receipt|allocation):[A-Za-z0-9]+-(\d{1,12}):")
+_REF = re.compile(r"^[\w-]{1,200}$")
+
+
+def _record_link(row):
+    kind, doc_kind, doc_id = row["type"], row.get("doc_kind"), row.get("doc_id")
+    ref = row.get("application_ref")
+    safe = lambda value: quote(str(value), safe="")  # noqa: E731
+
+    def with_ref(path, name, value):
+        return f"{path}?{name}={safe(value)}" if value and _REF.match(str(value)) else path
+
+    if kind in ("receipt", "allocation"):
+        match = _RECEIPT_KEY.match(row.get("source_key") or "")
+        return with_ref("/payments", "receipt", match.group(1) if match else None)
+    if kind == "invoice" or doc_kind == "invoice":
+        return with_ref("/invoices", "invoice", doc_id if doc_kind == "invoice" else None)
+    if kind == "drawdown" or doc_kind == "drawdown":
+        return with_ref("/drawdowns", "request", doc_id if doc_kind == "drawdown" else ref)
+    if kind == "sanction" or doc_kind == "sanction":
+        return with_ref("/loans", "sanction", doc_id if doc_kind == "sanction" else ref)
+    if kind == "collateral":
+        sanction = row.get("sanction_no")
+        return "/loans?focus=collateral" + (f"&sanction_no={safe(sanction)}" if sanction and _REF.match(str(sanction)) else "")
+    # Any other email: its application, when it names one, else the dashboard.
+    return with_ref("/loans", "sanction", ref) if ref else "/home"
+
+
 _KEY = re.compile(r"^[\w.:/|-]{1,160}$")
 _DOC_ID = re.compile(r"^[\w-]{1,200}$")
 # comm-<notification_id>, or agr-<agreement_id>-v<version>-<issued|signed> (from LAS Central, services/central_agreements.py)
@@ -249,7 +287,7 @@ def _communication(row):
         "id": f"comm-{row['notification_id']}", "type": row["type"], "subject": row["subject"], "summary": row.get("summary"),
         "at": _iso(row["sent_at"]), "sentTo": row.get("sent_to"), "applicationRef": row.get("application_ref"),
         "sanctionNo": row.get("sanction_no"), "drawdownNo": row.get("drawdown_no"), "attachment": row.get("attachment"),
-        "document": document, "hasBody": bool(row.get("has_body")), "files": [], "link": "/loans", "source": "LAS",
+        "document": document, "hasBody": bool(row.get("has_body")), "files": [], "link": _record_link(row), "source": "LAS",
     }
 
 
@@ -284,7 +322,7 @@ def _agreement(row, stage):
     }
 
 
-_COLUMNS = ("notification_id, type, subject, summary, sent_to, application_ref, sanction_no, drawdown_no, doc_kind, doc_id, "
+_COLUMNS = ("notification_id, source_key, type, subject, summary, sent_to, application_ref, sanction_no, drawdown_no, doc_kind, doc_id, "
             "attachment, sent_at, (body IS NOT NULL AND body <> '') AS has_body")
 
 
@@ -344,6 +382,9 @@ def my_notifications():
         items = [item for item in items if item["type"] == kind]
     if request.args.get("unread") in ("1", "true"):
         items = [item for item in items if not item["read"]]
+    # The header's Notifications panel asks for the latest few (?limit=10): the newest first, `unread` still every unread one.
+    if (request.args.get("limit") or "").isdigit() and 0 < int(request.args["limit"]) <= MAX_ITEMS:
+        items = items[:int(request.args["limit"])]
     return jsonify({"items": items, "unread": unread, "counts": counts, "readState": read is not None, "unavailable": unavailable}), 200
 
 

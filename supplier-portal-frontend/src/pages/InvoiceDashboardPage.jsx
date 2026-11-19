@@ -4,20 +4,17 @@ import { FilePenLine } from 'lucide-react'
 import { getMyAgreements } from '../api/vendorApi'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
-import InvoiceUploader from '../components/invoices/InvoiceUploader'
-import InvoiceKpis from '../components/invoices/InvoiceKpis'
-import InvoiceList from '../components/invoices/InvoiceList'
-import ReadFailureModal from '../components/invoices/ReadFailureModal'
-import useInvoiceUploads from '../hooks/useInvoiceUploads'
-import useAuth from '../hooks/useAuth'
-import useAgreementHold, { HOLD_TOOLTIP } from '../hooks/useAgreementHold'
+import LasInvoices from '../components/invoices/LasInvoices'
 
+// Invoice Management: the invoices LAS's maker and checker issued to this customer (interest, repayments and charges), with
+// SAP's invoice number, amount, due date, payment status and the PDF to view or download. They are LAS's own records and appear
+// here as soon as LAS issues them (LasInvoices.jsx).
+//
+// The supplier-portal days' own-invoice upload and Invoice Inbox (OCR of PDFs the customer uploads, components/invoices/
+// InvoiceUploader, InvoiceList, hooks/useInvoiceUploads, backend invoices.py) are not shown here any more (human, 2026-11-19: a
+// loan customer does not upload invoices). The components, hooks and backend routes are kept, just no longer shown, in case they are wanted again.
 export default function InvoiceDashboardPage() {
-  const { user } = useAuth()
-  const { onHold } = useAgreementHold()
   const [renewalReady, setRenewalReady] = useState(false)
-  const [uploadSignal, setUploadSignal] = useState(0)
-  const { invoices, addFiles, removeInvoice, extractInvoice, error, clearError, loadError, isLoading, reload, readFailures, dismissReadFailures } = useInvoiceUploads(user?.vendor_id)
 
   // A renewed agreement waiting for the vendor's signature gets a thin banner; failing to check just hides it.
   useEffect(() => {
@@ -38,32 +35,10 @@ export default function InvoiceDashboardPage() {
           )}
           <div className="shrink-0 px-1">
             <h1 className="text-base font-extrabold text-[#22354c]">Invoice Management</h1>
-            <p className="text-xs text-[#637690]">Upload your invoices and track their extraction status, amounts and dates. Invoices uploaded on your behalf by your Relationship Manager also appear here.</p>
-            {!isLoading && !loadError && invoices.length > 0 && <div className="mt-2"><InvoiceKpis invoices={invoices} /></div>}
+            <p className="text-xs text-[#637690]">Invoices issued to you by LAS for interest, repayments and charges, each with its invoice number, due date, payment status and PDF.</p>
           </div>
-          {/* While on hold (no agreement in force) uploads and replacements are refused by the server; the controls are frozen here. */}
-          <div className="relative shrink-0" title={onHold ? HOLD_TOOLTIP : undefined}>
-            <InvoiceUploader onFiles={(files) => { if (addFiles(files)) setUploadSignal((count) => count + 1) }} error={error} onDismissError={clearError} />
-            {onHold && <div className="absolute inset-0 z-10 cursor-not-allowed rounded-xl bg-white/60" aria-label={HOLD_TOOLTIP} />}
-          </div>
-          <div
-            data-agreement-hold={onHold ? 'true' : undefined}
-            className="contents"
-            onClickCapture={(event) => { if (onHold && event.target.closest?.('button[title*="eplace invoice"]')) { event.preventDefault(); event.stopPropagation() } }}
-          >
-          <InvoiceList
-            invoices={invoices}
-            onRemove={removeInvoice}
-            onExtract={extractInvoice}
-            isLoading={isLoading}
-            error={loadError}
-            uploadedBy={user?.email}
-            uploadSignal={uploadSignal}
-            onReplaced={reload}
-          />
-          </div>
+          <div className="shrink-0"><LasInvoices /></div>
         </div>
-        <ReadFailureModal failures={readFailures} onClose={dismissReadFailures} onRetry={(files) => { dismissReadFailures(); if (addFiles(files)) setUploadSignal((count) => count + 1) }} />
       </PageContainer>
     </AppShell>
   )

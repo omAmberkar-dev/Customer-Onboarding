@@ -10,7 +10,7 @@ are now, so nothing is copied into a notification table; the one thing kept is w
 kind is "action" (needs the customer, shown while it lasts) or "update"; tone is the icon (pending, back, rejected,
 approved, overdue); workflow groups the items (onboarding, agreement, loans, drawdowns, invoices, payments, repayments,
 change_requests); stage is the step's chip (submitted, maker, checker, authorizer, returned, approved, rejected, account,
-disbursed, settled, verifying, confirmed, due, overdue, draft, agreement). Each id names its record and its stage, so a
+disbursed, settled, verifying, confirmed, allocated, issued, due, overdue, draft, agreement). Each id names its record and its stage, so a
 read mark stays with it.
 
 The workflows and where each stage comes from (each source optional: one that cannot be read is named in `unavailable`
@@ -24,7 +24,8 @@ and the rest still show):
                     review app); returned to you for correction, by role (vendor_rejection): "Corrections required", with
                     the reviewer's remark to the customer, while it is open
     agreement       issued, signed (read from LAS Central, services/central_agreements.py)
-    invoices        uploaded (invoices.created_at); with the maker / checker / authorizer, approved (audit_log status_changed
+    invoices        issued by LAS, with SAP's invoice number (journey.invoices; a bell item "<No.> was issued", opening the Invoice
+                    screen); uploaded (invoices.created_at); with the maker / checker / authorizer, approved (audit_log status_changed
                     and invoices.status now); returned to you or to the maker, and not approved, with who did it by role
                     (invoice_return; audit_log returned / rejected when that table cannot be read); corrected invoice
                     submitted (audit_log replaced)
@@ -33,7 +34,8 @@ and the rest still show):
                     (customer-journey.mjs): raised by the relationship manager, with the checker, updated and resent,
                     returned to the relationship manager, approved / not approved, disbursed, settled; payments being
                     verified, confirmed or not accepted, the repayment due within DUE_SOON_DAYS and an overdue amount,
-                    from LAS's finance answer (customer_finance)
+                    from LAS's finance answer (customer_finance); each day the bank applied part of a confirmed payment to
+                    the dues is an item of its own ("<amount> of your payment applied to your dues": allocated)
 
 Updates show for RECENT_DAYS; an action, and the stage an application is in now, show while they last; at most
 MAX_ITEMS, what needs the customer first. Margin calls and document requests have no source yet (LAS keeps no live
@@ -485,6 +487,23 @@ def journey_items(journey, today):
     return items
 
 
+def las_invoice_items(journey, today):
+    """The invoices LAS issued (journey.invoices, with SAP's invoice number): "<No.> issued", dated by the invoice (else its due
+    date). The customer's own uploaded invoices are the invoice_items above; these open on the same Invoice screen."""
+    items = []
+    if not journey or not journey.get("onboarded"):
+        return items
+    for inv in journey.get("invoices") or []:
+        on = str(inv.get("invoiceDate") or inv.get("dueDate") or "")[:10]
+        if not _recent(on, today) or not inv.get("id"):
+            continue
+        name = f"Invoice {inv['invoiceNo']}" if inv.get("invoiceNo") else f"{inv.get('title') or 'Invoice'} invoice"
+        detail = [inv.get("amount") is not None and _money(inv["amount"]), inv.get("dueDate") and f"Due {inv['dueDate'][:10]}",
+                  inv.get("drawdownNo") and f"Drawdown {inv['drawdownNo']}"]
+        items.append(_item(f"lasinv-{inv['id']}", "invoices", "issued", "pending", f"{name} was issued", on, "/invoices", detail, at=f"{on}~"))
+    return items
+
+
 def finance_items(finance, today, with_stages=True):
     """Payments and dues from LAS's finance answer (customer-finance.mjs); with_stages False adds the sanction, drawdown and
     disbursement news the journey would otherwise tell (when the journey could not be read)."""
@@ -520,6 +539,8 @@ def finance_items(finance, today, with_stages=True):
             continue
         if _recent(item["on"], today):
             items.append(item)
+        if status in ("confirmed", "allocated"):
+            items += _allocation_items(p, today)
     summary = finance.get("summary") or {}
     overdue = summary.get("overdue")
     if overdue:
@@ -530,6 +551,25 @@ def finance_items(finance, today, with_stages=True):
     if nxt and nxt.get("date") and nxt["date"] <= (today + timedelta(days=DUE_SOON_DAYS)).isoformat():
         items.append(_item(f"due-{nxt['date']}", "repayments", "due", "pending", f"{_money(nxt['total'])} due on {nxt['date']}", nxt["date"], "/repayments",
                            ["Principal, interest and charges as scheduled"], kind="action", pinned=True))
+    return items
+
+
+def _allocation_items(payment, today):
+    """What the bank applied of one confirmed payment to the customer's dues, a notice per day it was applied (so a later
+    re-allocation of the same payment is a new, unread item): "<amount> of payment <UTR> applied to your dues"."""
+    by_day = {}
+    for line in payment.get("allocations") or []:
+        day = str(line.get("appliedOn") or "")[:10]
+        if day:
+            by_day[day] = by_day.get(day, 0) + (float(line.get("amount") or 0))
+    ref = payment.get("reference")
+    items = []
+    for day, amount in by_day.items():
+        if amount <= 0 or not _recent(day, today):
+            continue
+        items.append(_item(f"payment-{payment['receiptNo']}-alloc-{day}", "payments", "allocated", "approved",
+                           f"{_money(round(amount, 2))} of your payment applied to your dues", day, "/payments",
+                           [ref and f"Ref. {ref}", f"Receipt {payment['receiptNo']}"]))
     return items
 
 
@@ -619,6 +659,7 @@ def _feed(vendor_id, stage, journey):
             unavailable.append("loan_stages")
         else:
             items += journey_items(journey_body, today)
+            items += las_invoice_items(journey_body, today)
         if status == 200:
             items += finance_items(finance, today, with_stages=journey_body is not None)
         else:

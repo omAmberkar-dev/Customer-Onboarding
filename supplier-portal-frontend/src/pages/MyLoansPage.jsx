@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Banknote, FileCheck2, ReceiptText, RefreshCw } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
@@ -14,6 +14,8 @@ import { CollateralHealth } from '../components/loans/Collateral'
 import { DrawdownCard, InvoiceCard, SanctionCard } from '../components/loans/LoanCards'
 import { getMyLoans } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
+import useLiveRefresh from '../hooks/useLiveRefresh'
+import useFocusTarget from '../hooks/useFocusTarget'
 import { STAGES, homeForStage } from '../utils/stages'
 
 const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
@@ -71,8 +73,15 @@ export default function MyLoansPage() {
       .finally(() => setLoading(false))
   }, [])
   useEffect(() => { load() }, [load])
+  // LAS's maker or checker acted for this customer (a sanction, drawdown or invoice moved): show it without a manual refresh.
+  useLiveRefresh(() => { getMyLoans().then(setJourney).catch(() => {}) })
 
   const active = stage === STAGES.active
+  // A notification opens its record: /loans?sanction=<id> rings that sanction's card, /loans?focus=collateral the collateral health.
+  const [params] = useSearchParams()
+  const sanction = /^[\w-]{1,60}$/.test(params.get('sanction') || '') ? params.get('sanction') : ''
+  const target = params.get('focus') === 'collateral' ? 'loans-collateral' : sanction && `loans-sanction-${sanction}`
+  useFocusTarget(target, Boolean(journey?.onboarded))
   return (
     <AppShell breadcrumb="Loans & Sanctions">
       <PageContainer className="pb-4">
@@ -98,7 +107,7 @@ export default function MyLoansPage() {
           ) : (
             <div className="grid gap-5">
               {journey.customerNo && <p className="-mb-3 break-words text-[12.5px] text-slate-500">{journey.customerName ? `${journey.customerName} · ` : ''}Customer No. {journey.customerNo}</p>}
-              <CollateralHealth journey={journey} />
+              <div id="loans-collateral" className="rounded-[10px]"><CollateralHealth journey={journey} /></div>
               {/* Applications the customer starts here (loan_applications.py); the backend accepts them from active customers. */}
               {active && <LoanApplications />}
               <FacilitiesPanel />
@@ -107,7 +116,7 @@ export default function MyLoansPage() {
               <div className="grid min-w-0 gap-5 xl:grid-cols-3 xl:items-start">
                 {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 xl:col-span-3">{error}</p>}
                 <Section icon={FileCheck2} title="Sanctions" items={journey.sanctions} empty="No Sanctions Yet.">
-                  {journey.sanctions.map((s) => <SanctionCard key={s.id} sanction={s} onView={setViewing} />)}
+                  {journey.sanctions.map((s) => <div key={s.id} id={`loans-sanction-${s.id}`} className="rounded-[10px]"><SanctionCard sanction={s} onView={setViewing} /></div>)}
                 </Section>
                 <Section icon={Banknote} title="Drawdowns" items={journey.drawdowns} empty="No Drawdowns Yet.">
                   {journey.drawdowns.map((d) => <DrawdownCard key={d.id} drawdown={d} onView={setViewing} />)}

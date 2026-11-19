@@ -11,6 +11,7 @@ import { KpiCard as FinanceKpi, Panel } from '../components/finance/FinanceUi'
 import { MonthlyChart, UtilisationChart } from '../components/finance/Charts'
 import { getMyActivity, getMyHome, getMyLoans } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
+import useLiveRefresh from '../hooks/useLiveRefresh'
 import { greetingName } from '../utils/customer'
 import { formatLoanDate, formatMoney } from '../utils/loans'
 import { instalmentsOf, useFinance } from '../utils/finance'
@@ -28,6 +29,8 @@ function useSection(load) {
     load().then((data) => setState({ data, error: '', loading: false })).catch((err) => setState({ data: null, error: err.message || 'Unable to Load This.', loading: false }))
   }, [load])
   useEffect(() => { reload() }, [reload])
+  // Something new arrived from LAS for this customer: fetch it quietly (the figures stay up while it loads).
+  useLiveRefresh(() => { load().then((data) => setState({ data, error: '', loading: false })).catch(() => {}) })
   return { ...state, reload }
 }
 

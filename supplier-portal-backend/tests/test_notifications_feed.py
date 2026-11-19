@@ -92,6 +92,34 @@ def test_finance_gives_payments_and_dues_and_the_stages_only_without_the_journey
     assert {"sanction-100411", "drawdown-501", "disbursed-23000068"} <= set(fallback) and "sanction-100300" not in fallback
 
 
+def test_las_invoices_reach_the_bell_with_their_sap_number():
+    journey = {"onboarded": True, "invoices": [
+        {"id": "aW52LTEw", "invoiceNo": "FY:26-27/12", "invoiceDate": "2026-10-30", "dueDate": "2026-10-31", "amount": 5000,
+         "drawdownNo": "23000068", "title": "Dues for Oct 2026"},
+        {"id": "bm9udW1iZXI", "invoiceNo": "", "invoiceDate": "", "dueDate": "2026-10-20", "amount": 90, "title": "Processing fee"},
+        {"id": "b2xk", "invoiceNo": "FY:25-26/1", "invoiceDate": "2026-01-01", "dueDate": "2026-01-31", "amount": 1}]}
+    items = by_id(notifications_feed.las_invoice_items(journey, TODAY))
+    assert set(items) == {"lasinv-aW52LTEw", "lasinv-bm9udW1iZXI"}  # the old one is left out
+    sent = items["lasinv-aW52LTEw"]
+    assert (sent["title"], sent["stage"], sent["workflow"], sent["to"], sent["on"]) == (
+        "Invoice FY:26-27/12 was issued", "issued", "invoices", "/invoices", "2026-10-30")
+    assert sent["detail"] == ["₹5,000.00", "Due 2026-10-31", "Drawdown 23000068"]
+    assert items["lasinv-bm9udW1iZXI"]["title"] == "Processing fee invoice was issued"  # no number yet: named by what it is
+    assert notifications_feed.las_invoice_items({"onboarded": False}, TODAY) == []
+
+
+def test_each_day_a_payment_is_applied_to_the_dues_is_its_own_item():
+    finance = {"onboarded": True, "payments": [{"receiptNo": "7001", "amount": 12000, "status": "allocated", "paymentDate": "2026-10-28",
+                                                "reference": "UTR1", "allocations": [
+        {"appliedOn": "2026-10-29", "amount": 7000}, {"appliedOn": "2026-10-29", "amount": 3000}, {"appliedOn": "2026-11-01", "amount": 2000},
+        {"appliedOn": "2026-01-01", "amount": 5}, {"appliedOn": "", "amount": 9}]}]}
+    items = by_id(notifications_feed.finance_items(finance, TODAY))
+    first, later = items["payment-7001-alloc-2026-10-29"], items["payment-7001-alloc-2026-11-01"]
+    assert (first["title"], first["stage"], first["to"], first["on"]) == ("₹10,000.00 of your payment applied to your dues", "allocated", "/payments", "2026-10-29")
+    assert first["detail"] == ["Ref. UTR1", "Receipt 7001"] and later["title"].startswith("₹2,000.00")
+    assert not [i for i in items if i.endswith("alloc-2026-01-01") or i.endswith("alloc-")]  # an old day and an undated line make none
+
+
 def test_a_due_beyond_a_week_and_no_overdue_make_no_action():
     quiet = {**FINANCE, "summary": {"overdue": 0, "nextDue": {"date": "2026-12-31", "total": 7800}}}
     assert not [i for i in notifications_feed.finance_items(quiet, TODAY) if i["kind"] == "action"]

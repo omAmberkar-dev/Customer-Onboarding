@@ -8,8 +8,13 @@ import { LasForm } from '../las/LasForms'
 import { PageHeader, card } from '../components/finance/FinanceUi'
 import { getDrawdownOptions, getMyDrawdowns } from '../api/vendorApi'
 import { DRAWDOWN_STATUS, isReturned, sourceText, stageHint, statusOf } from '../utils/drawdowns'
-import { formatLoanDate, formatMoney } from '../utils/loans'
+import { DOCUMENTS, formatLoanDate, formatMoney } from '../utils/loans'
 import { formatServerDate } from '../utils/serverTime'
+import useLiveRefresh from '../hooks/useLiveRefresh'
+import useFocusTarget from '../hooks/useFocusTarget'
+import DocumentButtons from '../components/loans/DocumentButtons'
+import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
+import { useSearchParams } from 'react-router-dom'
 
 const OPEN_ENDED = '2999-12-31'
 const endText = (end) => (end && end < OPEN_ENDED ? formatLoanDate(end) : 'Open-ended')
@@ -95,10 +100,10 @@ function SanctionsTable({ sanctions, onRequest, disabled }) {
   )
 }
 
-const DD_COLUMNS = ['Request No.', 'Sanction No.', 'Amount', 'Start date', 'End date', 'Submitted', 'Status', 'Source', 'Transaction No.', 'Action']
+const DD_COLUMNS = ['Request No.', 'Sanction No.', 'Amount', 'Start date', 'End date', 'Submitted', 'Status', 'Source', 'Transaction No.', 'Memo', 'Action']
 
 // Every drawdown on the customer's sanctions: one row each; a remark from LAS goes on a line under its row.
-function DrawdownsTable({ drawdowns, onCorrect }) {
+function DrawdownsTable({ drawdowns, onCorrect, onView }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[1040px] border-separate border-spacing-0" aria-label="Drawdown Requests">
@@ -119,7 +124,7 @@ function DrawdownsTable({ drawdowns, onCorrect }) {
                 : null
             return (
               <Fragment key={d.id}>
-                <tr className="hover:bg-[#f0f6fd]">
+                <tr id={`dd-row-${d.id}`} className="hover:bg-[#f0f6fd]">
                   <td className={`${TD} font-semibold`}>{d.id}</td>
                   <td className={TD}>{d.sanctionNo || d.sanctionId || '—'}</td>
                   <td className={`${TD} ${NUM} font-semibold`}>{formatMoney(d.amount, d.currency || 'INR')}</td>
@@ -137,6 +142,10 @@ function DrawdownsTable({ drawdowns, onCorrect }) {
                     <span className={`inline-flex whitespace-nowrap rounded px-1.5 py-px text-[10.5px] font-bold ${d.source === 'las' ? 'bg-slate-100 text-slate-600' : 'bg-[#eaf3ff] text-brand-700'}`}>{sourceText(d)}</span>
                   </td>
                   <td className={TD}>{d.transactionNo || '—'}</td>
+                  <td className={TD}>
+                    {/* The Drawdown Memo exists once the drawdown is approved (LAS's journey id for it is this request's id). */}
+                    {status.code === '02' ? <DocumentButtons doc={DOCUMENTS.drawdown({ id: d.id, drawdownNo: d.transactionNo, requestNo: d.id })} onView={onView} /> : <span className="text-slate-400">—</span>}
+                  </td>
                   <td className={`${TD} ${NUM}`}>
                     {returned ? (
                       <Button className={SMALL_BTN} onClick={() => onCorrect(d)} aria-label={`Correct and resubmit drawdown request ${d.id}`}><PencilLine size={13} /> Correct & resubmit</Button>
@@ -175,19 +184,23 @@ export default function LoansDrawdownPage() {
   const [query, setQuery] = useState('')
   const [form, setForm] = useState(null) // { sanction, drawdown }
   const [notice, setNotice] = useState('')
+  const [viewing, setViewing] = useState(null) // the Drawdown Memo open in the viewer
 
+  const apply = useCallback(([opts, dds]) => {
+    setOptions({ sanctions: [], choices: {}, defaults: {}, fields: [], ...(opts || {}) })
+    setList({ items: Array.isArray(dds?.drawdowns) ? dds.drawdowns : [], lasUnavailable: Boolean(dds?.lasUnavailable) })
+  }, [])
   const load = useCallback(() => {
     setLoading(true)
     setError('')
     return Promise.all([getDrawdownOptions(), getMyDrawdowns()])
-      .then(([opts, dds]) => {
-        setOptions({ sanctions: [], choices: {}, defaults: {}, fields: [], ...(opts || {}) })
-        setList({ items: Array.isArray(dds?.drawdowns) ? dds.drawdowns : [], lasUnavailable: Boolean(dds?.lasUnavailable) })
-      })
+      .then(apply)
       .catch((err) => setError(err?.message || 'Your Drawdowns Can’t Be Loaded Right Now. Please Try Again in a Little While.'))
       .finally(() => setLoading(false))
-  }, [])
+  }, [apply])
   useEffect(() => { load() }, [load])
+  // LAS's maker or checker acted on a drawdown: show it quietly, without a spinner over a form the customer is filling in.
+  useLiveRefresh(() => { Promise.all([getDrawdownOptions(), getMyDrawdowns()]).then(apply).catch(() => {}) })
   const closeForm = useCallback(() => setForm(null), [])
 
   const sanctions = useMemo(() => (Array.isArray(options?.sanctions) ? options.sanctions : []), [options])
@@ -198,6 +211,11 @@ export default function LoansDrawdownPage() {
     .filter((d) => !needle || [d.id, d.sanctionNo, d.sanctionId, d.transactionNo].some((v) => String(v || '').toLowerCase().includes(needle)))
   const count = (code) => items.filter((d) => statusOf(d).code === code).length
   const lasDown = Boolean(options?.lasUnavailable || list?.lasUnavailable)
+  // A notification for one drawdown (/drawdowns?request=<id>): the filters would hide it, so they are cleared, then the row is rung.
+  const [params] = useSearchParams()
+  const focusId = /^[\w-]{1,60}$/.test(params.get('request') || '') ? params.get('request') : ''
+  useEffect(() => { if (focusId) { setFilter(''); setQuery('') } }, [focusId])
+  useFocusTarget(focusId && `dd-row-${focusId}`, Boolean(list) && !filter && !query)
 
   const saved = (drawdown, resubmitted) => {
     setForm(null)
@@ -253,7 +271,7 @@ export default function LoansDrawdownPage() {
 
             <Section title="Drawdown Requests" id="dd-requests" subtitle="Every drawdown on your sanctions, whether you requested it or LAS raised it." toolbar={toolbar}>
               {shown.length ? (
-                <DrawdownsTable drawdowns={shown} onCorrect={correct} />
+                <DrawdownsTable drawdowns={shown} onCorrect={correct} onView={setViewing} />
               ) : list?.lasUnavailable ? null : (
                 <EmptyState compact art={items.length ? 'search' : 'drawdown'} detail={items.length ? 'No Drawdowns Match This Filter.' : 'No Drawdown Requests Yet. Choose Request Drawdown on a Sanction to Raise One.'} />
               )}
@@ -263,6 +281,7 @@ export default function LoansDrawdownPage() {
       </PageContainer>
       {/* LAS's own Request a drawdown form (src/las): on this sanction, or a returned request opened to be corrected. */}
       {form && <LasForm key={form.drawdown?.id || form.sanction?.id} kind="drawdown" sanctionId={form.sanction?.id || ''} drawdown={form.drawdown} onClose={closeForm} onSaved={(d) => saved(d, Boolean(form.drawdown))} />}
+      <LoanDocumentDialog document={viewing} onClose={() => setViewing(null)} />
     </AppShell>
   )
 }

@@ -269,7 +269,8 @@ def test_list_is_only_the_customers_own_with_references_and_filters(client):
     mine = client.get("/vendors/me/notification-center", headers=customer(84)).get_json()
     subjects = [i["subject"] for i in mine["items"]]
     assert "Kestrel's own" not in subjects and len(subjects) == 5  # four from LAS and the agreement event
-    assert mine["counts"] == {"memo": 1, "invoice": 1, "email": 2, "agreement": 1} and mine["unread"] == 5
+    assert mine["counts"] == {"memo": 1, "invoice": 1, "email": 2, "agreement": 1, "receipt": 0, "allocation": 0, "drawdown": 0, "sanction": 0, "collateral": 0}
+    assert mine["unread"] == 5
     email = next(i for i in mine["items"] if i["subject"] == EMAIL["subject"])
     assert (email["applicationRef"], email["sanctionNo"], email["drawdownNo"], email["hasBody"]) == ("1000-55", "SN-77", None, True)
     assert "body" not in email  # the content comes with the item, not the list
@@ -498,3 +499,122 @@ def test_missing_attachment_table_answers_503_with_no_notification_kept(client, 
     assert push(client, EMAIL).status_code == 201
     mine = client.get("/vendors/me/notification-center", headers=customer(84)).get_json()
     assert mine["unavailable"] == [] and mine["items"][0]["files"] == []
+
+
+# --- receipt and allocation notices (2026-11-19) -----------------------------------------------------------------------
+
+RECEIPT = {"portal_id": 84, "source_key": "receipt:1000-30000005:approved:k1", "type": "receipt",
+           "subject": "Receipt 30000005: payment of Rs.25,000.00 approved", "summary": "Receipt 30000005 has been approved.",
+           "body": "Receipt No.: 30000005\nAmount: Rs.25,000.00\nPayment reference / UTR: UTR123", "sanction_no": "SN-77",
+           "drawdown_no": "DD-501", "sent_at": "2026-11-19T05:00:00Z", "sent_by": "las.maker"}
+ALLOCATION = {**RECEIPT, "source_key": "allocation:1000-30000005:A9", "type": "allocation",
+              "subject": "Receipt 30000005: Rs.25,000.00 allocated to your dues"}
+
+
+def test_receipt_and_allocation_notices_are_kept_listed_and_only_for_their_customer(client):
+    assert push(client, RECEIPT).status_code == 201
+    assert push(client, ALLOCATION).status_code == 201
+    # The next event on the same receipt (its own key) is a notice of its own; the same event told again is the duplicate.
+    assert push(client, {**RECEIPT, "source_key": "receipt:1000-30000005:updated:k2"}).status_code == 201
+    again = push(client, RECEIPT)
+    assert again.status_code == 200 and again.get_json() == {"duplicate": True}
+    assert [r["type"] for r in rows(client)] == ["receipt", "allocation", "receipt"]
+
+    body = client.get("/vendors/me/notification-center", headers=customer(84)).get_json()
+    assert (body["counts"]["receipt"], body["counts"]["allocation"]) == (2, 1)
+    receipts = client.get("/vendors/me/notification-center?type=receipt", headers=customer(84)).get_json()["items"]
+    assert {i["link"] for i in receipts} == {"/payments?receipt=30000005"} and {i["source"] for i in receipts} == {"LAS"}
+    assert receipts[0]["sanctionNo"] == "SN-77" and receipts[0]["drawdownNo"] == "DD-501"
+    assert client.get("/vendors/me/notification-center?type=allocation", headers=customer(84)).get_json()["items"][0]["link"] == "/payments?receipt=30000005"
+    # Another customer sees none of it, and cannot open it by id.
+    other = client.get("/vendors/me/notification-center", headers=customer(86)).get_json()
+    assert not [i for i in other["items"] if i["type"] in ("receipt", "allocation")]
+    first_id = rows(client)[0]["notification_id"]
+    assert client.get(f"/vendors/me/notification-center/comm-{first_id}", headers=customer(86)).status_code == 404
+
+
+def test_an_invoice_notice_now_leads_to_the_invoice_screen(client):
+    push(client, INVOICE)
+    item = client.get("/vendors/me/notification-center?type=invoice", headers=customer(84)).get_json()["items"][0]
+    assert item["link"] == "/invoices?invoice=aW52LTEw" and item["document"] == {"kind": "invoice", "id": "aW52LTEw"}
+
+
+# --- one list, newest first; every notification opens its own record (2026-11-19) ---------------------------------------------
+
+def link_of(client, payload, vendor=84):
+    pushed = push(client, payload)
+    assert pushed.status_code == 201, pushed.get_json()
+    items = client.get("/vendors/me/notification-center", headers=customer(vendor)).get_json()["items"]
+    return next(i for i in items if i["id"] == pushed.get_json()["id"])["link"]
+
+
+def test_every_kind_of_notification_opens_its_own_record(client):
+    base = {"portal_id": 84, "subject": "x", "sent_at": "2026-11-19T05:00:00Z"}
+    cases = [
+        ({"type": "receipt", "source_key": "receipt:1000-30000005:approved:a"}, "/payments?receipt=30000005"),
+        ({"type": "allocation", "source_key": "allocation:1000-30000005:A9"}, "/payments?receipt=30000005"),
+        ({"type": "invoice", "source_key": "invoice:1", "doc_kind": "invoice", "doc_id": "aW52LTEw"}, "/invoices?invoice=aW52LTEw"),
+        ({"type": "drawdown", "source_key": "drawdown:9990-10000257:raised:a", "application_ref": "9990-10000257"}, "/drawdowns?request=9990-10000257"),
+        ({"type": "memo", "source_key": "drawdown-approved:9990-10000257", "doc_kind": "drawdown", "doc_id": "9990-10000257"}, "/drawdowns?request=9990-10000257"),
+        ({"type": "sanction", "source_key": "sanction:9990-10000254:raised:a", "application_ref": "9990-10000254"}, "/loans?sanction=9990-10000254"),
+        ({"type": "memo", "source_key": "sanction-approved:9990-10000249", "doc_kind": "sanction", "doc_id": "9990-10000249"}, "/loans?sanction=9990-10000249"),
+        ({"type": "collateral", "source_key": "collateral-shortfall:e1:Initial:2026-11-19", "sanction_no": "100132"}, "/loans?focus=collateral&sanction_no=100132"),
+        ({"type": "collateral", "source_key": "collateral-sale:100132:SR1:initiated", "sanction_no": "100132"}, "/loans?focus=collateral&sanction_no=100132"),
+        ({"type": "email", "source_key": "email:welcome"}, "/home"),
+        ({"type": "email", "source_key": "email:cr", "application_ref": "1000-55"}, "/loans?sanction=1000-55"),
+        # A record LAS did not name still opens the right page, never a broken link.
+        ({"type": "receipt", "source_key": "receipt:no-number-here"}, "/payments"),
+        ({"type": "drawdown", "source_key": "drawdown:nameless:a"}, "/drawdowns"),
+        ({"type": "collateral", "source_key": "collateral-addition:none:a"}, "/loans?focus=collateral"),
+    ]
+    for extra, expected in cases:
+        assert link_of(client, {**base, **extra}) == expected, extra
+
+
+def test_a_link_is_only_built_from_safe_fields(client):
+    base = {"portal_id": 84, "subject": "x", "sent_at": "2026-11-19T05:00:00Z", "type": "drawdown", "source_key": "drawdown:x:a"}
+    # The push already refuses a doc_id that is not word characters; an application_ref with a path or script is dropped from the link.
+    assert link_of(client, {**base, "application_ref": "../../admin?x=1"}) == "/drawdowns"
+    assert link_of(client, {**base, "source_key": "drawdown:y:a", "application_ref": "<script>"}) == "/drawdowns"
+
+
+def test_the_list_is_one_newest_first_and_the_panel_takes_the_latest_ten(client):
+    for n in range(14):
+        push(client, {**INVOICE, "type": "email", "doc_kind": None, "doc_id": None, "source_key": f"email:n{n}", "subject": f"Notice {n}",
+                      "sent_at": f"2026-11-1{n % 10}T0{n % 10}:00:00Z" if n < 10 else f"2026-11-2{n - 10}T05:00:00Z"})
+    body = client.get("/vendors/me/notification-center", headers=customer(84)).get_json()
+    stamps = [i["at"] for i in body["items"]]
+    assert stamps == sorted(stamps, reverse=True)  # newest first, one list
+    latest = client.get("/vendors/me/notification-center?limit=10", headers=customer(84)).get_json()
+    assert [i["id"] for i in latest["items"]] == [i["id"] for i in body["items"][:10]] and len(latest["items"]) == 10
+    assert latest["unread"] == body["unread"]  # the count is every unread one, not the ten
+    # A bad limit is ignored, not an error.
+    assert len(client.get("/vendors/me/notification-center?limit=abc", headers=customer(84)).get_json()["items"]) == len(body["items"])
+
+
+def test_a_new_notification_is_at_the_top_and_unread_then_read_marks_keep_the_history(client):
+    push(client, {**EMAIL, "source_key": "email:first", "sent_at": "2026-11-18T05:00:00Z"})
+    before = client.get("/vendors/me/notification-center", headers=customer(84)).get_json()
+    push(client, {**RECEIPT, "source_key": "receipt:1000-30000009:approved:z", "sent_at": "2026-11-19T09:00:00Z"})
+    after = client.get("/vendors/me/notification-center", headers=customer(84)).get_json()
+    assert after["items"][0]["subject"] == RECEIPT["subject"] and after["items"][0]["read"] is False
+    assert after["unread"] == before["unread"] + 1 and len(after["items"]) == len(before["items"]) + 1  # history kept
+    marked = client.post("/vendors/me/notification-center/read", json={"ids": [after["items"][0]["id"]]}, headers=customer(84))
+    assert marked.get_json() == {"marked": 1}
+    now = client.get("/vendors/me/notification-center", headers=customer(84)).get_json()
+    assert now["unread"] == after["unread"] - 1 and now["items"][0]["read"] is True
+
+
+def test_collateral_notices_are_kept_once_per_key_and_only_for_their_customer(client):
+    notice = {"portal_id": 84, "type": "collateral", "source_key": "collateral-sale:100132:SR1:initiated", "subject": "Collateral sale initiated on Sanction 100132",
+              "body": "Sanction No.: 100132\nReference: SR1\nStatus: Initiated", "sanction_no": "100132", "sent_at": "2026-11-19T05:00:00Z"}
+    assert push(client, notice).status_code == 201
+    assert push(client, notice).get_json() == {"duplicate": True}
+    assert push(client, {**notice, "source_key": "collateral-sale:100132:SR1:approved"}).status_code == 201  # the next step is its own
+    mine = client.get("/vendors/me/notification-center", headers=customer(84)).get_json()["items"]
+    assert [i["type"] for i in mine].count("collateral") == 2
+    other = client.get("/vendors/me/notification-center", headers=customer(86)).get_json()["items"]
+    assert not [i for i in other if i["type"] == "collateral"]
+    first = next(i for i in mine if i["type"] == "collateral")
+    assert client.get(f"/vendors/me/notification-center/{first['id']}", headers=customer(86)).status_code == 404
+    assert client.post("/vendors/me/notification-center/read", json={"ids": [first["id"]]}, headers=customer(86)).get_json() == {"marked": 0}

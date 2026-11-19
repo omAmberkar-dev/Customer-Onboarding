@@ -1,11 +1,11 @@
 import InfoTip from '../common/InfoTip'
 import { useCallback, useEffect, useState } from 'react'
-import { AlertCircle, Check, CheckCircle2, ClipboardList, Clock, FilePlus2, RefreshCw, Wrench, X } from 'lucide-react'
+import { AlertCircle, ChevronDown, ChevronRight, ClipboardList, FilePlus2, RefreshCw } from 'lucide-react'
 import Button from '../common/Button'
 import Loader from '../common/Loader'
 import { LasForm } from '../../las/LasForms'
 import { getMyLoanApplications } from '../../api/vendorApi'
-import { applicationSteps, blocksNewApplication, statusOf } from '../../utils/loanApplications'
+import { blocksNewApplication, statusOf } from '../../utils/loanApplications'
 import { formatLoanDate, formatMoney, formatRate } from '../../utils/loans'
 import { formatServerDate } from '../../utils/serverTime'
 import { loanTypeText } from '../../utils/collateral'
@@ -13,91 +13,77 @@ import { CollateralTable } from './Collateral'
 
 const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
 
-// Each step's dot and the words a screen reader hears.
-const STEP_LOOK = {
-  done: { dot: 'bg-emerald-500 text-white', icon: Check, words: 'Done' },
-  current: { dot: 'bg-[#1265c8] text-white ring-4 ring-[#1265c8]/15', icon: Clock, words: 'In Progress' },
-  stopped: { dot: 'bg-red-500 text-white', icon: X, words: 'Rejected' },
-  upcoming: { dot: 'border border-[#c5d5e5] bg-white text-[#9aaabd]', icon: null, words: 'Not Started' },
-}
-
-// Submitted to LAS -> Decision, as a compact stepper.
-function Tracker({ app }) {
-  const steps = applicationSteps(app)
-  return (
-    <ol className="mt-2 grid max-w-md grid-cols-2" aria-label={`Application ${app.id} progress`}>
-      {steps.map((step, index) => {
-        const look = STEP_LOOK[step.state]
-        const Icon = look.icon
-        return (
-          <li key={step.key} data-state={step.state} className="relative flex min-w-0 flex-col items-center px-0.5 text-center">
-            {index > 0 && <span className={`absolute right-1/2 top-3 h-0.5 w-full -translate-y-1/2 ${steps[index - 1].state === 'done' ? 'bg-emerald-400' : 'bg-[#e6ebf2]'}`} aria-hidden="true" />}
-            <span className={`relative z-10 grid size-6 place-items-center rounded-full text-[11px] font-bold ${look.dot}`} aria-hidden="true">{Icon ? <Icon size={12} strokeWidth={3} /> : index + 1}</span>
-            <p className={`mt-1 text-[11.5px] font-bold leading-4 ${step.state === 'upcoming' ? 'text-[#8a94a6]' : 'text-[#22354c]'}`}>{step.label} <span className="sr-only">({look.words})</span></p>
-            {step.note && <p className="text-[10.5px] leading-4 text-[#637690]">{step.note}</p>}
-            {step.at && <p className="text-[10.5px] leading-4 text-[#8a94a6]">{formatServerDate(step.at)}</p>}
-          </li>
-        )
-      })}
-    </ol>
-  )
-}
-
 const securitiesText = (collateral) => (Array.isArray(collateral) ? collateral : [])
   .map((c) => `${c.security_name}${c.isin ? ` (${c.isin})` : ''} × ${c.quantity}`)
   .join('; ')
 
-function ApplicationCard({ app }) {
+// One application: a table row of its facts and where it stands, and (under Details) the securities the customer listed and the
+// collateral LAS set against it. A rejected or returned application says so in its status cell, where the customer looks.
+function ApplicationRows({ app, columns }) {
+  const [open, setOpen] = useState(false)
   const status = statusOf(app)
-  const facts = [
-    ['Loan Type', loanTypeText(app.loanType)],
-    ['Amount', formatMoney(app.requestedAmount, app.currency || 'INR')],
-    ['Tenure', app.tenureMonths ? `${app.tenureMonths} month${Number(app.tenureMonths) === 1 ? '' : 's'}` : ''],
-    ['Start Date', app.startDate ? formatLoanDate(app.startDate) : ''],
-    ['End Date', app.endDate ? formatLoanDate(app.endDate) : ''],
-    ['Submitted', app.submittedAt ? formatServerDate(app.submittedAt) : ''],
-    ['Sanction No.', app.sanctionNo || ''],
-    ['Penal Interest', formatRate(app.penalInterest)],
-  ].filter(([, value]) => value && value !== '—')
+  const hasDetails = (app.collateral?.length || 0) > 0 || (app.lasCollateral?.length || 0) > 0
+  const detailId = `loan-app-${app.id}-details`
   return (
-    <article className="min-w-0 rounded-lg border border-[#e6ebf2] bg-white px-3 py-2.5" aria-labelledby={`loan-app-${app.id}`}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 id={`loan-app-${app.id}`} className="text-[13px] font-extrabold text-navy-950">LAS application {app.id}</h3>
-          <p className="break-words text-[11.5px] text-slate-600">{app.purpose}</p>
-        </div>
-        <span data-status={app.status} className={`inline-flex shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${status.tone}`}>{status.text}</span>
-      </div>
-
-      <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3 lg:grid-cols-6">
-        {facts.map(([term, value]) => (
-          <div key={term} className="min-w-0">
-            <dt className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500">{term}</dt>
-            <dd className="break-words text-[12.5px] font-semibold text-navy-900">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {app.collateral?.length > 0 && <p className="mt-1 break-words text-[11.5px] text-slate-600"><span className="font-semibold text-slate-500">Securities:</span> {securitiesText(app.collateral)}</p>}
-      <CollateralTable items={app.lasCollateral} label="Collateral" note="Set by LAS" />
-
-      <Tracker app={app} />
-
-      {app.status === '04' && (
-        <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          <Wrench size={14} className="mt-px shrink-0" aria-hidden="true" /> <span><b>Correction Required.</b> LAS is correcting this application. Nothing is needed from you.</span>
-        </p>
+    <tbody data-application={app.id} className="border-b border-[#eef3f8] last:border-0">
+      <tr className="align-top">
+        <th scope="row" className="px-2.5 py-2 text-left font-normal">
+          <b className="block text-[12.5px] font-extrabold text-navy-950">{app.id}</b>
+          {app.purpose && <span className="mt-0.5 block max-w-56 break-words text-[11px] leading-4 text-slate-500">{app.purpose}</span>}
+        </th>
+        {columns.map((c) => <td key={c.label} className={`whitespace-nowrap px-2.5 py-2 text-[12.5px] text-navy-900 ${c.right ? 'text-right tabular-nums' : ''}`}>{c.value(app) || '—'}</td>)}
+        <td className="px-2.5 py-2">
+          <span data-status={app.status} className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${status.tone}`}>{status.text}</span>
+          {app.status === '04' && <p className="mt-1 max-w-48 text-[11px] leading-4 text-amber-800">LAS is correcting this application. Nothing is needed from you.</p>}
+          {app.status === '03' && <p className="mt-1 max-w-48 text-[11px] leading-4 text-red-700">{app.decisionRemark ? `Reason: ${app.decisionRemark}. ` : ''}You can apply again.</p>}
+        </td>
+        <td className="px-2.5 py-2 text-right">
+          {hasDetails && (
+            <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={open ? detailId : undefined} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[12px] font-semibold text-brand-700 hover:bg-[#eaf3ff]">
+              {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />} Details<span className="sr-only"> of application {app.id}</span>
+            </button>
+          )}
+        </td>
+      </tr>
+      {open && (
+        <tr id={detailId}>
+          <td colSpan={columns.length + 3} className="bg-[#f7fafd] px-3 pb-2.5 pt-0.5">
+            {app.collateral?.length > 0 && <p className="mt-1.5 break-words text-[11.5px] text-slate-600"><span className="font-semibold text-slate-500">Securities:</span> {securitiesText(app.collateral)}</p>}
+            <CollateralTable items={app.lasCollateral} label="Collateral" note="Set by LAS" />
+          </td>
+        </tr>
       )}
-      {app.status === '03' && (
-        <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
-          <b>Rejected.</b>{app.decisionRemark ? ` Reason: ${app.decisionRemark}` : ''} You can apply again.
-        </p>
-      )}
-      {app.status === '02' && (
-        <p className="mt-2 flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-          <CheckCircle2 size={14} aria-hidden="true" /> Approved{app.sanctionNo ? ` · Sanction No. ${app.sanctionNo}` : ''}. It appears under Sanctions below.
-        </p>
-      )}
-    </article>
+    </tbody>
+  )
+}
+
+// The table's columns after the application number: its heading, how a row's cell reads, and whether it is a figure.
+const COLUMNS = [
+  { label: 'Loan Type', value: (a) => loanTypeText(a.loanType) },
+  { label: 'Amount', right: true, value: (a) => formatMoney(a.requestedAmount, a.currency || 'INR') },
+  { label: 'Tenure', value: (a) => (a.tenureMonths ? `${a.tenureMonths} month${Number(a.tenureMonths) === 1 ? '' : 's'}` : '') },
+  { label: 'Start Date', value: (a) => (a.startDate ? formatLoanDate(a.startDate) : '') },
+  { label: 'End Date', value: (a) => (a.endDate ? formatLoanDate(a.endDate) : '') },
+  { label: 'Submitted', value: (a) => (a.submittedAt ? formatServerDate(a.submittedAt) : '') },
+  { label: 'Penal Interest', value: (a) => (a.penalInterest === null || a.penalInterest === undefined || a.penalInterest === '' ? '' : formatRate(a.penalInterest)) },
+  { label: 'Sanction No.', value: (a) => a.sanctionNo },
+]
+
+function ApplicationsTable({ items }) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-[#e6ebf2]">
+      <table className="w-full min-w-[60rem] border-collapse text-left" aria-label="My loan applications">
+        <thead>
+          <tr className="border-b border-[#e9eff6] bg-[#f7fafd] text-[10.5px] font-bold uppercase tracking-[0.03em] text-slate-500">
+            <th scope="col" className="px-2.5 py-1.5">Application</th>
+            {COLUMNS.map((c) => <th key={c.label} scope="col" className={`px-2.5 py-1.5 ${c.right ? 'text-right' : ''}`}>{c.label}</th>)}
+            <th scope="col" className="px-2.5 py-1.5">Status</th>
+            <th scope="col" className="px-2.5 py-1.5"><span className="sr-only">Details</span></th>
+          </tr>
+        </thead>
+        {items.map((app) => <ApplicationRows key={app.id} app={app} columns={COLUMNS} />)}
+      </table>
+    </div>
   )
 }
 
@@ -172,9 +158,7 @@ export default function LoanApplications() {
         ) : items.length === 0 ? (
           data?.lasUnavailable ? null : <p className="text-[13px] text-slate-500">No Loan Applications Yet.</p>
         ) : (
-          <div className="grid gap-2">
-            {items.map((app) => <ApplicationCard key={app.id} app={app} />)}
-          </div>
+          <ApplicationsTable items={items} />
         )}
       </div>
 

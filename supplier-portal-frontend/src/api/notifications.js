@@ -7,16 +7,18 @@ export const markNotificationsRead = (ids) =>
   agreementCall('/vendors/me/notifications/read', jsonRequest('POST', ids === 'all' ? { all: true } : { ids }), 'Unable to update your notifications.')
 
 // ---- Notification Center (notification_center.py) ----------------------------------------------------------------------
-// Every communication sent to the customer (LAS's memos, invoices and emails, and agreement events):
-// { items, unread, counts, readState, unavailable }. Filters: type 'memo' | 'invoice' | 'email' | 'agreement', unread.
+// Every communication sent to the customer (LAS's memos, invoices, receipts, drawdowns, collateral notices and emails, and agreement events),
+// newest first: { items, unread, counts, readState, unavailable }. Options: unread, limit (the latest N); type is kept for callers but the
+// screens show one list. Each item's `link` is the screen and record it is about.
 // Fired after read marks change so the header icon's count follows.
 export const NOTIFICATION_CENTER_CHANGED_EVENT = 'notification-center-changed'
 // Fired by the header icon when a new unread message has arrived, so an open Notification Center shows it at once.
-export const NOTIFICATION_CENTER_ARRIVED_EVENT = 'notification-center-arrived'
-export const getNotificationCenter = ({ type, unread } = {}) => {
+export { NOTIFICATION_CENTER_ARRIVED_EVENT } from '../utils/liveEvents'
+export const getNotificationCenter = ({ type, unread, limit } = {}) => {
   const query = new URLSearchParams()
   if (type) query.set('type', type)
   if (unread) query.set('unread', '1')
+  if (limit) query.set('limit', String(limit)) // the latest N, newest first (the header's Notifications panel asks for 10)
   const suffix = query.toString() ? `?${query}` : ''
   return agreementCall(`/vendors/me/notification-center${suffix}`, undefined, 'Your notifications can’t be loaded right now. Please try again.')
 }

@@ -2,6 +2,7 @@
 // Every amount is LAS's; nothing here adds up a figure the summary does not already carry, except the per-row filters.
 import { useCallback, useEffect, useState } from 'react'
 import { getMyFinance } from '../api/vendorApi'
+import useLiveRefresh from '../hooks/useLiveRefresh'
 
 export { formatLoanDate as formatDate, formatMoney } from './loans'
 
@@ -35,7 +36,7 @@ export const LABELS = {
   paid: 'Paid', overdue: 'Overdue', due: 'Due', partially_paid: 'Partially Paid', upcoming: 'Upcoming',
   submitted: 'Submitted', pending_approval: 'Pending Approval', approved: 'Approved', disbursed: 'Disbursed',
   active: 'Active', expired: 'Expired',
-  unallocated: 'Unallocated', partially_allocated: 'Partially Allocated',
+  unallocated: 'Unallocated', partially_allocated: 'Partially Allocated', issued: 'Issued',
 }
 export const label = (code) => LABELS[code] || code || '—'
 
@@ -48,7 +49,7 @@ export const ALLOCATION_LABELS = {
 // Status pill colours: green done, blue in progress, amber needs attention soon, red overdue/refused, grey otherwise.
 const TONE = {
   posted: 'green', confirmed: 'green', allocated: 'green', paid: 'green', disbursed: 'green', approved: 'green', active: 'green',
-  scheduled: 'blue', pending: 'blue', pending_approval: 'blue', submitted: 'blue', upcoming: 'blue', partially_paid: 'blue',
+  scheduled: 'blue', issued: 'blue', pending: 'blue', pending_approval: 'blue', submitted: 'blue', upcoming: 'blue', partially_paid: 'blue',
   partially_allocated: 'blue', interest_charge: 'grey', fee_charge: 'grey',
   due: 'amber', unallocated: 'amber', maker: 'amber', checker: 'blue',
   overdue: 'red', rejected: 'red',
@@ -97,6 +98,11 @@ export function useFinance() {
       .catch((err) => setState({ data: null, error: err.message || 'Unable to Load Your Loan Figures.', loading: false }))
   }, [])
   useEffect(() => { run(false) }, [run])
+  // LAS pushed something for this customer (a receipt decided, money allocated, an invoice issued): fetch the new position
+  // quietly, keeping what is on screen until it arrives (a failed quiet fetch leaves it as it is).
+  useLiveRefresh(() => {
+    loadFinance({ fresh: true }).then((data) => setState({ data, error: '', loading: false })).catch(() => {})
+  })
   return { ...state, reload: () => run(true) }
 }
 

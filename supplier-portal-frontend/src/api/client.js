@@ -56,6 +56,20 @@ export async function agreementCall(path, options, fallback) {
   return response.json().catch(() => ({}))
 }
 
+// A read from LAS (through the backend) that tries once more, after a short pause, when LAS could not be reached (503,
+// or no answer at all) before giving up: a LAS that is restarting or slow for a moment then never shows the customer
+// "can't be loaded". Only for reads; any other refusal (401, 404, 422 ...) is shown at once.
+const LAS_RETRY_MS = 1500
+export async function lasRead(path, fallback) {
+  try {
+    return await agreementCall(path, undefined, fallback)
+  } catch (error) {
+    if (error.status && error.status !== 503 && error.status !== 502 && error.status !== 504) throw error
+    await new Promise((resolve) => setTimeout(resolve, LAS_RETRY_MS))
+    return agreementCall(path, undefined, fallback)
+  }
+}
+
 // The vendor's agreements (sent and signed only), newest first.
 
 export function savePdf(blob, fileName) {

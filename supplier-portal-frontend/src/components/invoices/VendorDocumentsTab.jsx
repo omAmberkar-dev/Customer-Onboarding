@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Download, ExternalLink, FileImage, FileText, FolderOpen } from 'lucide-react'
-import Loader from '../common/Loader'
 import { fetchLasDocumentBlob, fetchMyDocumentBlob, getMyDocuments, getMyLasDocuments } from '../../api/vendorApi'
 import { lasTypeLabel, PREVIEWABLE_TYPES } from '../../data/lasDocumentTypes'
 import { documentPreviewItems, isImageName } from '../../utils/documentPreview'
 import { formatFileSize } from '../../utils/formatters'
+import { SkeletonDocument, SkeletonList, SkeletonRegion } from '../common/Skeleton'
 
 const LINK_XS_BOLD = { fontSize: '0.75rem', lineHeight: '1rem', fontWeight: 600 }
 export const LAS_UNAVAILABLE = 'Documents Held by LAS Can’t Be Shown Right Now. Please Try Again Later.'
@@ -42,7 +42,7 @@ export default function VendorDocumentsTab() {
   const selected = items.find((item) => item.id === selectedId) ?? items[0]
 
   if (failed && !las.loading && las.documents.length === 0) return <Message icon={<FolderOpen size={26} />} title="Could Not Load Supporting Documents" detail="Please close this window and try again." />
-  if ((documents === null && !failed) || las.loading) return <Message icon={<Loader />} title="Loading Supporting Documents…" />
+  if ((documents === null && !failed) || las.loading) return <SkeletonRegion label="Loading Supporting Documents…" className="p-3"><SkeletonList rows={4} /></SkeletonRegion>
   if (items.length === 0) return <Message icon={<FolderOpen size={26} />} title="No Supporting Documents Uploaded" detail={las.error || 'No documents were attached to your application.'} />
 
   return (
@@ -137,7 +137,7 @@ function FilePreview({ item }) {
         )}
       </div>
       <div className="flex min-h-[260px] flex-1 items-center justify-center bg-[#f7fafd]">
-        {state.loading ? <Loader /> : state.error ? (
+        {state.loading ? <SkeletonRegion label="Loading the document…" className="w-full p-4"><SkeletonDocument /></SkeletonRegion> : state.error ? (
           <p className="px-4 text-center text-xs text-[#5b708c]">{state.error}</p>
         ) : isImageName(item.name) ? (
           <img src={state.url} alt={item.name} className="max-h-full max-w-full object-contain" />

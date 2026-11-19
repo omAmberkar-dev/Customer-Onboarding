@@ -3,11 +3,11 @@ import { lasTypeLabel, PREVIEWABLE_TYPES } from '../../data/lasDocumentTypes'
 
 // The status chips of the Documents page: where each document is, in the customer's words.
 export const CHIPS = {
-  pendingTransfer: { label: 'Pending transfer', tone: 'amber' },
-  inLas: { label: 'In LAS', tone: 'green' },
-  changePending: { label: 'Change pending', tone: 'blue' },
-  returned: { label: 'Returned', tone: 'amber' },
-  rejected: { label: 'Rejected', tone: 'red' },
+  pendingTransfer: { label: 'Pending transfer', tone: 'pending' },
+  inLas: { label: 'In LAS', tone: 'success' },
+  changePending: { label: 'Change pending', tone: 'review' },
+  returned: { label: 'Returned', tone: 'returned' },
+  rejected: { label: 'Rejected', tone: 'failed' },
 }
 const OPEN = ['update requested', 'sent for approval']
 export const isOpenChange = (request) => OPEN.includes(request.status)

@@ -2,9 +2,11 @@ import InfoTip from '../common/InfoTip'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, FileSpreadsheet, RefreshCw, Search, X } from 'lucide-react'
 import Loader from '../common/Loader'
+import { SkeletonKpis, SkeletonRegion, SkeletonTable } from '../common/Skeleton'
 import { EmptyState } from '../common/Illustration'
 import { downloadStatement } from '../../api/vendorApi'
-import { label, toneOf } from '../../utils/finance'
+import StatusBadge from '../common/StatusBadge'
+import { badgeOf, label } from '../../utils/finance'
 
 // DSA Central's surface (.panel / .stat; human, 2026-11-19): white, a 1px blue-grey line, 10px corners, a whisper of shadow.
 export const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
@@ -35,16 +37,7 @@ export function KpiCard({ label: name, value, caption, icon: Icon, tone = 'blue'
   )
 }
 
-const PILL = {
-  green: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-  blue: 'border-brand-100 bg-brand-50 text-brand-700',
-  amber: 'border-amber-200 bg-amber-50 text-amber-800',
-  red: 'border-red-200 bg-red-50 text-red-700',
-  grey: 'border-slate-200 bg-slate-50 text-slate-600',
-}
-export const StatusPill = ({ status, text }) => (
-  <span className={`inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${PILL[toneOf(status)]}`}>{text || label(status)}</span>
-)
+export const StatusPill = ({ status, text }) => <StatusBadge tone={badgeOf(status)}>{text || label(status)}</StatusBadge>
 
 // A record's details: a sheet from the bottom on a phone, a centred dialog from tablet up. Closes on Escape and outside.
 export function Drawer({ title, titleId, status, onClose, children, wide = false }) {
@@ -107,7 +100,14 @@ export function RefreshButton({ onRefresh, loading }) {
 // What a screen shows before or instead of its figures.
 export function LoadState({ finance, children }) {
   const { data, error, loading, reload } = finance
-  if (loading && !data) return <section role="status" className={card}><EmptyState art="processing" title="Loading Your Loan Figures…" detail="Fetching the latest position from Loans Against Securities." /></section>
+  if (loading && !data) {
+    return (
+      <SkeletonRegion label="Loading Your Loan Figures…" className="grid gap-3">
+        <SkeletonKpis className={KPI_GRID} />
+        <SkeletonTable rows={6} cols={6} />
+      </SkeletonRegion>
+    )
+  }
   if (error && !data) {
     return (
       <section className={card}>

@@ -102,7 +102,7 @@ describe('Collateral health', () => {
     ] })} />)
     const items = within(screen.getByRole('list', { name: 'Collateral Requests' })).getAllByRole('listitem')
     expect(items.map((li) => li.querySelector('[data-request-status]').textContent)).toEqual(['Pending', 'Correction Required', 'Approved', 'Rejected'])
-    expect(items[1].querySelector('[data-request-status]').className).toContain('amber')
+    expect(items[1].querySelector('[data-request-status]').className).toContain('orange')
     expect(items[3].querySelector('[data-request-status]').className).toContain('red')
     expect(items[0].textContent).toContain('1 security, ₹25,00,000.00')
     expect(items[2].textContent).toContain('2 securities, ₹50,00,000.00')

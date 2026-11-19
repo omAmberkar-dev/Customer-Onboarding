@@ -1,11 +1,11 @@
 import InfoTip from '../common/InfoTip'
 import { ShieldCheck } from 'lucide-react'
+import StatusBadge from '../common/StatusBadge'
 import { formatLoanDate, formatMoney } from '../../utils/loans'
 import { formatServerDate } from '../../utils/serverTime'
 import { collateralHealth, formatPct, formatQuantity, healthTone, lines, pledgeTone, requestStatus } from '../../utils/collateral'
 
 const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
-const PILL = 'inline-flex shrink-0 whitespace-nowrap rounded-full border px-2 py-px text-[10.5px] font-bold'
 const TH = 'px-1.5 py-1 text-left text-[9.5px] font-bold uppercase tracking-[0.06em] text-slate-500'
 const TD = 'px-1.5 py-1 align-top text-[11.5px] font-semibold text-navy-900'
 
@@ -43,7 +43,7 @@ export function CollateralTable({ items, label = 'Collateral', note = '' }) {
                 <td className={`${TD} text-right`}>{formatMoney(line.value, line.currency || 'INR')}</td>
                 <td className={`${TD} text-right`}>{formatPct(line.ltvPct)}</td>
                 <td className={`${TD} text-right`}>{formatMoney(line.maxLoanAmount, line.currency || 'INR')}</td>
-                <td className={TD}>{line.pledgeStatus ? <span data-pledge={line.pledgeStatus} className={`${PILL} ${pledgeTone(line.pledgeStatus)}`}>{line.pledgeStatus}</span> : <span className="text-slate-400">—</span>}</td>
+                <td className={TD}>{line.pledgeStatus ? <StatusBadge size="xs" data-pledge={line.pledgeStatus} tone={pledgeTone(line.pledgeStatus)}>{line.pledgeStatus}</StatusBadge> : <span className="text-slate-400">—</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -72,7 +72,7 @@ function CollateralRequests({ items }) {
                 {securities.length ? ` · ${securities.length} ${securities.length === 1 ? 'security' : 'securities'}${total ? `, ${formatMoney(total, securities[0].currency || 'INR')}` : ''}` : ''}
               </span>
             </span>
-            <span data-request-status={req.status || ''} className={`${PILL} ${status.tone}`}>{status.text}</span>
+            <StatusBadge size="xs" data-request-status={req.status || ''} tone={status.tone}>{status.text}</StatusBadge>
           </li>
         )
       })}
@@ -102,9 +102,9 @@ export function CollateralHealth({ journey }) {
         {summary && (
           <div className="flex flex-wrap items-center gap-2">
             {status && (
-              <span data-health={status} className={`${PILL} ${healthTone(status)}`}>
+              <StatusBadge data-health={status} tone={healthTone(status)}>
                 {status}{status === 'Shortfall' && summary.shortfallAmount !== null && summary.shortfallAmount !== undefined ? ` · ${formatMoney(summary.shortfallAmount, currency)}` : ''}
-              </span>
+              </StatusBadge>
             )}
             {summary.asOf && <span className="text-[12px] text-slate-500">as of {formatLoanDate(summary.asOf)}</span>}
           </div>

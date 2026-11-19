@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AlertTriangle, ArrowRight, Bell, CheckCircle2, Clock, Undo2, XCircle } from 'lucide-react'
+import StatusBadge from '../common/StatusBadge'
 import { getMyNotifications, getNotificationCenter, markNotificationCenterRead, markNotificationsRead } from '../../api/vendorApi'
 import { formatLoanDate } from '../../utils/loans'
 import { formatServerDateTime } from '../../utils/serverTime'
@@ -27,22 +28,22 @@ const TONES = {
 const STAGE_CHIPS = {
   draft: ['Draft', 'bg-slate-100 text-slate-700'],
   submitted: ['Submitted', 'bg-slate-100 text-slate-700'],
-  maker: ['Maker', 'bg-[#e8f1fc] text-brand-700'],
-  checker: ['Checker', 'bg-[#e8f1fc] text-brand-700'],
-  authorizer: ['Authorizer', 'bg-[#e8f1fc] text-brand-700'],
-  returned: ['Returned to You', 'bg-violet-50 text-violet-700'],
-  agreement: ['To Sign', 'bg-amber-50 text-amber-800'],
-  approved: ['Approved', 'bg-emerald-50 text-emerald-700'],
-  account: ['Account Set Up', 'bg-emerald-50 text-emerald-700'],
-  disbursed: ['Disbursed', 'bg-emerald-50 text-emerald-700'],
-  settled: ['Settled', 'bg-emerald-50 text-emerald-700'],
-  confirmed: ['Confirmed', 'bg-emerald-50 text-emerald-700'],
-  allocated: ['Allocated', 'bg-emerald-50 text-emerald-700'],
-  issued: ['Issued', 'bg-[#e8f1fc] text-brand-700'],
-  verifying: ['Verifying', 'bg-amber-50 text-amber-800'],
-  due: ['Due Soon', 'bg-amber-50 text-amber-800'],
-  overdue: ['Overdue', 'bg-red-50 text-red-700'],
-  rejected: ['Not Approved', 'bg-red-50 text-red-700'],
+  maker: ['Maker', 'review'],
+  checker: ['Checker', 'review'],
+  authorizer: ['Authorizer', 'review'],
+  returned: ['Returned to You', 'returned'],
+  agreement: ['To Sign', 'pending'],
+  approved: ['Approved', 'success'],
+  account: ['Account Set Up', 'success'],
+  disbursed: ['Disbursed', 'success'],
+  settled: ['Settled', 'success'],
+  confirmed: ['Confirmed', 'success'],
+  allocated: ['Allocated', 'success'],
+  issued: ['Issued', 'progress'],
+  verifying: ['Verifying', 'progress'],
+  due: ['Due Soon', 'pending'],
+  overdue: ['Overdue', 'failed'],
+  rejected: ['Not Approved', 'failed'],
 }
 
 export default function NotificationBell() {
@@ -120,7 +121,9 @@ export default function NotificationBell() {
           <span className="min-w-0 flex-1">
             <b className={`block break-words text-[12.5px] leading-5 text-navy-900 ${n.read ? 'font-semibold' : 'font-extrabold'}`}>{n.title}{!n.read && <span className="sr-only"> (unread)</span>}</b>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-              {chipText && <span className={`rounded px-1.5 text-[10px] font-bold leading-4 ${chipTone}`}><span className="sr-only">Type: </span>{chipText}</span>}
+              {chipText && (meta
+                ? <span className={`rounded px-1.5 text-[10px] font-bold leading-4 ${chipTone}`}><span className="sr-only">Type: </span>{chipText}</span>
+                : <StatusBadge size="xs" variant="soft" tone={chipTone}><span className="sr-only">Type: </span>{chipText}</StatusBadge>)}
               {n.source === 'bell' && <span className="text-[10.5px] font-semibold text-slate-500">{workflowLabel(n.workflow)}</span>}
               {n.text && <small className="min-w-0 break-words text-[11px] text-slate-500 [overflow-wrap:anywhere] line-clamp-2">{n.text}</small>}
             </span>

@@ -4,12 +4,12 @@
 import { formatMoney } from './loans'
 import { todayIso } from './loanApplications'
 
-// LAS's statuses for a drawdown, and how each looks.
+// LAS's statuses for a drawdown, and the status badge tone of each (components/common/StatusBadge.jsx).
 export const DRAWDOWN_STATUS = {
-  '01': { text: 'Pending', tone: 'border-amber-200 bg-amber-50 text-amber-800' },
-  '02': { text: 'Approved', tone: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
-  '03': { text: 'Rejected', tone: 'border-red-200 bg-red-50 text-red-700' },
-  '04': { text: 'Returned for Correction', tone: 'border-orange-200 bg-orange-50 text-orange-800' },
+  '01': { text: 'Pending', tone: 'pending' },
+  '02': { text: 'Approved', tone: 'success' },
+  '03': { text: 'Rejected', tone: 'failed' },
+  '04': { text: 'Returned for Correction', tone: 'returned' },
 }
 export const RETURNED = '04'
 
@@ -19,7 +19,7 @@ const code = (status) => {
 }
 export const statusOf = (d) => {
   const look = DRAWDOWN_STATUS[code(d?.status)]
-  return { code: code(d?.status), text: look?.text || d?.statusText || 'Unknown', tone: look?.tone || 'border-slate-200 bg-slate-50 text-slate-600' }
+  return { code: code(d?.status), text: look?.text || d?.statusText || 'Unknown', tone: look?.tone || 'neutral' }
 }
 export const isReturned = (d) => code(d?.status) === RETURNED
 // Where a Pending request is in LAS's maker / checker workflow.

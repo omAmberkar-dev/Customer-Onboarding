@@ -17,15 +17,8 @@ export const formatLoanDate = (value) => {
 
 export const formatRate = (value) => (value === null || value === undefined || value === '' ? '—' : `${Number(value)}% p.a.`)
 
-// Badge colours by status: green once done, blue while in progress, grey for not approved.
-const TONES = {
-  approved: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-  disbursed: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-  settled: 'border-slate-200 bg-slate-50 text-slate-700',
-  under_review: 'border-brand-100 bg-brand-50 text-brand-700',
-  requested: 'border-brand-100 bg-brand-50 text-brand-700',
-  not_approved: 'border-slate-200 bg-slate-100 text-slate-600',
-}
+// The status badge's tone (components/common/StatusBadge.jsx) for a sanction / drawdown / invoice status.
+const TONES = { approved: 'success', disbursed: 'success', settled: 'expired', under_review: 'review', requested: 'submitted', not_approved: 'failed' }
 export const statusTone = (status) => TONES[status] || TONES.under_review
 
 // The PDF behind a card: what the viewer and the download need.

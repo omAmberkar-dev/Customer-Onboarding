@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Panel, StatusPill, DataTable, Unavailable } from '../finance/FinanceUi'
 import { formatDate, formatMoney, useFinance } from '../../utils/finance'
+import { SkeletonRegion, SkeletonTable } from '../common/Skeleton'
 
 // LAS sends null when it cannot work the outstanding out (dues not readable, or a disbursed drawdown not yet scheduled).
 const CANT_SHOW = 'Can’t Be Shown'
@@ -11,7 +12,7 @@ const CANT_SHOW = 'Can’t Be Shown'
 // carries its own rate.
 export default function FacilitiesPanel() {
   const { data, error, loading } = useFinance()
-  if (loading && !data) return null
+  if (loading && !data) return <SkeletonRegion label="Loading your facilities…"><SkeletonTable rows={2} cols={6} /></SkeletonRegion>
   if (error) return <Unavailable what="Your facility figures" />
   if (!data?.onboarded) return null
   const drawdownsOf = (f) => (data.drawdowns || []).filter((d) => d.sanctionNo && d.sanctionNo === f.sanctionNo)

@@ -16,6 +16,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
+import StatusBadge from '../common/StatusBadge'
 import { getInvoiceReturnReasons, replaceInvoice } from '../../api/vendorApi'
 import useAuth from '../../hooks/useAuth'
 import { displayProfileValue } from '../layout/profileFields'
@@ -32,6 +33,7 @@ import { pick, display, numberValue, amount, dateValue, invoiceNumber, vendorNam
 import { DetailSection, Overview, Amounts } from './invoiceDetailViews'
 import SortableHeaderCell from '../../utils/SortableHeaderCell'
 import { nextSortState, sortRows } from '../../utils/tableSort'
+import { SkeletonList, SkeletonRegion } from '../common/Skeleton'
 
 // The global `button { font: inherit }` rule beats Tailwind's font utilities (they are layered), so button text sizes are set inline.
 // Table links are buttons too, so they need the same inline sizing.
@@ -324,7 +326,7 @@ export default function InvoiceList({ invoices, isLoading = false, error = '', u
         </div>
 
         {isLoading ? (
-          <div className="flex items-center justify-center gap-2 px-4 py-10 text-sm font-semibold text-slate-600"><LoaderCircle size={18} className="animate-spin text-brand-600" /> Loading invoices...</div>
+          <SkeletonRegion label="Loading invoices…"><SkeletonList rows={6} bare /></SkeletonRegion>
         ) : error ? (
           <div role="alert" className="m-5 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-4 text-sm font-semibold text-red-800"><AlertCircle size={18} /> {error}</div>
         ) : invoices.length === 0 ? (
@@ -372,7 +374,7 @@ export default function InvoiceList({ invoices, isLoading = false, error = '', u
                         <td className="px-4 py-2 text-xs text-[#243e58]">{display(pick(invoice, ['payment_term', 'payment_terms']))}</td>
                         <td className="whitespace-nowrap px-4 py-2 text-right text-xs font-extrabold text-[#243e58]">{amount(totalValue(invoice), pick(invoice, ['currency'], 'INR'))}</td>
                         <td className="px-4 py-2">
-                          <span className={`inline-flex rounded-md px-2.5 py-1 text-[10px] font-bold ${status.tone}`}>•&nbsp; {status.label}</span>
+                          <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
                           {Number(invoice.submission_round) > 0 && (
                             <span title={`Replaced ${invoice.submission_round} ${Number(invoice.submission_round) === 1 ? 'time' : 'times'}. Open the invoice to see the earlier versions.`} className="ml-1.5 inline-flex rounded-md border border-[#b7d4f5] bg-[#e8f1fc] px-1.5 py-0.5 text-[10px] font-bold text-[#0f56c7]">v{Number(invoice.submission_round) + 1}</span>
                           )}
@@ -528,7 +530,7 @@ function InvoiceDetailModal({ preview, onClose, onReplace, replaceBusy = false, 
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#d3e7fa] text-[#5b708c]"><FileText size={18} /></span>
             <div className="min-w-0">
               <h2 id="invoice-detail-title" className="text-[17px] font-bold text-[#243e58]">Invoice Detail</h2>
-              <div className="mt-1 flex items-center gap-2 text-xs text-[#5b708c]"><span>{display(invoiceNumber(shown))}</span><span>•</span>{viewing ? <VersionLabel versions={versions} /> : <span className={`rounded px-2 py-0.5 font-bold ${status.tone}`}>{status.label}</span>}<VersionPill versions={versions} /></div>
+              <div className="mt-1 flex items-center gap-2 text-xs text-[#5b708c]"><span>{display(invoiceNumber(shown))}</span><span>•</span>{viewing ? <VersionLabel versions={versions} /> : <StatusBadge tone={status.tone}>{status.label}</StatusBadge>}<VersionPill versions={versions} /></div>
             </div>
           </div>
           {viewing && <VersionHeaderActions versions={versions} />}
@@ -749,19 +751,14 @@ function VendorInfoModal({ invoice, onClose }) {
 }
 
 // The invoice's journey in one line: Submitted, Verification, Approval, Processed (utils/invoiceStatus invoiceProgress).
-const STEP_TONE = {
-  done: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-  current: 'border-[#1769e8] bg-[#e8f1fc] text-[#1769e8]',
-  upcoming: 'border-[#dce5ef] bg-white text-[#8a94a3]',
-  stopped: 'border-red-200 bg-red-50 text-red-700',
-}
+const STEP_TONE = { done: 'success', current: 'progress', upcoming: 'neutral', stopped: 'failed' }
 function InvoiceProgress({ invoice }) {
   return (
     <ol className="flex shrink-0 flex-wrap items-center gap-1 border-b border-[#dce5ef] px-5 py-2" aria-label="Invoice Progress">
       {invoiceProgress(invoice).map((step, i) => (
         <li key={step.key} className="flex items-center gap-1">
           {i > 0 && <span className="h-px w-3 bg-[#c5d5e5] sm:w-5" aria-hidden="true" />}
-          <span className={`rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${STEP_TONE[step.state]}`} aria-current={step.state === 'current' ? 'step' : undefined}>{step.label}</span>
+          <StatusBadge tone={STEP_TONE[step.state]} icon={step.state === 'upcoming' ? null : undefined} aria-current={step.state === 'current' ? 'step' : undefined}>{step.label}</StatusBadge>
         </li>
       ))}
     </ol>

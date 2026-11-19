@@ -5,6 +5,7 @@ import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/common/Button'
 import Loader from '../components/common/Loader'
+import { Bone, SkeletonCard, SkeletonKpis, SkeletonRegion, SkeletonTable } from '../components/common/Skeleton'
 import { Illustration } from '../components/common/Illustration'
 import LoanTracker from '../components/loans/LoanTracker'
 import FacilitiesPanel from '../components/loans/FacilitiesPanel'
@@ -56,6 +57,31 @@ function Section({ icon: Icon, title, items, empty, notice, children }) {
 
 // My loans: the customer's loan journey as LAS carries it out, from onboarding to invoices, with each document to view
 // or download. Built phone first: one column, cards instead of tables, 44px tap targets.
+// The page's shape while LAS is read: the customer line, collateral figures, the applications and facilities tables, the
+// four-phase tracker, then the Sanctions / Drawdowns / Invoices columns.
+function LoansSkeleton() {
+  return (
+    <SkeletonRegion label="Loading your loans…" className="grid gap-5">
+      <Bone className="-mb-3 h-3 w-56" />
+      <SkeletonKpis />
+      <SkeletonTable rows={2} cols={5} />
+      <SkeletonTable rows={2} cols={6} />
+      <div className="flex flex-wrap items-center gap-2" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => <Bone key={i} className="h-8 w-36 rounded-full" />)}
+      </div>
+      <div className="grid gap-5 xl:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="grid gap-3">
+            <Bone className="h-4 w-28" />
+            <SkeletonCard lines={3} />
+            <SkeletonCard lines={2} />
+          </div>
+        ))}
+      </div>
+    </SkeletonRegion>
+  )
+}
+
 export default function MyLoansPage() {
   const { stage } = useAuth()
   const [journey, setJourney] = useState(null)
@@ -90,7 +116,7 @@ export default function MyLoansPage() {
       <PageContainer className="pb-4">
         <div>
           {loading && !journey ? (
-            <div role="status" className="flex items-center gap-2 px-1 text-sm font-semibold text-slate-600"><Loader /> Loading your loans…</div>
+            <LoansSkeleton />
           ) : error && !journey ? (
             <section className={`${card} px-5 py-10 text-center`}>
               <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>

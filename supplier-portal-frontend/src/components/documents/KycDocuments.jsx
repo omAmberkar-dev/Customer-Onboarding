@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Download, Eye, FilePlus2, FileText, Replace } from 'lucide-react'
+import StatusBadge from '../common/StatusBadge'
 import Loader from '../common/Loader'
 import DocumentChangeDialog from './DocumentChangeDialog'
 import { changeChip, documentRows } from './documentRows'
@@ -10,15 +11,10 @@ import {
 import { LAS_TO_PORTAL_TYPE } from '../../data/lasDocumentTypes'
 import { formatFileSize } from '../../utils/formatters'
 import { card } from '../finance/FinanceUi'
+import { SkeletonList, SkeletonRegion } from '../common/Skeleton'
 
-const TONES = {
-  amber: 'border-amber-200 bg-amber-50 text-amber-900',
-  green: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-  blue: 'border-[#b7d4f5] bg-[#e8f1fc] text-brand-700',
-  red: 'border-red-200 bg-red-50 text-red-700',
-}
 export function Chip({ chip }) {
-  return <span className={`inline-block shrink-0 rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${TONES[chip.tone]}`}>{chip.label}</span>
+  return <StatusBadge tone={chip.tone}>{chip.label}</StatusBadge>
 }
 
 export const LAS_UNAVAILABLE = 'The Documents Our Loan System Holds Can’t Be Shown Right Now. Please Try Again Later.'
@@ -89,7 +85,7 @@ export default function KycDocuments() {
   const rows = useMemo(() => (state.loading ? [] : documentRows(state)), [state])
   const lasRows = rows.filter((r) => r.source === 'las')
 
-  if (state.loading) return <section className={`${card} px-5 py-4`}><p role="status" className="flex items-center gap-2 text-sm font-semibold text-slate-600"><Loader /> Loading your KYC documents…</p></section>
+  if (state.loading) return <SkeletonRegion label="Loading your KYC documents…"><SkeletonList rows={4} /></SkeletonRegion>
 
   return (
     <section className={`${card} px-3 py-3`} aria-labelledby="kyc-docs">

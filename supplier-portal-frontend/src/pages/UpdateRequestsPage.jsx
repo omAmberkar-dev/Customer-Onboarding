@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertCircle, CheckCircle2, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ClipboardList, Clock, FilePenLine, LoaderCircle, ShieldCheck, Undo2, UserCheck, X, XCircle } from 'lucide-react'
+import Badge from '../components/common/StatusBadge'
+import { AlertCircle, CheckCircle2, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ClipboardList, Clock, FilePenLine, ShieldCheck, Undo2, UserCheck, X, XCircle } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import { Illustration } from '../components/common/Illustration'
 import PageContainer from '../components/layout/PageContainer'
 import useAuth from '../hooks/useAuth'
 import { getUpdateRequests, UPDATE_REQUESTS_CHANGED_EVENT } from '../api/vendorApi'
+import { SkeletonList, SkeletonRegion } from '../components/common/Skeleton'
 
 const POLL_INTERVAL_MS = 10000
 const PAGE_SIZES = [5, 10, 20, 50]
@@ -20,21 +22,16 @@ const FIELD_LABELS = {
 // Same colours and shape as the status badges on the maker/checker vendor screens. The badge says "Pending",
 // "Approved", "Rejected" or "Returned"; the timeline shows whether a pending request is with the LAS maker or checker.
 const STATUS_STYLES = {
-  'update requested': { label: 'Pending', bg: '#fff5e3', color: '#936716' },
-  'sent for approval': { label: 'Pending', bg: '#fff5e3', color: '#936716' },
-  approved: { label: 'Approved', bg: '#e9f7f1', color: '#2e9b5b' },
-  rejected: { label: 'Rejected', bg: '#fff0f1', color: '#c53b3b' },
-  returned: { label: 'Returned', bg: '#fff1e6', color: '#b45309' },
+  'update requested': { label: 'Pending', tone: 'pending' },
+  'sent for approval': { label: 'Pending', tone: 'review' },
+  approved: { label: 'Approved', tone: 'success' },
+  rejected: { label: 'Rejected', tone: 'failed' },
+  returned: { label: 'Returned', tone: 'returned' },
 }
 
 function StatusBadge({ status }) {
-  const style = STATUS_STYLES[status] || { label: status, bg: '#e8f1fc', color: '#1769e8' }
-  return (
-    <span className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-[5px] px-2 py-[5px] text-[10px] font-bold leading-[1.2]" style={{ backgroundColor: style.bg, color: style.color }}>
-      <i className="size-1 rounded-full bg-current" />
-      {style.label}
-    </span>
-  )
+  const style = STATUS_STYLES[status] || { label: status, tone: 'neutral' }
+  return <Badge tone={style.tone}>{style.label}</Badge>
 }
 
 const IN_REVIEW = ['update requested', 'sent for approval']
@@ -208,7 +205,7 @@ export default function UpdateRequestsPage() {
             </div>
 
             {loading ? (
-              <div className="flex items-center justify-center gap-2 border-t border-[#dce5ef] px-4 py-10 text-sm font-semibold text-slate-600"><LoaderCircle size={18} className="animate-spin text-brand-600" /> Loading requests...</div>
+              <SkeletonRegion label="Loading requests…" className="border-t border-[#dce5ef]"><SkeletonList rows={5} bare /></SkeletonRegion>
             ) : error ? (
               <div role="alert" className="m-5 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-4 text-sm font-semibold text-red-800"><AlertCircle size={18} /> {error}</div>
             ) : matching.length === 0 ? (

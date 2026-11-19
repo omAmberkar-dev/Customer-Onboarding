@@ -6,10 +6,10 @@
 
 // LAS's statuses, in the customer's words. 04 is LAS's "Reversed": back with LAS's own maker, who corrects it.
 export const LAS_STATUS = {
-  '01': { text: 'Pending', tone: 'border-brand-100 bg-brand-50 text-brand-700' },
-  '02': { text: 'Approved', tone: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
-  '03': { text: 'Rejected', tone: 'border-red-200 bg-red-50 text-red-700' },
-  '04': { text: 'Correction Required', tone: 'border-amber-200 bg-amber-50 text-amber-800' },
+  '01': { text: 'Pending', tone: 'pending' },
+  '02': { text: 'Approved', tone: 'success' },
+  '03': { text: 'Rejected', tone: 'failed' },
+  '04': { text: 'Correction Required', tone: 'returned' },
 }
 export const statusOf = (app) => LAS_STATUS[app?.status] || { text: app?.statusText || app?.statusLabel || 'Pending', tone: LAS_STATUS['01'].tone }
 

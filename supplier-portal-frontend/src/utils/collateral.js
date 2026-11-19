@@ -15,11 +15,12 @@ export const formatPct = (value) => {
   return value === null || value === undefined || value === '' || Number.isNaN(n) ? '—' : `${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}%`
 }
 
-const GREEN = 'border-emerald-200 bg-emerald-50 text-emerald-800'
-const BLUE = 'border-brand-100 bg-brand-50 text-brand-700'
-const AMBER = 'border-amber-200 bg-amber-50 text-amber-800'
-const RED = 'border-red-200 bg-red-50 text-red-700'
-const GREY = 'border-slate-200 bg-slate-100 text-slate-600'
+// Status badge tones (components/common/StatusBadge.jsx).
+const GREEN = 'success'
+const BLUE = 'progress'
+const AMBER = 'pending'
+const RED = 'failed'
+const GREY = 'expired'
 
 // Pledge status of one security line.
 const PLEDGE = { Pledged: GREEN, Pending: BLUE, Released: GREY }
@@ -31,12 +32,12 @@ export const healthTone = (status) => HEALTH[status] || GREY
 
 // Top-up / release requests use LAS's maker / checker statuses; Reversed is back with LAS's maker.
 const REQUEST = {
-  Pending: { text: 'Pending', tone: BLUE },
+  Pending: { text: 'Pending', tone: AMBER },
   Approved: { text: 'Approved', tone: GREEN },
   Rejected: { text: 'Rejected', tone: RED },
-  Reversed: { text: 'Correction Required', tone: AMBER },
+  Reversed: { text: 'Correction Required', tone: 'returned' },
 }
-export const requestStatus = (status) => REQUEST[status] || { text: status || 'Pending', tone: BLUE }
+export const requestStatus = (status) => REQUEST[status] || { text: status || 'Pending', tone: AMBER }
 
 // The application's loan type: LAS sends a plain string or { code, label }.
 export const loanTypeText = (value) => {

@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import { getMyDocuments, getUpdateRequests, getVendorProfile, UPDATE_REQUESTS_CHANGED_EVENT } from '../../api/vendorApi'
 import Button from '../common/Button'
 import useAgreementHold, { HOLD_TOOLTIP } from '../../hooks/useAgreementHold'
-import Loader from '../common/Loader'
 import EditDetailsModal from './EditDetailsModal'
 import DocumentPreview from '../vendor-request/DocumentPreview'
 import { documentPreviewItems, uploadedDocumentId } from '../../utils/documentPreview'
@@ -12,6 +11,7 @@ import { displayProfileValue, isRegisteredMsme, sections } from './profileFields
 import { cinApplies } from '../../data/vendorTypes'
 import { documentTypes } from '../../data/documentTypes'
 import { OPEN_REQUEST_CHANGES_EVENT } from '../../utils/events'
+import { SkeletonFields, SkeletonList, SkeletonRegion } from '../common/Skeleton'
 
 const POLL_INTERVAL_MS = 10000
 const IN_REVIEW = ['update requested', 'sent for approval']
@@ -120,7 +120,7 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
           </header>
 
           {!profile ? (
-            <div className="flex flex-1 items-center justify-center gap-2 text-sm font-semibold text-slate-600"><Loader /> Loading customer details...</div>
+            <SkeletonRegion label="Loading customer details…" className="grid flex-1 content-start gap-5 p-5"><SkeletonFields count={8} /><SkeletonList rows={3} /></SkeletonRegion>
           ) : (
             <>
               <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4 text-[13px] sm:px-4">
@@ -156,7 +156,7 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
                       <FileText size={15} className="text-brand-600" /> Documents received
                     </h3>
                     {documents === null ? (
-                      <p className="mt-2.5 flex items-center gap-2 text-xs text-slate-500"><Loader /> Loading…</p>
+                      <SkeletonRegion label="Loading…" className="mt-2.5"><SkeletonList rows={2} bare pill={false} /></SkeletonRegion>
                     ) : Object.keys(documents).length === 0 ? (
                       <p className="mt-2.5 text-xs text-slate-500">No Supporting Documents Were Uploaded.</p>
                     ) : (

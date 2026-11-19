@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { AlertCircle, Eye, FileText, UploadCloud, X } from 'lucide-react'
+import StatusBadge from '../common/StatusBadge'
 import Loader from '../common/Loader'
 import FormSection from './FormSection'
 import FlagNote from '../common/FlagNote'
@@ -95,7 +96,7 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
                       ? <button type="button" onClick={() => onPreview(uploadedDocumentId(file))} className="block max-w-full truncate text-left font-bold text-navy-900 hover:text-brand-700 hover:underline" style={FILE_NAME_STYLE} title={file.original_name}>{file.original_name}</button>
                       : <span className="block truncate font-bold text-navy-900" style={FILE_NAME_STYLE} title={file.original_name}>{file.original_name}</span>}
                   </span>
-                  <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Uploaded</span>
+                  <StatusBadge tone="success" size="xs">Uploaded</StatusBadge>
                   {onPreview && file.blob_name && (
                     <button type="button" onClick={() => onPreview(uploadedDocumentId(file))} aria-label={`Preview ${file.original_name}`} title="Preview" className="grid size-6 shrink-0 place-items-center rounded-md text-slate-500 transition hover:bg-slate-200 hover:text-brand-700">
                       <Eye size={14} />
@@ -223,11 +224,11 @@ const FILE_NAME_STYLE = { fontSize: '0.75rem', lineHeight: '1rem' }
 
 function typeStatus({ picked, uploaded, uploadState, key, required, missing }) {
   const failed = picked.some((file) => uploadState[fileKey(key, file)]?.status === 'failed')
-  if (failed) return { label: 'Failed', tone: 'bg-red-50 text-red-700' }
-  if (picked.length > 0) return { label: 'Uploading', tone: 'bg-brand-50 text-brand-700' }
-  if (uploaded.length > 0) return { label: 'Uploaded', tone: 'bg-emerald-50 text-emerald-700' }
-  if (missing) return { label: 'Needed', tone: 'bg-red-50 text-red-700' }
-  return required ? { label: 'Needed', tone: 'bg-amber-50 text-amber-800' } : { label: 'Optional', tone: 'bg-slate-100 text-slate-600' }
+  if (failed) return { label: 'Failed', tone: 'failed' }
+  if (picked.length > 0) return { label: 'Uploading', tone: 'progress' }
+  if (uploaded.length > 0) return { label: 'Uploaded', tone: 'success' }
+  if (missing) return { label: 'Needed', tone: 'failed' }
+  return required ? { label: 'Needed', tone: 'pending' } : { label: 'Optional', tone: 'neutral' }
 }
 
 function InlinePreview({ item }) {
@@ -302,7 +303,7 @@ export default function SupportingDocuments({ documents, onPick, onRemovePicked,
                   {type.label}{required.includes(type.key) && <b aria-label="Mandatory"> *</b>}
                 </span>
                 <span role="cell" className="vr-docrow-file" title={first?.name}>{first?.name || '—'}</span>
-                <span role="cell"><em className={`vr-docstatus ${status.tone}`}>{status.label}</em></span>
+                <span role="cell"><StatusBadge tone={status.tone}>{status.label}</StatusBadge></span>
               </div>
             ))}
           </div>

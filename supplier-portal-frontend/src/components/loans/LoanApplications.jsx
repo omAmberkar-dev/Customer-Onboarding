@@ -1,8 +1,10 @@
 import InfoTip from '../common/InfoTip'
 import { useCallback, useEffect, useState } from 'react'
 import { AlertCircle, ChevronDown, ChevronRight, ClipboardList, FilePlus2, RefreshCw } from 'lucide-react'
+import StatusBadge from '../common/StatusBadge'
 import Button from '../common/Button'
 import Loader from '../common/Loader'
+import { SkeletonRegion, Bone } from '../common/Skeleton'
 import { LasForm } from '../../las/LasForms'
 import { getMyLoanApplications } from '../../api/vendorApi'
 import { blocksNewApplication, statusOf } from '../../utils/loanApplications'
@@ -33,7 +35,7 @@ function ApplicationRows({ app, columns }) {
         </th>
         {columns.map((c) => <td key={c.label} className={`whitespace-nowrap px-2.5 py-2 text-[12.5px] text-navy-900 ${c.right ? 'text-right tabular-nums' : ''}`}>{c.value(app) || '—'}</td>)}
         <td className="px-2.5 py-2">
-          <span data-status={app.status} className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${status.tone}`}>{status.text}</span>
+          <StatusBadge data-status={app.status} tone={status.tone}>{status.text}</StatusBadge>
           {app.status === '04' && <p className="mt-1 max-w-48 text-[11px] leading-4 text-amber-800">LAS is correcting this application. Nothing is needed from you.</p>}
           {app.status === '03' && <p className="mt-1 max-w-48 text-[11px] leading-4 text-red-700">{app.decisionRemark ? `Reason: ${app.decisionRemark}. ` : ''}You can apply again.</p>}
         </td>
@@ -149,7 +151,13 @@ export default function LoanApplications() {
 
       <div className="mt-3">
         {loading && !data ? (
-          <p role="status" className="flex items-center gap-2 text-xs font-semibold text-slate-600"><Loader /> Loading your loan applications…</p>
+          <SkeletonRegion label="Loading your loan applications…" className="grid gap-2.5 py-1">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="grid grid-cols-5 items-center gap-4" aria-hidden="true">
+                <Bone className="h-3 w-4/5" /><Bone className="h-3 w-3/5" /><Bone className="h-3 w-2/3" /><Bone className="h-3 w-1/2" /><Bone className="h-5 w-16 rounded-full" />
+              </div>
+            ))}
+          </SkeletonRegion>
         ) : error && !data ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-red-700"><AlertCircle size={14} aria-hidden="true" /> {error}</p>

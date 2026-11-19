@@ -57,6 +57,16 @@ const TONE = {
 }
 export const toneOf = (code) => TONE[code] || 'grey'
 
+// The status badge's tone for each code (components/common/StatusBadge.jsx): what the state means, not just its colour.
+const BADGE = {
+  posted: 'success', confirmed: 'success', allocated: 'success', paid: 'success', disbursed: 'success', approved: 'success', active: 'success',
+  scheduled: 'progress', issued: 'progress', upcoming: 'progress', partially_paid: 'progress', partially_allocated: 'progress',
+  pending: 'pending', pending_approval: 'pending', due: 'pending', unallocated: 'pending',
+  submitted: 'submitted', maker: 'review', checker: 'review',
+  overdue: 'failed', rejected: 'failed', cancelled: 'expired', expired: 'expired',
+}
+export const badgeOf = (code) => BADGE[code] || 'neutral'
+
 // The filters every money table shares, the same rules the statement uses on the server (customer_finance.filtered):
 // a date range on the row's own date, and exact matches on disbursement, type and status; `search` matches text.
 export function filterRows(rows, { from = '', to = '', disbursement = '', type = '', status = '', search = '' } = {}, { dateField, typeField, searchFields = [] }) {

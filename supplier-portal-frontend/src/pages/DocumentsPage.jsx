@@ -10,6 +10,7 @@ import KycDocuments from '../components/documents/KycDocuments'
 import { downloadLoanDocument, downloadStatement, fetchLoanDocumentUrl, getMyLoans } from '../api/vendorApi'
 import { DOCUMENTS } from '../utils/loans'
 import { formatDate, formatMoney } from '../utils/finance'
+import { SkeletonList, SkeletonRegion } from '../components/common/Skeleton'
 
 const STATEMENTS = [
   ['transactions', 'Account Statement'],
@@ -127,7 +128,7 @@ export default function DocumentsPage() {
 
   const { journey, error, loading } = state
   let body
-  if (loading && !journey) body = <div role="status" className="flex items-center gap-2 px-1 py-4 text-sm font-semibold text-slate-600"><Loader /> Loading your documents…</div>
+  if (loading && !journey) body = <SkeletonRegion label="Loading your documents…" className="grid gap-3"><SkeletonList rows={3} /><SkeletonList rows={3} /></SkeletonRegion>
   else if (error && !journey) {
     body = (
       <section className={`${card} px-5 py-5 text-center`}>

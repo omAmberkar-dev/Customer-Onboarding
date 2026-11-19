@@ -1,7 +1,7 @@
 // Money with LAS: the finance summary and statements.
-import { agreementCall, agreementError, authFetch } from './client'
+import { agreementError, authFetch, lasRead } from './client'
 
-export const getMyFinance = () => agreementCall('/vendors/me/finance', undefined, 'Unable to load your loan figures. Please try again.')
+export const getMyFinance = () => lasRead('/vendors/me/finance', 'Unable to load your loan figures. Please try again.')
 
 // A statement of one section ('transactions', 'schedule' or 'payments') as 'pdf' or 'xlsx', with the screen's filters
 // ({ from, to, disbursement, type, status }); saved under the name the backend gives it.

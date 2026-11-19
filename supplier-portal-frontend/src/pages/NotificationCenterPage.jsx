@@ -17,6 +17,7 @@ import {
 import { DOCUMENTS } from '../utils/loans'
 import { isDocument, markUnifiedRead, mergeNotifications, unreadOf, workflowLabel } from '../utils/notifications'
 import { formatServerDateTime } from '../utils/serverTime'
+import { SkeletonLines, SkeletonList, SkeletonRegion } from '../components/common/Skeleton'
 
 const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 
@@ -45,7 +46,7 @@ function documentOf(item) {
 // An item's content: the email as LAS sent it (sanitised HTML, or plain text), else its summary.
 function Content({ item, detail }) {
   if (item.hasBody) {
-    if (!detail || detail.loading) return <p role="status" className="flex items-center gap-2 text-xs text-slate-500"><Loader /> Loading the message…</p>
+    if (!detail || detail.loading) return <SkeletonRegion label="Loading the message…"><SkeletonLines lines={4} /></SkeletonRegion>
     if (detail.error) return <p role="alert" className="text-xs font-semibold text-red-700">{detail.error}</p>
     if (detail.bodyFormat === 'html') return <SafeHtml html={detail.body} className="text-[12.5px] leading-5 text-navy-900" />
     if (detail.body) return <p className="whitespace-pre-line break-words text-[12.5px] leading-5 text-navy-900">{detail.body}</p>
@@ -243,7 +244,7 @@ export default function NotificationCenterPage() {
 
         <section className={`${card} mt-2 overflow-hidden`} aria-label="Notifications">
           {loading && !data ? (
-            <p role="status" className="flex items-center justify-center gap-2 px-4 py-5 text-sm font-semibold text-slate-600"><Loader /> Loading your notifications…</p>
+            <SkeletonRegion label="Loading your notifications…"><SkeletonList rows={5} bare /></SkeletonRegion>
           ) : error && !data ? (
             <div className="px-4 py-5 text-center">
               <p role="alert" className="flex items-center justify-center gap-1.5 text-sm font-semibold text-red-700"><AlertCircle size={16} /> {error}</p>

@@ -4,7 +4,6 @@ import { ArrowLeft, CheckCircle2, Download, Eye, FileClock, LifeBuoy, RefreshCw,
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/common/Button'
-import Loader from '../components/common/Loader'
 import SigningWizard from '../components/agreement/SigningWizard'
 import AgreementViewDialog from '../components/agreement/AgreementViewDialog'
 import { agreementSource } from '../components/agreement/agreementSource'
@@ -13,6 +12,7 @@ import { SMALL_BUTTON, formatDate } from '../components/agreement/agreementUtils
 import { downloadAgreementDocument, listAgreements } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
 import { STAGES } from '../utils/stages'
+import { SkeletonDocument, SkeletonLines, SkeletonRegion } from '../components/common/Skeleton'
 
 const panel = 'rounded-xl border border-[#b7d4f5]/80 bg-white px-4 py-10 text-center shadow-[0_6px_18px_rgb(11_55_104/0.12)] sm:px-10'
 const PREPARING_POLL_MS = 30000
@@ -106,7 +106,7 @@ export default function AgreementSigningPage() {
   if (!renewal && stage === STAGES.approved) return <PreparingState refreshProfile={refreshProfile} />
 
   if (state.status === 'loading') {
-    return <Centered><section className={panel}><p role="status" className="flex items-center justify-center gap-2 text-sm font-semibold text-slate-600"><Loader /> Loading your agreement…</p></section></Centered>
+    return <Centered><section className={panel}><SkeletonRegion label="Loading your agreement…" className="grid gap-4"><SkeletonLines lines={2} /><SkeletonDocument className="shadow-none!" /></SkeletonRegion></section></Centered>
   }
   if (state.status === 'error') {
     return (

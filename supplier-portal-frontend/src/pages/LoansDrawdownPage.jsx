@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertCircle, MessageSquareWarning, PencilLine, Plus, RefreshCw, Search, XCircle } from 'lucide-react'
+import StatusBadge from '../components/common/StatusBadge'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/common/Button'
@@ -15,6 +16,7 @@ import useFocusTarget from '../hooks/useFocusTarget'
 import DocumentButtons from '../components/loans/DocumentButtons'
 import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
 import { useSearchParams } from 'react-router-dom'
+import { SkeletonRegion, SkeletonTable } from '../components/common/Skeleton'
 
 const OPEN_ENDED = '2999-12-31'
 const endText = (end) => (end && end < OPEN_ENDED ? formatLoanDate(end) : 'Open-ended')
@@ -137,7 +139,7 @@ function DrawdownsTable({ drawdowns, onCorrect, onView }) {
                   <td className={TD}>{d.submittedAt ? formatServerDate(d.submittedAt) : '—'}</td>
                   <td className={TD}>
                     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                      <span data-status={status.code} className={`inline-flex whitespace-nowrap rounded border px-1.5 py-px text-[10.5px] font-bold ${status.tone}`}>{status.text}</span>
+                      <StatusBadge size="xs" data-status={status.code} tone={status.tone}>{status.text}</StatusBadge>
                       {hint && <small className="text-[11px] text-slate-600">{hint}</small>}
                       {Number(d.round) > 1 && <small className="text-[11px] text-slate-500">Round {d.round}</small>}
                     </span>
@@ -255,7 +257,7 @@ export default function LoansDrawdownPage() {
         {lasDown && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">LAS can’t be reached right now, so some of your sanctions or drawdowns can’t be shown. Please try again in a little while.</p>}
 
         {loading && !options ? (
-          <section role="status" className={card}><EmptyState art="processing" title="Loading Your Sanctions and Drawdowns…" /></section>
+          <SkeletonRegion label="Loading Your Sanctions and Drawdowns…" className="grid gap-3"><SkeletonTable rows={3} cols={6} /><SkeletonTable rows={4} cols={7} /></SkeletonRegion>
         ) : error && !options ? (
           <section className={`${card} flex flex-wrap items-center justify-between gap-2 px-4 py-3`}>
             <p role="alert" className="flex items-center gap-1.5 text-sm font-semibold text-red-700"><AlertCircle size={15} aria-hidden="true" /> {error}</p>

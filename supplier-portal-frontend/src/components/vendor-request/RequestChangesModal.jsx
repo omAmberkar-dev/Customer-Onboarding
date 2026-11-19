@@ -4,6 +4,7 @@ import { Info, PencilLine, Search, X } from 'lucide-react'
 import Button from '../common/Button'
 import Loader from '../common/Loader'
 import { getChangeRequestFields, requestChanges } from '../../api/vendorApi'
+import { SkeletonFields, SkeletonRegion } from '../common/Skeleton'
 
 const SECTION_ORDER = ['Contact', 'Vendor', 'Address', 'Bank', 'Documents']
 const SECTION_TITLES = { Contact: 'Contact', Vendor: 'Company & Tax Details', Address: 'Registered Address', Bank: 'Bank Details', Documents: 'Supporting Documents' }
@@ -109,7 +110,7 @@ export default function RequestChangesModal({ open, onClose, onSent }) {
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-3">
           {fields === null ? (
-            <p className="flex items-center gap-2 text-sm font-semibold text-slate-600"><Loader /> Loading…</p>
+            <SkeletonRegion label="Loading…"><SkeletonFields count={6} /></SkeletonRegion>
           ) : sections.length === 0 ? (
             <p className="py-4 text-center text-sm text-slate-600">{query ? `No details match “${query.trim()}”.` : 'There Is Nothing You Can Request to Change Right Now.'}</p>
           ) : sections.map(([section, items]) => (

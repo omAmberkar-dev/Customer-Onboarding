@@ -1,8 +1,8 @@
 import { Navigate, useLocation } from 'react-router-dom'
 import useAuth from '../../hooks/useAuth'
-import Loader from '../common/Loader'
 import Button from '../common/Button'
 import { STAGES, homeForStage } from '../../utils/stages'
+import { SkeletonApp } from '../common/Skeleton'
 
 // Signed-in vendors only, and only for the stages a page is meant for: e.g. invoices need an active vendor, the
 // application form needs a draft or returned one. Anyone else is sent to the page their stage belongs on.
@@ -13,7 +13,7 @@ export default function ProtectedRoute({ children, stages }) {
 
   if (!profile) {
     if (profileLoading) {
-      return <div className="grid min-h-screen place-items-center text-brand-600" role="status" aria-label="Loading"><Loader /></div>
+      return <SkeletonApp />
     }
     return (
       <div className="grid min-h-screen place-items-center px-4 text-center">

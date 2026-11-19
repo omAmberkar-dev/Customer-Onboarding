@@ -4,11 +4,11 @@ export const formatDate = (value) => {
   return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
 }
 
-// An agreement's status as LAS Central reports it.
+// An agreement's status as LAS Central reports it: [words, status badge tone].
 export const STATUS_BADGES = {
-  sent: ['Awaiting Signature', 'border-[#b7d4f5] bg-[#e8f1fc] text-[#0f56c7]'],
-  signed: ['Signed', 'border-emerald-200 bg-emerald-50 text-emerald-700'],
-  superseded: ['Superseded', 'border-slate-200 bg-slate-100 text-slate-600'],
+  sent: ['Awaiting Signature', 'pending'],
+  signed: ['Signed', 'success'],
+  superseded: ['Superseded', 'expired'],
 }
 
 // Compact button sizing used across the agreement screens (Button's own size is larger; the global button font

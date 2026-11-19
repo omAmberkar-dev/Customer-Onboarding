@@ -1,7 +1,7 @@
 // Loans with LAS: the journey, loan applications, drawdowns, LAS's own forms and the loan documents.
-import { agreementCall, agreementError, authFetch, jsonRequest, savePdf } from './client'
+import { agreementCall, agreementError, authFetch, jsonRequest, lasRead, savePdf } from './client'
 
-export const getMyLoans = () => agreementCall('/vendors/me/loans', undefined, 'Unable to load your loans. Please try again.')
+export const getMyLoans = () => lasRead('/vendors/me/loans', 'Unable to load your loans. Please try again.')
 
 // The invoices LAS's maker and checker issued to the customer, for the Invoice screen (customer_journey.py): { onboarded,
 // invoices: [{ id, invoiceNo, invoiceDate, kind, title, month, dueDate, amount, currency, status 'issued' | 'partially_paid' |

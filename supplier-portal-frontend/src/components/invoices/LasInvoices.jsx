@@ -7,6 +7,7 @@ import { DataTable, Panel, StatusPill } from '../finance/FinanceUi'
 import { downloadLoanDocument, getMyLasInvoices } from '../../api/vendorApi'
 import useLiveRefresh from '../../hooks/useLiveRefresh'
 import { DOCUMENTS, formatLoanDate, formatMoney } from '../../utils/loans'
+import { SkeletonRegion, SkeletonTable } from '../common/Skeleton'
 
 // The viewer's document for one invoice: its PDF, as LAS issued it.
 const documentOf = (invoice) => ({ ...DOCUMENTS.invoice(invoice), eyebrow: 'Invoices', subtitle: invoice.invoiceNo ? `Invoice No. ${invoice.invoiceNo}` : invoice.title })
@@ -89,7 +90,7 @@ export default function LasInvoices() {
         action={<button type="button" onClick={() => run(false)} disabled={loading} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#e8f1fc] disabled:opacity-50">{loading ? <Loader /> : <RefreshCw size={13} aria-hidden="true" />} Refresh</button>}
       >
         {loading && !data ? (
-          <div role="status" className="flex items-center gap-2 text-xs font-semibold text-slate-600"><Loader /> Loading your LAS invoices…</div>
+          <SkeletonRegion label="Loading your LAS invoices…"><SkeletonTable rows={3} cols={6} /></SkeletonRegion>
         ) : error && !data ? (
           <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">{error}</p>
         ) : (

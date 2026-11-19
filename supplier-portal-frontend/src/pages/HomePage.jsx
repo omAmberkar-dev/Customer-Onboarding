@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
-import Loader from '../components/common/Loader'
+import { SkeletonKpis, SkeletonList, SkeletonRegion } from '../components/common/Skeleton'
 import { KpiCard as FinanceKpi, Panel } from '../components/finance/FinanceUi'
 import { MonthlyChart, UtilisationChart } from '../components/finance/Charts'
 import { getMyActivity, getMyHome, getMyLoans } from '../api/vendorApi'
@@ -68,7 +68,7 @@ function KpiCard({ icon: Icon, tone, label, value, to, linkLabel, unavailable })
 // not read, never a zero in its place.
 function FinanceOverview({ finance }) {
   const { data, error, loading, reload } = finance
-  if (loading && !data) return <p className="flex items-center gap-2 px-1 text-xs text-slate-600"><Loader /> Loading your loan figures…</p>
+  if (loading && !data) return <SkeletonRegion label="Loading your loan figures…"><SkeletonKpis /></SkeletonRegion>
   if (error) return <Unavailable what="Your loan figures" onRetry={reload} />
   if (!data?.onboarded) return <p className={`${card} px-3.5 py-3 text-xs text-slate-600`}>Your Loan Account Is Being Set Up. Your Facilities and Figures Will Appear Here Once It Is Ready.</p>
   const s = data.summary
@@ -144,7 +144,7 @@ function RecentActivity({ finance }) {
         <h2 id="home-activity" className="flex items-center gap-2 text-sm font-extrabold text-navy-950"><Clock3 size={16} className="text-brand-600" /> Recent activity</h2>
         {events.length >= 5 && limit === 5 && <button type="button" onClick={() => setLimit(50)} className="inline-flex min-h-7 items-center gap-1 text-xs font-semibold text-brand-700 hover:underline">View All <ArrowRight size={13} /></button>}
       </div>
-      {loading && !data ? <p className="flex items-center gap-2 text-xs text-slate-600"><Loader /> Loading your activity…</p>
+      {loading && !data ? <SkeletonRegion label="Loading your activity…"><SkeletonList rows={4} bare /></SkeletonRegion>
         : error ? <Unavailable what="Your recent activity" onRetry={reload} />
           : events.length === 0 ? <p className="rounded-lg bg-[#f7fafd] px-4 py-4 text-center text-xs text-slate-500">No activity yet. Your uploads, agreements and requests will appear here.</p>
             : (
@@ -179,7 +179,7 @@ function Upcoming({ home, loans }) {
   return (
     <section className={`${card} px-3.5 py-3`} aria-labelledby="home-upcoming">
       <h2 id="home-upcoming" className="mb-2 flex items-center gap-2 text-sm font-extrabold text-navy-950"><CalendarClock size={16} className="text-brand-600" /> Upcoming &amp; important</h2>
-      {home.loading && !home.data ? <p className="flex items-center gap-2 text-xs text-slate-600"><Loader /> Loading…</p>
+      {home.loading && !home.data ? <SkeletonRegion label="Loading…"><SkeletonList rows={3} bare pill={false} /></SkeletonRegion>
         : items.length === 0 ? <p className="rounded-lg bg-[#f7fafd] px-3 py-3 text-center text-xs text-slate-500">{home.error ? 'Some details can’t be checked right now.' : 'Nothing needs your attention right now.'}</p>
           : (
             <ul className="grid gap-1.5">

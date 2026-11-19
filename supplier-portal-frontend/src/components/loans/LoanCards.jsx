@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Download, Eye } from 'lucide-react'
+import StatusBadge from '../common/StatusBadge'
 import Loader from '../common/Loader'
 import { CollateralTable } from './Collateral'
 import { downloadLoanDocument } from '../../api/vendorApi'
@@ -36,7 +37,7 @@ function LoanCard({ eyebrow, title, status, statusLabel, facts, doc, onView, chi
           <p className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-500">{eyebrow}</p>
           <h3 className="break-words text-sm font-extrabold text-navy-950">{title}</h3>
         </div>
-        {statusLabel && <span className={`inline-flex shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusTone(status)}`}>{statusLabel}</span>}
+        {statusLabel && <StatusBadge tone={statusTone(status)}>{statusLabel}</StatusBadge>}
       </div>
       <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5">
         {facts.filter(([, value]) => value && value !== '—').map(([term, value]) => (

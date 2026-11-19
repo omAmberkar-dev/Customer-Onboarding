@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CalendarClock, Download, Eye, FileSignature, History, PenLine, RefreshCw, Send, Undo2 } from 'lucide-react'
+import Badge from '../components/common/StatusBadge'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/common/Button'
@@ -12,14 +13,15 @@ import { SMALL_BUTTON, STATUS_BADGES, formatDate } from '../components/agreement
 import { cancelRenewal, downloadAgreementDocument, getRenewal, listAgreements, requestRenewal } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
 import { STAGES } from '../utils/stages'
+import { SkeletonList, SkeletonRegion } from '../components/common/Skeleton'
 
 const NOTE_MAX = 500
 const card = 'shrink-0 overflow-hidden rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 const cardHeading = 'flex items-center gap-2 border-b border-[#dce5ef] bg-[#fafcfe] px-4 py-3 text-[13px] font-extrabold text-[#243e58] sm:px-5'
 
 function StatusBadge({ status }) {
-  const [text, style] = STATUS_BADGES[status] || [status || '—', STATUS_BADGES.superseded[1]]
-  return <span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${style}`}>{text}</span>
+  const [text, tone] = STATUS_BADGES[status] || [status || '—', 'neutral']
+  return <Badge tone={tone}>{text}</Badge>
 }
 
 const period = (item) => (item.effective_date || item.end_date ? `${formatDate(item.effective_date)} - ${formatDate(item.end_date)}` : '')
@@ -140,7 +142,7 @@ export default function AgreementsPage() {
     <AppShell breadcrumb="Agreements" actions={<Button variant="secondary" className={SMALL_BUTTON} onClick={load} disabled={state.status === 'loading'}><RefreshCw size={15} /> Refresh</Button>}>
       <PageContainer className="flex flex-col gap-4 pb-4">
 
-        {state.status === 'loading' && <p role="status" className="flex items-center gap-2 text-sm font-semibold text-slate-600"><Loader /> Loading your agreements…</p>}
+        {state.status === 'loading' && <SkeletonRegion label="Loading your agreements…"><SkeletonList rows={3} /></SkeletonRegion>}
         {state.status === 'error' && (
           <div className={`${card} px-5 py-6 text-center`}>
             <p role="alert" className="text-sm font-semibold text-red-700">{state.error}</p>

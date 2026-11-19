@@ -101,6 +101,25 @@
   transition: background-color var(--motion-fast) var(--ease-smooth);
 }
 
+/* Skeleton blocks (components/common/Skeleton.jsx). One soft light band glides across the whole window and every block
+   shows its own slice of it (the gradient is fixed to the viewport), so all blocks shimmer in step at one even speed
+   instead of each running its own sweep. The skeleton fades in after a beat, so a quick answer never flashes it. */
+.skeleton {
+  background-color: #e8eef5;
+  background-image: linear-gradient(100deg, rgb(255 255 255 / 0) 35%, rgb(255 255 255 / 0.5) 47%, rgb(255 255 255 / 0.7) 50%, rgb(255 255 255 / 0.5) 53%, rgb(255 255 255 / 0) 65%);
+  background-size: 200vw 100%;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  animation: motion-shimmer 2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+[aria-busy="true"]:has(> .sr-only + *) {
+  animation: motion-fade 360ms var(--ease-smooth) 150ms backwards;
+}
+@keyframes motion-shimmer {
+  from { background-position: -150vw 0; }
+  to { background-position: 50vw 0; }
+}
+
 @keyframes motion-fade {
   from { opacity: 0; }
 }
@@ -123,7 +142,9 @@
   .motion-pop,
   .shell-menu,
   .app-shell__main > *,
-  .shell-scrim {
+  .shell-scrim,
+  .skeleton,
+  [aria-busy="true"] {
     animation: none;
   }
 }

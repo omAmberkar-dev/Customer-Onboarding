@@ -305,7 +305,7 @@ export default function VendorRequestPage() {
 
     if (step === 1) {
       if (identity.blocked) {
-        setSubmitError(`Verify your ${identity.pending.map((service) => ({ PAN: 'PAN', GSTIN: 'GSTIN', AADHAAR: 'Aadhaar Number' })[service]).join(', ')} to continue.`)
+        setSubmitError(`Verify your ${identity.pending.map((service) => ({ PAN: 'PAN', GSTIN: 'GSTIN', AADHAAR: 'Aadhaar Number', UDYAM: 'Udyam Registration Number' })[service]).join(', ')} to continue.`)
         return
       }
       // An Individual's date of birth, when given (optional since 2026-11-17), must be the one on the Aadhaar record (LAS,
@@ -390,7 +390,7 @@ export default function VendorRequestPage() {
   const submitRequest = handleSubmit(async (data) => {
     if (!declarationsComplete || unresolvedCount > 0) return
     if (identity.blocked) {
-      setSubmitError('Go Back to the Customer Information Step and Verify the PAN, GSTIN and Aadhaar Number You Entered.')
+      setSubmitError('Go Back to the Customer Information Step and Verify the PAN, GSTIN, Aadhaar Number and Udyam Number You Entered.')
       return
     }
     if (missingDocuments.length) {

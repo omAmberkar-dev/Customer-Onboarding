@@ -14,10 +14,10 @@ import app as portal
 from conftest import APP_MODULES, patch_app  # noqa: E402,F401
 from portal.api import customer_finance
 from scripts import import_sqlite
-from portal.api import notifications_feed
+from portal.api import login_captcha, notifications_feed
 from portal.api import phone_verification
 from portal.core import sqlite_db
-from portal.integrations import verification
+from portal.integrations import las_mail, verification
 
 KEY = "lifecycle-las-key"
 MAKER, CHECKER = "Maker Mia", "Checker Chandra"  # LAS usernames: internal, never shown to the customer
@@ -188,7 +188,7 @@ DETAILS = {
     "assigned_rm": "Priya Nair", "pan": "ABCDE1234F", "gstin": "27ABCDE1234F1Z5", "cin": "U74999MH2011PTC000042", "street": "4 Harbour Road", "city": "Mumbai", "district": "Mumbai",
     "region": "Maharashtra", "postal_code": "400001", "account_holder_name": "Osprey Securities Pvt Ltd", "bank_name": "Axis Bank",
     "branch_name": "Fort", "bank_account_no": "123456789012", "ifsc_code": "UTIB0000004", "demat_id": "12081600",
-    "depository": "CDSL",
+    "dp_id": "12081600", "bo_id": "1208160012345678", "depository": "CDSL",  # the maker needs the DP ID and BO ID too (las_integration)
 }
 
 
@@ -249,6 +249,11 @@ def life(tmp_path, monkeypatch):
     emails = []
     # The outside services only: email, the email / phone / PAN checks and document storage.
     patch_app(monkeypatch, "_send_email", lambda to, subject, template, params, cc=None: emails.append((to, subject, template, params)) or True)
+    # The SMTP settings in .env would send the customer's own emails (las_mail) for real: without them the shared service's
+    # template is used, which is the one captured above (its params carry the login password).
+    monkeypatch.setattr(las_mail, "configured", lambda: False)
+    # Sign-in asks for the captcha's code, which the image shows and a test cannot read: the check is not what these tests cover.
+    monkeypatch.setattr(login_captcha, "verify", lambda captcha_id, answer: None)
     patch_app(monkeypatch, "_verified_email_error", lambda verification_id, email: None)
     monkeypatch.setattr(phone_verification, "verified_phone_error", lambda verification_id, phone: None)
     monkeypatch.setattr(verification, "enforce_on_submit", lambda values: None)
@@ -387,11 +392,12 @@ def test_return_for_correction_and_resubmission_end_to_end(life):
     assert [a["id"] for a in life.las("get", "/las/applications?queue=maker").get_json()] == [vid]
     assert life.act(vid, role="maker", action="submit", by=MAKER).status_code == 200
     assert life.act(vid, role="checker", action="approve", by=CHECKER).status_code == 200
-    assert life.one("SELECT status, submission_round FROM vendor WHERE vendor_id = ?", (vid,)) == {"status": "active", "submission_round": 2}
+    # Approved, waiting for LAS Central's agreement (las_integration.NEXT_STATUS): not active until that is signed.
+    assert life.one("SELECT status, submission_round FROM vendor WHERE vendor_id = ?", (vid,)) == {"status": "approved", "submission_round": 2}
     assert [(a["action"], a["actor"], json.loads(a["after_value"])["status"]) for a in audit_rows(life, vid)] == [
         ("submitted", "vendor", "Pending"), ("returned_for_correction", "maker", "returned"), ("resubmitted", "vendor", "Pending"),
         ("approval_recorded", "maker", "01"), ("returned_to_maker", "checker", "Pending"), ("approval_recorded", "maker", "01"),
-        ("approval_recorded", "checker", "active"),
+        ("approval_recorded", "checker", "approved"),
     ]
     events = life.las("get", f"/las/applications/{vid}").get_json()["history"]["events"]
     assert events[4] == {"action": "returned_to_maker", "role": "checker", "by": CHECKER, "status": "Pending", "round_no": 2,

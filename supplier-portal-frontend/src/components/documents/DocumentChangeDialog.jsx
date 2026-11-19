@@ -52,7 +52,7 @@ export default function DocumentChangeDialog({ initial, lasDocuments = [], onClo
   return createPortal(
     <div className="fixed inset-0 z-50 grid place-items-center bg-navy-950/55 p-4 backdrop-blur-[2px]" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <form onSubmit={submit} noValidate className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="doc-change-title">
-        <header className="flex items-center justify-between gap-3 border-b border-[#b7d4f5] bg-[#eaf3ff] px-5 py-3">
+        <header className="flex items-center justify-between gap-3 border-b border-[#b7d4f5] bg-[#e8f1fc] px-5 py-3">
           <h2 id="doc-change-title" className="text-sm font-extrabold text-navy-950">Request Document Change</h2>
           <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="grid size-8 place-items-center rounded-lg text-slate-600 hover:bg-white"><X size={16} /></button>
         </header>
@@ -81,7 +81,7 @@ export default function DocumentChangeDialog({ initial, lasDocuments = [], onClo
           {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">{error}</p>}
         </div>
         <footer className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">
-          <button type="button" onClick={onClose} disabled={busy} className="min-h-9 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12.5px] font-semibold text-navy-900 hover:bg-[#eaf3ff]">Cancel</button>
+          <button type="button" onClick={onClose} disabled={busy} className="min-h-9 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12.5px] font-semibold text-navy-900 hover:bg-[#e8f1fc]">Cancel</button>
           <button type="submit" disabled={busy} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-3 text-[12.5px] font-semibold text-white hover:bg-brand-700 disabled:opacity-60">{busy && <Loader />} Send for review</button>
         </footer>
       </form>

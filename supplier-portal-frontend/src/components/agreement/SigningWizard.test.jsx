@@ -125,7 +125,7 @@ describe('SigningWizard', () => {
     act(() => { vi.advanceTimersByTime(1000) })
     expect(screen.queryByRole('region', { name: 'Sign' })).toBeNull()
     expect(screen.getByRole('region', { name: 'Verify' })).toBeTruthy()
-    expect(screen.getByText(/Your verification has expired/)).toBeTruthy()
+    expect(screen.getByText(/Your Verification Has Expired/)).toBeTruthy()
     expect(sessionStorage.getItem('agreement-signing-proof:LASAGR-T1')).toBeNull()
 
     // Verifying again returns to Sign with the same signature still chosen.

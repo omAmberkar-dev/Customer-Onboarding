@@ -87,7 +87,8 @@ def test_maker_submits_then_checker_approves(client):
     r = call(client, "post", "/las/applications/88/actions", json={"role": "maker", "action": "submit", "by": "maker"})
     assert r.status_code == 200 and r.get_json()["queue"] == "checker" and status_of(client, 88) == "01"
     r = call(client, "post", "/las/applications/88/actions", json={"role": "checker", "action": "approve", "by": "checker"})
-    assert r.status_code == 200 and r.get_json()["stage"] == "active" and status_of(client, 88) == "active"
+    # The checker's approval sets vendor.status to "approved" (waiting for LAS Central's agreement); the portal's stage is active.
+    assert r.status_code == 200 and r.get_json()["stage"] == "active" and status_of(client, 88) == "approved"
 
 
 def test_submit_and_approve_need_the_demat_and_bank_details(client):

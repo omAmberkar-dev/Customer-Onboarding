@@ -13,7 +13,7 @@ export function statusDetails(invoice) {
   if (status === 'rejected') return { label: 'Rejected', tone: 'bg-red-50 text-red-700', filter: 'rejected' }
   if (status === 'approved') return { label: 'Approved', tone: 'bg-emerald-50 text-emerald-700', filter: 'approved' }
   if (status === 'failed') return { label: 'Failed', tone: 'bg-red-50 text-red-700', filter: 'failed' }
-  if (invoice.source === 'local' || status === 'ready') return { label: 'Draft', tone: 'bg-[#eaf3ff] text-[#1265c8]', filter: 'ready' }
+  if (invoice.source === 'local' || status === 'ready') return { label: 'Draft', tone: 'bg-[#e8f1fc] text-[#1769e8]', filter: 'ready' }
   return { label: 'Under Review', tone: 'bg-amber-50 text-amber-700', filter: 'processing' }
 }
 

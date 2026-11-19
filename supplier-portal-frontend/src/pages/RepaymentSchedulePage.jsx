@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { AlertTriangle, CalendarClock, ChevronDown, Landmark, Percent } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
-import { DataTable, FilterBar, KPI_GRID, KpiCard, LoadState, PageHeader, Panel, StatementButtons, StatusPill, Unavailable } from '../components/finance/FinanceUi'
+import { DataTable, FilterBar, KPI_GRID, KpiCard, LoadState, RefreshButton, Panel, StatementButtons, StatusPill, Unavailable } from '../components/finance/FinanceUi'
 import { disbursementsOf, filterRows, formatDate, formatMoney, instalmentsOf, label, scheduleBySanction, useFinance } from '../utils/finance'
 
 const STATUSES = ['overdue', 'due', 'partially_paid', 'upcoming', 'paid']
@@ -36,9 +36,8 @@ export default function RepaymentSchedulePage() {
   const finance = useFinance()
   const [filters, setFilters] = useState(EMPTY)
   return (
-    <AppShell breadcrumb="Cashflows">
+    <AppShell breadcrumb="Cashflows" actions={<RefreshButton onRefresh={finance.reload} loading={finance.loading} />}>
       <PageContainer className="grid gap-3 pb-4">
-        <PageHeader title="Cashflows" subtitle="Your repayment schedule, loan by loan, as the bank's loan servicing records hold it." onRefresh={finance.reload} loading={finance.loading} />
         <LoadState finance={finance}>{(data) => (data.schedule === null ? <Unavailable what="Your repayment schedule" /> : <Body data={data} filters={filters} setFilters={setFilters} />)}</LoadState>
       </PageContainer>
     </AppShell>
@@ -82,15 +81,15 @@ function Body({ data, filters, setFilters }) {
         ) : (
           <div className="grid gap-2.5">
             {loans.map((loan) => (
-              <section key={loan.sanctionNo || 'none'} aria-label={loan.sanctionNo ? `Sanction ${loan.sanctionNo}` : 'Sanction Not Known'} className="min-w-0 rounded-lg border border-[#e9eff6]">
-                <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e9eff6] bg-[#f7fafd] px-3 py-1.5">
+              <section key={loan.sanctionNo || 'none'} aria-label={loan.sanctionNo ? `Sanction ${loan.sanctionNo}` : 'Sanction Not Known'} className="min-w-0 rounded-lg border border-[#edf2f7]">
+                <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#edf2f7] bg-[#f7fafd] px-3 py-1.5">
                   <h3 className="text-[13px] font-extrabold text-navy-950">{loan.sanctionNo ? `Sanction ${loan.sanctionNo}` : 'Sanction Not Known'}</h3>
                   <Totals g={loan} />
                 </header>
                 <div className="grid gap-1 p-1.5">
                   {loan.drawdowns.map((d) => (
                     <details key={d.disbursementNo} open={d.outstanding > 0} className="group min-w-0 rounded-md">
-                      <summary className="flex min-h-9 cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-md px-2 py-1 hover:bg-[#eaf3ff]/60">
+                      <summary className="flex min-h-9 cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-md px-2 py-1 hover:bg-[#e8f1fc]/60">
                         <span className="flex items-center gap-1.5 text-[12.5px] font-bold text-navy-900"><ChevronDown size={14} className="-rotate-90 transition group-open:rotate-0" aria-hidden="true" />Drawdown {d.disbursementNo}<span className="font-medium text-slate-500">· {d.instalments.length} instalment{d.instalments.length === 1 ? '' : 's'}</span></span>
                         <Totals g={d} />
                       </summary>

@@ -40,7 +40,7 @@ const REQUESTS = [
 async function renderSection() {
   await act(async () => { render(<KycDocuments />) })
 }
-const docs = () => within(screen.getByRole('list', { name: 'KYC documents' })).getAllByRole('listitem')
+const docs = () => within(screen.getByRole('list', { name: 'KYC Documents' })).getAllByRole('listitem')
 const summary = (item) => [item.querySelector('b').textContent, within(item).getByText(/^(Pending transfer|In LAS|Change pending|Returned|Rejected)$/).textContent]
 
 beforeEach(() => {
@@ -58,11 +58,11 @@ describe('KYC documents', () => {
   it('lists LAS’s documents and the uploads not yet transferred, each with its status', async () => {
     await renderSection()
     expect(docs().map(summary)).toEqual([
-      ['PAN card', 'In LAS'],                     // LAS's (its transferred upload is not listed twice)
-      ['Other supporting documents', 'Change pending'], // a request replaces it
-      ['Bank account proof', 'Pending transfer'], // its transfer failed: still with the portal
+      ['PAN Card', 'In LAS'],                     // LAS's (its transferred upload is not listed twice)
+      ['Other Supporting Documents', 'Change pending'], // a request replaces it
+      ['Bank Account Proof', 'Pending transfer'], // its transfer failed: still with the portal
     ])
-    const requests = within(screen.getByRole('list', { name: 'Document requests' })).getAllByRole('listitem')
+    const requests = within(screen.getByRole('list', { name: 'Document Requests' })).getAllByRole('listitem')
     expect(requests.map((r) => [r.querySelector('b').textContent, within(r).getByText(/^(Change pending|Returned|Rejected|In LAS)$/).textContent])).toEqual([
       ['Replace Other supporting document', 'Change pending'],
       ['Add CIN / certificate of incorporation', 'Returned'],
@@ -73,13 +73,13 @@ describe('KYC documents', () => {
 
   it('views and downloads each file through its own route; a file a browser would not show is download only', async () => {
     await renderSection()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'View PAN card pan.pdf' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'View PAN Card pan.pdf' })) })
     expect(api.fetchLasDocumentBlob).toHaveBeenLastCalledWith('10000004001', 'inline')
     expect(window.open).toHaveBeenCalled()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Download Bank account proof cheque.pdf' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Download Bank Account Proof cheque.pdf' })) })
     expect(api.fetchMyDocumentBlob).toHaveBeenLastCalledWith('vendor_84/bank_b2.pdf')
-    expect(screen.queryByRole('button', { name: /View Other supporting documents board.docx/ })).toBeNull()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Download Other supporting documents board.docx' })) })
+    expect(screen.queryByRole('button', { name: /View Other Supporting Documents board.docx/ })).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Download Other Supporting Documents board.docx' })) })
     expect(api.fetchLasDocumentBlob).toHaveBeenLastCalledWith('10000004005', 'attachment')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'View CIN / certificate of incorporation cin.pdf' })) })
     expect(api.fetchDocumentChangeBlob).toHaveBeenLastCalledWith(6)
@@ -89,17 +89,17 @@ describe('KYC documents', () => {
     api.requestDocumentChange.mockResolvedValue({ id: 8, status: 'update requested' })
     await renderSection()
     // A document with a change pending offers no second Replace.
-    expect(screen.queryByRole('button', { name: /Replace Other supporting documents/ })).toBeNull()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Replace PAN card pan.pdf' })) })
-    const dialog = screen.getByRole('dialog', { name: 'Request document change' })
+    expect(screen.queryByRole('button', { name: /Replace Other Supporting Documents/ })).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Replace PAN Card pan.pdf' })) })
+    const dialog = screen.getByRole('dialog', { name: 'Request Document Change' })
     expect(within(dialog).getByRole('combobox', { name: 'Document type' }).value).toBe('pan')
     expect(within(dialog).getByRole('combobox', { name: 'Replaces' }).value).toBe('10000004001')
     // Send without a file: said in words, nothing sent.
     await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: /Send for review/ })) })
-    expect(within(dialog).getByRole('alert').textContent).toBe('Attach the file.')
+    expect(within(dialog).getByRole('alert').textContent).toBe('Attach the File.')
     const input = dialog.querySelector('input[type="file"]')
     await act(async () => { fireEvent.change(input, { target: { files: [new File(['x'], 'pan.exe', { type: 'application/octet-stream' })] } }) })
-    expect(within(dialog).getByRole('alert').textContent).toMatch(/only PDF, JPG or PNG/)
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/Only PDF, JPG or PNG/)
     const file = new File(['%PDF-1.4'], 'new-pan.pdf', { type: 'application/pdf' })
     await act(async () => { fireEvent.change(input, { target: { files: [file] } }) })
     fireEvent.change(within(dialog).getByRole('textbox', { name: /Note/ }), { target: { value: ' Clearer scan ' } })
@@ -134,7 +134,7 @@ describe('KYC documents', () => {
     api.getMyLasDocuments.mockRejectedValue(new Error('down'))
     await renderSection()
     expect(screen.getByText(LAS_UNAVAILABLE)).toBeTruthy()
-    expect(docs().map(summary)).toEqual([['PAN card', 'In LAS'], ['Bank account proof', 'Pending transfer']])
+    expect(docs().map(summary)).toEqual([['PAN Card', 'In LAS'], ['Bank Account Proof', 'Pending transfer']])
   })
 })
 

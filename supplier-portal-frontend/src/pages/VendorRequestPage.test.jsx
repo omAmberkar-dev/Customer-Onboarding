@@ -35,7 +35,7 @@ const REJECTION = {
   rejection_id: 7, round_no: 2, rejected_by_role: 'checker', rejected_at: '2026-11-03T10:00:00',
   overall_remark: 'The bank details do not match the cancelled cheque.',
   items: [
-    { item_id: 1, field_key: 'vendor_legal_name', field_label: 'Legal name', reason_label: 'Does not match PAN', remark: 'Check the spelling', fixed: false },
+    { item_id: 1, field_key: 'vendor_legal_name', field_label: 'Legal Name', reason_label: 'Does not match PAN', remark: 'Check the spelling', fixed: false },
     { item_id: 2, field_key: 'ifsc_code', field_label: 'IFSC code', reason_label: 'Does not match bank proof', remark: 'Cheque shows HDFC0000060', fixed: false },
     { item_id: 3, field_key: 'other', field_label: 'Other', reason_label: 'Other', remark: 'Upload a clearer PAN card', fixed: false },
   ],
@@ -48,11 +48,13 @@ const HISTORY = [
   },
 ]
 
-// What the form holds for SAVED: the values handed to saveOnboardingDraft / submitOnboarding.
+// What the form holds for SAVED: the values handed to saveOnboardingDraft / submitOnboarding. The form has no
+// registration number field any more, so it is not handed on; the backend writes only the fields it is sent
+// (onboarding._onboarding_values), so a saved registration number is kept, not cleared.
 const FORM_VALUES = {
   vendorEmail: 'neekhat@example.test', vendorPhoneCode: '+91', vendorPhone: '9876543210',
   vendorLegalName: 'Osprey Security Solutions Private Limited', vendorType: 'Organization', dateOfBirth: '', yearEstablished: '2014', currency: 'INR',
-  registrationNumber: 'U74999MH2014PTC123456', msmeStatus: 'Not registered', udyamNumber: '', assignedRm: '',
+  msmeStatus: 'Not registered', udyamNumber: '', assignedRm: '',
   gstin: '27AABCO1234F1Z5', pan: 'AABCO1234F', aadhaar: '', cin: 'U74999MH2014PTC123456',
   dematId: '', dpId: '', boId: '', depository: '',
   registeredAddress1: '12 Marine Drive', registeredCity: 'Mumbai', registeredDistrict: 'Mumbai', registeredState: 'Maharashtra', registeredPostalCode: '400020',
@@ -64,7 +66,7 @@ const SLOW = { timeout: 8000 }
 
 async function renderForm(profile) {
   api.getVendorProfile.mockResolvedValue(profile)
-  localStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: profile.email, vendor_id: profile.vendor_id, token: 't' }))
+  sessionStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: profile.email, vendor_id: profile.vendor_id, token: 't' }))
   await act(async () => { render(<MemoryRouter initialEntries={['/request-vendor']}><AppRoutes /></MemoryRouter>) })
   await screen.findByRole('list', { name: /^Step \d of 4$/ }, SLOW)
 }
@@ -76,7 +78,7 @@ async function click(element) { await act(async () => { fireEvent.click(element)
 // Continue from the current step, once the form allows it, and wait for the next step to show.
 async function continueTo(title) {
   // While the PAN's availability is checked the button says so, so it is looked for until it reads Continue.
-  const next = await screen.findByRole('button', { name: /^(Continue|Review request)/ }, SLOW)
+  const next = await screen.findByRole('button', { name: /^(Continue|Review Request)/ }, SLOW)
   await waitFor(() => expect(next.disabled).toBe(false), SLOW)
   await click(next)
   await waitFor(() => expect(currentStep().textContent).toContain(title), SLOW)
@@ -88,11 +90,11 @@ async function choose(label, option) {
 }
 // Ticks both declarations; the terms are accepted from inside the policy, after reading to its end.
 async function acceptDeclarations() {
-  await click(screen.getByRole('checkbox', { name: /provided information is accurate/ }))
-  await click(screen.getByRole('checkbox', { name: /I agree to the/ }))
-  const dialog = screen.getByRole('dialog', { name: 'Terms and policies' })
+  await click(screen.getByRole('checkbox', { name: /Provided Information Is Accurate/ }))
+  await click(screen.getByRole('checkbox', { name: /I Agree to the/ }))
+  const dialog = screen.getByRole('dialog', { name: 'Terms and Policies' })
   await act(async () => { fireEvent.scroll(dialog.querySelector('[tabindex="0"]')) })
-  await click(within(dialog).getByRole('button', { name: /Yes, I agree/ }))
+  await click(within(dialog).getByRole('button', { name: /Yes, I Agree/ }))
 }
 
 beforeAll(() => {
@@ -111,42 +113,48 @@ beforeEach(() => {
   api.getMyNotifications.mockResolvedValue({ items: [], unread: 0, readState: true, unavailable: [] })
   api.getRenewal.mockResolvedValue(null)
   api.getMyAgreements.mockResolvedValue([])
+  // LoginPage asks for a security code on opening (an effect): answered, so a page that shows it never throws.
+  api.getLoginCaptcha.mockResolvedValue({ captcha_id: 'captcha-1', image: '' })
+  // A document previewed is fetched as a file (usePreviewFile), answered here too.
+  api.fetchMyDocumentBlob.mockResolvedValue(new Blob(['%PDF'], { type: 'application/pdf' }))
 })
-afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.clearAllMocks() })
 
 describe('Customer request form', () => {
   it('lays out step 1 as LAS does: the step bar, the titled cards and the footer actions', async () => {
     await renderForm(DRAFT)
-    expect(screen.getByRole('heading', { level: 1, name: 'Request customer account' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Request Customer Account' })).toBeTruthy()
     expect(within(stepBar()).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['1Customer', '2Address', '3Bank', '4Review'])
     expect(currentStep().textContent).toContain('Customer')
-    for (const name of ['Contact details', 'Customer information', 'Demat account details']) {
+    for (const name of ['Contact Details', 'Customer Information', 'Demat Account Details']) {
       expect(screen.getByRole('region', { name })).toBeTruthy()
     }
-    expect(within(screen.getByRole('region', { name: 'Customer information' })).getByLabelText(/^Customer legal name/).value).toBe(FORM_VALUES.vendorLegalName)
-    expect(button('Save draft')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Customer Information' })).getByLabelText(/^Customer Legal Name/).value).toBe(FORM_VALUES.vendorLegalName)
+    expect(button('Save Draft')).toBeTruthy()
     expect(await screen.findByRole('button', { name: /^Continue/ }, SLOW)).toBeTruthy()
     expect(footer().queryByRole('button', { name: /Back/ })).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Correction required' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Correction Required' })).toBeNull()
   })
 
   it('shows each step’s cards in turn, and hands the API the same values on save and submit', async () => {
     await renderForm(DRAFT)
     await continueTo('Address')
     expect(api.checkPanExists).toHaveBeenCalledWith('AABCO1234F')
-    expect(api.saveOnboardingDraft).toHaveBeenLastCalledWith({ ...FORM_VALUES, accurateDeclaration: false, termsDeclaration: false })
-    expect(screen.getByRole('region', { name: 'Registered address' })).toBeTruthy()
+    // A draft still carries the saved registration number it was loaded with (the submit does not: the form has no field
+    // for it). Either way the stored value is kept, since the backend writes only the fields it is sent.
+    expect(api.saveOnboardingDraft).toHaveBeenLastCalledWith({ ...FORM_VALUES, registrationNumber: 'U74999MH2014PTC123456', accurateDeclaration: false, termsDeclaration: false })
+    expect(screen.getByRole('region', { name: 'Registered Address' })).toBeTruthy()
     expect(footer().getByRole('button', { name: /Back/ })).toBeTruthy()
     await continueTo('Bank')
-    expect(screen.getByRole('region', { name: 'Bank details' })).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Upload supporting documents' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Bank Details' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Upload Supporting Documents' })).toBeTruthy()
     await continueTo('Review')
-    for (const name of ['Customer information', 'Address details', 'Bank details', 'Supporting documents', 'Confirm declarations']) {
+    for (const name of ['Customer Information', 'Address Details', 'Bank Details', 'Supporting Documents', 'Confirm Declarations']) {
       expect(screen.getByRole('region', { name })).toBeTruthy()
     }
     // The review step keeps its actions with the declarations, as LAS's does.
-    expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull()
-    const send = button(/Send request/)
+    expect(screen.queryByRole('button', { name: 'Save Draft' })).toBeNull()
+    const send = button(/Send Request/)
     expect(send.disabled).toBe(true)
     await acceptDeclarations()
     expect(send.disabled).toBe(false)
@@ -159,14 +167,14 @@ describe('Customer request form', () => {
 describe('Correction mode (a returned application)', () => {
   it('says Correction Required with the checker’s remark and every item, and highlights the flagged fields', async () => {
     await renderForm(RETURNED)
-    expect(screen.getByRole('heading', { level: 1, name: 'Correct your application' })).toBeTruthy()
-    const banner = screen.getByRole('region', { name: 'Correction required' })
+    expect(screen.getByRole('heading', { level: 1, name: 'Correct Your Application' })).toBeTruthy()
+    const banner = screen.getByRole('region', { name: 'Correction Required' })
     expect(within(banner).getByRole('heading', { name: 'Correction Required' })).toBeTruthy()
     expect(within(banner).getByText(/Returned by the checker on 3 Nov 2026 · Round 2/)).toBeTruthy()
     expect(within(banner).getByText('The bank details do not match the cancelled cheque.')).toBeTruthy()
-    const items = within(within(banner).getByRole('list', { name: 'Items to correct' })).getAllByRole('listitem')
+    const items = within(within(banner).getByRole('list', { name: 'Items to Correct' })).getAllByRole('listitem')
     expect(items.map((item) => item.textContent)).toEqual([
-      expect.stringContaining('Legal nameDoes not match PAN: Check the spelling'),
+      expect.stringContaining('Legal NameDoes not match PAN: Check the spelling'),
       expect.stringContaining('IFSC codeDoes not match bank proof: Cheque shows HDFC0000060'),
       expect.stringContaining('OtherOther: Upload a clearer PAN card'),
     ])
@@ -176,10 +184,10 @@ describe('Correction mode (a returned application)', () => {
 
     // It opens on the first step with something flagged; the flagged field is marked and keeps what was entered.
     expect(currentStep().textContent).toContain('Customer')
-    const legalName = screen.getByLabelText(/^Customer legal name/)
+    const legalName = screen.getByLabelText(/^Customer Legal Name/)
     expect(legalName.value).toBe(FORM_VALUES.vendorLegalName)
     expect(legalName.className).toContain('app-field--flagged')
-    expect(screen.getByLabelText(/Company registration number/).className).not.toContain('app-field--flagged')
+    expect(screen.getByLabelText(/^Transaction Currency/).className).not.toContain('app-field--flagged')
     expect(screen.getAllByText('Needs your attention')).toHaveLength(1)
     expect(within(stepBar()).getAllByRole('listitem').filter((item) => item.className.includes('flagged')).map((item) => item.textContent))
       .toEqual(['1Customerhas items to correct', '3Bankhas items to correct'])
@@ -187,15 +195,15 @@ describe('Correction mode (a returned application)', () => {
     // Fix takes the customer to the field's step, where it is marked too and still holds its value.
     await click(within(banner).getByRole('button', { name: 'Fix IFSC code' }))
     await waitFor(() => expect(currentStep().textContent).toContain('Bank'), SLOW)
-    const ifsc = screen.getByLabelText(/^IFSC code/)
+    const ifsc = screen.getByLabelText(/^IFSC Code/)
     expect(ifsc.value).toBe('HDFC0001234')
     expect(ifsc.className).toContain('app-field--flagged')
-    expect(screen.getByLabelText(/Account holder name/).value).toBe('Osprey Security Solutions')
+    expect(screen.getByLabelText(/Account Holder Name/).value).toBe('Osprey Security Solutions')
   })
 
   it('lists earlier corrections collapsed when the server sends them', async () => {
     await renderForm({ ...RETURNED, correction_history: HISTORY })
-    const banner = screen.getByRole('region', { name: 'Correction required' })
+    const banner = screen.getByRole('region', { name: 'Correction Required' })
     const history = within(banner).getByText(/Earlier corrections \(1\)/).closest('details')
     expect(history.open).toBe(false)
     expect(within(history).getByText(/Returned by the maker on 20 Oct 2026 · Round 1/)).toBeTruthy()
@@ -211,11 +219,11 @@ describe('Correction mode (a returned application)', () => {
     expect(screen.getByText(/Marked as correct as entered/)).toBeTruthy()
     await continueTo('Address')
     await continueTo('Bank')
-    await act(async () => { fireEvent.change(screen.getByLabelText(/^IFSC code/), { target: { value: 'HDFC0000060' } }) })
+    await act(async () => { fireEvent.change(screen.getByLabelText(/^IFSC Code/), { target: { value: 'HDFC0000060' } }) })
     expect(screen.getByText(/Updated. It will be checked again/)).toBeTruthy()
     await continueTo('Review')
-    expect(screen.queryByRole('button', { name: /Send request/ })).toBeNull()
-    const resubmit = button(/Resubmit for review/)
+    expect(screen.queryByRole('button', { name: /Send Request/ })).toBeNull()
+    const resubmit = button(/Resubmit for Review/)
     await acceptDeclarations()
     expect(resubmit.disabled).toBe(false)
     await click(resubmit)
@@ -232,12 +240,12 @@ describe('Correction mode (a returned application)', () => {
     await continueTo('Bank')
     await continueTo('Review')
     await acceptDeclarations()
-    expect(button(/Resubmit for review/).disabled).toBe(true)
+    expect(button(/Resubmit for Review/).disabled).toBe(true)
     expect(screen.getByText(/2 items sent back by our team are still waiting/)).toBeTruthy()
     // The values still to correct are marked on the review too.
-    const review = screen.getByRole('region', { name: 'Customer information' })
-    expect(within(review).getByText('Legal name').closest('div').className).toContain('flagged')
-    expect(within(review).getByText('Registration no.').closest('div').className).not.toContain('flagged')
+    const review = screen.getByRole('region', { name: 'Customer Information' })
+    expect(within(review).getByText('Legal Name').closest('div').className).toContain('flagged')
+    expect(within(review).getByText('Currency').closest('div').className).not.toContain('flagged')
   })
 })
 
@@ -245,35 +253,37 @@ describe('LAS’s current customer-type and document rules', () => {
   it('asks an Organization for its GSTIN and year of establishment, and holds the request back without the PAN card', async () => {
     api.getMyDocumentsWithStatus.mockResolvedValue({ documents: {}, storageConfigured: true })
     await renderForm(DRAFT)
-    const info = within(screen.getByRole('region', { name: 'Customer information' }))
+    const info = within(screen.getByRole('region', { name: 'Customer Information' }))
     expect(info.getByText('GSTIN').parentElement.textContent).toContain('*')
-    expect(info.getByLabelText(/^Year of establishment/).value).toBe('2014')
-    expect(info.queryByLabelText(/^Date of birth/)).toBeNull()
+    expect(info.getByLabelText(/^Year of Establishment/).value).toBe('2014')
+    expect(info.queryByLabelText(/^Date of Birth/)).toBeNull()
     await continueTo('Address')
     await continueTo('Bank')
-    const docs = screen.getByRole('region', { name: 'Upload supporting documents' })
-    expect(within(docs).getByText(/Those marked \* are mandatory/)).toBeTruthy()
-    await click(button(/^Review request/))
+    const docs = screen.getByRole('region', { name: 'Upload Supporting Documents' })
+    // The mandatory types are marked * in the list (PAN only, for an Organization).
+    expect(within(docs).getAllByLabelText('Mandatory')).toHaveLength(1)
+    expect(within(docs).getByLabelText('Mandatory').closest('[role="row"]').textContent).toContain('PAN Card')
+    await click(button(/^Review Request/))
     expect(currentStep().textContent).toContain('Bank')
-    expect(screen.getByText('Attach the PAN card to continue: it is mandatory.')).toBeTruthy()
-    expect(within(docs).getByText('The PAN card is mandatory. Attach it to continue.')).toBeTruthy()
+    expect(screen.getByText('Attach the PAN Card to continue: it is mandatory.')).toBeTruthy()
+    expect(within(docs).getByText('The PAN Card is mandatory. Attach it to continue.')).toBeTruthy()
     // No Aadhaar card is asked of an Organization.
-    expect(within(docs).queryByText(/Aadhaar card is mandatory/)).toBeNull()
+    expect(within(docs).queryByText(/Aadhaar Card is mandatory/)).toBeNull()
     expect(api.submitOnboarding).not.toHaveBeenCalled()
   })
 
   it('asks an Individual for a date of birth and the Aadhaar card too, and sends the date of birth', async () => {
     api.getMyDocumentsWithStatus.mockResolvedValue({ documents: { pan: [PAN_CARD] }, storageConfigured: true })
     await renderForm(PERSON)
-    const info = within(screen.getByRole('region', { name: 'Customer information' }))
-    expect(info.getByLabelText(/^Date of birth/).value).toBe('1990-04-12')
-    expect(info.queryByLabelText(/^Year of establishment/)).toBeNull()
+    const info = within(screen.getByRole('region', { name: 'Customer Information' }))
+    expect(info.getByLabelText(/^Date of Birth/).value).toBe('1990-04-12')
+    expect(info.queryByLabelText(/^Year of Establishment/)).toBeNull()
     await continueTo('Address')
     expect(api.verifyIdentity).toHaveBeenCalledWith('AADHAAR', '234567890123', expect.objectContaining({ date_of_birth: '1990-04-12' }))
     expect(api.saveOnboardingDraft).toHaveBeenLastCalledWith(expect.objectContaining({ vendorType: 'Individual', dateOfBirth: '1990-04-12', yearEstablished: '' }))
     await continueTo('Bank')
-    await click(button(/^Review request/))
-    expect(screen.getByText('Attach the Aadhaar card to continue: it is mandatory.')).toBeTruthy()
+    await click(button(/^Review Request/))
+    expect(screen.getByText('Attach the Aadhaar Card to continue: it is mandatory.')).toBeTruthy()
     expect(currentStep().textContent).toContain('Bank')
   })
 
@@ -283,9 +293,9 @@ describe('LAS’s current customer-type and document rules', () => {
     await continueTo('Address')
     await continueTo('Bank')
     await continueTo('Review')
-    const review = within(screen.getByRole('region', { name: 'Customer information' }))
-    expect(review.getByText('Date of birth')).toBeTruthy()
-    expect(review.queryByText('Year of establishment')).toBeNull()
+    const review = within(screen.getByRole('region', { name: 'Customer Information' }))
+    expect(review.getByText('Date of Birth')).toBeTruthy()
+    expect(review.queryByText('Year of Establishment')).toBeNull()
   })
 
   it('keeps an Individual on the first step while the date of birth does not match the Aadhaar record', async () => {
@@ -301,14 +311,14 @@ describe('LAS’s current customer-type and document rules', () => {
 
   it('shows only the field the MSME status calls for, an Organization included (2026-11-16)', async () => {
     await renderForm(DRAFT)
-    const info = within(screen.getByRole('region', { name: 'Customer information' }))
+    const info = within(screen.getByRole('region', { name: 'Customer Information' }))
     const cin = () => info.queryByLabelText(/^CIN/)
-    const udyam = () => info.queryByLabelText(/^MSME \/ Udyam registration number/)
+    const udyam = () => info.queryByLabelText(/^MSME \/ Udyam Registration Number/)
     // Not registered: the CIN only, required.
     expect(cin().getAttribute('aria-required')).toBe('true')
     expect(udyam()).toBeNull()
     // Registered: the Udyam number only, required, and no CIN, even for an Organization.
-    await choose(/^MSME status/, 'Registered')
+    await choose(/^MSME Status/, 'Registered')
     expect(cin()).toBeNull()
     expect(udyam().getAttribute('aria-required')).toBe('true')
     await click(await screen.findByRole('button', { name: /^Continue/ }, SLOW))
@@ -320,9 +330,9 @@ describe('LAS’s current customer-type and document rules', () => {
     expect(api.saveOnboardingDraft).toHaveBeenLastCalledWith(expect.objectContaining({ msmeStatus: 'Registered', udyamNumber: 'UDYAM-MH-12-1234567', cin: '' }))
     // Not applicable: back to the CIN only, required again.
     await click(footer().getByRole('button', { name: /Back/ }))
-    await choose(/^MSME status/, 'Not applicable')
-    const info2 = within(screen.getByRole('region', { name: 'Customer information' }))
-    expect(info2.queryByLabelText(/^MSME \/ Udyam registration number/)).toBeNull()
+    await choose(/^MSME Status/, 'Not applicable')
+    const info2 = within(screen.getByRole('region', { name: 'Customer Information' }))
+    expect(info2.queryByLabelText(/^MSME \/ Udyam Registration Number/)).toBeNull()
     expect(info2.getByLabelText(/^CIN/).getAttribute('aria-required')).toBe('true')
     await click(await screen.findByRole('button', { name: /^Continue/ }, SLOW))
     expect(await screen.findByText('CIN is required', {}, SLOW)).toBeTruthy()
@@ -331,33 +341,35 @@ describe('LAS’s current customer-type and document rules', () => {
 
   it('lets a registered MSME Organization submit without a CIN', async () => {
     await renderForm({ ...DRAFT, msme_status: 'Registered', udyam_number: 'UDYAM-MH-12-1234567', cin: null })
-    expect(within(screen.getByRole('region', { name: 'Customer information' })).queryByLabelText(/^CIN/)).toBeNull()
+    expect(within(screen.getByRole('region', { name: 'Customer Information' })).queryByLabelText(/^CIN/)).toBeNull()
     await continueTo('Address')
     await continueTo('Bank')
     await continueTo('Review')
-    const review = within(screen.getByRole('region', { name: 'Customer information' }))
-    expect(review.getByText('Udyam no.')).toBeTruthy()
+    const review = within(screen.getByRole('region', { name: 'Customer Information' }))
+    expect(review.getByText('Udyam No.')).toBeTruthy()
     expect(review.queryByText('CIN')).toBeNull()
     await acceptDeclarations()
-    await click(button(/Send request/))
+    await click(button(/Send Request/))
     await waitFor(() => expect(api.submitOnboarding).toHaveBeenCalledTimes(1), SLOW)
     expect(api.submitOnboarding).toHaveBeenCalledWith(expect.objectContaining({ vendorType: 'Organization', msmeStatus: 'Registered', udyamNumber: 'UDYAM-MH-12-1234567', cin: '' }), [])
   })
 
   it('makes the Aadhaar card mandatory again when an Organization switches to Individual', async () => {
     await renderForm(DRAFT)
-    const info = within(screen.getByRole('region', { name: 'Customer information' }))
-    await choose(/^Customer type/, 'Individual')
-    await act(async () => { fireEvent.change(info.getByLabelText(/^Aadhaar number/), { target: { value: '2345 6789 0123' } }) })
-    await act(async () => { fireEvent.change(info.getByLabelText(/^Date of birth/), { target: { value: '1990-04-12' } }) })
-    await click(button('Verify Aadhaar number'))
+    const info = within(screen.getByRole('region', { name: 'Customer Information' }))
+    await choose(/^Customer Type/, 'Individual')
+    await act(async () => { fireEvent.change(info.getByLabelText(/^Aadhaar Number/), { target: { value: '2345 6789 0123' } }) })
+    await act(async () => { fireEvent.change(info.getByLabelText(/^Date of Birth/), { target: { value: '1990-04-12' } }) })
+    await click(button('Verify Aadhaar Number'))
     await continueTo('Address')
     await continueTo('Bank')
-    const docs = screen.getByRole('region', { name: 'Upload supporting documents' })
-    await click(button(/^Review request/))
+    const docs = screen.getByRole('region', { name: 'Upload Supporting Documents' })
+    await click(button(/^Review Request/))
     expect(currentStep().textContent).toContain('Bank')
-    expect(screen.getByText('Attach the Aadhaar card to continue: it is mandatory.')).toBeTruthy()
-    expect(within(docs).getByText('The Aadhaar card is mandatory. Attach it to continue.')).toBeTruthy()
+    expect(screen.getByText('Attach the Aadhaar Card to continue: it is mandatory.')).toBeTruthy()
+    // The slot's own note shows for the type selected in the list: the Aadhaar card is selected to see it.
+    await click(within(docs).getAllByRole('row').find((row) => row.textContent.includes('Aadhaar Card')))
+    expect(within(docs).getByText('The Aadhaar Card is mandatory. Attach it to continue.')).toBeTruthy()
     expect(api.submitOnboarding).not.toHaveBeenCalled()
   })
 

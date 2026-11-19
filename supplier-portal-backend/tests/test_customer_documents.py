@@ -85,6 +85,8 @@ def client(tmp_path, monkeypatch, las):
     db.close()
     monkeypatch.setattr(auth, "get_connection", lambda: sqlite_db.Connection(path))
     monkeypatch.setenv("LAS_API_URL", las + "/")
+    # The .env's fallback LAS would be called for real when the stand-in answers 404 (a document it does not hold): only the stand-in.
+    monkeypatch.setenv("LAS_API_URL_FALLBACK", "")
     monkeypatch.setenv("PORTAL_JOURNEY_KEY", KEY)
     FakeLas.calls.clear()
     FakeLas.answer = None

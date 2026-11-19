@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 // what it needs (`ready`), this scrolls to the element with `targetId` and rings it for a few seconds, so the customer sees which
 // record the notification was about. It does so once per target: later refreshes of the same screen leave the page where it is.
 // An id that is not on the screen (a record that is not there any more) does nothing: the page simply opens.
-const RING = ['outline', 'outline-2', 'outline-offset-2', 'outline-brand-600', 'bg-[#eaf3ff]']
+const RING = ['outline', 'outline-2', 'outline-offset-2', 'outline-brand-600', 'bg-[#e8f1fc]']
 export const FOCUS_MS = 4000
 
 export default function useFocusTarget(targetId, ready = true) {

@@ -17,7 +17,7 @@ from portal.integrations import shared_services  # noqa: E402
 from conftest import APP_MODULES, patch_app  # noqa: E402,F401
 from portal.core import auth
 from portal.api import customer_journey
-from portal.integrations import las_client
+from portal.integrations import las_central, las_client
 from portal.api import drawdowns
 from portal.core import sqlite_db
 
@@ -105,9 +105,19 @@ def las_api(monkeypatch):
             return reply
         return call
 
+    las_client.reset()
     for method in ("get", "post", "put"):
         monkeypatch.setattr(las_client.requests, method, answer(method))
     return fake
+
+
+@pytest.fixture(autouse=True)
+def signed_customer(monkeypatch):
+    """Every drawdown write first checks the agreement with LAS Central (agreement_hold.signed_guard / write_guard). These
+    tests are about drawdowns, so the customer is signed and in force and Central is never called. The guard itself is
+    tested by test_submit_needs_a_signed_agreement_and_central_answering."""
+    monkeypatch.setattr(agreement_hold, "has_signed", lambda vendor_id: True)
+    monkeypatch.setattr(agreement_hold, "state_for", lambda vendor_id, status, today=None: ({"on_hold": False, "reason": None}, None))
 
 
 def customer(vendor_id):
@@ -191,9 +201,10 @@ def test_submit_passes_the_request_to_las_for_the_signed_in_customer_only(client
     assert (r.status_code, r.get_json()) == (201, {"drawdown": DD})
     [send] = sends(las_api)
     assert send["url"] == "http://las.test/api/customer-portal/drawdowns" and send["headers"] == {"X-Portal-Key": JOURNEY_KEY}
+    # The interest rate is the LAS maker's: the customer's rate is neither checked nor sent.
     assert send["json"] == {
         "portalId": 84, "sanctionId": "PRP-1", "drawdownProduct": "CREDIT_LINE_REGULAR", "startDate": "2026-11-20",
-        "endDate": "2027-05-20", "amount": 250000.0, "interestCategory": "1", "rate": 9.5, "frequency": "01", "repaymentType": "02",
+        "endDate": "2027-05-20", "amount": 250000.0, "interestCategory": "1", "frequency": "01", "repaymentType": "02",
     }
     # The fields were LAS's own, read for the signed-in customer.
     assert las_api.calls[0]["params"] == {"portalId": 84}
@@ -207,7 +218,6 @@ def test_submit_passes_the_request_to_las_for_the_signed_in_customer_only(client
     ({"amount": ""}, "Drawdown amount (₹) is required."),
     ({"amount": "0"}, "more than 0"),
     ({"amount": "abc"}, "must be a number"),
-    ({"rate": "-1"}, "cannot be negative"),
     ({"startDate": "20-11-2026"}, "as a date"),
     ({"endDate": "2026-11-01"}, "end date cannot be before"),
     ({"repaymentType": None}, "Principal repayment type is required."),
@@ -216,6 +226,26 @@ def test_invalid_requests_are_refused_before_las_is_sent_anything(client, las_ap
     r = client.post("/vendors/me/drawdowns", json={**REQUEST, **changes}, headers=customer(84))
     assert r.status_code == 400 and message in r.get_json()["error"]
     assert sends(las_api) == []
+
+
+def test_the_customers_rate_is_ignored_not_refused(client, las_api):
+    # The rate is the LAS maker's (validate: MAKER_ONLY), so even a negative one neither fails the check nor is sent.
+    r = client.post("/vendors/me/drawdowns", json={**REQUEST, "rate": "-1"}, headers=customer(84))
+    assert r.status_code == 201
+    assert "rate" not in sends(las_api)[0]["json"]
+
+
+def test_submit_needs_a_signed_agreement_and_central_answering(client, las_api, monkeypatch):
+    monkeypatch.setattr(agreement_hold, "has_signed", lambda vendor_id: False)
+    r = client.post("/vendors/me/drawdowns", json=REQUEST, headers=customer(84))
+    assert (r.status_code, r.get_json()["code"]) == (423, "agreement_unsigned")
+
+    def central_down(vendor_id):
+        raise las_central.CentralUnavailable("down")
+    monkeypatch.setattr(agreement_hold, "has_signed", central_down)
+    r = client.post("/vendors/me/drawdowns", json=REQUEST, headers=customer(84))
+    assert (r.status_code, r.get_json()["code"]) == (503, "las_unavailable")
+    assert las_api.calls == [] and audits(client) == []
 
 
 @pytest.mark.parametrize("status, said", [

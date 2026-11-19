@@ -66,15 +66,17 @@ def test_issue_sign_and_central_records_it(central):
     body = {"signature": signature_data_url(), "method": "draw", "details_confirmed": True, "proof_token": proof}
     r = central.client.post(f"/vendors/me/agreements/{agreement_id}/sign", headers=central.headers, json=body)
     assert r.status_code == 200, r.get_json()
-    assert r.get_json()["status"] == "signed" and central.state.vendors[7]["status"] == "agreement_signed"
+    # Signing the first agreement opens the portal: the customer moves straight to active (agreements._advance_stage).
+    assert r.get_json()["status"] == "signed" and central.state.vendors[7]["status"] == "active"
     stored = central.fake.agreements["7"][0]
     assert stored["status"] == "signed" and stored["_evidence"]["signature_block_applied"] == "True"
     signed = central.client.get(f"/vendors/me/agreements/{agreement_id}/signed-document", headers=central.headers)
     assert signed.status_code == 200 and b"Certificate of Electronic Signing" not in signed.data[:10]
 
-    # Signed: the customer has left the signing stage, and Central refuses the same proof id a second time.
+    # Signed: signing it again is refused as already signed (agreements.py, agreement_already_signed; signing is no longer
+    # tied to an onboarding stage, since renewals are signed later), and Central has spent the proof id.
     again = central.client.post(f"/vendors/me/agreements/{agreement_id}/sign", headers=central.headers, json=body)
-    assert again.status_code == 403
+    assert again.status_code == 409 and again.get_json()["code"] == "agreement_already_signed"
     assert stored["_evidence"]["otp_proof_id"] in central.fake.used_proofs
 
 

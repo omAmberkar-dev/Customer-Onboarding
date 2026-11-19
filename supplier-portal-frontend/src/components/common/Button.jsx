@@ -1,18 +1,20 @@
 import { forwardRef } from 'react'
 
-// LAS's .button: 32px, 12px sides, 13px semibold type, a 6px corner; secondary is LAS's blue outline.
-// Touch screens keep a 40px target.
+// The portal's button (human, 2026-11-19: darker, in the DSA Central look): solid blue primary with white type and a
+// soft lift; a white secondary with dark navy type on a grey border; a solid red danger. 36px, 8px corners, 13px
+// semibold type; touch screens keep a 40px target. A disabled button stays readable (grey fill, slate type) instead
+// of fading to half its colour.
 const Button = forwardRef(function Button({ variant = 'primary', className = '', children, ...props }, ref) {
   const styles = {
-    primary: 'border-brand-600 bg-brand-600 text-white hover:border-[#105bb5] hover:bg-[#105bb5] active:border-brand-700 active:bg-brand-700',
-    secondary: 'border-brand-600 bg-white text-navy-900 hover:bg-brand-50 active:border-brand-700',
-    ghost: 'border-transparent bg-transparent text-slate-600 hover:bg-slate-100 hover:text-navy-900',
-    danger: 'border-red-200 bg-white text-red-700 hover:border-red-300 hover:bg-red-50',
+    primary: 'border-brand-600 bg-brand-600 text-white shadow-[0_1px_2px_rgb(11_55_104/0.18),0_4px_10px_-4px_rgb(18_101_200/0.55)] hover:border-brand-700 hover:bg-brand-700 active:border-brand-800 active:bg-brand-800',
+    secondary: 'border-[#c5d5e5] bg-white text-navy-950 shadow-[0_1px_2px_rgb(11_55_104/0.06)] hover:border-[#9aaabd] hover:bg-[#f4f8fc] active:bg-[#edf0f4]',
+    ghost: 'border-transparent bg-transparent text-navy-800 hover:bg-slate-100 hover:text-navy-950',
+    danger: 'border-[#c53b3b] bg-[#c53b3b] text-white shadow-[0_1px_2px_rgb(11_55_104/0.18)] hover:border-[#a83030] hover:bg-[#a83030] active:bg-[#922828]',
   }
   return (
     <button
       ref={ref}
-      className={`inline-flex min-h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 text-[13px] font-semibold leading-none transition focus:outline-none focus-visible:ring-3 focus-visible:ring-brand-500/25 pointer-coarse:min-h-10 disabled:cursor-not-allowed disabled:shadow-none disabled:opacity-50 ${styles[variant]} ${className}`}
+      className={`inline-flex min-h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 text-[13px] font-semibold leading-none transition duration-150 focus:outline-none focus-visible:ring-3 focus-visible:ring-brand-500/30 active:translate-y-px pointer-coarse:min-h-10 disabled:cursor-not-allowed disabled:translate-y-0 disabled:border-[#d3d9e2] disabled:bg-[#edf0f4] disabled:text-[#5b708c] disabled:shadow-none ${styles[variant]} ${className}`}
       {...props}
     >
       {children}

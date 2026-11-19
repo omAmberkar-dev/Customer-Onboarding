@@ -14,7 +14,7 @@ import { card } from '../finance/FinanceUi'
 const TONES = {
   amber: 'border-amber-200 bg-amber-50 text-amber-900',
   green: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-  blue: 'border-[#b7d4f5] bg-[#eaf3ff] text-brand-700',
+  blue: 'border-[#b7d4f5] bg-[#e8f1fc] text-brand-700',
   red: 'border-red-200 bg-red-50 text-red-700',
 }
 export function Chip({ chip }) {
@@ -22,7 +22,7 @@ export function Chip({ chip }) {
 }
 
 export const LAS_UNAVAILABLE = 'The Documents Our Loan System Holds Can’t Be Shown Right Now. Please Try Again Later.'
-const btn = 'grid size-9 shrink-0 place-items-center rounded-lg text-brand-700 transition hover:bg-[#eaf3ff] disabled:opacity-50'
+const btn = 'grid size-9 shrink-0 place-items-center rounded-lg text-brand-700 transition hover:bg-[#e8f1fc] disabled:opacity-50'
 
 // Opens a file in a new tab (view) or saves it under its name (download).
 function openBlob(blob, name, download) {
@@ -94,9 +94,9 @@ export default function KycDocuments() {
   return (
     <section className={`${card} px-3 py-3`} aria-labelledby="kyc-docs">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
-        <h2 id="kyc-docs" className="text-sm font-extrabold text-navy-950">Your KYC Documents <span className="ml-1 rounded-full bg-[#eaf3ff] px-2 py-0.5 text-[11px] font-bold text-brand-700">{rows.length}</span></h2>
+        <h2 id="kyc-docs" className="text-sm font-extrabold text-navy-950">Your KYC Documents <span className="ml-1 rounded-full bg-[#e8f1fc] px-2 py-0.5 text-[11px] font-bold text-brand-700">{rows.length}</span></h2>
         <button type="button" onClick={() => setDialog({})} disabled={!state.allowed} title={state.allowed ? undefined : state.reason}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eaf3ff] disabled:opacity-50">
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#e8f1fc] disabled:opacity-50">
           <FilePlus2 size={14} /> Request document change
         </button>
       </div>
@@ -106,7 +106,7 @@ export default function KycDocuments() {
       {rows.length ? (
         <ul className="grid gap-1.5" aria-label="KYC Documents">
           {rows.map((row) => (
-            <li key={row.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-[#e9eff6] bg-white px-3 py-2">
+            <li key={row.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-[#edf2f7] bg-white px-3 py-2">
               <FileText size={17} className="shrink-0 text-brand-700" aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <b className="block truncate text-[13px] font-bold text-navy-950">{row.typeLabel}</b>
@@ -127,7 +127,7 @@ export default function KycDocuments() {
           <h3 className="mb-1.5 mt-4 px-1 text-[13px] font-extrabold text-navy-950">Your Document Requests</h3>
           <ul className="grid gap-1.5" aria-label="Document Requests">
             {state.requests.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-[#e9eff6] bg-white px-3 py-2">
+              <li key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-[#edf2f7] bg-white px-3 py-2">
                 <span className="min-w-0 flex-1">
                   <b className="block truncate text-[13px] font-bold text-navy-950">{r.kind === 'replace' ? 'Replace' : 'Add'} {r.type_label}</b>
                   <span className="block truncate text-[11.5px] text-slate-500">{[r.original_name, r.requested_at].filter(Boolean).join(' · ')}</span>

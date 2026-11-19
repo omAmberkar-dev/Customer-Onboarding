@@ -1,72 +1,136 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, ChevronRight, LifeBuoy, LogOut, Mail, UserRound } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronRight, LifeBuoy, LogOut, Menu, UserCog, X } from 'lucide-react'
 import AppLogo from '../common/AppLogo'
 import useAuth from '../../hooks/useAuth'
 import VendorProfilePanel from './VendorProfilePanel'
 import AgreementBanner from './AgreementBanner'
 import NotificationBell from './NotificationBell'
 import NotificationCenterLink from './NotificationCenterLink'
-import { NAV_ITEMS, SUPPORT_EMAIL, isActivePath } from './navigation'
+import { NAV_ITEMS, isActivePath, pageFor } from './navigation'
 import { OPEN_PROFILE_EVENT } from '../../utils/events'
 import { STAGES, WAITING_STAGES, homeForStage } from '../../utils/stages'
 import { displayName } from '../../utils/customer'
 
+/*
+ * The signed-in frame in DSA Central's design (DSA-APP-schema src/app-shell.jsx; human, 2026-11-19): a slim icon rail
+ * with the brand at its top that opens on hover or keyboard focus (a drawer on phones), a top bar with the working
+ * breadcrumb, the notifications and the account menu, then the page header (eyebrow, title, description and the page's
+ * actions) over the page. Styles: styles/shell.css.
+ */
+
 // The avatar's initials.
 const initials = (name) => name.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'C'
 
-// The avatar, name and role; opens a menu with the profile and log out.
-function UserMenu({ name, canViewProfile, onProfile, onSignOut }) {
+// The brand mark: the Fourth Signal bars in a white tile.
+function BrandMark() {
+  return (
+    <span className="shell-brand__mark" aria-hidden="true">
+      <svg viewBox="0 0 48 48">
+        <rect x="13" y="8" width="23" height="7" rx="3.5" fill="#c0252d" />
+        <rect x="13" y="17" width="17" height="7" rx="3.5" fill="#e3a71d" />
+        <rect x="13" y="26" width="19" height="7" rx="3.5" fill="#23855d" />
+        <circle cx="17" cy="39" r="4" fill="#626970" />
+      </svg>
+    </span>
+  )
+}
+
+// The avatar and name; the menu says who is signed in, then Your details and Sign out. Arrow keys move through it,
+// Escape closes it and returns the focus to the button.
+function AccountMenu({ name, canViewProfile, onProfile, onSignOut }) {
   const [open, setOpen] = useState(false)
-  const ref = useRef(null)
+  const root = useRef(null)
+  const menu = useRef(null)
+  const trigger = useRef(null)
+  const close = (returnFocus = false) => {
+    setOpen(false)
+    if (returnFocus) trigger.current?.focus()
+  }
   useEffect(() => {
     if (!open) return undefined
-    const close = (e) => { if (!ref.current?.contains(e.target)) setOpen(false) }
-    const esc = (e) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', close)
-    document.addEventListener('keydown', esc)
-    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
+    const down = (e) => { if (!root.current?.contains(e.target)) setOpen(false) }
+    document.addEventListener('mousedown', down)
+    menu.current?.querySelector('[role="menuitem"]')?.focus()
+    return () => document.removeEventListener('mousedown', down)
   }, [open])
-  const item = 'flex min-h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[13px] font-semibold text-navy-900 transition hover:bg-brand-50 hover:text-brand-700'
+  const onKeyDown = (e) => {
+    const items = [...(menu.current?.querySelectorAll('[role="menuitem"]') || [])]
+    if (e.key === 'Escape') { e.preventDefault(); close(true) }
+    else if (e.key === 'Tab') close()
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      const at = items.indexOf(document.activeElement)
+      items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus()
+    }
+  }
+  const choose = (action) => () => { close(true); action() }
   return (
-    <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open} className="flex min-h-9 items-center gap-3 rounded-lg px-1.5 text-left transition hover:bg-[#f0f6fd]">
-        <span className="grid size-9 place-items-center rounded-full bg-[#173a65] text-xs font-bold text-white" aria-hidden="true">{initials(name)}</span>
-        <span className="hidden sm:block">
-          <b className="block max-w-44 truncate text-[13px] font-semibold leading-tight text-navy-950">{name}</b>
-          <small className="block text-[11.5px] text-navy-950/60">Customer</small>
-        </span>
-        <ChevronDown size={16} className="hidden text-navy-950/50 sm:block" aria-hidden="true" />
-        <span className="sr-only">Account Menu</span>
+    <div className="shell-account" ref={root}>
+      <button ref={trigger} type="button" className="shell-account__button" aria-haspopup="menu" aria-expanded={open} aria-label={`Account Menu for ${name}`} onClick={() => setOpen((v) => !v)}>
+        <span className="shell-avatar" aria-hidden="true">{initials(name)}</span>
+        <span className="shell-account__name">{name}</span>
+        <ChevronDown className="shell-account__chevron" aria-hidden="true" />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-12 z-40 w-56 rounded-[10px] border border-[#e6ebf2] bg-white p-1.5 shadow-[0_12px_32px_rgba(11,55,104,0.14)]">
-          {canViewProfile && <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onProfile() }}><UserRound size={16} /> My profile</button>}
-          <button type="button" role="menuitem" className={item} onClick={onSignOut}><LogOut size={16} /> Log out</button>
+        <div ref={menu} className="shell-menu" role="menu" aria-label="Account" onKeyDown={onKeyDown}>
+          <div className="shell-menu__who">
+            <span className="shell-avatar shell-avatar--large" aria-hidden="true">{initials(name)}</span>
+            <span><b>{name}</b><small>Customer</small></span>
+          </div>
+          {canViewProfile && <button type="button" role="menuitem" onClick={choose(onProfile)}><UserCog aria-hidden="true" /> Your details</button>}
+          <hr />
+          <button type="button" role="menuitem" className="is-danger" onClick={choose(onSignOut)}><LogOut aria-hidden="true" /> Sign out</button>
         </div>
       )}
     </div>
   )
 }
 
-// One sidebar entry: a link, or (Profile) a button that opens the profile panel.
-function NavEntry({ item, pathname, onProfile, compact = false }) {
-  const Icon = item.icon
-  const active = isActivePath(item, pathname)
-  const cls = compact
-    ? `inline-flex min-h-8 shrink-0 items-center gap-2 rounded-lg px-3 text-xs font-semibold ${active ? 'bg-brand-50 text-brand-700 shadow-[inset_0_0_0_1px_#b7d4f5]' : 'text-slate-600'}`
-    // LAS sidebar row: 36px, 12px type, pale blue active row with a soft blue border and a blue icon.
-    : `group flex min-h-9 w-full items-center gap-[11px] rounded-lg px-3 py-2 text-xs leading-[1.35] transition ${active ? 'bg-[#eaf3ff] font-bold text-navy-950 shadow-[inset_0_0_0_1px_#b7d4f5]' : 'font-normal text-slate-600 hover:bg-[#f0f6fd] hover:text-navy-950'}`
-  const body = <><Icon size={16} aria-hidden="true" className={active ? 'shrink-0 text-brand-600' : 'shrink-0'} /> <span className="whitespace-nowrap">{item.label}</span></>
-  if (item.profile) return <button type="button" onClick={onProfile} className={cls}>{body}</button>
-  return <Link to={item.to} aria-current={active ? 'page' : undefined} className={cls}>{body}</Link>
+// Workspace › Page. Every crumb but the last is a link.
+function Breadcrumbs({ page, homePath, linkHome }) {
+  return (
+    <nav className="shell-crumbs" aria-label="Breadcrumb">
+      <ol>
+        <li>{linkHome ? <Link to={homePath}>Workspace</Link> : <span>Workspace</span>}</li>
+        <li className="is-current"><ChevronRight className="shell-crumbs__sep" aria-hidden="true" /><span aria-current="page" title={page}>{page}</span></li>
+      </ol>
+    </nav>
+  )
 }
 
-export default function AppShell({ breadcrumb, children, backTo, onBack }) {
+// One rail entry: a link, or (Profile) a button that opens the profile panel. The label fades in as the rail opens.
+function NavEntry({ item, pathname, onProfile }) {
+  const Icon = item.icon
+  const active = isActivePath(item, pathname)
+  const body = <><span className="shell-nav__icon"><Icon aria-hidden="true" /></span><span className="shell-nav__label">{item.label}</span></>
+  if (item.profile) return <button type="button" onClick={onProfile} title={item.label}>{body}</button>
+  return <Link to={item.to} aria-current={active ? 'page' : undefined} title={item.label}>{body}</Link>
+}
+
+// The page header: the eyebrow, the title and the description, with the page's actions at the right.
+function PageHeader({ eyebrow, title, description, actions }) {
+  return (
+    <header className="shell-page-title">
+      <div className="min-w-0">
+        {eyebrow && <span className="shell-eyebrow">{eyebrow}</span>}
+        <h1>{title}</h1>
+        {description && <p>{description}</p>}
+      </div>
+      {actions && <div className="shell-page-actions no-print">{actions}</div>}
+    </header>
+  )
+}
+
+// `breadcrumb` names the page; `title` (the breadcrumb when not given), `eyebrow`, `description` and `actions` fill its
+// header (eyebrow and description default to the page's own, navigation.js). A page with a header of its own
+// (`heading={false}`: the application status, agreement signing) keeps only the breadcrumb in the top bar.
+export default function AppShell({ breadcrumb, title, eyebrow, description, actions, heading = true, children, backTo, onBack }) {
   const { logout, user, profile, stage, updateProfile } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [profileOpen, setProfileOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   // Every section beyond following the application exists only once the customer is active.
   const isActive = stage === STAGES.active
   // While the application is being reviewed the customer can still look at what they submitted, but not change it.
@@ -74,7 +138,8 @@ export default function AppShell({ breadcrumb, children, backTo, onBack }) {
   const showSidebar = isActive && !backTo
   const homePath = homeForStage(stage)
   const name = displayName(profile, user)
-  const openProfile = () => canViewProfile && setProfileOpen(true)
+  const openProfile = () => { if (canViewProfile) { setMenuOpen(false); setProfileOpen(true) } }
+  const page = pageFor(location.pathname)
 
   // Pages (and the header search) ask for the profile to open with this event.
   useEffect(() => {
@@ -84,88 +149,93 @@ export default function AppShell({ breadcrumb, children, backTo, onBack }) {
     return () => window.removeEventListener(OPEN_PROFILE_EVENT, open)
   }, [canViewProfile])
 
+  // The phone drawer closes on Escape and whenever the page changes.
+  useEffect(() => { setMenuOpen(false) }, [location.pathname])
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    const onKey = (e) => e.key === 'Escape' && setMenuOpen(false)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [menuOpen])
+
   const handleSignOut = () => {
     logout()
     navigate('/', { replace: true })
   }
 
   return (
-    <div className="app-shell relative flex min-h-screen flex-col overflow-x-clip bg-[#f4f7fb]">
-      {!backTo && <header className="no-print sticky top-0 z-30 border-b border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.05)]">
-        <div className="flex h-[52px] w-full items-center justify-between gap-3 px-3">
-          <div className="flex min-w-0 items-center overflow-hidden">
-            <AppLogo compact to={homePath} subtitle="Customer onboarding & self-service" />
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {/* My Loans (in the sidebar), the Notification Center and the bell only exist once onboarding is complete. */}
-            {user && isActive && <NotificationCenterLink />}
-            {user && isActive && <NotificationBell />}
-            <UserMenu name={name} canViewProfile={canViewProfile} onProfile={openProfile} onSignOut={handleSignOut} />
-          </div>
-        </div>
-      </header>}
-
-      {isActive && !backTo && <AgreementBanner />}
-
-      <div className="relative z-10 flex min-h-0 flex-1">
-        {showSidebar && (
-          <aside className="no-print sticky top-[52px] hidden h-[calc(100svh-52px)] w-[256px] shrink-0 flex-col justify-between overflow-y-auto border-r border-[#e6ebf2] bg-white px-3 pb-3 pt-3 lg:flex" aria-label="Sections">
-            <nav className="grid gap-0.5">
-              {NAV_ITEMS.filter((i) => i.group !== 'account').map((item) => <NavEntry key={item.label} item={item} pathname={location.pathname} onProfile={openProfile} />)}
-              <div className="my-2 h-px bg-[#e9eff6]" aria-hidden="true" />
-              {NAV_ITEMS.filter((i) => i.group === 'account').map((item) => <NavEntry key={item.label} item={item} pathname={location.pathname} onProfile={openProfile} />)}
-            </nav>
-            {/* A quiet one-line entry to support: the whole row is the link. */}
-            <Link to="/support" className="group mt-3 flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-slate-600 transition hover:bg-[#f0f6fd] hover:text-navy-900">
-              <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[#eaf3ff] text-brand-600"><LifeBuoy size={15} aria-hidden="true" /></span>
-              <span className="min-w-0 flex-1 leading-tight">
-                <span className="block text-[12.5px] font-semibold text-navy-900">Need Help?</span>
-                <span className="block text-[11px] text-slate-500">Contact Support</span>
-              </span>
-              <ChevronRight size={14} className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5" aria-hidden="true" />
-            </Link>
-          </aside>
-        )}
-        <div className={`flex min-h-0 min-w-0 flex-1 flex-col transition-[padding] duration-200 ${profileOpen && !isActive ? 'lg:pr-[42rem]' : ''}`}>
-          {showSidebar && (
-            <nav className="no-print flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2 lg:hidden" aria-label="Sections">
-              {NAV_ITEMS.map((item) => <NavEntry key={item.label} item={item} pathname={location.pathname} onProfile={openProfile} compact />)}
-            </nav>
-          )}
-          <main className={`app-shell__main relative flex-1 min-w-0 py-2 sm:py-3 ${backTo ? 'guest-shell__main flex min-h-0 flex-col pt-2' : ''}`}>
-            {backTo && (
-              <div className="no-print mx-auto mb-1 w-full shrink-0 px-3">
-                {onBack ? (
-                  // The page needs to confirm first (e.g. unsaved progress would be lost), so it decides when to leave.
-                  <button type="button" onClick={onBack} className="inline-flex min-h-8 items-center gap-2 rounded-lg px-2 text-sm font-bold text-slate-600 transition hover:bg-white hover:text-navy-900">
-                    <ArrowLeft size={18} /> Back
-                  </button>
-                ) : (
-                  <Link to={backTo} className="inline-flex min-h-8 items-center gap-2 rounded-lg px-2 text-sm font-bold text-slate-600 transition hover:bg-white hover:text-navy-900">
-                    <ArrowLeft size={18} /> Back
-                  </Link>
-                )}
-              </div>
-            )}
-            {!backTo && breadcrumb && (
-              <nav aria-label="Breadcrumb" className="no-print mx-auto mb-1 flex w-full max-w-[1600px] items-center gap-2 px-3 text-xs font-medium text-slate-600 sm:px-4">
-                {isActive ? <Link to={homePath} className="transition hover:text-brand-600">Workspace</Link> : <span>Workspace</span>}
-                <ChevronRight size={14} className="text-navy-950/35" aria-hidden="true" />
-                <span aria-current="page" className="truncate font-semibold text-navy-950">{breadcrumb}</span>
+    <div className="app-shell shell-app relative overflow-x-clip">
+      {showSidebar && (
+        <>
+          <aside id="shell-sidebar" className={`shell-sidebar no-print${menuOpen ? ' is-open' : ''}`} aria-label="Sections">
+            <div className="shell-sidebar__panel">
+              <Link to={homePath} className="shell-brand" aria-label="Customer Central Home">
+                <BrandMark />
+                <span className="shell-brand__text"><strong>Customer Central</strong><small>Customer Self-Service</small></span>
+              </Link>
+              <p className="shell-sidebar__heading">Workspace</p>
+              <nav className="shell-nav" aria-label="Portal navigation">
+                {NAV_ITEMS.filter((i) => i.group !== 'account').map((item) => <NavEntry key={item.label} item={item} pathname={location.pathname} onProfile={openProfile} />)}
+                <hr className="shell-nav__rule" />
+                {NAV_ITEMS.filter((i) => i.group === 'account').map((item) => <NavEntry key={item.label} item={item} pathname={location.pathname} onProfile={openProfile} />)}
               </nav>
-            )}
-            {children}
-          </main>
-          {!backTo && (
-            <footer className="no-print border-t border-[#e6ebf2] bg-white px-3 py-1.5 text-xs text-slate-600 sm:px-4">
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <b className="text-navy-900">Need Help?</b>
-                {/* The portal sends support messages itself (Support page), so this never opens an email app. */}
-                <Link to="/support" className="inline-flex min-h-8 items-center gap-1.5 transition hover:text-brand-600"><Mail size={14} /> Message support ({SUPPORT_EMAIL})</Link>
-              </p>
-            </footer>
+              {/* A quiet entry to support at the foot of the rail. */}
+              <Link to="/support" className="shell-help" title="Need Help? Contact Support">
+                <span className="shell-help__icon"><LifeBuoy aria-hidden="true" /></span>
+                <span className="shell-nav__label"><b>Need Help?</b><small>Contact Support</small></span>
+              </Link>
+            </div>
+          </aside>
+          {menuOpen && <div className="shell-scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
+        </>
+      )}
+
+      <div className={`shell-main transition-[padding] duration-200 ${profileOpen && !isActive ? 'lg:pr-[42rem]' : ''}`}>
+        {!backTo && (
+          <header className="shell-topbar no-print">
+            <div className="shell-topbar__left">
+              {showSidebar && (
+                <button type="button" className="shell-icon-button shell-menu-toggle" aria-label="Toggle navigation" aria-expanded={menuOpen} aria-controls="shell-sidebar" onClick={() => setMenuOpen((v) => !v)}>
+                  {menuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+                </button>
+              )}
+              {/* Before the customer is active there is no rail, so the brand sits in the top bar. */}
+              {!showSidebar && <AppLogo compact to={homePath} subtitle="Customer onboarding & self-service" />}
+              {breadcrumb && <Breadcrumbs page={breadcrumb} homePath={homePath} linkHome={isActive} />}
+            </div>
+            <div className="shell-topbar__right">
+              {/* The Notification Center and the bell only exist once onboarding is complete. */}
+              {user && isActive && <NotificationCenterLink />}
+              {user && isActive && <NotificationBell />}
+              <AccountMenu name={name} canViewProfile={canViewProfile} onProfile={openProfile} onSignOut={handleSignOut} />
+            </div>
+          </header>
+        )}
+
+        {isActive && !backTo && <AgreementBanner />}
+
+        <main className={`app-shell__main shell-content relative flex min-w-0 flex-1 flex-col ${backTo ? 'guest-shell__main min-h-0 pt-2' : ''}`}>
+          {backTo && (
+            <div className="no-print mx-auto mb-1 w-full shrink-0 px-3">
+              {onBack ? (
+                // The page needs to confirm first (e.g. unsaved progress would be lost), so it decides when to leave.
+                <button type="button" onClick={onBack} className="inline-flex min-h-8 items-center gap-2 rounded-lg px-2 text-sm font-bold text-slate-600 transition hover:bg-white hover:text-navy-900">
+                  <ArrowLeft size={18} /> Back
+                </button>
+              ) : (
+                <Link to={backTo} className="inline-flex min-h-8 items-center gap-2 rounded-lg px-2 text-sm font-bold text-slate-600 transition hover:bg-white hover:text-navy-900">
+                  <ArrowLeft size={18} /> Back
+                </Link>
+              )}
+            </div>
           )}
-        </div>
+          {!backTo && breadcrumb && heading && (
+            <div className="mx-auto w-full max-w-[1920px] shrink-0 px-3 sm:px-3.5">
+              <PageHeader eyebrow={eyebrow ?? page?.eyebrow} title={title || breadcrumb} description={description ?? page?.description} actions={actions} />
+            </div>
+          )}
+          {children}
+        </main>
       </div>
       <VendorProfilePanel open={profileOpen} onClose={() => setProfileOpen(false)} profile={profile} onProfileRefresh={updateProfile} readOnly={!isActive} />
     </div>

@@ -73,7 +73,7 @@ export default function NotificationCenterLink() {
         title="Notification Center"
         aria-label={unread ? `Notification Center: ${unread} unread` : 'Notification Center'}
         aria-current={here ? 'page' : undefined}
-        className={`interactive-icon relative ${here ? 'bg-[#eaf3ff] text-brand-700' : ''}`}
+        className={`interactive-icon relative ${here ? 'bg-[#e8f1fc] text-brand-700' : ''}`}
       >
         <Inbox size={17} />
         {unread > 0 && <b className={`absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[9.5px] font-bold leading-4 text-white ${alert ? 'animate-pulse' : ''}`} aria-hidden="true">{unread > 99 ? '99+' : unread}</b>}
@@ -83,7 +83,7 @@ export default function NotificationCenterLink() {
           // On a phone the alert spans the screen under the header (8px each side); from sm up it hangs from the icon.
           <div data-testid="nc-alert" className="fixed inset-x-2 top-16 z-40 rounded-[10px] border border-[#b7d4f5] bg-white p-3 shadow-[0_12px_32px_rgba(11,55,104,0.16)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-[22rem]">
             <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-[#eaf3ff] text-brand-700"><Inbox size={14} aria-hidden="true" /></span>
+              <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-[#e8f1fc] text-brand-700"><Inbox size={14} aria-hidden="true" /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-brand-700">{alert.count > 1 ? `${alert.count} new messages` : 'New message'}</p>
                 <p className="mt-0.5 break-words text-[12.5px] font-extrabold leading-5 text-navy-900">{latest.subject}</p>

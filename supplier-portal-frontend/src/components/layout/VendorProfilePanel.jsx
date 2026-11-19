@@ -104,7 +104,7 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
         onMouseDown={(event) => event.target === event.currentTarget && onClose()}
       >
         <aside className={`flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl ${readOnly ? 'pointer-events-auto border-l border-[#b7d4f5]' : ''}`} role="dialog" aria-modal="true" aria-labelledby="vendor-profile-title">
-          <header className={`flex items-start justify-between border-b px-5 py-4 sm:px-4 ${readOnly ? 'border-[#b7d4f5] bg-[#eaf3ff]' : 'border-slate-200'}`}>
+          <header className={`flex items-start justify-between border-b px-5 py-4 sm:px-4 ${readOnly ? 'border-[#b7d4f5] bg-[#e8f1fc]' : 'border-slate-200'}`}>
             <div className="min-w-0">
               <p className="eyebrow">{readOnly ? 'Submitted Application' : 'Customer Profile'}</p>
               <h2 id="vendor-profile-title" className="mt-1 truncate text-xl font-extrabold text-navy-950">
@@ -186,7 +186,7 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
                 )}
               </div>
 
-              <footer className={`flex items-center justify-between gap-2 border-t px-5 py-3 text-[13px] sm:px-4 ${readOnly ? 'border-[#b7d4f5] bg-[#eaf3ff]' : 'border-slate-200 bg-white'}`}>
+              <footer className={`flex items-center justify-between gap-2 border-t px-5 py-3 text-[13px] sm:px-4 ${readOnly ? 'border-[#b7d4f5] bg-[#e8f1fc]' : 'border-slate-200 bg-white'}`}>
                 {readOnly ? (
                   profile?.stage === 'change_requested' ? (
                     <p className="text-xs text-slate-500">You Have Asked to Change Details. Our Team Will Send Your Application Back to You.</p>

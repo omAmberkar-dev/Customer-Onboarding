@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { verifyIdentity } from '../api/vendorApi'
+import { getVerificationServices, verifyIdentity } from '../api/vendorApi'
 import { aadhaarDigits } from '../utils/formatters'
-import { isoDate } from '../data/vendorTypes'
+import { isoDate, udyamApplies } from '../data/vendorTypes'
 
 // 'new' verifies PAN, GSTIN and Aadhaar through our backend (the third-party verification API) and blocks the form
 // until they pass. 'legacy' goes back to the old GSTIN lookup against the shared service with no PAN / Aadhaar checks.
@@ -12,11 +12,16 @@ const SHAPES = {
   PAN: { label: 'PAN', normalise: (value) => String(value ?? '').trim().toUpperCase(), pattern: /^[A-Z]{5}[0-9]{4}[A-Z]$/ },
   GSTIN: { label: 'GSTIN', normalise: (value) => String(value ?? '').trim().toUpperCase(), pattern: /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/ },
   AADHAAR: { label: 'Aadhaar Number', normalise: aadhaarDigits, pattern: /^[2-9]\d{11}$/ },
+  // A registered MSME's Udyam number, verified with FS TPI (2026-11-19): UDYAM-<state>-<district>-<7 digits>, spaces dropped.
+  UDYAM: { label: 'Udyam Registration Number', normalise: (value) => String(value ?? '').replace(/\s/g, '').toUpperCase(), pattern: /^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/, example: 'UDYAM-MH-26-0012345' },
 }
-const FORM_FIELD = { PAN: 'pan', GSTIN: 'gstin', AADHAAR: 'aadhaar' }
+const FORM_FIELD = { PAN: 'pan', GSTIN: 'gstin', AADHAAR: 'aadhaar', UDYAM: 'udyamNumber' }
+// Verified only once the server says it can be (GET /vendors/verify): FS TPI has no Udyam endpoint until its URL is configured,
+// and until then the Udyam number is neither verified nor waited on.
+const OPTIONAL = ['UDYAM']
 const SERVICES = Object.keys(SHAPES)
 
-const EMPTY = { PAN: '', GSTIN: '', AADHAAR: '' }
+const EMPTY = { PAN: '', GSTIN: '', AADHAAR: '', UDYAM: '' }
 
 // Tracks which PAN / GSTIN / Aadhaar values have passed verification. A value counts as verified only while the field
 // still holds exactly that value, so editing a verified field drops it back to unverified. `values` is the form's
@@ -39,6 +44,19 @@ export default function useIdentityVerification(values, trusted = null, restore 
   // What the last Aadhaar check said about the date of birth sent with it: { aadhaar, dob, match } (match true / false, or null
   // when the record gives no date of birth to compare). The recorded date itself never reaches the browser.
   const [birth, setBirth] = useState(null)
+  // The optional services the server can verify now (UDYAM once configured); none until it has said so.
+  const [optional, setOptional] = useState([])
+  useEffect(() => {
+    if (!enabled) return undefined
+    let live = true
+    // Unreadable (an older backend, a network fault): no optional service, so nothing extra is shown or waited on.
+    Promise.resolve()
+      .then(() => getVerificationServices())
+      .then((services) => live && Array.isArray(services) && setOptional(OPTIONAL.filter((s) => services.includes(s))))
+      .catch(() => {})
+    return () => { live = false }
+  }, [enabled])
+  const available = (service) => !OPTIONAL.includes(service) || optional.includes(service)
   const latest = useRef(values)
   latest.current = values
 
@@ -46,8 +64,10 @@ export default function useIdentityVerification(values, trusted = null, restore 
   const isVerified = (service) => Boolean(verified[service]) && verified[service] === current(service)
   const failure = (service) => (failures[service]?.value === current(service) ? failures[service].message : '')
 
-  // The services whose field still has to be verified. PAN is mandatory; GSTIN and Aadhaar only once filled in.
-  const pending = enabled ? SERVICES.filter((service) => (service === 'PAN' || current(service)) && !isVerified(service)) : []
+  // The services whose field still has to be verified. PAN is mandatory; GSTIN and Aadhaar only once filled in; the Udyam
+  // number once filled in by a registered MSME, and only while FS TPI's Udyam verification is configured.
+  const applies = (service) => service !== 'UDYAM' || udyamApplies(values.msmeStatus)
+  const pending = enabled ? SERVICES.filter((service) => available(service) && applies(service) && (service === 'PAN' || current(service)) && !isVerified(service)) : []
 
   // Runs one value through the backend. With `silent` nothing is shown on failure (used to re-check saved values).
   // Resolves to the response ({ verified, message, fill?, pan_verified? }), or null if it was not verified.
@@ -60,7 +80,7 @@ export default function useIdentityVerification(values, trusted = null, restore 
       return null
     }
     if (!value) return fail(`Enter a ${label} first.`)
-    if (!pattern.test(value)) return fail(`Enter a valid ${label}.`)
+    if (!pattern.test(value)) return fail(`Enter a valid ${label}.${SHAPES[service].example ? ` Format: ${SHAPES[service].example}.` : ''}`)
 
     setBusy((all) => ({ ...all, [service]: true }))
     // An Aadhaar check also says whether the date of birth entered matches the record (LAS, 2026-11-02).
@@ -99,14 +119,14 @@ export default function useIdentityVerification(values, trusted = null, restore 
   // Verified means "this value was verified by pressing Verify", nothing more: the moment a field changes, its
   // verification is dropped, so typing the same value back in (or reopening a saved application) needs a fresh Verify.
   // The one exception is the PAN a verified GSTIN fills in, which arrives already verified.
-  const previous = useRef({ PAN: current('PAN'), GSTIN: current('GSTIN'), AADHAAR: current('AADHAAR') })
-  const now = { PAN: current('PAN'), GSTIN: current('GSTIN'), AADHAAR: current('AADHAAR') }
+  const previous = useRef({ PAN: current('PAN'), GSTIN: current('GSTIN'), AADHAAR: current('AADHAAR'), UDYAM: current('UDYAM') })
+  const now = { PAN: current('PAN'), GSTIN: current('GSTIN'), AADHAAR: current('AADHAAR'), UDYAM: current('UDYAM') }
   useEffect(() => {
     const changed = SERVICES.filter((service) => previous.current[service] !== now[service] && verified[service] !== now[service])
     previous.current = now
     if (changed.length) setVerified((all) => ({ ...all, ...Object.fromEntries(changed.map((service) => [service, ''])) }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [now.PAN, now.GSTIN, now.AADHAAR])
+  }, [now.PAN, now.GSTIN, now.AADHAAR, now.UDYAM])
 
   const verifiedNow = useRef(verified)
   verifiedNow.current = verified
@@ -134,5 +154,14 @@ export default function useIdentityVerification(values, trusted = null, restore 
     return birth.match === true ? 'match' : birth.match === false ? 'mismatch' : 'none'
   }
 
-  return { enabled, isVerified, isBusy: (service) => Boolean(busy[service]), failure, pending, blocked: pending.length > 0, verify, birthDateCheck }
+  // A saved Udyam number is re-checked silently, as the others are, once the server says Udyam can be verified.
+  const udyamAvailable = optional.includes('UDYAM')
+  useEffect(() => {
+    if (!restore || !enabled || !udyamAvailable) return
+    const value = current('UDYAM')
+    if (value && SHAPES.UDYAM.pattern.test(value) && verifiedNow.current.UDYAM !== value) verify('UDYAM', { silent: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [udyamAvailable])
+
+  return { enabled, available: (service) => enabled && available(service), isVerified, isBusy: (service) => Boolean(busy[service]), failure, pending, blocked: pending.length > 0, verify, birthDateCheck }
 }

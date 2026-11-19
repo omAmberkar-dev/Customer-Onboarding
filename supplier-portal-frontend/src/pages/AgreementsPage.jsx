@@ -14,8 +14,8 @@ import useAuth from '../hooks/useAuth'
 import { STAGES } from '../utils/stages'
 
 const NOTE_MAX = 500
-const card = 'shrink-0 overflow-hidden rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
-const cardHeading = 'flex items-center gap-2 border-b border-[#e6ebf2] bg-[#fafcfe] px-4 py-3 text-[13px] font-extrabold text-[#22354c] sm:px-5'
+const card = 'shrink-0 overflow-hidden rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
+const cardHeading = 'flex items-center gap-2 border-b border-[#dce5ef] bg-[#fafcfe] px-4 py-3 text-[13px] font-extrabold text-[#243e58] sm:px-5'
 
 function StatusBadge({ status }) {
   const [text, style] = STATUS_BADGES[status] || [status || '—', STATUS_BADGES.superseded[1]]
@@ -137,15 +137,8 @@ export default function AgreementsPage() {
   }
 
   return (
-    <AppShell breadcrumb="Agreements">
-      <PageContainer className="flex max-w-4xl flex-col gap-4">
-        <header className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <p className="eyebrow">Customer Agreement</p>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-[-0.03em] text-navy-950">Agreements</h1>
-          </div>
-          <Button variant="secondary" className={SMALL_BUTTON} onClick={load} disabled={state.status === 'loading'}><RefreshCw size={15} /> Refresh</Button>
-        </header>
+    <AppShell breadcrumb="Agreements" actions={<Button variant="secondary" className={SMALL_BUTTON} onClick={load} disabled={state.status === 'loading'}><RefreshCw size={15} /> Refresh</Button>}>
+      <PageContainer className="flex flex-col gap-4 pb-4">
 
         {state.status === 'loading' && <p role="status" className="flex items-center gap-2 text-sm font-semibold text-slate-600"><Loader /> Loading your agreements…</p>}
         {state.status === 'error' && (
@@ -164,7 +157,7 @@ export default function AgreementsPage() {
                   {pending.map((item) => (
                     <AgreementRow key={item.id} item={item} onView={onView}>
                       {item.can_sign
-                        ? <Link to={`/agreements/${encodeURIComponent(item.id)}/sign`} className="inline-flex min-h-8 items-center gap-2 rounded-md border border-brand-600 bg-brand-600 px-4 text-[13px] font-semibold text-white transition hover:bg-[#105bb5]"><PenLine size={15} aria-hidden="true" /> Ready to Sign</Link>
+                        ? <Link to={`/agreements/${encodeURIComponent(item.id)}/sign`} className="inline-flex min-h-8 items-center gap-2 rounded-md border border-brand-600 bg-brand-600 px-4 text-[13px] font-semibold text-white transition hover:bg-[#0f5fd8]"><PenLine size={15} aria-hidden="true" /> Ready to Sign</Link>
                         : <span className="max-w-xs text-xs text-amber-800">{SIGNING_REASONS[item.signing?.reason] || 'This Agreement Cannot Be Signed Online Right Now.'}</span>}
                     </AgreementRow>
                   ))}

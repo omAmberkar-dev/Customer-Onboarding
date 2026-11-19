@@ -21,7 +21,7 @@ describe('invoiceProgress', () => {
 
   it('agrees with the status pill: anything else is still under review', () => {
     for (const status of ['Pending', 'completed', 'Something new']) {
-      expect(statusDetails({ source: 'api', status }).label).toBe('Under review')
+      expect(statusDetails({ source: 'api', status }).label).toBe('Under Review')
       expect(steps({ source: 'api', status })[1]).toBe('Verification:current')
     }
   })

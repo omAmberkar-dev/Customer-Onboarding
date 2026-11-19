@@ -18,7 +18,7 @@ import { DOCUMENTS } from '../utils/loans'
 import { isDocument, markUnifiedRead, mergeNotifications, unreadOf, workflowLabel } from '../utils/notifications'
 import { formatServerDateTime } from '../utils/serverTime'
 
-const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
+const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 
 const SOURCES = { communications: 'Messages From LAS (Memos, Invoices, Receipts and Emails)', agreements: 'Agreement Updates' }
 const PAGES = { '/application-status': 'your application', '/repayments': 'Repayments', '/update-requests': 'Change Requests', '/loans': 'Loans & Sanctions', '/payments': 'Receipts', '/invoices': 'Invoices', '/drawdowns': 'Loans & Drawdown', '/home': 'your dashboard', '/agreements': 'Agreements', '/agreement': 'your agreement' }
@@ -212,26 +212,23 @@ export default function NotificationCenterPage() {
     else if (n.source === 'center') toggle(n)
   }
 
-  const chip = (active) => `inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs transition ${active ? 'border-[#1265c8] bg-[#1265c8] font-bold text-white' : 'border-[#c5d5e5] bg-white font-medium text-[#637690] hover:border-[#1265c8] hover:text-[#1265c8]'}`
+  const chip = (active) => `inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs transition ${active ? 'border-[#1769e8] bg-[#1769e8] font-bold text-white' : 'border-[#c5d5e5] bg-white font-medium text-[#5b708c] hover:border-[#1769e8] hover:text-[#1769e8]'}`
   const count = (active, n) => <span className={active ? 'text-white/85' : 'text-[#8a94a6]'}>{n}</span>
 
   return (
-    <AppShell breadcrumb="Notification Center">
+    <AppShell
+      breadcrumb="Notification Center"
+      actions={(
+        <>
+          {data?.readState && unread > 0 && (
+            <Button variant="secondary" className="min-h-8! px-3! text-[12.5px]!" onClick={() => markRead('all')}><CheckCheck size={16} /> Mark all read</Button>
+          )}
+          <Button variant="secondary" className="min-h-8! px-3! text-[12.5px]!" onClick={load} disabled={loading}>{loading ? <Loader /> : <RefreshCw size={16} />} Refresh</Button>
+        </>
+      )}
+    >
       <PageContainer className="pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-base font-extrabold text-[#22354c]">Notification Center</h1>
-            <p className="text-xs text-[#637690]">Your Memos, Invoices and Receipts, Newest First. Open One to Go to Its Record. Other Updates Are in the Bell.</p>
-          </div>
-          <div className="flex items-center gap-2">
-            {data?.readState && unread > 0 && (
-              <Button variant="secondary" className="min-h-8! px-3! text-[12.5px]!" onClick={() => markRead('all')}><CheckCheck size={16} /> Mark all read</Button>
-            )}
-            <Button variant="secondary" className="min-h-8! px-3! text-[12.5px]!" onClick={load} disabled={loading}>{loading ? <Loader /> : <RefreshCw size={16} />} Refresh</Button>
-          </div>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Show">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show">
           <button type="button" aria-pressed={unreadOnly} onClick={() => setUnreadOnly((v) => !v)} className={chip(unreadOnly)}>
             Unread Only{data && count(unreadOnly, unread)}
           </button>
@@ -255,7 +252,7 @@ export default function NotificationCenterPage() {
           ) : items.length === 0 ? (
             <div className="flex flex-col items-center gap-1.5 px-4 py-4 text-center">
               <Illustration name="empty" size={110} />
-              <p className="text-sm font-bold text-[#22354c]">{unreadOnly ? 'Nothing unread' : 'No notifications yet'}</p>
+              <p className="text-sm font-bold text-[#243e58]">{unreadOnly ? 'Nothing unread' : 'No notifications yet'}</p>
               <p className="max-w-md text-xs text-slate-500">{unreadOnly ? 'Turn off Unread Only to see everything sent to you.' : 'Memos, invoices and receipts sent to you will appear here. Other updates are in the bell.'}</p>
             </div>
           ) : (
@@ -264,7 +261,7 @@ export default function NotificationCenterPage() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[56rem] border-collapse text-left text-[12.5px]" aria-label="Documents">
                   <thead>
-                    <tr className="border-b border-[#e9eff6] bg-[#f7fafd] text-[10.5px] font-bold uppercase tracking-[0.03em] text-slate-500">
+                    <tr className="border-b border-[#edf2f7] bg-[#f7fafd] text-[10.5px] font-bold uppercase tracking-[0.03em] text-slate-500">
                       <th scope="col" className="w-6 py-1.5 pl-4"><span className="sr-only">Unread</span></th>
                       <th scope="col" className="px-2.5 py-1.5">Type</th>
                       <th scope="col" className="px-2.5 py-1.5">Document</th>
@@ -282,7 +279,7 @@ export default function NotificationCenterPage() {
                     const cell = 'px-2.5 py-2 align-top whitespace-nowrap text-navy-900'
                     return (
                       <tbody key={n.id} data-testid="nc-item" className={`border-b border-[#eef3f8] last:border-0 ${n.read ? '' : 'bg-[#f7fafd]'}`}>
-                        <tr className="hover:bg-[#f0f6fd]">
+                        <tr className="hover:bg-[#eef5fc]">
                           <td className="py-2 pl-4 align-top"><i className={`mt-1.5 block size-2 rounded-full ${n.read ? 'bg-transparent' : 'bg-brand-600'}`} aria-hidden="true" /></td>
                           <td className={cell}><TypeChip n={n} /></td>
                           <th scope="row" className="min-w-64 max-w-md px-2.5 py-2 text-left align-top font-normal">
@@ -297,10 +294,10 @@ export default function NotificationCenterPage() {
                           <td className={`${cell} text-[11.5px] text-slate-600`}><time dateTime={n.when || undefined}>{formatServerDateTime(n.when)}</time></td>
                           <td className="whitespace-nowrap px-2.5 py-1.5 text-right align-top">
                             <DocumentButtons doc={keptFilesOf(item)[0] || documentOf(item)} onView={setViewing} />
-                            {n.link && <button type="button" onClick={() => follow(n)} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[12px] font-semibold text-brand-700 hover:bg-[#eaf3ff]">Open <ArrowRight size={13} aria-hidden="true" /><span className="sr-only"> {pageOf(n.link)}</span></button>}
+                            {n.link && <button type="button" onClick={() => follow(n)} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[12px] font-semibold text-brand-700 hover:bg-[#e8f1fc]">Open <ArrowRight size={13} aria-hidden="true" /><span className="sr-only"> {pageOf(n.link)}</span></button>}
                             {hasMore && (
                               <button type="button" onClick={() => toggle(n)} aria-expanded={open} aria-controls={open ? `nc-item-${n.id}` : undefined} aria-label={`${open ? 'Hide' : 'Show'} details of ${n.title}`}
-                                className="inline-grid size-8 place-items-center rounded-lg align-middle text-slate-500 hover:bg-[#eaf3ff] hover:text-brand-700">
+                                className="inline-grid size-8 place-items-center rounded-lg align-middle text-slate-500 hover:bg-[#e8f1fc] hover:text-brand-700">
                                 <ChevronDown size={15} className={`transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
                               </button>
                             )}

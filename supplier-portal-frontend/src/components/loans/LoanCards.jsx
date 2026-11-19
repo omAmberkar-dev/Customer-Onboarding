@@ -20,7 +20,7 @@ function DocumentActions({ doc, onView }) {
     <div className="mt-2 border-t border-[#eef0f3] pt-2">
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => onView(doc)} className={`${ACTION} border-brand-600 bg-brand-600 text-white hover:border-brand-700 hover:bg-brand-700`}><Eye size={14} /> View<span className="sr-only"> {doc.title}</span></button>
-        <button type="button" onClick={download} disabled={busy} className={`${ACTION} border-[#c5d5e5] bg-white text-navy-900 hover:border-brand-600 hover:bg-[#eaf3ff] hover:text-brand-700`} aria-label={`Download ${doc.title}`}>{busy ? <Loader /> : <Download size={14} />} Download</button>
+        <button type="button" onClick={download} disabled={busy} className={`${ACTION} border-[#c5d5e5] bg-white text-navy-900 hover:border-brand-600 hover:bg-[#e8f1fc] hover:text-brand-700`} aria-label={`Download ${doc.title}`}>{busy ? <Loader /> : <Download size={14} />} Download</button>
       </div>
       {error && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">{error}</p>}
     </div>
@@ -30,7 +30,7 @@ function DocumentActions({ doc, onView }) {
 // One sanction, drawdown or invoice: its title and status, its facts as label / value pairs, and its PDF when issued.
 function LoanCard({ eyebrow, title, status, statusLabel, facts, doc, onView, children }) {
   return (
-    <article className="min-w-0 rounded-[10px] border border-[#e6ebf2] bg-white px-3.5 py-3 shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]">
+    <article className="min-w-0 rounded-[10px] border border-[#dce5ef] bg-white px-3.5 py-3 shadow-[0_1px_3px_rgb(16_42_76/0.04)]">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-500">{eyebrow}</p>

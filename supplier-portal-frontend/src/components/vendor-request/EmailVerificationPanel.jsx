@@ -76,7 +76,7 @@ export default function EmailVerificationPanel({ email, verification, message, I
             <span className="text-xs text-slate-500">Didn&rsquo;t Get the Code?</span>
             <button
               type="button"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#b7d4f5] bg-white px-3 py-1 text-xs font-semibold text-brand-700 transition hover:border-brand-600 hover:bg-[#eaf3ff] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#b7d4f5] bg-white px-3 py-1 text-xs font-semibold text-brand-700 transition hover:border-brand-600 hover:bg-[#e8f1fc] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400"
               onClick={resend}
               disabled={busy || waitSeconds > 0}
             >

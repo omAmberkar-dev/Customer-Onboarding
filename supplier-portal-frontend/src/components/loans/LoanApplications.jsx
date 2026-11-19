@@ -11,7 +11,7 @@ import { formatServerDate } from '../../utils/serverTime'
 import { loanTypeText } from '../../utils/collateral'
 import { CollateralTable } from './Collateral'
 
-const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
+const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 
 const securitiesText = (collateral) => (Array.isArray(collateral) ? collateral : [])
   .map((c) => `${c.security_name}${c.isin ? ` (${c.isin})` : ''} × ${c.quantity}`)
@@ -39,7 +39,7 @@ function ApplicationRows({ app, columns }) {
         </td>
         <td className="px-2.5 py-2 text-right">
           {hasDetails && (
-            <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={open ? detailId : undefined} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[12px] font-semibold text-brand-700 hover:bg-[#eaf3ff]">
+            <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={open ? detailId : undefined} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[12px] font-semibold text-brand-700 hover:bg-[#e8f1fc]">
               {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />} Details<span className="sr-only"> of application {app.id}</span>
             </button>
           )}
@@ -71,10 +71,10 @@ const COLUMNS = [
 
 function ApplicationsTable({ items }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-[#e6ebf2]">
+    <div className="overflow-x-auto rounded-lg border border-[#dce5ef]">
       <table className="w-full min-w-[60rem] border-collapse text-left" aria-label="My loan applications">
         <thead>
-          <tr className="border-b border-[#e9eff6] bg-[#f7fafd] text-[10.5px] font-bold uppercase tracking-[0.03em] text-slate-500">
+          <tr className="border-b border-[#edf2f7] bg-[#f7fafd] text-[10.5px] font-bold uppercase tracking-[0.03em] text-slate-500">
             <th scope="col" className="px-2.5 py-1.5">Application</th>
             {COLUMNS.map((c) => <th key={c.label} scope="col" className={`px-2.5 py-1.5 ${c.right ? 'text-right' : ''}`}>{c.label}</th>)}
             <th scope="col" className="px-2.5 py-1.5">Status</th>
@@ -126,9 +126,9 @@ export default function LoanApplications() {
     <section className={`${card} min-w-0 px-5 py-4`} aria-labelledby="loan-applications-title">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 id="loan-applications-title" className="flex items-center gap-2 text-[15px] font-extrabold text-[#22354c]">
+          <h2 id="loan-applications-title" className="flex items-center gap-2 text-[15px] font-extrabold text-[#243e58]">
             <ClipboardList size={18} className="text-brand-600" aria-hidden="true" /> My Loan Applications
-            {items.length > 0 && <span className="rounded-full bg-[#eaf3ff] px-2 py-0.5 text-[11px] font-bold text-brand-700">{items.length}</span>}
+            {items.length > 0 && <span className="rounded-full bg-[#e8f1fc] px-2 py-0.5 text-[11px] font-bold text-brand-700">{items.length}</span>}
             <InfoTip>Apply for a sanction here. Your application goes to our team for review, and you can follow its status on this page.</InfoTip>
           </h2>
           {open && <p className="mt-0.5 text-[12px] text-slate-500">You Can Apply Again Once Your Current Application Is Decided.</p>}
@@ -163,7 +163,8 @@ export default function LoanApplications() {
       </div>
 
       {/* LAS's own New loan application (src/las), with the signed-in customer fixed. */}
-      {formOpen && <LasForm kind="sanction" onClose={closeForm} onSaved={submitted} />}
+      {/* A 409 means LAS already holds an open application: reload, so it shows and Apply turns off. */}
+      {formOpen && <LasForm kind="sanction" onClose={closeForm} onSaved={submitted} onRefused={load} />}
     </section>
   )
 }

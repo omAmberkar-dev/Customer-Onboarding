@@ -271,7 +271,10 @@ def test_a_customer_stages_a_replacement(client):
     ({"replaces": "abc"}, NEW_PAN, "x.pdf", 400, "Choose the document to replace"),
     ({"replaces": ""}, NEW_PAN, "x.pdf", 409, "Replace one instead"),  # LAS already holds a PAN card
     ({"replaces": "", "doc_type": "gstin"}, NEW_PAN, "x.pdf", 409, "still being moved"),  # their GST file awaits transfer
-])
+], ids=[
+    "unknown-type", "not-pdf-jpg-png", "not-a-pdf-file", "over-5mb", "same-file-again", "replace-not-a-pan",
+    "replace-unknown-doc", "replace-malformed-id", "pan-already-with-las", "gstin-awaiting-transfer",
+])  # explicit ids: the 5 MB case's generated id would overflow the environment (PYTEST_CURRENT_TEST)
 def test_a_staged_file_is_checked(client, form, content, name, status, message):
     r = stage(client, content=content, name=name, **form)
     assert r.status_code == status and message in r.get_json()["error"], r.get_json()

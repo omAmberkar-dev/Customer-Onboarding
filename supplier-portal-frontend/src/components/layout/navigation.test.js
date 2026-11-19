@@ -3,7 +3,7 @@ import { NAV_ITEMS, SUPPORT_EMAIL, isActivePath } from './navigation'
 import { displayName, greetingName } from '../../utils/customer'
 
 // Every route the sidebar can send a customer to must exist (src/routes/AppRoutes.jsx).
-const ROUTES = ['/home', '/loans', '/drawdowns', '/repayments', '/cashflow', '/invoices', '/payments', '/documents', '/update-requests', '/support']
+const ROUTES = ['/home', '/loans', '/drawdowns', '/repayments', '/cashflow', '/invoices', '/payments', '/documents', '/agreements', '/update-requests', '/support']
 
 describe('navigation', () => {
   it('links only to routes that exist; Profile opens the panel', () => {
@@ -12,7 +12,7 @@ describe('navigation', () => {
       else expect(ROUTES).toContain(item.to)
     }
     expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Dashboard', 'Loans & Sanctions', 'Loans & Drawdown',
-      'Invoice Management', 'Receipts', 'Documents', 'Change Requests', 'Profile', 'Help & Support'])
+      'Invoice Management', 'Receipts', 'Documents', 'Agreements', 'Change Requests', 'Profile', 'Help & Support'])
   })
 
   it('keeps the module paths links already point at, and links Documents at /documents', () => {
@@ -26,11 +26,11 @@ describe('navigation', () => {
     expect(path('Documents')).toBe('/documents')
   })
 
-  it('has no entry point into the Agreement section for this release', () => {
-    for (const item of NAV_ITEMS) {
-      expect(item.to || '').not.toMatch(/agreement/)
-      expect(item.label).not.toMatch(/agreement/i)
-    }
+  it('has one sidebar entry into the Agreement section, at /agreements', () => {
+    // Agreements is in the sidebar now (2026-11-18); the signing page (/agreement, /agreements/:id/sign) is reached from it.
+    const entries = NAV_ITEMS.filter((item) => /agreement/i.test(`${item.to || ''} ${item.label}`))
+    expect(entries.map((item) => [item.label, item.to])).toEqual([['Agreements', '/agreements']])
+    expect(isActivePath(entries[0], '/agreements/42/sign')).toBe(true)
   })
 
   it('marks the active item', () => {

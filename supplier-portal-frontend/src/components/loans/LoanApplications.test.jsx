@@ -11,7 +11,8 @@ import LoanApplications from './LoanApplications'
  */
 vi.mock('../../api/vendorApi', async (importOriginal) => (await import('../../test/vendorApiMock')).mockVendorApi(await importOriginal(), {
   getMyLoanApplications: vi.fn(),
-  submitLoanApplication: vi.fn(),
+  submitLasSanction: vi.fn(),
+  getLasLookup: vi.fn(async (path) => LOOKUPS[path] || { records: [] }),
 }))
 
 const APP = {
@@ -34,12 +35,36 @@ const openDetails = async (id) => { await act(async () => { fireEvent.click(with
 const pill = (id) => card(id).querySelector('[data-status]')
 const applyButton = () => screen.getByRole('button', { name: /Apply for a loan/i })
 const dialog = () => screen.getByRole('dialog')
-const type = (label, value) => fireEvent.change(within(dialog()).getByLabelText(label), { target: { value } })
-const fillValidForm = () => {
-  type(/Loan amount/, '500000')
-  type(/Purpose of the loan/, 'Bridge finance')
-  type('Security 1 name', 'Infosys')
-  type('Security 1 quantity', '200')
+const field = (label) => within(dialog()).getByLabelText(label)
+const type = (label, value) => fireEvent.change(field(label), { target: { value } })
+// LAS's pick lists are Combo buttons: open the one named, then pick the option.
+const pick = async (name, option) => {
+  await act(async () => { fireEvent.click(within(dialog()).getByRole('combobox', { name })) })
+  await act(async () => { fireEvent.click(screen.getByRole('option', { name: option })) })
+}
+const submitButton = () => within(dialog()).getByRole('button', { name: 'Submit application' })
+// LAS asks before sending: its confirm sits in a dialog of its own, after the form's, with the same button name.
+const confirmButton = () => { const all = screen.getAllByRole('button', { name: 'Submit application' }); return all[all.length - 1] }
+// Everything LAS's form asks for except the purpose (unless `purpose` is given): one Equity security (23C) from the
+// collateral master, priced by FSDB, so LAS values it and sets the sanction amount.
+const fillValidForm = async ({ purpose = 'Bridge finance' } = {}) => {
+  await pick(/Company code/, '1000 – Portal Company')
+  await pick('Collateral type, line 1', 'Equity')
+  await pick('Security, line 1', 'Reliance Industries')
+  await act(async () => { fireEvent.change(field('Quantity, line 1'), { target: { value: '200' } }) })
+  if (purpose) type(/Purpose of loan/, purpose)
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+}
+// The sanction's lookups as LAS's own endpoints answer them (the portal's stand-in reads them through getLasLookup).
+const LOOKUPS = {
+  'sap/business-partners': { records: [{ partner: '1000123', name: 'Neekhat A', customerType: 'Organization' }] },
+  'sap/company-codes': { records: [{ code: '1000', name: 'Portal Company' }] },
+  'sap/sanction-collateral-types': { records: [{ code: '23C' }, { code: '23B' }] },
+  // A master record is keyed by its SAP entity set and security class, as a collateral line submits them.
+  'sap/collateral-master': { records: [{ id: 'ZFS_LAS_WEB_T002/200300', entitySet: 'ZFS_LAS_WEB_T002', securityClass: '200300', isin: 'INE002A01018', longName: 'Reliance Industries', productType: '23C', lendable: true, ltvPercent: 50 }] },
+  'fsdb/rates': { rates: [{ isin: 'INE002A01018', price: 2500, timeIst: '2026-11-16 10:00:00' }], unavailable: [] },
+  'fsdb/tickers': { tickers: [] },
+  'sap/product-types': { records: [] },
 }
 
 beforeEach(() => {
@@ -94,7 +119,7 @@ describe('My loan applications', () => {
     api.getMyLoanApplications.mockResolvedValue({ applications: [open, REJECTED], lasUnavailable: false })
     await renderSection()
     expect(applyButton().disabled).toBe(true)
-    expect(screen.getByText('You can apply again once LAS has decided your current application.')).toBeTruthy()
+    expect(screen.getByText('You Can Apply Again Once Your Current Application Is Decided.')).toBeTruthy()
   })
 
   it('says when LAS cannot be read, and when the applications cannot be loaded at all', async () => {
@@ -114,42 +139,34 @@ describe('My loan applications', () => {
   it('a customer with none yet is invited to apply', async () => {
     api.getMyLoanApplications.mockResolvedValue({ applications: [], lasUnavailable: false })
     await renderSection()
-    expect(screen.getByText(/You have no loan applications yet/)).toBeTruthy()
+    expect(screen.getByText('No Loan Applications Yet.')).toBeTruthy()
     expect(applyButton().disabled).toBe(false)
   })
 
   it('checks the form before sending, then sends the application to LAS', async () => {
     api.getMyLoanApplications.mockResolvedValue({ applications: [], lasUnavailable: false })
-    api.submitLoanApplication.mockResolvedValue({ application: { ...APP, id: '1000-60' } })
+    api.submitLasSanction.mockResolvedValue({ application: { ...APP, id: '1000-60' } })
     await renderSection()
     await act(async () => { fireEvent.click(applyButton()) })
-    expect(within(dialog()).getByRole('heading', { name: 'Apply for a loan' })).toBeTruthy()
-    await act(async () => { fireEvent.click(within(dialog()).getByRole('button', { name: /Submit application/ })) })
-    expect(api.submitLoanApplication).not.toHaveBeenCalled()
-    expect(within(dialog()).getByRole('alert').textContent).toContain('Enter the loan amount you need.')
-    expect(within(dialog()).getByText('Purpose of the loan is required.')).toBeTruthy()
-    expect(within(dialog()).getByText('Security 1: name is required.')).toBeTruthy()
+    expect(within(dialog()).getByRole('heading', { name: 'New loan application' })).toBeTruthy()
+    // The customer is fixed to this customer by LAS's portal option, and the penal interest is LAS's, not typed.
+    expect(within(dialog()).getByText('1000123 – Neekhat A')).toBeTruthy()
+    expect(field(/Penal interest/).value).toBe('18%')
+    // LAS's form stops at the first thing wrong, named by its field.
+    await act(async () => { fireEvent.click(submitButton()) })
+    expect(api.submitLasSanction).not.toHaveBeenCalled()
+    expect(within(dialog()).getAllByRole('alert').map((a) => a.textContent).join(' ')).toContain('Company code: Select one.')
 
-    type(/Loan amount/, '500000')
-    type(/Purpose of the loan/, 'Bridge finance')
-    type('Security 1 name', 'Infosys')
-    type('Security 1 ISIN', 'BAD')
-    type('Security 1 quantity', '200')
-    await act(async () => { fireEvent.click(within(dialog()).getByRole('button', { name: /Submit application/ })) })
-    expect(within(dialog()).getAllByText('Security 1: the ISIN must be 12 characters, like INE002A01018.').length).toBeGreaterThan(0)
-    expect(within(dialog()).getByLabelText('Security 1 ISIN').getAttribute('aria-invalid')).toBe('true')
-    type('Security 1 ISIN', '')
-    // A second security can be added and removed again.
-    await act(async () => { fireEvent.click(within(dialog()).getByRole('button', { name: /Add a security/ })) })
-    expect(within(dialog()).getByLabelText('Security 2 name')).toBeTruthy()
-    await act(async () => { fireEvent.click(within(dialog()).getByRole('button', { name: 'Remove security 2' })) })
-    expect(within(dialog()).queryByLabelText('Security 2 name')).toBeNull()
+    await fillValidForm({ purpose: '' })
+    await act(async () => { fireEvent.click(submitButton()) })
+    expect(api.submitLasSanction).not.toHaveBeenCalled()
+    expect(within(dialog()).getAllByRole('alert').map((a) => a.textContent).join(' ')).toContain('Purpose of loan: Enter the purpose of the loan.')
 
-    await act(async () => { fireEvent.click(within(dialog()).getByRole('button', { name: /Submit application/ })) })
-    expect(api.submitLoanApplication).toHaveBeenCalledWith({
-      requested_amount: '500000', tenure_months: null, start_date: null, purpose: 'Bridge finance',
-      collateral: [{ security_name: 'Infosys', isin: null, quantity: '200' }], customer_remarks: null,
-    })
+    type(/Purpose of loan/, 'Bridge finance')
+    await act(async () => { fireEvent.click(submitButton()) })
+    // LAS asks before it is sent to its maker.
+    await act(async () => { fireEvent.click(confirmButton()) })
+    expect(api.submitLasSanction).toHaveBeenCalledWith(expect.objectContaining({ purpose: 'Bridge finance' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByText('Sent to LAS. Application 1000-60 is Pending with the LAS maker.')).toBeTruthy()
     expect(api.getMyLoanApplications).toHaveBeenCalledTimes(2)
@@ -160,12 +177,13 @@ describe('My loan applications', () => {
     [422, 'Your SAP business partner has not been created yet.', 1],
     [503, 'Your application could not be sent to LAS right now. Please try again in a little while.', 1],
   ])('shows LAS’s own refusal as it says (%i)', async (status, said, loads) => {
-    api.submitLoanApplication.mockRejectedValue(Object.assign(new Error(said), { status }))
+    api.submitLasSanction.mockRejectedValue(Object.assign(new Error(said), { status }))
     await renderSection()
     await act(async () => { fireEvent.click(applyButton()) })
-    fillValidForm()
-    await act(async () => { fireEvent.click(within(dialog()).getByRole('button', { name: /Submit application/ })) })
-    expect(within(dialog()).getByRole('alert').textContent).toContain(said)
+    await fillValidForm()
+    await act(async () => { fireEvent.click(submitButton()) })
+    await act(async () => { fireEvent.click(confirmButton()) })
+    expect(within(dialog()).getAllByRole('alert').map((a) => a.textContent).join(' ')).toContain(said)
     expect(api.getMyLoanApplications).toHaveBeenCalledTimes(loads) // a 409 reloads to show the pending one
   })
 })
@@ -202,3 +220,4 @@ describe('What the LAS maker set', () => {
     expect(within(card('1000-55')).queryByRole('table')).toBeNull()
   })
 })
+

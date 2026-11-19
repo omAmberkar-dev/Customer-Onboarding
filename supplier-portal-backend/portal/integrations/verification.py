@@ -1,4 +1,4 @@
-"""PAN, GSTIN and Aadhaar verification through the third-party verification API.
+"""PAN, GSTIN, Aadhaar and Udyam verification through the third-party verification API (FS TPI).
 
 The endpoint URLs live in verification_endpoints.json (service name -> URL), which is read on every request, so
 they can be changed while the server is running. Set VERIFICATION_ENDPOINTS_FILE to use a different file.
@@ -21,13 +21,22 @@ TIMEOUT_SECONDS = float(os.getenv("VERIFICATION_TIMEOUT_SECONDS", "10"))
 PAN_RE = re.compile(r"^[A-Z]{5}[0-9]{4}[A-Z]$")
 GSTIN_RE = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
 AADHAAR_RE = re.compile(r"^[2-9][0-9]{11}$")
+# A Udyam Registration Number: UDYAM-<state, 2 letters>-<district, 2 digits>-<7 digits>, e.g. UDYAM-MH-26-0012345.
+UDYAM_RE = re.compile(r"^UDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}$")
 
 # service -> (name of the field in the request body, normaliser, shape check, label)
 SERVICES = {
     "PAN": ("pan", lambda v: str(v or "").strip().upper(), PAN_RE, "PAN"),
     "GSTIN": ("gstin", lambda v: str(v or "").strip().upper(), GSTIN_RE, "GSTIN"),
     "AADHAAR": ("aadhaar", lambda v: re.sub(r"\D", "", str(v or "")), AADHAAR_RE, "Aadhaar number"),
+    # Udyam (2026-11-19): FS TPI is sent {"udyam_number": "UDYAM-XX-00-0000000"} and answers as for a PAN:
+    # {"verified": bool, "message": str, "data": {...}}. Spaces are dropped, so "udyam-mh-26-0012345 " is the same number.
+    "UDYAM": ("udyam_number", lambda v: re.sub(r"\s", "", str(v or "")).upper(), UDYAM_RE, "Udyam Registration Number"),
 }
+# Services that are checked only once their URL is in verification_endpoints.json. FS TPI has no Udyam endpoint yet
+# (2026-11-19): until its URL is added, the Udyam number is neither verified nor required to be, and nothing is blocked.
+OPTIONAL_SERVICES = ("UDYAM",)
+NOT_CONFIGURED_MESSAGE = "{label} verification is not available yet. You can continue without it."
 
 UNAVAILABLE_MESSAGE = "Verification is unavailable right now. Please try again shortly."
 
@@ -53,6 +62,20 @@ def _endpoint(service):
     if not isinstance(url, str) or not url.strip():
         raise VerificationUnavailable(f"No URL configured for {service} in {ENDPOINTS_FILE.name}")
     return url.strip()
+
+
+def configured(service):
+    """Whether verification_endpoints.json names a URL for `service` (read now, as every call reads it)."""
+    try:
+        _endpoint(service)
+    except VerificationUnavailable:
+        return False
+    return True
+
+
+def available_services():
+    """The services the form can verify right now: every required one, and an optional one once its URL is configured."""
+    return [service for service in SERVICES if service not in OPTIONAL_SERVICES or configured(service)]
 
 
 def call(service, value):
@@ -151,7 +174,9 @@ def verify_for_form(service, value, pan=None, gstin=None, date_of_birth=None):
     if not value:
         return _result(False, f"Enter a {label} first.", 400)
     if not is_well_formed(service, value):
-        return _result(False, f"Enter a valid {label}.", 400)
+        return _result(False, f"Enter a valid {label}." + (" Format: UDYAM-XX-00-0000000." if service == "UDYAM" else ""), 400)
+    if service in OPTIONAL_SERVICES and not configured(service):
+        return _result(False, NOT_CONFIGURED_MESSAGE.format(label=label), 503, configured=False)
 
     try:
         outcome = call(service, value)
@@ -205,7 +230,8 @@ def _verified_gstin(gstin, data):
 
 
 def enforce_on_submit(values):
-    """Server-side guarantee for submit: every PAN / GSTIN / Aadhaar that is filled in must verify right now.
+    """Server-side guarantee for submit: every PAN / GSTIN / Aadhaar (and a registered MSME's Udyam number, once its URL is
+    configured) that is filled in must verify right now.
 
     `values` uses the vendor column names (pan, gstin, aadhaar_no, vendor_type, date_of_birth). An Individual's date of birth must
     also match the Aadhaar record (when the record gives one). Returns (message, http_status) or None.
@@ -215,6 +241,10 @@ def enforce_on_submit(values):
     gstin = normalise("GSTIN", values.get("gstin"))
     aadhaar = normalise("AADHAAR", values.get("aadhaar_no"))
     checks = [("PAN", pan), ("GSTIN", gstin), ("AADHAAR", aadhaar)]
+    # A registered MSME's Udyam number, once FS TPI's Udyam URL is configured (OPTIONAL_SERVICES).
+    udyam = normalise("UDYAM", values.get("udyam_number"))
+    if udyam and str(values.get("msme_status") or "").strip() == "Registered" and configured("UDYAM"):
+        checks.append(("UDYAM", udyam))
     try:
         gstin_data = pan_data = None
         for service, value in checks:
@@ -222,7 +252,7 @@ def enforce_on_submit(values):
                 continue
             label = SERVICES[service][3]
             if not is_well_formed(service, value):
-                return f"Enter a valid {label}.", 400
+                return f"Enter a valid {label}." + (" Format: UDYAM-XX-00-0000000." if service == "UDYAM" else ""), 400
             outcome = call(service, value)
             if not outcome["verified"]:
                 return outcome["message"] or f"The {label} could not be verified.", 422

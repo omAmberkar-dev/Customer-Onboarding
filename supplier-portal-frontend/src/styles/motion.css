@@ -1,0 +1,129 @@
+/* Motion across the portal (human, 2026-11-19: "make the animations look smooth in the entire application").
+   One easing and a small set of durations, so every hover, popup and page arrives the same way. Only opacity and
+   transform are animated (cheap for the browser: no layout on every frame). Keyframes are prefixed motion- so they
+   never collide with LAS's own (las-forms.css: overlay-in, modal-in, ...). Reduced-motion users get none of it
+   (index.css switches every transition and animation off). Tailwind's default transition curve lives in index.css's @theme.
+   Fills are `backwards`, never `both`: a fill kept after the end would leave a stacking context / transform behind
+   and trap fixed popups inside the animated element. */
+
+:root {
+  --ease-smooth: cubic-bezier(0.2, 0, 0, 1);      /* quick start, long soft landing: entering things, hovers */
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --motion-fast: 140ms;
+  --motion-base: 200ms;
+  --motion-slow: 280ms;
+}
+
+/* ── Popups (every modal is a fixed role="presentation" backdrop holding a dialog) ─────────────── */
+.fixed[role="presentation"] {
+  animation: motion-fade var(--motion-base) var(--ease-smooth) backwards;
+}
+.fixed[role="presentation"] > :is([role="dialog"], [role="alertdialog"]):not(aside) {
+  animation: motion-dialog var(--motion-slow) var(--ease-smooth) backwards;
+  transform-origin: 50% 40%;
+}
+/* Side panels (the vendor profile) slide in from the right edge instead. */
+.fixed[role="presentation"] > aside[role="dialog"] {
+  animation: motion-slide-left var(--motion-slow) var(--ease-smooth) backwards;
+}
+/* A sheet that rises from the bottom on phones (FinanceUi's dialog) rises rather than scales. */
+@media (max-width: 639px) {
+  .fixed[role="presentation"].items-end > [role="dialog"] {
+    animation-name: motion-sheet;
+  }
+}
+
+/* Dropdown lists (SelectMenu, CountryCodeSelect) and the account menu. */
+.motion-pop {
+  animation: motion-pop var(--motion-fast) var(--ease-smooth) backwards;
+  transform-origin: top center;
+}
+.shell-menu {
+  animation: motion-pop var(--motion-fast) var(--ease-smooth) backwards;
+  transform-origin: top right;
+}
+
+/* ── Pages ──────────────────────────────────────────────────────────────────────────────────── */
+/* Each page arrives with a soft fade; its heading already rises (shell.css .shell-page-title). Opacity only: a
+   transform here would, while it ran, pin any fixed popup inside the page to the page instead of the window. */
+.app-shell__main > :not(.no-print) {
+  animation: motion-fade var(--motion-slow) var(--ease-smooth) backwards;
+}
+.shell-page-title {
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease-smooth);
+}
+
+/* ── Surfaces and controls ──────────────────────────────────────────────────────────────────── */
+.section-card {
+  transition: box-shadow var(--motion-base) var(--ease-smooth), border-color var(--motion-base) var(--ease-smooth);
+}
+.app-field {
+  transition-duration: var(--motion-base);
+  transition-timing-function: var(--ease-smooth);
+}
+.interactive-icon,
+.shell-nav :is(a, button),
+.field-tip-btn {
+  transition: background-color var(--motion-base) var(--ease-smooth), color var(--motion-base) var(--ease-smooth), transform var(--motion-fast) var(--ease-smooth);
+}
+.interactive-icon:active,
+.field-tip-btn:active {
+  transform: scale(0.94);
+}
+.field-tip-pop {
+  transition: opacity var(--motion-fast) var(--ease-smooth), transform var(--motion-fast) var(--ease-smooth), visibility var(--motion-fast);
+}
+
+/* The rail opens and closes on one curve, its labels fading in just behind it. */
+.shell-sidebar__panel {
+  transition: width 240ms var(--ease-smooth), box-shadow 240ms var(--ease-smooth);
+}
+.shell-brand__text,
+.shell-sidebar__heading,
+.shell-nav__label {
+  transition: opacity var(--motion-base) var(--ease-smooth);
+}
+.shell-account__chevron {
+  transition: transform var(--motion-base) var(--ease-smooth);
+}
+@media (max-width: 768px) {
+  .shell-sidebar {
+    transition: transform var(--motion-slow) var(--ease-smooth), visibility var(--motion-slow);
+  }
+  .shell-scrim {
+    animation: motion-fade var(--motion-base) var(--ease-smooth) backwards;
+  }
+}
+
+/* Table rows warm up on hover instead of flicking. */
+.app-shell main tbody tr {
+  transition: background-color var(--motion-fast) var(--ease-smooth);
+}
+
+@keyframes motion-fade {
+  from { opacity: 0; }
+}
+@keyframes motion-dialog {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+}
+@keyframes motion-slide-left {
+  from { opacity: 0.4; transform: translateX(32px); }
+}
+@keyframes motion-sheet {
+  from { opacity: 0; transform: translateY(24px); }
+}
+@keyframes motion-pop {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fixed[role="presentation"],
+  .fixed[role="presentation"] > *,
+  .motion-pop,
+  .shell-menu,
+  .app-shell__main > *,
+  .shell-scrim {
+    animation: none;
+  }
+}

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Clock, Info, ListChecks, Wallet } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
-import { DataTable, Drawer, Facts, FilterBar, KPI_GRID, KpiCard, LoadState, PageHeader, Panel, StatementButtons, StatusPill, SubHeading, Unavailable } from '../components/finance/FinanceUi'
+import { DataTable, Drawer, Facts, FilterBar, KPI_GRID, KpiCard, LoadState, RefreshButton, Panel, StatementButtons, StatusPill, SubHeading, Unavailable } from '../components/finance/FinanceUi'
 import { ALLOCATION_LABELS, disbursementsOf, filterRows, formatDate, formatMoney, label, useFinance } from '../utils/finance'
 
 const ALLOCATION = ['pending_approval', 'unallocated', 'partially_allocated', 'allocated', 'rejected', 'cancelled']
@@ -27,7 +27,7 @@ function ReceiptDetail({ receipt: p, onClose }) {
       ]} />
       <SubHeading>Allocation History</SubHeading>
       {p.allocations?.length ? (
-        <ul className="divide-y divide-[#edf0f4] rounded-lg border border-[#e9eff6] text-[12.5px]" aria-label="Allocation History">
+        <ul className="divide-y divide-[#edf0f4] rounded-lg border border-[#edf2f7] text-[12.5px]" aria-label="Allocation History">
           {p.allocations.map((a, i) => (
             <li key={i} className="flex items-center justify-between gap-3 px-2.5 py-1.5">
               <span className="min-w-0">
@@ -59,9 +59,8 @@ export default function PaymentsPage() {
     if (found) setDetail(found)
   }, [wanted, payments])
   return (
-    <AppShell breadcrumb="Receipts">
+    <AppShell breadcrumb="Receipts" actions={<RefreshButton onRefresh={finance.reload} loading={finance.loading} />}>
       <PageContainer className="grid gap-3 pb-4">
-        <PageHeader title="Receipts" subtitle="Payments the bank has received from you, and how each was allocated to your dues." onRefresh={finance.reload} loading={finance.loading} />
         <LoadState finance={finance}>{(data) => (data.payments === null ? <Unavailable what="Your receipts" /> : <Body data={data} filters={filters} setFilters={setFilters} onOpen={setDetail} />)}</LoadState>
       </PageContainer>
       {detail && <ReceiptDetail receipt={detail} onClose={() => setDetail(null)} />}
@@ -92,7 +91,7 @@ function Body({ data, filters, setFilters, onOpen }) {
         <KpiCard label="Allocated to Dues" value={formatMoney(total(confirmed, (p) => p.applied))} caption="Principal, interest and charges paid" icon={ListChecks} unavailable={!data.available.allocations} />
         <KpiCard label="Unallocated" value={formatMoney(total(confirmed, (p) => p.unapplied))} caption="Held for your next dues" icon={Wallet} tone="navy" />
       </div>
-      <p className="flex items-start gap-2 rounded-lg border border-[#e6ebf2] bg-white px-3 py-2 text-xs text-slate-600">
+      <p className="flex items-start gap-2 rounded-lg border border-[#dce5ef] bg-white px-3 py-2 text-xs text-slate-600">
         <Info size={14} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
         <span>The bank records each payment when it reaches its account, approves it, then allocates it to your dues. To tell us about a payment you have made, <Link to="/support" className="font-semibold text-brand-700 hover:underline">contact support</Link>.</span>
       </p>

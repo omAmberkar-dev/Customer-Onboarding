@@ -164,13 +164,13 @@ export default function ApplicationStatusPage() {
   ]
 
   return (
-    <AppShell breadcrumb="Application status">
+    <AppShell breadcrumb="Application status" heading={false}>
       {/* The shell's main area does not scroll on a tall screen, so the page scrolls here and always ends with room below the card. */}
       <div className="h-full min-h-0 overflow-y-auto">
       <div className="flex min-h-full items-center justify-center py-4">
       <PageContainer className="max-w-4xl">
         <section className="overflow-hidden rounded-xl border border-[#b7d4f5]/80 bg-white shadow-[0_6px_18px_rgb(11_55_104/0.12)]">
-          <div className={`relative px-5 py-4 sm:px-7 sm:pr-52 ${rejected ? 'bg-red-50' : returned ? 'bg-amber-50' : 'bg-[#eaf3ff]'}`}>
+          <div className={`relative px-5 py-4 sm:px-7 sm:pr-52 ${rejected ? 'bg-red-50' : returned ? 'bg-amber-50' : 'bg-[#e8f1fc]'}`}>
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 <span className={`grid size-9 shrink-0 place-items-center rounded-full ${rejected ? 'bg-red-100 text-red-700' : returned ? 'bg-amber-100 text-amber-800' : 'bg-brand-100 text-brand-700'}`}>
@@ -237,7 +237,7 @@ export default function ApplicationStatusPage() {
               </dl>
               {changeRequested && (
                 <section className="mt-2.5 overflow-hidden rounded-lg border border-[#b7d4f5] bg-white" aria-label="Details You Asked to Change">
-                  <div className="flex items-center gap-2.5 border-b border-[#d3e7fa] bg-[#eaf3ff] px-3 py-2">
+                  <div className="flex items-center gap-2.5 border-b border-[#d3e7fa] bg-[#e8f1fc] px-3 py-2">
                     <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-brand-700 ring-1 ring-[#d3e7fa]"><PencilLine size={14} /></span>
                     <div>
                       <h2 className="text-[13px] font-extrabold text-navy-900">Your Change Request</h2>

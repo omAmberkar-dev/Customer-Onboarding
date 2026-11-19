@@ -28,7 +28,7 @@ const STATUS_STYLES = {
 }
 
 function StatusBadge({ status }) {
-  const style = STATUS_STYLES[status] || { label: status, bg: '#eaf3ff', color: '#1265c8' }
+  const style = STATUS_STYLES[status] || { label: status, bg: '#e8f1fc', color: '#1769e8' }
   return (
     <span className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-[5px] px-2 py-[5px] text-[10px] font-bold leading-[1.2]" style={{ backgroundColor: style.bg, color: style.color }}>
       <i className="size-1 rounded-full bg-current" />
@@ -155,13 +155,8 @@ export default function UpdateRequestsPage() {
     <AppShell breadcrumb="Change Requests">
       <PageContainer wide className="vendor-workspace h-full">
         <div className="mx-auto flex h-full max-w-[1820px] min-h-0 flex-col gap-3 overflow-y-auto px-1 pb-3 sm:px-2">
-          <div className="shrink-0 px-1">
-            <h1 className="text-base font-extrabold text-[#22354c]">Change Requests</h1>
-            <p className="text-xs text-[#637690]">Track the Changes You Asked to Make to Your Customer Details. Your Current Details Stay Active Until a Request Is Approved.</p>
-          </div>
-
           <div className="grid shrink-0 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-            <StatTile icon={ClipboardList} tone="text-[#1265c8] bg-[#f4f7fb]" label="Total Requests" value={counts.total} />
+            <StatTile icon={ClipboardList} tone="text-[#1769e8] bg-[#f4f8fc]" label="Total Requests" value={counts.total} />
             <StatTile icon={Clock} tone="text-amber-600 bg-amber-50" label="Pending" value={counts.review} />
             <StatTile icon={CheckCircle2} tone="text-emerald-600 bg-emerald-50" label="Approved" value={counts.approved} />
             <StatTile icon={Undo2} tone="text-orange-600 bg-orange-50" label="Returned" value={counts.returned} />
@@ -169,18 +164,18 @@ export default function UpdateRequestsPage() {
           </div>
 
           {openRequest && (
-            <section className="shrink-0 rounded-xl border border-[#b7d4f5] bg-[#f7fafd] px-4 py-3 shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]">
+            <section className="shrink-0 rounded-xl border border-[#b7d4f5] bg-[#f7fafd] px-4 py-3 shadow-[0_1px_3px_rgb(16_42_76/0.04)]">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#1265c8]">Current Request</p>
-                  <h2 className="mt-0.5 text-sm font-extrabold text-[#22354c]">Request #{openRequest.request_id} · sent {timeAgo(openRequest.requested_at)}</h2>
-                  <p className="mt-0.5 text-xs text-[#637690]">{STATUS_MESSAGES[openRequest.status]}</p>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#1769e8]">Current Request</p>
+                  <h2 className="mt-0.5 text-sm font-extrabold text-[#243e58]">Request #{openRequest.request_id} · sent {timeAgo(openRequest.requested_at)}</h2>
+                  <p className="mt-0.5 text-xs text-[#5b708c]">{STATUS_MESSAGES[openRequest.status]}</p>
                 </div>
-                <button type="button" onClick={() => setSelected(openRequest)} className="inline-flex h-8 shrink-0 items-center rounded-lg border border-[#3f8fe0] bg-white px-3.5 text-[#1265c8] transition hover:bg-[#eaf3ff]"><span className="text-xs font-bold">View Details</span></button>
+                <button type="button" onClick={() => setSelected(openRequest)} className="inline-flex h-8 shrink-0 items-center rounded-lg border border-[#3f8fe0] bg-white px-3.5 text-[#1769e8] transition hover:bg-[#e8f1fc]"><span className="text-xs font-bold">View Details</span></button>
               </div>
               <div className="mt-3"><StatusTimeline request={openRequest} /></div>
               <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="text-[#637690]">Changing:</span>
+                <span className="text-[#5b708c]">Changing:</span>
                 {fieldNames(openRequest).map((name) => <span key={name} className="rounded-full border border-[#c5d5e5] bg-white px-2.5 py-0.5 font-medium text-[#3d5068]">{name}</span>)}
               </div>
             </section>
@@ -197,15 +192,15 @@ export default function UpdateRequestsPage() {
             </section>
           )}
 
-          <section className="shrink-0 overflow-hidden rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]">
+          <section className="shrink-0 overflow-hidden rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]">
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-2 pt-3 sm:px-5">
               <div className="flex items-center gap-2">
-                <h2 className="text-[13px] font-extrabold text-[#22354c]">Request History</h2>
-                <span className="grid min-w-5 place-items-center rounded-full bg-[#f4f7fb] px-1.5 py-0.5 text-[11px] font-bold text-[#1265c8]">{matching.length}</span>
+                <h2 className="text-[13px] font-extrabold text-[#243e58]">Request History</h2>
+                <span className="grid min-w-5 place-items-center rounded-full bg-[#f4f8fc] px-1.5 py-0.5 text-[11px] font-bold text-[#1769e8]">{matching.length}</span>
               </div>
               <div className="flex gap-1.5 text-xs" role="tablist" aria-label="Filter Requests">
                 {FILTERS.map(([value, label]) => (
-                  <button key={value} type="button" role="tab" aria-selected={filter === value} onClick={() => { setFilter(value); setPage(0) }} className={`rounded-full border px-3 py-1 transition ${filter === value ? 'border-[#1265c8] bg-[#1265c8] text-white' : 'border-[#c5d5e5] bg-white text-[#637690] hover:border-[#1265c8] hover:text-[#1265c8]'}`}>
+                  <button key={value} type="button" role="tab" aria-selected={filter === value} onClick={() => { setFilter(value); setPage(0) }} className={`rounded-full border px-3 py-1 transition ${filter === value ? 'border-[#1769e8] bg-[#1769e8] text-white' : 'border-[#c5d5e5] bg-white text-[#5b708c] hover:border-[#1769e8] hover:text-[#1769e8]'}`}>
                     <span className={filter === value ? 'font-bold' : 'font-medium'}>{label}</span>
                   </button>
                 ))}
@@ -213,19 +208,19 @@ export default function UpdateRequestsPage() {
             </div>
 
             {loading ? (
-              <div className="flex items-center justify-center gap-2 border-t border-[#e6ebf2] px-4 py-10 text-sm font-semibold text-slate-600"><LoaderCircle size={18} className="animate-spin text-brand-600" /> Loading requests...</div>
+              <div className="flex items-center justify-center gap-2 border-t border-[#dce5ef] px-4 py-10 text-sm font-semibold text-slate-600"><LoaderCircle size={18} className="animate-spin text-brand-600" /> Loading requests...</div>
             ) : error ? (
               <div role="alert" className="m-5 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-4 text-sm font-semibold text-red-800"><AlertCircle size={18} /> {error}</div>
             ) : matching.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-1.5 border-t border-[#e6ebf2] px-4 py-4 text-center">
+              <div className="flex flex-col items-center justify-center gap-1.5 border-t border-[#dce5ef] px-4 py-4 text-center">
                 <Illustration name="empty" size={110} />
-                <p className="text-sm font-bold text-[#22354c]">{requests.length ? 'No Requests in This View' : 'No Update Requests Yet'}</p>
+                <p className="text-sm font-bold text-[#243e58]">{requests.length ? 'No Requests in This View' : 'No Update Requests Yet'}</p>
                 <p className="max-w-md text-xs text-slate-500">{requests.length ? 'Try Another Filter to See Your Other Requests.' : 'When You Edit Your Details From Your Profile and Send a Request, It Will Show Up Here So You Can Follow Its Progress.'}</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] border-collapse border-t border-[#e6ebf2] text-left">
-                  <thead className="bg-[#f7fafd] text-[9px] font-extrabold uppercase tracking-[0.04em] text-[#637690]">
+                <table className="w-full min-w-[760px] border-collapse border-t border-[#dce5ef] text-left">
+                  <thead className="bg-[#f7fafd] text-[9px] font-extrabold uppercase tracking-[0.04em] text-[#5b708c]">
                     <tr>
                       <th className="px-5 py-2">Request</th>
                       <th className="px-4 py-2">Requested on</th>
@@ -234,15 +229,15 @@ export default function UpdateRequestsPage() {
                       <th className="px-5 py-2 text-right">Details</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#f4f7fb]">
+                  <tbody className="divide-y divide-[#f4f8fc]">
                     {visible.map((item) => {
                       return (
-                        <tr key={item.request_id} className="cursor-pointer transition hover:bg-[#eaf3ff]/35" onClick={() => setSelected(item)}>
-                          <td className="px-5 py-2 text-xs font-extrabold text-[#22354c]">#{item.request_id}</td>
-                          <td className="whitespace-nowrap px-4 py-2 text-xs text-[#22354c]">{formatDate(item.requested_at)}</td>
-                          <td className="max-w-md truncate px-4 py-2 text-xs text-[#22354c]">{fieldNames(item).join(', ')}</td>
+                        <tr key={item.request_id} className="cursor-pointer transition hover:bg-[#e8f1fc]/35" onClick={() => setSelected(item)}>
+                          <td className="px-5 py-2 text-xs font-extrabold text-[#243e58]">#{item.request_id}</td>
+                          <td className="whitespace-nowrap px-4 py-2 text-xs text-[#243e58]">{formatDate(item.requested_at)}</td>
+                          <td className="max-w-md truncate px-4 py-2 text-xs text-[#243e58]">{fieldNames(item).join(', ')}</td>
                           <td className="px-4 py-2"><StatusBadge status={item.status} /></td>
-                          <td className="px-5 py-2 text-right text-[#1265c8]"><ChevronRight size={16} className="ml-auto" /></td>
+                          <td className="px-5 py-2 text-right text-[#1769e8]"><ChevronRight size={16} className="ml-auto" /></td>
                         </tr>
                       )
                     })}
@@ -252,14 +247,14 @@ export default function UpdateRequestsPage() {
             )}
 
             {!loading && !error && matching.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e6ebf2] bg-[#fafcfe] px-4 py-2 text-xs text-[#3d5068] sm:px-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#dce5ef] bg-[#fafcfe] px-4 py-2 text-xs text-[#3d5068] sm:px-5">
                 <span>Showing {rangeStart}–{rangeEnd} of {matching.length} request{matching.length === 1 ? '' : 's'}</span>
                 <div className="flex items-center gap-1.5">
                   {[
                     [ChevronsLeft, 'First page', () => setPage(0), currentPage === 0],
                     [ChevronLeft, 'Previous page', () => setPage(currentPage - 1), currentPage === 0],
                   ].map(([Icon, label, onClick, disabled]) => (
-                    <button key={label} type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="grid size-7 place-items-center rounded-md border border-[#c5d5e5] bg-white text-[#637690] transition hover:border-[#1265c8] hover:text-[#1265c8] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#c5d5e5] disabled:hover:text-[#637690]"><Icon size={14} /></button>
+                    <button key={label} type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="grid size-7 place-items-center rounded-md border border-[#c5d5e5] bg-white text-[#5b708c] transition hover:border-[#1769e8] hover:text-[#1769e8] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#c5d5e5] disabled:hover:text-[#5b708c]"><Icon size={14} /></button>
                   ))}
                   {pageNumbers.map((number) => (
                     <button
@@ -267,7 +262,7 @@ export default function UpdateRequestsPage() {
                       type="button"
                       onClick={() => setPage(number)}
                       aria-current={number === currentPage ? 'page' : undefined}
-                      className={`grid size-7 place-items-center rounded-md border text-xs font-bold transition ${number === currentPage ? 'border-[#1265c8] bg-[#1265c8] text-white' : 'border-[#c5d5e5] bg-white text-[#3d5068] hover:border-[#1265c8] hover:text-[#1265c8]'}`}
+                      className={`grid size-7 place-items-center rounded-md border text-xs font-bold transition ${number === currentPage ? 'border-[#1769e8] bg-[#1769e8] text-white' : 'border-[#c5d5e5] bg-white text-[#3d5068] hover:border-[#1769e8] hover:text-[#1769e8]'}`}
                     >
                       {number + 1}
                     </button>
@@ -276,12 +271,12 @@ export default function UpdateRequestsPage() {
                     [ChevronRight, 'Next Page', () => setPage(currentPage + 1), currentPage >= pageCount - 1],
                     [ChevronsRight, 'Last Page', () => setPage(pageCount - 1), currentPage >= pageCount - 1],
                   ].map(([Icon, label, onClick, disabled]) => (
-                    <button key={label} type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="grid size-7 place-items-center rounded-md border border-[#c5d5e5] bg-white text-[#637690] transition hover:border-[#1265c8] hover:text-[#1265c8] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#c5d5e5] disabled:hover:text-[#637690]"><Icon size={14} /></button>
+                    <button key={label} type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="grid size-7 place-items-center rounded-md border border-[#c5d5e5] bg-white text-[#5b708c] transition hover:border-[#1769e8] hover:text-[#1769e8] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#c5d5e5] disabled:hover:text-[#5b708c]"><Icon size={14} /></button>
                   ))}
                 </div>
                 <label className="flex items-center gap-2">
                   Rows
-                  <select value={rowsPerPage} onChange={(event) => { setRowsPerPage(Number(event.target.value)); setPage(0) }} className="h-7 rounded-md border border-[#c5d5e5] bg-white px-2 text-xs text-[#3d5068] outline-none transition focus:border-[#1265c8]">
+                  <select value={rowsPerPage} onChange={(event) => { setRowsPerPage(Number(event.target.value)); setPage(0) }} className="h-7 rounded-md border border-[#c5d5e5] bg-white px-2 text-xs text-[#3d5068] outline-none transition focus:border-[#1769e8]">
                     {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
                   </select>
                 </label>
@@ -289,20 +284,20 @@ export default function UpdateRequestsPage() {
             )}
           </section>
 
-          <section className="shrink-0 rounded-[10px] border border-[#e6ebf2] bg-white px-4 py-3 shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]">
-            <h2 className="text-[13px] font-extrabold text-[#22354c]">How Updating Your Details Works</h2>
+          <section className="shrink-0 rounded-[10px] border border-[#dce5ef] bg-white px-4 py-3 shadow-[0_1px_3px_rgb(16_42_76/0.04)]">
+            <h2 className="text-[13px] font-extrabold text-[#243e58]">How Updating Your Details Works</h2>
             <div className="mt-2 grid gap-2 md:grid-cols-3">
               {HOW_IT_WORKS.map(({ icon: Icon, title, text }, index) => (
-                <div key={title} className="flex items-start gap-2.5 rounded-lg border border-[#e6ebf2] bg-[#fafcfe] px-2.5 py-2">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[#f4f7fb] text-[#1265c8]"><Icon size={14} /></span>
+                <div key={title} className="flex items-start gap-2.5 rounded-lg border border-[#dce5ef] bg-[#fafcfe] px-2.5 py-2">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[#f4f8fc] text-[#1769e8]"><Icon size={14} /></span>
                   <div>
-                    <p className="text-xs font-bold text-[#22354c]">{index + 1}. {title}</p>
-                    <p className="text-[11.5px] leading-4 text-[#637690]">{text}</p>
+                    <p className="text-xs font-bold text-[#243e58]">{index + 1}. {title}</p>
+                    <p className="text-[11.5px] leading-4 text-[#5b708c]">{text}</p>
                   </div>
                 </div>
               ))}
             </div>
-            <p className="mt-2 text-[11.5px] text-[#637690]">You Can Have One Request in Review at a Time. if a Request Is Returned or Rejected, You’ll See the Reason Here and Can Send a New One. Details Can Be Changed Only Before Loan Disbursement.</p>
+            <p className="mt-2 text-[11.5px] text-[#5b708c]">You Can Have One Request in Review at a Time. if a Request Is Returned or Rejected, You’ll See the Reason Here and Can Send a New One. Details Can Be Changed Only Before Loan Disbursement.</p>
           </section>
         </div>
       </PageContainer>
@@ -313,11 +308,11 @@ export default function UpdateRequestsPage() {
 
 function StatTile({ icon: Icon, tone, label, value }) {
   return (
-    <div className="flex items-center gap-3 rounded-[10px] border border-[#e6ebf2] bg-white px-3 py-2 shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]">
+    <div className="flex items-center gap-3 rounded-[10px] border border-[#dce5ef] bg-white px-3 py-2 shadow-[0_1px_3px_rgb(16_42_76/0.04)]">
       <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${tone}`}><Icon size={16} /></span>
       <div>
-        <p className="text-[10.5px] font-semibold uppercase tracking-[0.03em] text-[#637690]">{label}</p>
-        <p className="text-lg font-extrabold leading-6 text-[#22354c]">{value}</p>
+        <p className="text-[10.5px] font-semibold uppercase tracking-[0.03em] text-[#5b708c]">{label}</p>
+        <p className="text-lg font-extrabold leading-6 text-[#243e58]">{value}</p>
       </div>
     </div>
   )
@@ -375,19 +370,19 @@ function StatusTimeline({ request }) {
       {steps.map((step, index) => {
         const dot = {
           done: 'bg-emerald-500 text-white',
-          active: 'bg-[#1265c8] text-white ring-4 ring-[#1265c8]/15',
+          active: 'bg-[#1769e8] text-white ring-4 ring-[#1769e8]/15',
           failed: 'bg-red-500 text-white',
           returned: 'bg-orange-500 text-white',
           pending: 'border border-[#c5d5e5] bg-white text-[#9aaabd]',
         }[step.state]
         return (
           <li key={step.title} data-state={step.state} className="relative flex flex-1 flex-col items-center text-center">
-            {index > 0 && <span className={`absolute right-1/2 top-3.5 h-0.5 w-full -translate-y-1/2 ${steps[index - 1].state === 'done' ? 'bg-emerald-400' : 'bg-[#e6ebf2]'}`} aria-hidden="true" />}
+            {index > 0 && <span className={`absolute right-1/2 top-3.5 h-0.5 w-full -translate-y-1/2 ${steps[index - 1].state === 'done' ? 'bg-emerald-400' : 'bg-[#dce5ef]'}`} aria-hidden="true" />}
             <span className={`relative z-10 grid size-7 place-items-center rounded-full text-xs font-bold ${dot}`}>
               {step.state === 'done' ? <Check size={14} /> : step.state === 'failed' ? <X size={14} /> : step.state === 'returned' ? <Undo2 size={13} /> : step.state === 'active' ? <Clock size={13} /> : index + 1}
             </span>
-            <p className={`mt-2 text-xs font-bold ${step.state === 'pending' ? 'text-[#8a94a6]' : 'text-[#22354c]'}`}>{step.title}</p>
-            <p className="mt-0.5 text-[11px] text-[#637690]">
+            <p className={`mt-2 text-xs font-bold ${step.state === 'pending' ? 'text-[#8a94a6]' : 'text-[#243e58]'}`}>{step.title}</p>
+            <p className="mt-0.5 text-[11px] text-[#5b708c]">
               {step.state === 'active' ? step.note || 'Being reviewed' : step.state === 'pending' ? 'Not yet' : [step.note, formatDateTime(step.at)].filter(Boolean).join(' · ')}
             </p>
           </li>
@@ -414,20 +409,20 @@ function RequestDetail({ request, onClose }) {
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/50 p-2 sm:p-4" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label="Update Request Details">
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b-2 border-[#3f8fe0] bg-[#eaf3ff] px-4 py-4">
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b-2 border-[#3f8fe0] bg-[#e8f1fc] px-4 py-4">
           <div className="min-w-0">
-            <h2 className="text-[17px] font-bold text-[#22354c]">Update request #{request.request_id}</h2>
+            <h2 className="text-[17px] font-bold text-[#243e58]">Update request #{request.request_id}</h2>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <StatusBadge status={request.status} />
-              <span className="text-xs text-[#637690]">Requested on {formatDate(request.requested_at)}</span>
+              <span className="text-xs text-[#5b708c]">Requested on {formatDate(request.requested_at)}</span>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 shrink-0 place-items-center rounded-full bg-white/80 text-[#637690] transition hover:bg-white hover:text-[#22354c]"><X size={18} /></button>
+          <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 shrink-0 place-items-center rounded-full bg-white/80 text-[#5b708c] transition hover:bg-white hover:text-[#243e58]"><X size={18} /></button>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
           <StatusTimeline request={request} />
-          <p className="mt-4 text-center text-xs text-[#637690]">{STATUS_MESSAGES[request.status]}</p>
+          <p className="mt-4 text-center text-xs text-[#5b708c]">{STATUS_MESSAGES[request.status]}</p>
 
           {rejected && request.rejection_reason && (
             <div role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-800"><AlertCircle size={15} className="mt-0.5 shrink-0" /><p><span className="font-bold">Reason:</span> {request.rejection_reason}</p></div>
@@ -436,20 +431,20 @@ function RequestDetail({ request, onClose }) {
             <div role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2.5 text-xs text-orange-900"><Undo2 size={15} className="mt-0.5 shrink-0" /><p><span className="font-bold">Reviewer’s reason:</span> {request.rejection_reason}</p></div>
           )}
 
-          <h3 className="mb-3 mt-7 text-[11px] font-bold uppercase tracking-[0.05em] text-[#637690]">
+          <h3 className="mb-3 mt-7 text-[11px] font-bold uppercase tracking-[0.05em] text-[#5b708c]">
             What is changing <span className="ml-1 font-semibold normal-case tracking-normal text-[#8a94a6]">({fields.length} field{fields.length === 1 ? '' : 's'})</span>
           </h3>
-          <div className="overflow-hidden rounded-[10px] border border-[#e6ebf2]">
+          <div className="overflow-hidden rounded-[10px] border border-[#dce5ef]">
             <div className="grid grid-cols-[1fr_1fr] gap-3 bg-[#f7fafd] px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.05em] sm:grid-cols-[1fr_1fr_1fr]">
-              <span className="hidden text-[#637690] sm:block">Field</span>
-              <span className="text-[#637690]">Current</span>
-              <span className="text-[#1265c8]">Requested</span>
+              <span className="hidden text-[#5b708c] sm:block">Field</span>
+              <span className="text-[#5b708c]">Current</span>
+              <span className="text-[#1769e8]">Requested</span>
             </div>
             {fields.map((field) => (
-              <div key={field} className="grid grid-cols-[1fr_1fr] gap-x-4 gap-y-1 border-t border-[#f4f7fb] px-5 py-3.5 sm:grid-cols-[1fr_1fr_1fr] sm:items-center">
-                <p className="col-span-2 text-xs font-semibold text-[#22354c] sm:col-span-1 sm:text-[13px]">{FIELD_LABELS[field] || field}</p>
-                <p className="break-words text-[13px] text-[#637690]">{show(request.old_values?.[field]) || '—'}</p>
-                <p className="break-words text-[13px] font-bold text-[#22354c]">{show(request.new_values?.[field]) || '—'}</p>
+              <div key={field} className="grid grid-cols-[1fr_1fr] gap-x-4 gap-y-1 border-t border-[#f4f8fc] px-5 py-3.5 sm:grid-cols-[1fr_1fr_1fr] sm:items-center">
+                <p className="col-span-2 text-xs font-semibold text-[#243e58] sm:col-span-1 sm:text-[13px]">{FIELD_LABELS[field] || field}</p>
+                <p className="break-words text-[13px] text-[#5b708c]">{show(request.old_values?.[field]) || '—'}</p>
+                <p className="break-words text-[13px] font-bold text-[#243e58]">{show(request.new_values?.[field]) || '—'}</p>
               </div>
             ))}
           </div>

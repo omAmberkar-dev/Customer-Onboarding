@@ -59,7 +59,7 @@ beforeEach(() => {
   if (!URL.revokeObjectURL) URL.revokeObjectURL = () => {}
   delete window.matchMedia
 })
-afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); clearFinanceCache() })
+afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); clearFinanceCache() })
 
 describe('Documents', () => {
   it('lists every issued PDF of the customer at once, newest first, with no filters', async () => {
@@ -99,9 +99,9 @@ describe('Documents', () => {
 
   it('offers each statement as PDF or Excel', async () => {
     await renderDocuments()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Repayment schedule as PDF' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Repayment Schedule as PDF' })) })
     expect(api.downloadStatement).toHaveBeenCalledWith('schedule', 'pdf', {})
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Account statement as Excel' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Account Statement as Excel' })) })
     expect(api.downloadStatement).toHaveBeenCalledWith('transactions', 'xlsx', {})
   })
 
@@ -116,9 +116,9 @@ describe('Documents', () => {
   it('says when there are no documents yet, and when invoices could not be read', async () => {
     api.getMyLoans.mockResolvedValue({ ...JOURNEY, sanctions: [JOURNEY.sanctions[1]], drawdowns: [JOURNEY.drawdowns[1]], invoices: [], invoicesAvailable: false })
     await renderDocuments()
-    expect(screen.getByText(/No documents yet/)).toBeTruthy()
+    expect(screen.getByText(/No Documents Yet/)).toBeTruthy()
     expect(screen.getByText(/Your invoices can’t be shown right now/)).toBeTruthy()
-    expect(screen.getByText('Choose a document to preview it here.')).toBeTruthy()
+    expect(screen.getByText('Choose a Document to Preview It Here.')).toBeTruthy()
   })
 
   it('shows the error and tries again', async () => {
@@ -132,15 +132,15 @@ describe('Documents', () => {
   it('before the loan account exists there is nothing to show', async () => {
     api.getMyLoans.mockResolvedValue({ onboarded: false, sanctions: [], drawdowns: [], invoices: [] })
     await renderDocuments()
-    expect(screen.getByText(/Your loan account is being set up/)).toBeTruthy()
+    expect(screen.getByText(/Your Loan Account Is Being Set Up/)).toBeTruthy()
   })
 
   it('is routed at /documents with a sidebar entry, and shows the KYC documents above the loan PDFs', async () => {
-    localStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 86, token: 't' }))
+    sessionStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 86, token: 't' }))
     await act(async () => { render(<MemoryRouter initialEntries={['/documents']}><AppRoutes /></MemoryRouter>) })
     expect(screen.queryByRole('heading', { name: 'Page not found' })).toBeNull()
     expect(screen.getByRole('heading', { name: 'Documents', level: 1 })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: /Your KYC documents/ })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /Your KYC Documents/ })).toBeTruthy()
     expect(api.getMyLoans).toHaveBeenCalled()
     const sidebar = screen.getByRole('complementary', { name: 'Sections' })
     const link = within(sidebar).getByRole('link', { name: /Documents/ })

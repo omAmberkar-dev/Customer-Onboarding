@@ -8,7 +8,7 @@ import { getRenewal } from '../../api/vendorApi'
 
 const TONES = {
   red: 'border-red-200 bg-red-50 text-red-800 hover:bg-red-100/70',
-  blue: 'border-[#b7d4f5] bg-[#eaf3ff] text-[#0e50a1] hover:bg-[#d3e7fa]/60',
+  blue: 'border-[#b7d4f5] bg-[#e8f1fc] text-[#0f56c7] hover:bg-[#d3e7fa]/60',
   amber: 'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100/70',
   slate: 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100',
 }

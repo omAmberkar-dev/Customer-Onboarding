@@ -5,7 +5,7 @@ import PageContainer from '../components/layout/PageContainer'
 import Loader from '../components/common/Loader'
 import AgreementPdfViewer from '../components/agreement/AgreementPdfViewer'
 import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
-import { card } from '../components/finance/FinanceUi'
+import { RefreshButton, card } from '../components/finance/FinanceUi'
 import KycDocuments from '../components/documents/KycDocuments'
 import { downloadLoanDocument, downloadStatement, fetchLoanDocumentUrl, getMyLoans } from '../api/vendorApi'
 import { DOCUMENTS } from '../utils/loans'
@@ -55,7 +55,7 @@ function Attachment({ row, selected, onOpen }) {
   }
   return (
     <li>
-      <div className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 transition ${selected ? 'border-brand-600 bg-[#eaf3ff]' : 'border-[#e9eff6] bg-white hover:border-[#c5d5e5] hover:bg-[#f7fafd]'}`}>
+      <div className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 transition ${selected ? 'border-brand-600 bg-[#e8f1fc]' : 'border-[#edf2f7] bg-white hover:border-[#c5d5e5] hover:bg-[#f7fafd]'}`}>
         <button type="button" onClick={() => onOpen(row)} aria-current={selected ? 'true' : undefined} aria-label={`Open ${doc.title} ${doc.subtitle}`} className="flex min-h-9 min-w-0 flex-1 items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40">
           <span className="relative grid h-11 w-9 shrink-0 place-items-end rounded-[5px] border border-red-200 bg-red-50 pb-1 text-red-700" aria-hidden="true">
             <FileText size={18} className="absolute left-1/2 top-1.5 -translate-x-1/2" />
@@ -85,7 +85,7 @@ function StatementRow({ section, name }) {
     setError('')
     try { await downloadStatement(section, format, {}) } catch (err) { setError(err.message) } finally { setBusy('') }
   }
-  const btn = 'inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-2.5 text-[12px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eaf3ff] disabled:opacity-50 sm:min-h-8'
+  const btn = 'inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-2.5 text-[12px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#e8f1fc] disabled:opacity-50 sm:min-h-8'
   return (
     <li className="py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -132,7 +132,7 @@ export default function DocumentsPage() {
     body = (
       <section className={`${card} px-5 py-5 text-center`}>
         <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>
-        <button type="button" onClick={load} className="mt-3 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-xs font-semibold text-navy-900 hover:bg-[#eaf3ff]"><RefreshCw size={14} /> Try again</button>
+        <button type="button" onClick={load} className="mt-3 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-xs font-semibold text-navy-900 hover:bg-[#e8f1fc]"><RefreshCw size={14} /> Try again</button>
       </section>
     )
   } else if (!journey?.onboarded) {
@@ -142,7 +142,7 @@ export default function DocumentsPage() {
       <div className="grid gap-3 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] lg:items-start">
         <div className="grid min-w-0 gap-3">
           <section className={`${card} px-3 py-3`} aria-labelledby="docs-list">
-            <h2 id="docs-list" className="mb-2 px-1 text-sm font-extrabold text-navy-950">Your Documents <span className="ml-1 rounded-full bg-[#eaf3ff] px-2 py-0.5 text-[11px] font-bold text-brand-700">{rows.length}</span></h2>
+            <h2 id="docs-list" className="mb-2 px-1 text-sm font-extrabold text-navy-950">Your Documents <span className="ml-1 rounded-full bg-[#e8f1fc] px-2 py-0.5 text-[11px] font-bold text-brand-700">{rows.length}</span></h2>
             {journey.invoicesAvailable === false && <p role="status" className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Your invoices can’t be shown right now. Please check again later.</p>}
             {rows.length
               ? <ul className="grid gap-1.5" aria-label="Documents">{rows.map((r) => <Attachment key={r.key} row={r} selected={wide && selected?.key === r.key} onOpen={open} />)}</ul>
@@ -165,19 +165,8 @@ export default function DocumentsPage() {
   }
 
   return (
-    <AppShell breadcrumb="Documents">
+    <AppShell breadcrumb="Documents" actions={journey?.onboarded && <RefreshButton onRefresh={load} loading={loading} />}>
       <PageContainer className="grid gap-3 pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-base font-extrabold text-[#22354c]">Documents</h1>
-            <p className="text-xs text-[#637690]">Your KYC Documents and the PDFs Sent With Your Approval Emails, All in One Place. Open One to Read It, or Download It.</p>
-          </div>
-          {journey?.onboarded && (
-            <button type="button" onClick={load} disabled={loading} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eaf3ff] disabled:opacity-50">
-              {loading ? <Loader /> : <RefreshCw size={14} />} Refresh
-            </button>
-          )}
-        </div>
         {error && journey && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">{error}</p>}
         <KycDocuments />
         {body}

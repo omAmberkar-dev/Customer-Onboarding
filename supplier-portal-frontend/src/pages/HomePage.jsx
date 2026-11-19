@@ -18,7 +18,7 @@ import { instalmentsOf, useFinance } from '../utils/finance'
 import { daysFrom, inDays, upcomingItems } from '../utils/home'
 import { OPEN_PROFILE_EVENT } from '../utils/events'
 
-const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
+const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 const openProfile = () => window.dispatchEvent(new Event(OPEN_PROFILE_EVENT))
 
 // One request's state: { data, error, loading }, with reload.
@@ -59,7 +59,7 @@ function KpiCard({ icon: Icon, tone, label, value, to, linkLabel, unavailable })
         <h2 className="truncate text-xs font-semibold text-slate-600">{label}</h2>
         {unavailable ? <p className="text-[13px] font-semibold text-slate-500">Unavailable</p> : <p className="break-words text-lg font-extrabold leading-6 text-navy-950">{value}</p>}
       </div>
-      <Link to={to} aria-label={linkLabel} title={linkLabel} className="grid size-8 shrink-0 place-items-center rounded-lg text-brand-700 transition hover:bg-[#eaf3ff]"><ArrowRight size={15} /></Link>
+      <Link to={to} aria-label={linkLabel} title={linkLabel} className="grid size-8 shrink-0 place-items-center rounded-lg text-brand-700 transition hover:bg-[#e8f1fc]"><ArrowRight size={15} /></Link>
     </article>
   )
 }
@@ -129,7 +129,7 @@ const CATEGORY = {
   change_request: { icon: Replace, label: 'Change Request', tone: 'bg-violet-50 text-violet-700' },
   onboarding: { icon: BadgeCheck, label: 'Onboarding', tone: 'bg-amber-50 text-amber-700' },
   support: { icon: LifeBuoy, label: 'Support', tone: 'bg-sky-50 text-sky-700' },
-  loan: { icon: Banknote, label: 'Loan', tone: 'bg-[#eaf3ff] text-[#173a65]' },
+  loan: { icon: Banknote, label: 'Loan', tone: 'bg-[#e8f1fc] text-[#0b2b52]' },
   payment: { icon: Wallet, label: 'Payment', tone: 'bg-emerald-50 text-emerald-700' },
 }
 
@@ -150,7 +150,7 @@ function RecentActivity({ finance }) {
             : (
               <div className={`overflow-x-auto ${limit > 5 ? 'max-h-72 overflow-y-auto' : ''}`}>
                 <table className="w-full min-w-[520px] text-left text-[12.5px]">
-                  <thead><tr className="border-b border-[#e9eff6] text-[11px] font-semibold text-slate-500"><th className="py-1.5 pr-3 font-semibold">Date &Amp; Time</th><th className="py-1.5 pr-3 font-semibold">Activity</th><th className="py-1.5 pr-3 font-semibold">Type</th><th className="py-1.5 font-semibold">Reference</th></tr></thead>
+                  <thead><tr className="border-b border-[#edf2f7] text-[11px] font-semibold text-slate-500"><th className="py-1.5 pr-3 font-semibold">Date &Amp; Time</th><th className="py-1.5 pr-3 font-semibold">Activity</th><th className="py-1.5 pr-3 font-semibold">Type</th><th className="py-1.5 font-semibold">Reference</th></tr></thead>
                   <tbody>
                     {events.map((e, index) => {
                       const c = CATEGORY[e.category] || CATEGORY.onboarding
@@ -224,7 +224,7 @@ function QuickActions() {
               <span className="min-w-0 flex-1 truncate text-[12.5px] font-bold text-navy-900">{a.title}</span>
             </>
           )
-          const cls = 'flex min-h-9 w-full items-center gap-2 rounded-lg border border-[#e9eff6] px-2.5 py-1.5 text-left transition hover:border-brand-100 hover:bg-[#f7fafd]'
+          const cls = 'flex min-h-9 w-full items-center gap-2 rounded-lg border border-[#edf2f7] px-2.5 py-1.5 text-left transition hover:border-brand-100 hover:bg-[#f7fafd]'
           return a.profile
             ? <button key={a.title} type="button" onClick={openProfile} title={a.text} className={cls}>{inner}</button>
             : <Link key={a.title} to={a.to} title={a.text} className={cls}>{inner}</Link>
@@ -244,12 +244,13 @@ export default function HomePage() {
   const unavailable = (key) => Boolean(home.error) || Boolean(h?.unavailable?.includes(key))
 
   return (
-    <AppShell>
+    <AppShell breadcrumb="Dashboard" title={`Hello, ${greetingName(profile, user)}!`}>
       <PageContainer className="grid gap-3 pb-4">
         <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_400px]">
-          <section className="relative overflow-hidden rounded-[10px] border border-[#e6ebf2] bg-gradient-to-br from-[#f0f6fd] to-[#e8efff] px-5 py-4">
-            <h1 className="break-words text-xl font-extrabold text-navy-950">Hello, {greetingName(profile, user)}!</h1>
-            <p className="mt-1 max-w-xl text-[13px] leading-5 text-slate-700">Welcome to Your Customer Central Portal. Follow Your Loans, Invoices and Requests, All in One Place.</p>
+          <section className="relative overflow-hidden rounded-[10px] border border-[#dce5ef] bg-gradient-to-br from-[#eef5fc] to-[#e8efff] px-5 py-4">
+            {/* The greeting is the page heading's title (AppShell); the welcome stays here. */}
+            <h2 className="break-words text-base font-extrabold text-navy-950">Welcome to Your Customer Central Portal</h2>
+            <p className="mt-1 max-w-xl text-[13px] leading-5 text-slate-700">Follow Your Loans, Invoices and Requests, All in One Place.</p>
             <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800"><BadgeCheck size={15} aria-hidden="true" /> Your account is active.</p>
             <FileCheck2 size={80} strokeWidth={1.2} className="pointer-events-none absolute -bottom-3 right-6 hidden text-brand-600/15 sm:block" aria-hidden="true" />
           </section>

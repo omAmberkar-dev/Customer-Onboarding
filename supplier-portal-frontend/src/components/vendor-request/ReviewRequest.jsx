@@ -118,7 +118,7 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
                         <span className="min-w-0 flex-1 basis-0 truncate" title={entry.name}>{entry.name}</span>
                         <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${entry.uploaded ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{entry.uploaded ? 'Uploaded' : 'Not Uploaded'}</span>
                         {onPreview && (entry.uploaded ? entry.canOpen : true) && (
-                          <button type="button" onClick={() => onPreview(entry.id)} aria-label={`Preview ${entry.name}`} title="Preview" className="grid size-6 shrink-0 place-items-center rounded-md text-slate-500 transition hover:bg-[#eaf3ff] hover:text-brand-700">
+                          <button type="button" onClick={() => onPreview(entry.id)} aria-label={`Preview ${entry.name}`} title="Preview" className="grid size-6 shrink-0 place-items-center rounded-md text-slate-500 transition hover:bg-[#e8f1fc] hover:text-brand-700">
                             <Eye size={14} />
                           </button>
                         )}

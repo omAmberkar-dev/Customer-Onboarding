@@ -504,11 +504,19 @@ def submit_my_application():
     return jsonify(vendor), 200
 
 
+@bp.get("/vendors/verify")
+@auth.vendor_required(auth.STAGE_DRAFT, auth.STAGE_RETURNED)
+def verification_services():
+    """{"services": [...]}: what the onboarding form can verify right now. An optional service (Udyam) is listed only once its
+    URL is in verification_endpoints.json, so the form neither shows its Verify button nor waits on it before then."""
+    return jsonify({"services": [s.lower() for s in verification.available_services()]}), 200
+
+
 @bp.post("/vendors/verify/<service>")
 @auth.vendor_required(auth.STAGE_DRAFT, auth.STAGE_RETURNED)
 @agreement_hold.write_guard
 def verify_identity(service):
-    """Verify a PAN, GSTIN, Aadhaar number or Demat ID for the onboarding form (service is pan, gstin, aadhaar or demat).
+    """Verify a PAN, GSTIN, Aadhaar number, Udyam number or Demat ID for the onboarding form (pan, gstin, aadhaar, udyam, demat).
 
     Body: {"value": "...", "pan": "...", "gstin": "...", "date_of_birth": "..."}; pan / gstin are the other tax ids in the form,
     used to check the PAN belongs to the GSTIN; an Aadhaar check is told whether date_of_birth matches its record

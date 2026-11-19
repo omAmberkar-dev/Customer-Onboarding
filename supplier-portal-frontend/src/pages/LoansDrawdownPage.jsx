@@ -5,7 +5,7 @@ import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/common/Button'
 import { EmptyState } from '../components/common/Illustration'
 import { LasForm } from '../las/LasForms'
-import { PageHeader, card } from '../components/finance/FinanceUi'
+import { RefreshButton, card } from '../components/finance/FinanceUi'
 import { getDrawdownOptions, getMyDrawdowns } from '../api/vendorApi'
 import { DRAWDOWN_STATUS, isReturned, sourceText, stageHint, statusOf } from '../utils/drawdowns'
 import { DOCUMENTS, formatLoanDate, formatMoney } from '../utils/loans'
@@ -22,15 +22,19 @@ const pct = (part, whole) => (Number(whole) > 0 ? Math.min(100, Math.max(0, (Num
 
 /* LAS's table (components.css): a pale blue header row of 11px bold captions, 12px rows on a divider, amounts right
    aligned in tabular figures, the table scrolling sideways inside its frame on a narrow screen. */
-const TH = 'sticky top-0 z-[1] whitespace-nowrap border-b border-[#e6ebf2] bg-[#edf4fc] px-3 py-[7px] text-left align-bottom text-[11px] font-bold text-navy-950 first:pl-3 last:pr-3'
-const TD = 'whitespace-nowrap border-b border-[#e9eff6] px-3 py-1.5 align-middle text-xs text-navy-950 tabular-nums'
+const TH = 'sticky top-0 z-[1] whitespace-nowrap border-b border-[#dce5ef] bg-[#edf4fc] px-3 py-[7px] text-left align-bottom text-[11px] font-bold text-navy-950 first:pl-3 last:pr-3'
+const TD = 'whitespace-nowrap border-b border-[#edf2f7] px-3 py-1.5 align-middle text-xs text-navy-950 tabular-nums'
 const NUM = 'text-right'
 const SMALL_BTN = 'min-h-7! px-2.5! py-0.5! text-xs!'
+// The Action column stays pinned to the table's right edge, so Request drawdown is always in sight however wide the
+// table is (it was the last of nine columns and sat off-screen on a laptop).
+const PIN_TH = 'right-0 z-[2] shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.18)]'
+const PIN_TD = 'sticky right-0 z-[1] bg-white shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.18)] group-hover:bg-[#eef5fc]'
 
 function Section({ title, subtitle, id, toolbar, children }) {
   return (
     <section className={`${card} min-w-0 overflow-hidden`} aria-labelledby={id}>
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e6ebf2] px-3 py-2">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dce5ef] px-3 py-2">
         <div className="min-w-0">
           <h2 id={id} className="text-[13px] font-bold text-navy-950">{title}</h2>
           {subtitle && <p className="text-[11px] text-slate-600">{subtitle}</p>}
@@ -57,7 +61,7 @@ function SanctionsTable({ sanctions, onRequest, disabled }) {
             <th scope="col" className={`${TH} ${NUM}`}>Drawn</th>
             <th scope="col" className={`${TH} ${NUM}`}>Available</th>
             <th scope="col" className={TH}>Utilised</th>
-            <th scope="col" className={`${TH} ${NUM}`}>Action</th>
+            <th scope="col" className={`${TH} ${NUM} ${PIN_TH}`}>Action</th>
           </tr>
         </thead>
         <tbody>
@@ -66,7 +70,7 @@ function SanctionsTable({ sanctions, onRequest, disabled }) {
             const blocked = s.drawable === false
             const currency = s.currency || 'INR'
             return (
-              <tr key={s.id} className="hover:bg-[#f0f6fd]">
+              <tr key={s.id} className="group hover:bg-[#eef5fc]">
                 <td className={`${TD} font-semibold`}>{s.sanctionNo || s.id}</td>
                 <td className={TD}>{s.productType?.label || '—'}</td>
                 <td className={TD}>{formatLoanDate(s.startDate)}</td>
@@ -82,11 +86,11 @@ function SanctionsTable({ sanctions, onRequest, disabled }) {
                     <span className="text-[11px] text-slate-600">{Math.round(used)}%</span>
                   </span>
                 </td>
-                <td className={`${TD} ${NUM}`}>
+                <td className={`${TD} ${NUM} ${PIN_TD}`}>
                   {blocked ? (
                     <span className="inline-block max-w-56 whitespace-normal text-left text-[11px] font-semibold leading-4 text-slate-600">{s.blockReason || 'This Sanction Cannot Be Drawn Right Now.'}</span>
                   ) : (
-                    <Button className={SMALL_BTN} onClick={() => onRequest(s)} disabled={disabled} aria-label={`Request drawdown on sanction ${s.sanctionNo || s.id}`}>
+                    <Button className={SMALL_BTN} onClick={() => onRequest(s)} disabled={disabled} title={disabled ? 'Drawdown requests are unavailable right now: LAS has not sent the drawdown form. Please refresh in a little while.' : undefined} aria-label={`Request drawdown on sanction ${s.sanctionNo || s.id}`}>
                       <Plus size={13} /> Request drawdown
                     </Button>
                   )}
@@ -109,7 +113,7 @@ function DrawdownsTable({ drawdowns, onCorrect, onView }) {
       <table className="w-full min-w-[1040px] border-separate border-spacing-0" aria-label="Drawdown Requests">
         <thead>
           <tr>
-            {DD_COLUMNS.map((c) => <th key={c} scope="col" className={`${TH} ${c === 'Amount' || c === 'Action' ? NUM : ''}`}>{c}</th>)}
+            {DD_COLUMNS.map((c) => <th key={c} scope="col" className={`${TH} ${c === 'Amount' || c === 'Action' ? NUM : ''} ${c === 'Action' ? PIN_TH : ''}`}>{c}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -124,7 +128,7 @@ function DrawdownsTable({ drawdowns, onCorrect, onView }) {
                 : null
             return (
               <Fragment key={d.id}>
-                <tr id={`dd-row-${d.id}`} className="hover:bg-[#f0f6fd]">
+                <tr id={`dd-row-${d.id}`} className="hover:bg-[#eef5fc]">
                   <td className={`${TD} font-semibold`}>{d.id}</td>
                   <td className={TD}>{d.sanctionNo || d.sanctionId || '—'}</td>
                   <td className={`${TD} ${NUM} font-semibold`}>{formatMoney(d.amount, d.currency || 'INR')}</td>
@@ -139,7 +143,7 @@ function DrawdownsTable({ drawdowns, onCorrect, onView }) {
                     </span>
                   </td>
                   <td className={TD}>
-                    <span className={`inline-flex whitespace-nowrap rounded px-1.5 py-px text-[10.5px] font-bold ${d.source === 'las' ? 'bg-slate-100 text-slate-600' : 'bg-[#eaf3ff] text-brand-700'}`}>{sourceText(d)}</span>
+                    <span className={`inline-flex whitespace-nowrap rounded px-1.5 py-px text-[10.5px] font-bold ${d.source === 'las' ? 'bg-slate-100 text-slate-600' : 'bg-[#e8f1fc] text-brand-700'}`}>{sourceText(d)}</span>
                   </td>
                   <td className={TD}>{d.transactionNo || '—'}</td>
                   <td className={TD}>
@@ -154,7 +158,7 @@ function DrawdownsTable({ drawdowns, onCorrect, onView }) {
                 </tr>
                 {remark && (
                   <tr>
-                    <td colSpan={DD_COLUMNS.length} className="border-b border-[#e9eff6] px-3 pb-2 pt-0">
+                    <td colSpan={DD_COLUMNS.length} className="border-b border-[#edf2f7] px-3 pb-2 pt-0">
                       <p className={`flex items-start gap-1.5 rounded-md border px-2.5 py-1 text-xs ${remark.tone}`}>
                         <remark.icon size={13} className="mt-px shrink-0" aria-hidden="true" /> <span><b>{remark.lead}</b> {remark.text}</span>
                       </p>
@@ -231,7 +235,7 @@ export default function LoansDrawdownPage() {
       <div className="flex flex-wrap gap-1" role="group" aria-label="Filter by Status">
         {FILTERS.map(([code, text]) => (
           <button key={code || 'all'} type="button" onClick={() => setFilter(code)} aria-pressed={filter === code}
-            className={`min-h-7 rounded-md border px-2.5 text-[11px] font-semibold transition ${filter === code ? 'border-brand-600 bg-brand-600 text-white' : 'border-[#c5d5e5] bg-white text-navy-900 hover:border-brand-600 hover:bg-[#eaf3ff]'}`}>
+            className={`min-h-7 rounded-md border px-2.5 text-[11px] font-semibold transition ${filter === code ? 'border-brand-600 bg-brand-600 text-white' : 'border-[#c5d5e5] bg-white text-navy-900 hover:border-brand-600 hover:bg-[#e8f1fc]'}`}>
             {text} ({code ? count(code) : items.length})
           </button>
         ))}
@@ -245,9 +249,8 @@ export default function LoansDrawdownPage() {
   )
 
   return (
-    <AppShell breadcrumb="Loans & Drawdown">
+    <AppShell breadcrumb="Loans & Drawdown" actions={<RefreshButton onRefresh={load} loading={loading} />}>
       <PageContainer className="grid gap-3 pb-4">
-        <PageHeader title="Loans & Drawdown" subtitle="Request drawdowns against your approved sanctions; LAS’s maker verifies and its checker approves them." onRefresh={load} loading={loading} />
         {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{notice}</p>}
         {lasDown && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">LAS can’t be reached right now, so some of your sanctions or drawdowns can’t be shown. Please try again in a little while.</p>}
 

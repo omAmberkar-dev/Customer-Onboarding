@@ -8,7 +8,7 @@ export { formatLoanDate as formatDate, formatMoney } from './loans'
 
 // Chart colours, validated for the white surface (dataviz validate_palette: blue/orange and blue/aqua pass; aqua is
 // under 3:1, so its values are always written next to it). Text never takes a series colour.
-export const CHART_COLORS = { inflow: '#1265c8', outflow: '#eb6834', utilised: '#1265c8', available: '#1baf7a', track: '#e9eff6', grid: '#edf0f4' }
+export const CHART_COLORS = { inflow: '#1769e8', outflow: '#eb6834', utilised: '#1769e8', available: '#1baf7a', track: '#edf2f7', grid: '#edf0f4' }
 
 // ₹ in lakh / crore for chart axes and tight tiles, e.g. ₹12.5 L, ₹3.2 Cr. Tooltips and tables use the full figure.
 export const compactMoney = (value) => {

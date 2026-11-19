@@ -21,7 +21,7 @@ function pageNumbers(page, pageCount) {
 
 function IconButton({ label, disabled, onClick, children }) {
   return (
-    <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="inline-flex size-[26px] shrink-0 items-center justify-center rounded-[5px] border border-[#c5d5e5] bg-white text-[#0e50a1] transition hover:enabled:bg-[#eaf3ff] disabled:cursor-not-allowed disabled:opacity-45">
+    <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="inline-flex size-[26px] shrink-0 items-center justify-center rounded-[5px] border border-[#c5d5e5] bg-white text-[#0f56c7] transition hover:enabled:bg-[#e8f1fc] disabled:cursor-not-allowed disabled:opacity-45">
       {children}
     </button>
   )
@@ -41,14 +41,14 @@ export default function InvoicePagination({ total, page, rowsPerPage, rowsPerPag
         {pageNumbers(current, pageCount).map((entry, index) => entry === 'ellipsis' ? (
           <span key={`ellipsis-${index}`} className="px-0.5" style={SMALL}>&hellip;</span>
         ) : (
-          <button key={entry} type="button" aria-label={`Page ${entry}`} aria-current={entry === current ? 'page' : undefined} onClick={() => onPageChange(entry)} style={NUMBER} className={`inline-flex h-[26px] min-w-[26px] shrink-0 items-center justify-center rounded-[5px] border px-1.5 ${entry === current ? 'border-[#0e50a1] bg-[#0e50a1] text-white' : 'border-[#c5d5e5] bg-white text-[#0e50a1] hover:bg-[#eaf3ff]'}`}>{entry}</button>
+          <button key={entry} type="button" aria-label={`Page ${entry}`} aria-current={entry === current ? 'page' : undefined} onClick={() => onPageChange(entry)} style={NUMBER} className={`inline-flex h-[26px] min-w-[26px] shrink-0 items-center justify-center rounded-[5px] border px-1.5 ${entry === current ? 'border-[#0f56c7] bg-[#0f56c7] text-white' : 'border-[#c5d5e5] bg-white text-[#0f56c7] hover:bg-[#e8f1fc]'}`}>{entry}</button>
         ))}
         <IconButton label="Next Page" disabled={current >= pageCount} onClick={() => onPageChange(current + 1)}><ChevronRight size={14} /></IconButton>
         <IconButton label="Last Page" disabled={current >= pageCount} onClick={() => onPageChange(pageCount)}><ChevronsRight size={14} /></IconButton>
       </div>
       <div className="flex items-center gap-2 sm:justify-self-end">
         <span style={SMALL}>Rows</span>
-        <select value={rowsPerPage} onChange={(event) => onRowsPerPageChange(Number(event.target.value))} className="min-h-7 cursor-pointer rounded-[7px] border border-[#c5d5e5] bg-white px-1.5 py-0.5 text-[#637690]" style={SMALL}>
+        <select value={rowsPerPage} onChange={(event) => onRowsPerPageChange(Number(event.target.value))} className="min-h-7 cursor-pointer rounded-[7px] border border-[#c5d5e5] bg-white px-1.5 py-0.5 text-[#5b708c]" style={SMALL}>
           {rowsPerPageOptions.map((size) => <option key={size} value={size}>{size}</option>)}
         </select>
       </div>

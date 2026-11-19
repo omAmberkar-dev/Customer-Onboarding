@@ -43,10 +43,10 @@ describe('customer type rules', () => {
     expect(latestBirthDate(new Date(2026, 10, 16))).toBe('2005-11-16')
   })
 
-  it('makes the PAN card mandatory for everyone and the Aadhaar card for all but an Organization', () => {
+  it('makes the PAN card mandatory for an Organization and the Aadhaar card for an Individual, neither before a type is chosen (2026-11-17)', () => {
     expect(mandatoryDocumentKeys('Organization')).toEqual(['pan'])
-    expect(mandatoryDocumentKeys('Individual')).toEqual(['pan', 'aadhaar'])
-    expect(mandatoryDocumentKeys('')).toEqual(['pan', 'aadhaar'])
+    expect(mandatoryDocumentKeys('Individual')).toEqual(['aadhaar'])
+    expect(mandatoryDocumentKeys('')).toEqual([])
     expect(mandatoryDocumentsMessage(['PAN card'])).toBe('Attach the PAN card to continue: it is mandatory.')
     expect(mandatoryDocumentsMessage(['PAN card', 'Aadhaar card'])).toBe('Attach the PAN card and the Aadhaar card to continue: they are mandatory.')
   })
@@ -82,9 +82,9 @@ describe('the onboarding form schema', () => {
     }
   })
 
-  it('needs an Individual’s Aadhaar number and a date of birth 21 years ago, but no GSTIN or year', () => {
+  it('needs an Individual’s Aadhaar number, but no GSTIN or year; the date of birth is optional, and checked for age only when given (2026-11-17)', () => {
     expect(errorsOf({ ...INDIVIDUAL, aadhaar: '' })).toEqual({ aadhaar: 'Aadhaar number is required' })
-    expect(errorsOf({ ...INDIVIDUAL, dateOfBirth: '' })).toEqual({ dateOfBirth: 'Date of birth is required' })
+    expect(errorsOf({ ...INDIVIDUAL, dateOfBirth: '' })).toEqual({})
     const young = `${new Date().getFullYear() - 20}-01-01`
     expect(errorsOf({ ...INDIVIDUAL, dateOfBirth: young })).toEqual({ dateOfBirth: 'The customer must be at least 21 years old' })
   })

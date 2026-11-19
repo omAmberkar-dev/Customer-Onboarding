@@ -1,0 +1,605 @@
+/*
+ * The signed-in frame in DSA Central's design (DSA-APP-schema src/app-shell.css; human, 2026-11-19: "match the UI
+ * with DSA-APP-schema"): a slim icon rail with the brand at its top that opens over the page on hover or keyboard focus
+ * (the page never shifts), a top bar with the breadcrumb, notifications and account menu, and the page header (eyebrow,
+ * title, description). DSA writes these in rem at a 12.5px root; here they are the same sizes in px, since the portal's
+ * root is 13.5px. components/layout/AppShell.jsx.
+ *
+ *   > 768px   rail + top bar
+ *   ≤ 768px   the rail is a drawer behind the menu button
+ */
+:root {
+  --shell-rail: 60px;
+  --shell-topbar: 54px;
+  --shell-head: #0b2b52;
+  --shell-text: #243e58;
+  --shell-muted: #5b708c;
+  --shell-faint: #8a9bb0;
+  --shell-line: #dce5ef;
+  --shell-line-soft: #edf2f7;
+  --shell-primary: #1769e8;
+  --shell-tint: #e8f1fc;
+  --shell-hover: #eef5fc;
+  --shell-ring: rgb(23 105 232 / 0.18);
+  --shell-danger: #a32c3c;
+  --shell-danger-tint: #fff0f1;
+  --shell-pop: 0 11px 30px rgb(18 52 86 / 0.16);
+}
+
+.shell-app {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #f4f8fc;
+}
+.shell-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* ── Rail ──────────────────────────────────────────────────────────────── */
+.shell-sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  flex: none;
+  align-self: flex-start;
+  width: var(--shell-rail);
+  height: 100vh;
+  height: 100dvh;
+}
+/* The slot keeps its width so the page never shifts; the panel widens over it. */
+.shell-sidebar__panel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0 8px 14px;
+  overflow: hidden auto;
+  border-right: 1px solid var(--shell-line);
+  background: #fff;
+  scrollbar-width: none;
+  transition: width 220ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 220ms ease;
+}
+.shell-sidebar:hover .shell-sidebar__panel,
+.shell-sidebar:has(:focus-visible) .shell-sidebar__panel {
+  width: max-content;
+  min-width: 232px;
+  box-shadow: var(--shell-pop);
+}
+.shell-brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 11px;
+  height: var(--shell-topbar);
+  margin: 0 0 8px;
+  padding: 0 20px 0 6px;
+  border-bottom: 1px solid var(--shell-line-soft);
+  color: var(--shell-head);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.shell-brand__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border: 1px solid var(--shell-line);
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 3px 8px rgb(23 105 232 / 0.18);
+}
+.shell-brand__mark svg {
+  width: 24px;
+  height: 24px;
+}
+.shell-brand__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.shell-brand__text strong {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.shell-brand__text small {
+  color: var(--shell-muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+.shell-sidebar__heading {
+  height: 16px;
+  margin: 8px 0 9px 14px;
+  color: var(--shell-faint);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 16px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.shell-nav {
+  display: grid;
+  gap: 4px;
+}
+.shell-nav :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 20px 10px 13px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--shell-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.shell-nav :is(a, button):hover {
+  background: var(--shell-hover);
+  color: var(--shell-head);
+}
+.shell-nav a[aria-current="page"] {
+  background: var(--shell-tint);
+  color: var(--shell-primary);
+  font-weight: 750;
+}
+.shell-nav__rule {
+  height: 1px;
+  margin: 6px 6px;
+  border: 0;
+  background: var(--shell-line-soft);
+}
+.shell-nav__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+}
+.shell-nav__icon svg {
+  width: 18px;
+  height: 18px;
+}
+.shell-nav__label {
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.shell-sidebar:hover :is(.shell-brand__text, .shell-sidebar__heading, .shell-nav__label),
+.shell-sidebar:has(:focus-visible) :is(.shell-brand__text, .shell-sidebar__heading, .shell-nav__label) {
+  opacity: 1;
+  transition-delay: 90ms;
+}
+/* Support at the foot of the rail: its icon tile stays in sight while the rail is folded. */
+.shell-help {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding: 8px 20px 8px 8px;
+  border-radius: 10px;
+  color: var(--shell-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.shell-help:hover {
+  background: var(--shell-hover);
+}
+.shell-help__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--shell-tint);
+  color: var(--shell-primary);
+}
+.shell-help__icon svg {
+  width: 15px;
+  height: 15px;
+}
+.shell-help b {
+  display: block;
+  color: var(--shell-head);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.shell-help small {
+  display: block;
+  font-size: 11px;
+}
+.shell-scrim {
+  display: none;
+}
+
+/* ── Top bar ───────────────────────────────────────────────────────────── */
+.shell-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  height: var(--shell-topbar);
+  padding: 0 clamp(12px, 2.4vw, 25px);
+  border-bottom: 1px solid var(--shell-line);
+  background: color-mix(in srgb, #fff 95%, transparent);
+  backdrop-filter: blur(8px);
+}
+.shell-topbar__left,
+.shell-topbar__right {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.shell-topbar__left {
+  flex: 1;
+}
+.shell-topbar__right {
+  flex: none;
+  gap: 6px;
+}
+.shell-icon-button {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--shell-muted);
+  cursor: pointer;
+}
+.shell-icon-button:hover {
+  background: var(--shell-hover);
+  color: var(--shell-head);
+}
+.shell-icon-button svg {
+  width: 18px;
+  height: 18px;
+}
+.shell-menu-toggle {
+  display: none;
+}
+
+/* Breadcrumbs */
+.shell-crumbs {
+  min-width: 0;
+}
+.shell-crumbs ol {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.shell-crumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--shell-faint);
+}
+.shell-crumbs a {
+  color: var(--shell-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.shell-crumbs a:hover {
+  color: var(--shell-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.shell-crumbs li > span[aria-current] {
+  overflow: hidden;
+  color: var(--shell-head);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-crumbs__sep {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+/* Account menu */
+.shell-account {
+  position: relative;
+  margin-left: 4px;
+}
+.shell-account__button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 9px 4px 4px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--shell-muted);
+  cursor: pointer;
+}
+.shell-account__button:hover,
+.shell-account__button[aria-expanded="true"] {
+  background: var(--shell-hover);
+}
+.shell-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  background: var(--shell-tint);
+  color: var(--shell-primary);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.shell-avatar--large {
+  width: 38px;
+  height: 38px;
+  font-size: 14px;
+}
+.shell-account__name {
+  max-width: 160px;
+  overflow: hidden;
+  color: var(--shell-text);
+  font-size: 12.5px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-account__chevron {
+  width: 14px;
+  height: 14px;
+  transition: transform 150ms ease;
+}
+.shell-account__button[aria-expanded="true"] .shell-account__chevron {
+  transform: rotate(180deg);
+}
+.shell-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  width: 230px;
+  max-width: calc(100vw - 20px);
+  padding: 6px;
+  border: 1px solid var(--shell-line);
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: var(--shell-pop);
+  animation: shell-menu-in 140ms ease;
+}
+@keyframes shell-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.shell-menu__who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 9px 11px;
+  border-bottom: 1px solid var(--shell-line-soft);
+}
+.shell-menu__who > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.shell-menu__who b {
+  overflow: hidden;
+  color: var(--shell-head);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-menu__who small {
+  color: var(--shell-muted);
+  font-size: 11px;
+}
+.shell-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 3px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--shell-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.shell-menu button:first-of-type {
+  margin-top: 5px;
+}
+.shell-menu button:hover {
+  background: var(--shell-hover);
+}
+.shell-menu button svg {
+  width: 16px;
+  height: 16px;
+  color: var(--shell-muted);
+}
+.shell-menu hr {
+  height: 1px;
+  margin: 6px 4px 1px;
+  border: 0;
+  background: var(--shell-line-soft);
+}
+.shell-menu button.is-danger,
+.shell-menu button.is-danger svg {
+  color: var(--shell-danger);
+}
+.shell-menu button.is-danger:hover {
+  background: var(--shell-danger-tint);
+}
+
+.shell-nav :is(a, button):focus-visible,
+.shell-brand:focus-visible,
+.shell-help:focus-visible,
+.shell-icon-button:focus-visible,
+.shell-account__button:focus-visible,
+.shell-menu button:focus-visible,
+.shell-crumbs a:focus-visible {
+  outline: 3px solid var(--shell-ring);
+  outline-offset: 1px;
+}
+
+/* ── Page header (DSA's page-title) ────────────────────────────────────── */
+.shell-content {
+  padding-top: clamp(14px, 2.2vw, 24px);
+  padding-bottom: 12px;
+}
+.shell-page-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 18px;
+  margin-bottom: 18px;
+  animation: shell-rise 0.36s cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+.shell-eyebrow {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--shell-primary);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.shell-page-title h1 {
+  margin: 0;
+  color: var(--shell-head);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.shell-page-title p {
+  max-width: 720px;
+  margin: 6px 0 0;
+  color: var(--shell-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.shell-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+@keyframes shell-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* ── Narrow screens ────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .shell-app {
+    display: block;
+  }
+  .shell-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(270px, 86vw);
+    transform: translateX(-102%);
+    visibility: hidden;
+    transition: transform 220ms cubic-bezier(0.4, 0, 0.2, 1), visibility 220ms;
+  }
+  .shell-sidebar.is-open {
+    transform: none;
+    visibility: visible;
+  }
+  .shell-sidebar__panel,
+  .shell-sidebar:hover .shell-sidebar__panel,
+  .shell-sidebar:has(:focus-visible) .shell-sidebar__panel {
+    width: 100%;
+    min-width: 0;
+    box-shadow: var(--shell-pop);
+  }
+  .shell-brand__text,
+  .shell-sidebar__heading,
+  .shell-nav__label {
+    opacity: 1;
+  }
+  .shell-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    display: block;
+    background: rgb(16 32 52 / 0.45);
+  }
+  .shell-menu-toggle {
+    display: grid;
+  }
+  .shell-topbar {
+    height: 49px;
+    gap: 6px;
+  }
+  .shell-account__name,
+  .shell-account__chevron {
+    display: none;
+  }
+  .shell-account__button {
+    padding: 3px;
+  }
+  .shell-page-title {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell-sidebar,
+  .shell-sidebar__panel,
+  .shell-brand__text,
+  .shell-sidebar__heading,
+  .shell-nav__label,
+  .shell-account__chevron,
+  .shell-page-title,
+  .shell-menu {
+    transition: none;
+    animation: none;
+  }
+}

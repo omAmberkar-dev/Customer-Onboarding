@@ -44,6 +44,9 @@ export default function VendorInformation({ register, errors, watch, setValue, s
   const pan = watch('pan')?.trim().toUpperCase() || ''
   const gstin = watch('gstin')?.trim().toUpperCase() || ''
   const aadhaarFilled = Boolean(watch('aadhaar')?.replace(/\D/g, ''))
+  // Udyam is verified with FS TPI once the server has its URL (identity.available); a registered MSME's number only.
+  const udyamFilled = Boolean(watch('udyamNumber')?.trim())
+  const udyamVerifiable = Boolean(identity.available?.('UDYAM')) && udyamRequired
   // With the new verification on, the GSTIN is verified when the backend has confirmed this exact value. In legacy mode
   // gstLookup (kept by the page, so it survives moving between steps) holds the GSTIN that was looked up, and is cleared
   // again if the GSTIN is changed.
@@ -337,8 +340,13 @@ export default function VendorInformation({ register, errors, watch, setValue, s
             name="udyamNumber"
             maxLength={30}
             register={register}
-            error={errors.udyamNumber}
+            error={errors.udyamNumber || failureOf('UDYAM')}
             required={udyamRequired}
+            style={{ textTransform: 'uppercase' }}
+            hint={udyamVerifiable && identity.isVerified('UDYAM') ? 'Udyam Number Verified.' : needsVerify('UDYAM', 'Udyam Registration Number', udyamFilled, 'Format: UDYAM-MH-26-0012345')}
+            action={udyamVerifiable ? (identity.isVerified('UDYAM') ? VERIFIED_CHIP : (
+              <VerifyButton onClick={() => identity.verify('UDYAM')} busy={identity.isBusy('UDYAM')} disabled={!udyamFilled} label="Verify Udyam Number" />
+            )) : undefined}
           />
         )}
         <SelectMenu

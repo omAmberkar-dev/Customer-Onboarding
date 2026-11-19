@@ -11,10 +11,10 @@ import { STEPS, clearProof, displayedStep, formatCountdown, loadProof, proofVali
 import { SMALL_BUTTON, CHECK_ROW, formatDate } from './agreementUtils'
 import { previewSignedAgreement, savePdf, sendSigningOtp, signAgreement, verifySigningOtp } from '../../api/vendorApi'
 
-const card = 'rounded-lg border border-[#e6ebf2] bg-[#f7fafd] px-3.5 py-3'
+const card = 'rounded-lg border border-[#dce5ef] bg-[#f7fafd] px-3.5 py-3'
 
 function Banner({ tone = 'red', children }) {
-  const tones = { red: 'border-red-200 bg-red-50 text-red-800', amber: 'border-amber-200 bg-amber-50 text-amber-900', blue: 'border-[#b7d4f5] bg-[#eaf3ff] text-[#0e50a1]' }
+  const tones = { red: 'border-red-200 bg-red-50 text-red-800', amber: 'border-amber-200 bg-amber-50 text-amber-900', blue: 'border-[#b7d4f5] bg-[#e8f1fc] text-[#0f56c7]' }
   return (
     <p role={tone === 'red' ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs font-semibold leading-5 ${tones[tone]}`}>
       <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> <span>{children}</span>

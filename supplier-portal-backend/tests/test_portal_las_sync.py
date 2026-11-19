@@ -62,9 +62,11 @@ INSERT INTO vendor (vendor_id, email, vendor_legal_name, status, submission_roun
 INSERT INTO vendor_agreement VALUES (1, 'AGR-1', 84, 2, 'signed', '{{}}', NULL, '2026-11-01 10:00:00', NULL);
 INSERT INTO agreement_event VALUES (5, 1, 'signed', 'vendor', NULL, NULL, '2026-11-01 10:00:00');
 """
+# The customer's form as the portal takes it (LAS's "New loan application" form: a start date, collateral lines keyed by
+# collateral type and security, the Sanction Amount and the penal interest; remarks optional).
 APPLICATION = {
-    "requested_amount": "2500000", "tenure_months": 12, "purpose": "Working capital for the season",
-    "collateral": [{"security_name": "Reliance Industries", "isin": "INE002A01018", "quantity": "1000"}],
+    "startDate": "2026-12-01", "sanctionAmount": "2500000", "penalInterest": "2",
+    "lines": [{"productType": "EQ", "securityId": "INE002A01018", "quantity": "1000"}],
 }
 NOT_DISBURSED = {"sanctions": [], "drawdowns": [{"id": "1000-9", "status": "approved"}]}
 
@@ -147,8 +149,10 @@ def las_api(monkeypatch):
     """requests.get / requests.post stand in for LAS: each call is recorded; `get` / `post` is the answer (or an exception
     to raise)."""
     monkeypatch.setenv("LAS_API_URL", "http://las.test/")
+    # The backend's .env may name a fallback LAS: only the one stub here answers.
+    monkeypatch.setenv("LAS_API_URL_FALLBACK", "")
     monkeypatch.setenv("PORTAL_JOURNEY_KEY", JOURNEY_KEY)
-    fake = SimpleNamespace(calls=[], get=FakeResponse(200, {"applications": []}), post=FakeResponse(201, {"application": LAS_APP}))
+    fake =SimpleNamespace(calls=[], get=FakeResponse(200, {"applications": []}), post=FakeResponse(201, {"application": LAS_APP}))
 
     def answer(method):
         def call(url, **kwargs):
@@ -165,14 +169,16 @@ def las_api(monkeypatch):
 
 
 @pytest.mark.parametrize("changes, message", [
-    ({"requested_amount": "0"}, "more than 0"),
-    ({"requested_amount": "abc"}, "loan amount"),
-    ({"collateral": []}, "at least one security"),
-    ({"collateral": [{"security_name": "X Ltd", "isin": "BAD", "quantity": 1}]}, "ISIN"),
-    ({"collateral": [{"security_name": "X Ltd", "quantity": -1}]}, "quantity"),
-    ({"start_date": "2000-01-01"}, "past"),
-    ({"tenure_months": 0}, "between 1 and 360"),
-    ({"purpose": ""}, "Purpose"),
+    ({"sanctionAmount": "0"}, "at least 1"),
+    ({"sanctionAmount": "abc"}, "Sanction Amount"),
+    ({"lines": []}, "at least one collateral"),
+    ({"lines": [{"securityId": "INE002A01018", "quantity": "1000"}]}, "select a collateral type"),
+    ({"lines": [{"productType": "EQ", "quantity": "1000"}]}, "select a security"),
+    ({"lines": [{"productType": "EQ", "securityId": "INE002A01018", "quantity": -1}]}, "quantity"),
+    ({"lines": [{"productType": "EQ", "securityId": "INE002A01018", "quantity": "1,000"}]}, "quantity"),
+    ({"startDate": "2026-02-30"}, "Start date"),
+    ({"penalInterest": "51"}, "Cannot be more than 50%"),
+    ({"remarks": "x" * 1001}, "between 1 and 1000"),
 ])
 def test_invalid_applications_are_refused_before_las_is_asked(client, las_api, changes, message):
     r = submit(client, **changes)
@@ -180,19 +186,26 @@ def test_invalid_applications_are_refused_before_las_is_asked(client, las_api, c
     assert las_api.calls == []
 
 
+def test_a_past_start_date_is_left_to_las(client, las_api):
+    # The portal checks the form's shape only; LAS decides whether the date is acceptable, and its words reach the customer.
+    las_api.post = FakeResponse(400, {"error": "Start date cannot be in the past."})
+    r = submit(client, startDate="2000-01-01")
+    assert (r.status_code, r.get_json()) == (400, {"error": "Start date cannot be in the past."})
+    assert las_api.calls[0]["json"]["startDate"] == "2000-01-01"
+
+
 def test_submit_passes_the_application_to_las_for_the_signed_in_customer_only(client, las_api):
     # A portalId in the body is ignored: LAS is told the signed-in customer's id (84).
-    r = submit(client, 84, portalId=86, start_date="2099-01-31", customer_remarks="  Please   call  ",
-               collateral=[{"security_name": "Reliance Industries", "isin": "ine002a01018", "quantity": "1,000"}])
+    r = submit(client, 84, portalId=86, startDate="2099-01-31", remarks="  Please   call  ",
+               lines=[{"productType": "EQ", "securityId": " INE002A01018 ", "quantity": "1000.5"}])
     assert r.status_code == 201
     assert r.get_json() == {"application": {**LAS_APP, "statusText": "Pending"}}
     [call] = las_api.calls
     assert call["method"] == "post" and call["url"] == "http://las.test/api/customer-portal/loan-applications"
     assert call["headers"] == {"X-Portal-Key": JOURNEY_KEY} and call["timeout"] == las_client.TIMEOUT_SECONDS
     assert call["json"] == {
-        "portalId": 84, "requestedAmount": 2500000.0, "currency": "INR", "tenureMonths": 12, "startDate": "2099-01-31",
-        "purpose": "Working capital for the season",
-        "collateral": [{"security_name": "Reliance Industries", "isin": "INE002A01018", "quantity": "1000"}], "remarks": "Please call",
+        "portalId": 84, "startDate": "2099-01-31", "sanctionAmount": 2500000.0, "penalInterest": 2.0,
+        "lines": [{"productType": "EQ", "securityId": "INE002A01018", "quantity": 1000.5}], "remarks": "Please call",
     }
     # The submit is recorded under LAS's id; nothing else is stored.
     [audit] = query(client, "SELECT entity_id, action, actor, after_value FROM audit_log WHERE entity_type = 'loan_application'")
@@ -200,10 +213,11 @@ def test_submit_passes_the_application_to_las_for_the_signed_in_customer_only(cl
     assert json.loads(audit["after_value"])["portal_id"] == 84
 
 
-def test_submit_without_optional_values_sends_nulls_and_an_empty_remark(client, las_api):
-    assert submit(client, tenure_months=None).status_code == 201
+def test_submit_without_remarks_sends_no_remarks_key(client, las_api):
+    # LAS's own form has no remarks: the key is sent only when the customer gave some.
+    assert submit(client, remarks=None).status_code == 201
     sent = las_api.calls[0]["json"]
-    assert (sent["tenureMonths"], sent["startDate"], sent["remarks"]) == (None, None, "")
+    assert "remarks" not in sent and sent["startDate"] == "2026-12-01"
 
 
 def test_submit_still_succeeds_when_the_audit_row_cannot_be_written(client, las_api):
@@ -216,7 +230,7 @@ def test_submit_still_succeeds_when_the_audit_row_cannot_be_written(client, las_
 
 
 @pytest.mark.parametrize("status, said", [
-    (400, "Purpose is too long for SAP."),
+    (400, "Remarks is too long for SAP."),
     (409, "You already have a loan application pending with LAS (1000-55)."),
     (422, "Your SAP business partner has not been created yet."),
 ])

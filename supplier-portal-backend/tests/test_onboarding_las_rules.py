@@ -5,8 +5,8 @@ on the lifecycle's throwaway SQLite database (test_application_lifecycle.py):
 - the MSME status decides, for every customer type, between the Udyam number (Registered) and the CIN (any other status): only
   that one is required, and the other is dropped on submit (2026-11-16, replacing "an Organization always gives its CIN");
 - an Individual gives an Aadhaar number and a date of birth at least 21 years ago that matches the Aadhaar record;
-- the PAN card, and an Individual's Aadhaar card, must be uploaded before submitting (when document storage is configured);
-- the date of birth is saved, returned and shown to LAS once date_of_birth.sql has run, and still checked while it has not.
+- an Individual's Aadhaar card, or an Organization's PAN card, must be uploaded before submitting (when document storage is configured);
+- the date of birth (optional) is saved, returned and shown to LAS once date_of_birth.sql has run, and checked when given.
 """
 import sqlite3
 
@@ -84,8 +84,7 @@ def test_an_individual_needs_an_aadhaar_number_and_a_date_of_birth_21_years_ago(
     monkeypatch.setattr(verification, "enforce_on_submit", lambda values: seen.append(dict(values)))
     r = submit(life, headers, **{**PERSON, "aadhaar_no": None})
     assert (r.status_code, r.get_json()["error"]) == (400, "aadhaar_no is required for an Individual")
-    r = submit(life, headers, **{**PERSON, "date_of_birth": None})
-    assert (r.status_code, r.get_json()["error"]) == (400, "date_of_birth is required for an Individual")
+    # A missing date of birth is no longer refused (optional since 2026-11-17, checked only when given: test_customer_fields).
     r = submit(life, headers, **{**PERSON, "date_of_birth": "2010-01-01"})
     assert (r.status_code, r.get_json()["error"]) == (400, "The customer must be at least 21 years old")
     assert not seen  # refused before the verification service is asked
@@ -101,13 +100,15 @@ def test_the_mandatory_documents_must_be_uploaded(life, monkeypatch):
     vid, headers = signed_in(life)
     container = Container(Blob(f"vendor_{vid}/bank_a.pdf", "bank"))
     patch_app(monkeypatch, "_docs_container", lambda: container)
+    # An Individual's mandatory document is the Aadhaar card alone (2026-11-17, vendors.mandatory_document_types).
     r = submit(life, headers, **PERSON)
     assert r.status_code == 400
-    assert r.get_json() == {"error": "Attach the PAN card and the Aadhaar card before submitting: they are mandatory.", "field": "documents"}
+    assert r.get_json() == {"error": "Attach the Aadhaar card before submitting: it is mandatory.", "field": "documents"}
+    # A PAN card does not stand in for the Aadhaar card of an Individual.
     container.blobs[f"vendor_{vid}/pan_b.pdf"] = Blob(f"vendor_{vid}/pan_b.pdf", "pan")
     r = submit(life, headers, **PERSON)
     assert r.get_json()["error"] == "Attach the Aadhaar card before submitting: it is mandatory."
-    # An Organization gives no Aadhaar card.
+    # An Organization gives its PAN card instead, and no Aadhaar card.
     assert submit(life, headers).status_code == 200
     assert life.one("SELECT status FROM vendor WHERE vendor_id = ?", (vid,)) == {"status": "Pending"}
 

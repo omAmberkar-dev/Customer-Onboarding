@@ -22,38 +22,39 @@ const request = (overrides) => ({
 
 async function renderRequests(rows) {
   api.getUpdateRequests.mockResolvedValue(rows)
-  localStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 84, token: 't' }))
+  // The session lives in sessionStorage (context/AuthContext.jsx, 2026-11-16).
+  sessionStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 84, token: 't' }))
   await act(async () => { render(<MemoryRouter initialEntries={['/update-requests']}><AppRoutes /></MemoryRouter>) })
 }
 const timeline = (container) => within(container).getAllByRole('listitem').filter((li) => li.dataset.state).map((li) => [li.querySelector('p').textContent, li.dataset.state])
 
-afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks() })
 
 describe('Change Requests', () => {
   it('shows a pending request with the LAS checker after the LAS maker verified it', async () => {
     await renderRequests([request({ status: 'sent for approval', maker_actioned_at: '2026-11-11 05:00:00' })])
-    const current = screen.getByText('Current request').closest('section')
+    const current = screen.getByText('Current Request').closest('section')
     expect(timeline(current)).toEqual([
-      ['Request sent', 'done'], ['LAS maker review', 'done'], ['LAS checker review', 'active'], ['Approved', 'pending'],
+      ['Request Sent', 'done'], ['LAS Maker Review', 'done'], ['LAS Checker Review', 'active'], ['Approved', 'pending'],
     ])
-    expect(within(current).getByText('With the LAS checker')).toBeTruthy()
-    expect(within(current).getByText(/now with the LAS checker for approval/)).toBeTruthy()
+    expect(within(current).getByText('With the LAS Checker')).toBeTruthy()
+    expect(within(current).getByText(/Now With the LAS Checker for Approval/)).toBeTruthy()
   })
 
   it('a returned request: badge, the reviewer’s reason, and that the details are unchanged', async () => {
     await renderRequests([request({ status: 'returned', maker_actioned_at: '2026-11-11 05:00:00', rejection_reason: 'Wrong city spelling' })])
     // No request in review, so no current request; the returned one is called out instead.
-    expect(screen.queryByText('Current request')).toBeNull()
-    const banner = screen.getByRole('region', { name: 'Latest request returned' })
+    expect(screen.queryByText('Current Request')).toBeNull()
+    const banner = screen.getByRole('region', { name: 'Latest Request Returned' })
     expect(within(banner).getByText(/Reviewer’s reason: “Wrong city spelling”/)).toBeTruthy()
     const row = screen.getAllByRole('row')[1]
     expect(within(row).getByText('Returned')).toBeTruthy()
     await act(async () => { fireEvent.click(row) })
-    const detail = screen.getByRole('dialog', { name: 'Update request details' })
-    expect(within(detail).getByText('Returned for correction — your existing details are unchanged. You can send a new request.')).toBeTruthy()
+    const detail = screen.getByRole('dialog', { name: 'Update Request Details' })
+    expect(within(detail).getByText('Returned for Correction — Your Existing Details Are Unchanged. You Can Send a New Request.')).toBeTruthy()
     expect(within(detail).getByRole('alert').textContent).toBe('Reviewer’s reason: Wrong city spelling')
     expect(timeline(detail)).toEqual([
-      ['Request sent', 'done'], ['LAS maker review', 'returned'], ['LAS checker review', 'pending'], ['Returned', 'pending'],
+      ['Request Sent', 'done'], ['LAS Maker Review', 'returned'], ['LAS Checker Review', 'pending'], ['Returned', 'pending'],
     ])
   })
 
@@ -62,17 +63,17 @@ describe('Change Requests', () => {
     await act(async () => { fireEvent.click(screen.getByRole('tab', { name: 'Returned' })) })
     const rows = screen.getAllByRole('row').slice(1)
     expect(rows.map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['#31'])
-    expect(screen.getByText('2. A LAS maker verifies it')).toBeTruthy()
-    expect(screen.getByText('3. A LAS checker approves it')).toBeTruthy()
-    expect(screen.getByText(/Details can be changed only before your loan is disbursed/)).toBeTruthy()
+    expect(screen.getByText('2. A LAS Maker Verifies It')).toBeTruthy()
+    expect(screen.getByText('3. A LAS Checker Approves It')).toBeTruthy()
+    expect(screen.getByText(/Details Can Be Changed Only Before Your Loan Is Disbursed/)).toBeTruthy()
   })
 
   it('a rejection by the LAS checker stops at the checker', async () => {
     await renderRequests([request({ status: 'rejected', maker_actioned_at: '2026-11-11 05:00:00', checker_actioned_at: '2026-11-12 05:00:00', rejection_reason: 'Proof missing' })])
     await act(async () => { fireEvent.click(screen.getAllByRole('row')[1]) })
-    const detail = screen.getByRole('dialog', { name: 'Update request details' })
+    const detail = screen.getByRole('dialog', { name: 'Update Request Details' })
     expect(timeline(detail)).toEqual([
-      ['Request sent', 'done'], ['LAS maker review', 'done'], ['LAS checker review', 'failed'], ['Rejected', 'failed'],
+      ['Request Sent', 'done'], ['LAS Maker Review', 'done'], ['LAS Checker Review', 'failed'], ['Rejected', 'failed'],
     ])
     expect(within(detail).getByRole('alert').textContent).toBe('Reason: Proof missing')
   })

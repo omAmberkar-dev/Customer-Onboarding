@@ -84,6 +84,6 @@ describe('approvalSteps', () => {
     expect(approvalSteps('approved').some(([key]) => key === 'authorizer')).toBe(false)
   })
   it('words the new codes and colours them', () => {
-    expect([label('interest_charge'), label('partially_allocated'), toneOf('unallocated'), toneOf('maker')]).toEqual(['Interest charged', 'Partially allocated', 'amber', 'amber'])
+    expect([label('interest_charge'), label('partially_allocated'), toneOf('unallocated'), toneOf('maker')]).toEqual(['Interest Charged', 'Partially Allocated', 'amber', 'amber'])
   })
 })

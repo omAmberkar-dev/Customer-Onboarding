@@ -84,6 +84,8 @@ def client(tmp_path, monkeypatch, las):
     db.close()
     monkeypatch.setattr(auth, "get_connection", lambda: sqlite_db.Connection(path))
     monkeypatch.setenv("LAS_API_URL", las + "/")
+    # The developer's .env names a deployed LAS as the fallback: a route the stand-in lacks must not reach it from a test run.
+    monkeypatch.setenv("LAS_API_URL_FALLBACK", "")
     monkeypatch.setenv("PORTAL_JOURNEY_KEY", KEY)
     FakeLas.calls.clear()
     FakeLas.answer = None

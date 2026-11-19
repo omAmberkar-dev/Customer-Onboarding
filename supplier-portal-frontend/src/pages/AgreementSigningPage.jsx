@@ -21,7 +21,7 @@ const supportLink = (reference) => `/support?topic=general&reference=${encodeURI
 
 function Centered({ children }) {
   return (
-    <AppShell breadcrumb="Customer Agreement">
+    <AppShell breadcrumb="Customer Agreement" heading={false}>
       <PageContainer className="max-w-xl">{children}</PageContainer>
     </AppShell>
   )
@@ -36,7 +36,7 @@ function PreparingState({ refreshProfile }) {
   return (
     <Centered>
       <section className={panel}>
-        <span className="mx-auto grid size-12 place-items-center rounded-full bg-[#eaf3ff] text-brand-700"><FileClock size={26} aria-hidden="true" /></span>
+        <span className="mx-auto grid size-12 place-items-center rounded-full bg-[#e8f1fc] text-brand-700"><FileClock size={26} aria-hidden="true" /></span>
         <h1 className="mt-3 text-2xl font-extrabold tracking-[-0.03em] text-navy-950">Agreement Being Prepared</h1>
         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">Your Application Is Approved. We Are Preparing Your Customer Agreement; You Will Be Notified When It Is Ready to Sign. This Page Updates on Its Own.</p>
       </section>
@@ -153,10 +153,10 @@ export default function AgreementSigningPage() {
   }
 
   return (
-    <AppShell breadcrumb="Customer Agreement">
+    <AppShell breadcrumb="Customer Agreement" heading={false}>
       <PageContainer wide className="vendor-workspace h-full">
         <section className="vendor-workspace__card grid min-h-0 overflow-hidden rounded-xl border border-[#b7d4f5]/80 bg-white shadow-[0_12px_36px_rgba(40,83,130,0.08)] lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)]">
-          <aside className="flex min-h-0 flex-col border-b border-[#d3e7fa] bg-[#eaf3ff] p-3.5 lg:border-b-0 lg:border-r xl:p-4">
+          <aside className="flex min-h-0 flex-col border-b border-[#d3e7fa] bg-[#e8f1fc] p-3.5 lg:border-b-0 lg:border-r xl:p-4">
             {renewal && <Link to="/agreements" className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 transition hover:text-navy-900"><ArrowLeft size={15} /> Back to Agreements</Link>}
             <p className="eyebrow">{renewal ? 'New Agreement' : 'Customer Agreement'}</p>
             <h1 className="mt-3 text-2xl font-extrabold leading-[1.12] tracking-[-0.035em] text-navy-950">Sign Your Agreement</h1>

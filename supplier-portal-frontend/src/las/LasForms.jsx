@@ -23,7 +23,7 @@ import { Modal } from './src/components/Modal.jsx'
 import { TooltipLayer } from './src/components/Tooltip.jsx'
 import { workflowForms } from './src/forms/workflowForms.js'
 import { nf } from './src/forms/fields.js'
-import { CALC_METHODS } from './src/pages/loans/drawdownCodes.js'
+import { CALC_METHODS, FREQUENCIES, INTEREST_CATEGORIES, MONTH_END, REPAYMENT_TYPES, repaymentTypeName } from './src/pages/loans/drawdownCodes.js'
 import { date } from './src/utils/format.js'
 import { getBusinessPartners } from './src/api/endpoints.js'
 import { getLasDrawdownContext, resubmitDrawdown, submitDrawdown, submitLasSanction } from '../api/vendorApi'
@@ -133,6 +133,40 @@ function portalDrawdownFields(fields, { sanction: p, data } = {}) {
   })
 }
 
+/* A returned request's terms as the form takes them. LAS stores a pick list's label ("Fixed", "Monthly", "ACT/365",
+   "Bullet", "Yes") while the form's options are keyed by code ("1", "01", "3", "02", "01"; drawdownCodes.js), so a stored
+   label would show as an empty pick and go back to LAS unchanged. Each label becomes its code; a value already a code,
+   or one no list knows, is kept as it is. */
+const CODED_TERMS = {
+  interestCategory: INTEREST_CATEGORIES,
+  frequency: FREQUENCIES,
+  interestCalc: CALC_METHODS,
+  repaymentType: REPAYMENT_TYPES.map((o) => ({ ...o, names: [o.label, repaymentTypeName(o.label)] })),
+  monthEnd: [{ value: MONTH_END.yes, label: 'Yes' }, { value: MONTH_END.no, label: 'No' }],
+}
+function termsAsCodes(terms = {}) {
+  const out = {}
+  for (const [key, value] of Object.entries(terms)) {
+    if (value === '' || value == null) continue
+    const list = CODED_TERMS[key]
+    const text = String(value).trim().toLowerCase()
+    const hit = list?.find((o) => o.value === value || [o.label, ...(o.names || [])].some((n) => String(n).toLowerCase() === text))
+    out[key] = hit ? hit.value : value
+  }
+  return out
+}
+
+/* What a new drawdown request opens with in the portal (human, 2026-11-19): Month end Yes, and a Product Type and
+   Principal repayment type already picked, so the customer only types the amount. Each is a default the customer can
+   still change. Bullet ("02") is a repayment type every product allows (config/product-types.json). A value the
+   sanction already decides (an inherited Product Type) or a returned request carries is kept. */
+const DRAWDOWN_DEFAULTS = { monthEnd: MONTH_END.yes, drawdownProduct: 'TERM_LOAN', repaymentType: '02' }
+function withDrawdownDefaults(initial = {}) {
+  const out = { ...initial }
+  for (const [key, value] of Object.entries(DRAWDOWN_DEFAULTS)) if (out[key] == null || out[key] === '') out[key] = value
+  return out
+}
+
 /* The New loan application's fields, as LAS builds them, with the customer's Purpose of loan (human, 2026-11-16) in
    "Loan application details", after the penal interest. SAP's application row has no field for it: LAS keeps it with
    the application's portal origin and shows it under "Applied through Portal" (portal-las-forms.mjs). */
@@ -197,7 +231,9 @@ function workspaceFor(data, form) {
  *                    opens it filled in, and its save corrects that same request
  * onSaved(result) runs once LAS has it; onClose when it is closed without saving.
  */
-export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClose }) {
+// `onRefused(error)`: LAS refused the request as conflicting (409, e.g. one already pending), so the caller can reload
+// what it shows; the form stays open with LAS's own message.
+export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClose, onRefused }) {
   const [modal, setModal] = useState(null)
   const [problem, setProblem] = useState('')
   const saving = useRef(false)
@@ -213,7 +249,7 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
         title,
         action,
         fields: withoutFees(action === 'drawdownRequest' ? portalDrawdownFields(fields, drawdownCtx.current) : action === 'proposalCreate' ? portalSanctionFields(fields) : fields),
-        initial,
+        initial: action === 'drawdownRequest' ? withDrawdownDefaults(initial) : initial,
         extra,
         after,
         columns,
@@ -244,7 +280,7 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
           forms.drawdown(sanction.id)
           // A returned request opens as it was sent, to be corrected (its own terms over the sanction's).
           if (drawdown?.terms && live)
-            setModal((m) => (m ? { ...m, initial: { ...m.initial, ...Object.fromEntries(Object.entries(drawdown.terms).filter(([, v]) => v !== '' && v != null)) } } : m))
+            setModal((m) => (m ? { ...m, initial: { ...m.initial, ...termsAsCodes(drawdown.terms) } } : m))
         }
       } catch (e) {
         if (live) setProblem(e?.message || 'The form could not be opened. Please try again.')
@@ -272,6 +308,7 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
       onSaved?.(result || null)
     } catch (e) {
       saving.current = false
+      if (e?.status === 409) onRefused?.(e)
       throw e
     }
   }

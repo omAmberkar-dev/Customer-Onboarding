@@ -4,10 +4,10 @@ import { FlaggedContext, CELL_ALIGN, amount, customerGstin, dateValue, display, 
 // The invoice detail views (Overview, Amounts), shared by the invoice details popup and the compare screen.
 
 export function DetailSection({ title, anchor, children }) {
-  return <section data-anchor={anchor} className="mb-3.5 rounded-lg border border-[#c5d5e5] bg-white px-3.5 py-2.5"><div className="mb-3 flex items-center gap-2 border-b border-[#c5d5e5] pb-2"><span className="size-1 rounded-full bg-[#1265c8]" /><h3 className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#637690]">{title}</h3></div>{children}</section>
+  return <section data-anchor={anchor} className="mb-3.5 rounded-lg border border-[#c5d5e5] bg-white px-3.5 py-2.5"><div className="mb-3 flex items-center gap-2 border-b border-[#c5d5e5] pb-2"><span className="size-1 rounded-full bg-[#1769e8]" /><h3 className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#5b708c]">{title}</h3></div>{children}</section>
 }
 export function Field({ label, value, wide = false, fieldKey }) {
-  return <div className={wide ? 'sm:col-span-2' : ''}><Flagged fieldKey={fieldKey}><p className="text-[11px] font-semibold uppercase tracking-[0.03em] text-[#637690]">{label}</p><p className="mt-1.5 min-h-5 break-words text-[13px] font-medium leading-5 text-[#22354c]">{display(value)}</p></Flagged></div>
+  return <div className={wide ? 'sm:col-span-2' : ''}><Flagged fieldKey={fieldKey}><p className="text-[11px] font-semibold uppercase tracking-[0.03em] text-[#5b708c]">{label}</p><p className="mt-1.5 min-h-5 break-words text-[13px] font-medium leading-5 text-[#243e58]">{display(value)}</p></Flagged></div>
 }
 
 // The fields the reviewer flagged when sending the invoice back (and that are still to be corrected), marked in the detail.
@@ -50,9 +50,9 @@ export function Amounts({ invoice }) {
 export function AmountTile({ label, value, highlight = false, fieldKey }) {
   return (
     <Flagged fieldKey={fieldKey}>
-    <div className={`rounded-lg border px-3.5 py-3 ${highlight ? 'border-[#b7d4f5] bg-[#f4f7fb]' : 'border-[#e6ebf2] bg-[#fafcfe]'}`}>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.03em] text-[#637690]">{label}</p>
-      <p className={`mt-1.5 text-[15px] font-semibold ${highlight ? 'text-[#1265c8]' : 'text-[#22354c]'}`}>{value}</p>
+    <div className={`rounded-lg border px-3.5 py-3 ${highlight ? 'border-[#b7d4f5] bg-[#f4f8fc]' : 'border-[#dce5ef] bg-[#fafcfe]'}`}>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.03em] text-[#5b708c]">{label}</p>
+      <p className={`mt-1.5 text-[15px] font-semibold ${highlight ? 'text-[#1769e8]' : 'text-[#243e58]'}`}>{value}</p>
     </div>
     </Flagged>
   )
@@ -64,8 +64,8 @@ export function MiniTable({ headers, rows, aligns = [], widths = [], compact = f
     <div className="mt-3 overflow-x-auto">
       <table className={`table-fixed border-collapse ${compact ? 'w-full max-w-[24rem]' : 'w-full min-w-[460px]'}`}>
         <colgroup>{headers.map((header, index) => <col key={header} style={widths[index] ? { width: widths[index] } : undefined} />)}</colgroup>
-        <thead><tr>{headers.map((header) => <th key={header} className="border-b border-[#c5d5e5] px-2 py-2 text-center text-[11px] font-semibold uppercase tracking-[0.03em] text-[#637690]">{header}</th>)}</tr></thead>
-        <tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex} className={`border-b border-[#c5d5e5] px-2 py-2 text-[13px] text-[#22354c] ${CELL_ALIGN[aligns[cellIndex] || 'left']} ${aligns[cellIndex] === 'right' ? 'pr-4' : ''}`}>{display(cell)}</td>)}</tr>)}</tbody>
+        <thead><tr>{headers.map((header) => <th key={header} className="border-b border-[#c5d5e5] px-2 py-2 text-center text-[11px] font-semibold uppercase tracking-[0.03em] text-[#5b708c]">{header}</th>)}</tr></thead>
+        <tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex} className={`border-b border-[#c5d5e5] px-2 py-2 text-[13px] text-[#243e58] ${CELL_ALIGN[aligns[cellIndex] || 'left']} ${aligns[cellIndex] === 'right' ? 'pr-4' : ''}`}>{display(cell)}</td>)}</tr>)}</tbody>
       </table>
     </div>
   )

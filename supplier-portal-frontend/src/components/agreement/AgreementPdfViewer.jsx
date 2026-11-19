@@ -55,7 +55,7 @@ export default function AgreementPdfViewer({ source = null, url: givenUrl = '', 
           <div className="flex flex-wrap gap-2">{downloadButton}</div>
         </div>
       )}
-      <div className={`flex flex-col rounded-lg bg-[#f4f7fb] p-4 ${className}`}>
+      <div className={`flex flex-col rounded-lg bg-[#f4f8fc] p-4 ${className}`}>
         <div className="relative mx-auto flex min-h-0 w-full max-w-[820px] flex-1 flex-col overflow-hidden rounded-[10px] border border-[#c5d5e5] bg-white shadow-[0_1px_3px_rgba(16,42,76,0.12)]">
           {url && !renderError && (
             <Suspense fallback={<div className="flex items-center justify-center gap-2 py-16 text-sm font-semibold text-slate-600"><Loader /> Loading the viewer…</div>}>

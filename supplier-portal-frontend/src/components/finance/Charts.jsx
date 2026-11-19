@@ -27,7 +27,7 @@ export function Legend({ items }) {
 function Tooltip({ tip }) {
   if (!tip) return null
   return (
-    <div role="tooltip" className="pointer-events-none absolute z-10 min-w-36 -translate-x-1/2 -translate-y-full rounded-lg border border-[#e6ebf2] bg-white px-2.5 py-1.5 text-[11px] shadow-[0_8px_24px_rgba(11,55,104,0.14)]" style={{ left: tip.x, top: tip.y - 6 }}>
+    <div role="tooltip" className="pointer-events-none absolute z-10 min-w-36 -translate-x-1/2 -translate-y-full rounded-lg border border-[#dce5ef] bg-white px-2.5 py-1.5 text-[11px] shadow-[0_8px_24px_rgba(11,55,104,0.14)]" style={{ left: tip.x, top: tip.y - 6 }}>
       <p className="mb-0.5 font-bold text-navy-950">{tip.title}</p>
       {tip.rows.map(([name, value, color]) => (
         <p key={name} className="flex items-center justify-between gap-3 text-slate-600">
@@ -61,7 +61,7 @@ export function UtilisationChart({ facilities }) {
           return (
             <li key={f.id} className="grid gap-1 sm:grid-cols-[120px_minmax(0,1fr)_auto] sm:items-center sm:gap-3">
               <span className="text-[12px] font-bold text-navy-900">Sanction {f.sanctionNo}</span>
-              <div className="flex h-3 w-full gap-[2px] overflow-hidden rounded bg-[#e9eff6]" onMouseEnter={show} onMouseLeave={() => setTip(null)} onFocus={show} onBlur={() => setTip(null)} tabIndex={0}
+              <div className="flex h-3 w-full gap-[2px] overflow-hidden rounded bg-[#edf2f7]" onMouseEnter={show} onMouseLeave={() => setTip(null)} onFocus={show} onBlur={() => setTip(null)} tabIndex={0}
                 aria-label={`Sanction ${f.sanctionNo}: utilised ${formatMoney(f.utilised, f.currency)}, available ${formatMoney(f.available, f.currency)} of ${formatMoney(f.sanctionedAmount, f.currency)}`}>
                 {used > 0 && <i className="h-full rounded-l" style={{ width: `${used}%`, background: SERIES.utilised }} />}
                 {free > 0 && <i className="h-full" style={{ width: `${free}%`, background: SERIES.available }} />}
@@ -120,7 +120,7 @@ export function MonthlyChart({ monthly, height = 180 }) {
           const x0 = pad.l + i * band + (band - (barW * 2 + 2)) / 2
           return (
             <g key={mo.month}>
-              {hover === i && <rect x={pad.l + i * band} y={pad.t} width={band} height={plotH} fill="#eaf3ff" opacity="0.6" />}
+              {hover === i && <rect x={pad.l + i * band} y={pad.t} width={band} height={plotH} fill="#e8f1fc" opacity="0.6" />}
               {bar(x0, mo.inflow, SERIES.inflow)}
               {bar(x0 + barW + 2, mo.outflow, SERIES.outflow)}
               <text x={pad.l + i * band + band / 2} y={height - 6} textAnchor="middle" fontSize="10" fill={INK.secondary}>{monthLabel(mo.month)}</text>
@@ -183,7 +183,7 @@ export function CategoryBars({ rows, color = SERIES.inflow }) {
       {shown.map((r) => (
         <li key={r.label} className="grid grid-cols-[minmax(0,140px)_minmax(0,1fr)_auto] items-center gap-2 text-[11.5px]" title={`${r.label}: ${formatMoney(r.value)}`}>
           <span className="truncate text-slate-600">{r.label}</span>
-          <span className="h-2.5 rounded bg-[#f4f7fb]"><i className="block h-full rounded" style={{ width: `${(r.value / max) * 100}%`, background: color }} /></span>
+          <span className="h-2.5 rounded bg-[#f4f8fc]"><i className="block h-full rounded" style={{ width: `${(r.value / max) * 100}%`, background: color }} /></span>
           <b className="tabular-nums text-navy-950">{compactMoney(r.value)}</b>
         </li>
       ))}

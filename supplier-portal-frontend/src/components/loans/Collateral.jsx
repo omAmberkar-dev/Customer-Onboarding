@@ -4,7 +4,7 @@ import { formatLoanDate, formatMoney } from '../../utils/loans'
 import { formatServerDate } from '../../utils/serverTime'
 import { collateralHealth, formatPct, formatQuantity, healthTone, lines, pledgeTone, requestStatus } from '../../utils/collateral'
 
-const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
+const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 const PILL = 'inline-flex shrink-0 whitespace-nowrap rounded-full border px-2 py-px text-[10.5px] font-bold'
 const TH = 'px-1.5 py-1 text-left text-[9.5px] font-bold uppercase tracking-[0.06em] text-slate-500'
 const TD = 'px-1.5 py-1 align-top text-[11.5px] font-semibold text-navy-900'
@@ -16,7 +16,7 @@ export function CollateralTable({ items, label = 'Collateral', note = '' }) {
   return (
     <div className="mt-2 border-t border-[#eef0f3] pt-1.5">
       <p className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-500">
-        {label}{note && <span className="rounded-full bg-[#eaf3ff] px-1.5 py-px text-[9.5px] normal-case tracking-normal text-brand-700">{note}</span>}
+        {label}{note && <span className="rounded-full bg-[#e8f1fc] px-1.5 py-px text-[9.5px] normal-case tracking-normal text-brand-700">{note}</span>}
       </p>
       <div className="mt-1 overflow-x-auto">
         <table className="w-full min-w-[34rem] border-collapse" aria-label={note ? `${label} (${note})` : label}>
@@ -95,7 +95,7 @@ export function CollateralHealth({ journey }) {
   return (
     <section aria-labelledby="collateral-health-title" className={`${card} min-w-0 px-5 py-4`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="collateral-health-title" className="flex items-center gap-2 text-[15px] font-extrabold text-[#22354c]">
+        <h2 id="collateral-health-title" className="flex items-center gap-2 text-[15px] font-extrabold text-[#243e58]">
           <ShieldCheck size={18} className="text-brand-600" aria-hidden="true" /> Collateral Health
           <InfoTip>Current LTV is your outstanding amount as a share of the value of your pledged securities. A shortfall means you need to add securities or repay.</InfoTip>
         </h2>

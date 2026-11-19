@@ -19,7 +19,16 @@ export async function verifyGstin(gstin) {
   return body
 }
 
-// Verifies a PAN, GSTIN, Aadhaar number or Demat ID through our backend (service is 'PAN', 'GSTIN', 'AADHAAR' or 'DEMAT'). `context` is the
+// The services the onboarding form can verify right now (['PAN', 'GSTIN', 'AADHAAR', 'DEMAT', 'UDYAM'?]): Udyam is listed only
+// once FS TPI's Udyam URL is configured on the server.
+export async function getVerificationServices() {
+  const response = await authFetch('/vendors/verify', { method: 'GET' })
+  const body = await response.json().catch(() => null)
+  if (!response.ok || !Array.isArray(body?.services)) throw new Error('Verification services could not be read.')
+  return body.services.map((s) => String(s).toUpperCase())
+}
+
+// Verifies a PAN, GSTIN, Aadhaar number, Udyam number or Demat ID through our backend (service is 'PAN', 'GSTIN', 'AADHAAR', 'UDYAM' or 'DEMAT'). `context` is the
 // other tax ids in the form ({ pan, gstin }) so the backend can check the PAN belongs to the GSTIN. Resolves to
 // { verified, message, fill?, pan_verified? }; a verification that is down or times out rejects, which blocks the form.
 export async function verifyIdentity(service, value, context = {}) {

@@ -18,7 +18,7 @@ import useLiveRefresh from '../hooks/useLiveRefresh'
 import useFocusTarget from '../hooks/useFocusTarget'
 import { STAGES, homeForStage } from '../utils/stages'
 
-const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
+const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 
 // Before there is anything to show: onboarding not approved yet, or approved but not yet set up for loans.
 function EmptyState({ active, stage }) {
@@ -32,7 +32,7 @@ function EmptyState({ active, stage }) {
           : 'We are still reviewing your application. You can follow its progress on your application status page.'}
       </p>
       {!active && (
-        <Link to={homeForStage(stage)} className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#c5d5e5] bg-white px-4 text-[13px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eaf3ff] hover:text-brand-700">
+        <Link to={homeForStage(stage)} className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#c5d5e5] bg-white px-4 text-[13px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#e8f1fc] hover:text-brand-700">
           <ArrowLeft size={16} /> Back to my application
         </Link>
       )}
@@ -44,9 +44,9 @@ function EmptyState({ active, stage }) {
 function Section({ icon: Icon, title, items, empty, notice, children }) {
   return (
     <section aria-labelledby={`loans-${title}`} className="min-w-0">
-      <h2 id={`loans-${title}`} className="mb-1.5 flex items-center gap-2 px-1 text-[13px] font-extrabold text-[#22354c]">
+      <h2 id={`loans-${title}`} className="mb-1.5 flex items-center gap-2 px-1 text-[13px] font-extrabold text-[#243e58]">
         <Icon size={16} className="text-brand-600" /> {title}
-        {items.length > 0 && <span className="rounded-full bg-[#eaf3ff] px-2 py-0.5 text-[11px] font-bold text-brand-700">{items.length}</span>}
+        {items.length > 0 && <span className="rounded-full bg-[#e8f1fc] px-2 py-0.5 text-[11px] font-bold text-brand-700">{items.length}</span>}
       </h2>
       {notice && <p role="status" className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{notice}</p>}
       {items.length ? <div className="grid gap-2">{children}</div> : <p className={`${card} px-3.5 py-3 text-xs text-slate-500`}>{empty}</p>}
@@ -83,18 +83,12 @@ export default function MyLoansPage() {
   const target = params.get('focus') === 'collateral' ? 'loans-collateral' : sanction && `loans-sanction-${sanction}`
   useFocusTarget(target, Boolean(journey?.onboarded))
   return (
-    <AppShell breadcrumb="Loans & Sanctions">
+    <AppShell
+      breadcrumb="Loans & Sanctions"
+      actions={journey?.onboarded && <Button variant="secondary" className="min-h-8! px-3! text-[12.5px]!" onClick={load} disabled={loading}>{loading ? <Loader /> : <RefreshCw size={16} />} Refresh</Button>}
+    >
       <PageContainer className="pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-xl font-extrabold text-[#22354c]">Loans &amp; Sanctions</h1>
-          </div>
-          {journey?.onboarded && (
-            <Button variant="secondary" className="min-h-8! px-3! text-[12.5px]!" onClick={load} disabled={loading}>{loading ? <Loader /> : <RefreshCw size={16} />} Refresh</Button>
-          )}
-        </div>
-
-        <div className="mt-4">
+        <div>
           {loading && !journey ? (
             <div role="status" className="flex items-center gap-2 px-1 text-sm font-semibold text-slate-600"><Loader /> Loading your loans…</div>
           ) : error && !journey ? (

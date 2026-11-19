@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowDownLeft, ArrowUpRight, Landmark, Scale } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
-import { DataTable, Drawer, Facts, FilterBar, KPI_GRID, KpiCard, LoadState, PageHeader, Panel, StatementButtons, StatusPill, SubHeading, Unavailable } from '../components/finance/FinanceUi'
+import { DataTable, Drawer, Facts, FilterBar, KPI_GRID, KpiCard, LoadState, RefreshButton, Panel, StatementButtons, StatusPill, SubHeading, Unavailable } from '../components/finance/FinanceUi'
 import { CategoryBars, MonthlyChart, NetTrendChart } from '../components/finance/Charts'
 import { CHART_COLORS, disbursementsOf, filterRows, formatDate, formatMoney, label, useFinance } from '../utils/finance'
 
@@ -31,7 +31,7 @@ function TransactionDetail({ tx, all, onClose }) {
       {tx.charged > 0 && <p className="mt-3 rounded-lg bg-[#f7fafd] px-3 py-2 text-xs text-slate-600">A Charge the Bank Has Billed on Your Loan. It Is Paid From Your Receipts and Is Not Counted as Money Moved.</p>}
       <SubHeading>{tx.disbursementNo ? `History of drawdown ${tx.disbursementNo}` : `History of receipt ${tx.reference}`}</SubHeading>
       {related.length ? (
-        <ul className="max-h-56 divide-y divide-[#edf0f4] overflow-y-auto rounded-lg border border-[#e9eff6] text-[12.5px]" aria-label="Related Transactions">
+        <ul className="max-h-56 divide-y divide-[#edf0f4] overflow-y-auto rounded-lg border border-[#edf2f7] text-[12.5px]" aria-label="Related Transactions">
           {[...related].sort((a, b) => b.date.localeCompare(a.date)).map((t) => (
             <li key={t.id} className="flex items-center justify-between gap-3 px-2.5 py-1.5">
               <span className="min-w-0"><b className="block text-navy-900">{label(t.type)}</b><span className="block truncate text-[11px] text-slate-500">{formatDate(t.date)} · {t.description}</span></span>
@@ -53,9 +53,8 @@ export default function CashflowPage() {
   const [detail, setDetail] = useState(null)
 
   return (
-    <AppShell breadcrumb="Transactions">
+    <AppShell breadcrumb="Transactions" actions={<RefreshButton onRefresh={finance.reload} loading={finance.loading} />}>
       <PageContainer className="grid gap-3 pb-4">
-        <PageHeader title="Transactions" subtitle="Disbursements, your payments and the charges billed under your loan facilities, as the bank records them." onRefresh={finance.reload} loading={finance.loading} />
         <LoadState finance={finance}>{(data) => (
           <>
             <Body data={data} filters={filters} setFilters={setFilters} view={view} setView={setView} onOpen={setDetail} />

@@ -24,6 +24,9 @@ VENDOR = {"vendor_legal_name": "Acme & Sons", "msme_status": "Registered", "udya
 @pytest.fixture
 def sent(monkeypatch):
     calls = []
+    # The receipt goes through LAS's mail template when SMTP is configured (the developer's .env sets it): force the
+    # shared-service template path these tests check, so nothing is ever sent over SMTP from a test run.
+    monkeypatch.setattr(shared_services.las_mail, "configured", lambda: False)
 
     def fake_send(to, subject, template_name, params, cc=None):
         calls.append({"to": to, "subject": subject, "template": template_name, "params": params, "cc": cc})

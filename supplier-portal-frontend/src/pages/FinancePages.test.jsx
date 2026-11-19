@@ -25,7 +25,8 @@ function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>
 }
 async function renderAt(path) {
-  localStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 84, token: 't' }))
+  // The session lives in sessionStorage (context/AuthContext.jsx, 2026-11-16).
+  sessionStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 84, token: 't' }))
   await act(async () => { render(<MemoryRouter initialEntries={[path]}><AppRoutes /><Where /></MemoryRouter>) })
 }
 const kpi = (name) => screen.getByRole('heading', { name }).closest('article')
@@ -39,14 +40,16 @@ beforeEach(() => {
   api.getMyNotifications.mockResolvedValue(NOTIFICATIONS)
   if (!URL.revokeObjectURL) URL.revokeObjectURL = () => {}
 })
-afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); clearFinanceCache() })
+afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); clearFinanceCache() })
 
 describe('every module', () => {
   // /drawdowns is Loans & Drawdown now, read from LAS's drawdown API (LoansDrawdownPage.test.jsx).
   it.each(['/cashflow', '/repayments', '/payments'])('%s shows loading until LAS answers', async (path) => {
     api.getMyFinance.mockReturnValue(new Promise(() => {}))
     await renderAt(path)
-    expect(screen.getByRole('status').textContent).toMatch(/Loading your loan figures/)
+    const loading = screen.getByText(/Loading Your Loan Figures/)
+    expect(loading.closest('[role="status"]')).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
   })
 
   // Transactions (/cashflow) and Cashflows (/repayments) are hidden for now (2026-11-16): the page still opens, with no sidebar entry.
@@ -76,23 +79,23 @@ describe('every module', () => {
   it.each(['/cashflow', '/repayments', '/payments'])('%s has nothing to show before the loan account exists', async (path) => {
     api.getMyFinance.mockResolvedValue({ onboarded: false })
     await renderAt(path)
-    expect(screen.getByText(/Your loan account is being set up/)).toBeTruthy()
+    expect(screen.getByText(/Your Loan Account Is Being Set Up/)).toBeTruthy()
   })
 })
 
 describe('Transactions (/cashflow)', () => {
   it('shows LAS’s totals, and only posted rows in the actual view', async () => {
     await renderAt('/cashflow')
-    expect(within(kpi('Total inflows')).getByText('₹10,00,000.00')).toBeTruthy()
-    expect(within(kpi('Total outflows')).getByText('₹12,000.00')).toBeTruthy()
-    expect(within(kpi('Total outflows')).getByText('₹5,000.00 more being verified')).toBeTruthy()
-    expect(within(kpi('Net cashflow')).getByText('₹9,88,000.00')).toBeTruthy()
-    expect(within(kpi('Current outstanding')).getByText('₹10,04,857.53')).toBeTruthy()
+    expect(within(kpi('Total Inflows')).getByText('₹10,00,000.00')).toBeTruthy()
+    expect(within(kpi('Total Outflows')).getByText('₹12,000.00')).toBeTruthy()
+    expect(within(kpi('Total Outflows')).getByText('₹5,000.00 more being verified')).toBeTruthy()
+    expect(within(kpi('Net Cashflow')).getByText('₹9,88,000.00')).toBeTruthy()
+    expect(within(kpi('Current Outstanding')).getByText('₹10,04,857.53')).toBeTruthy()
     expect(bodyRows('Transaction history')).toHaveLength(5) // 5 posted: payout, a charge, 2 interest payments, unapplied
     expect(within(table('Transaction history')).queryByText('UTR7002')).toBeNull()
-    await click(screen.getByRole('tab', { name: 'Pending & scheduled' }))
+    await click(screen.getByRole('tab', { name: 'Pending & Scheduled' }))
     expect(within(table('Transaction history')).getByText('UTR7002')).toBeTruthy()
-    expect(within(table('Transaction history')).getByText('Pending verification')).toBeTruthy()
+    expect(within(table('Transaction history')).getByText('Pending Verification')).toBeTruthy()
   })
 
   it('lists charges billed apart from money moved, with their sanction and drawdown', async () => {
@@ -102,18 +105,18 @@ describe('Transactions (/cashflow)', () => {
     expect(bodyRows('Transaction history')).toHaveLength(1)
     expect(within(row).getByText('₹7,602.74')).toBeTruthy()
     expect(within(row).getByText('100411')).toBeTruthy()
-    expect(within(row).getByText('Interest charged')).toBeTruthy()
+    expect(within(row).getByText('Interest Charged')).toBeTruthy()
   })
 
   it('opens a transaction with its drawdown’s history, and asks for a statement with the screen’s filters', async () => {
     await renderAt('/cashflow')
     await pick('Type', 'disbursement')
     await click(bodyRows('Transaction history')[0])
-    const dialog = screen.getByRole('dialog', { name: 'Transaction details' })
+    const dialog = screen.getByRole('dialog', { name: 'Transaction Details' })
     expect(within(dialog).getByText('Loan amount paid out to you')).toBeTruthy()
-    const history = within(dialog).getByRole('list', { name: 'Related transactions' })
-    expect(within(history).getByText('Interest charged')).toBeTruthy()
-    expect(within(history).getAllByText('Interest payment')).toHaveLength(2)
+    const history = within(dialog).getByRole('list', { name: 'Related Transactions' })
+    expect(within(history).getByText('Interest Charged')).toBeTruthy()
+    expect(within(history).getAllByText('Interest Payment')).toHaveLength(2)
     await click(within(dialog).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     await click(screen.getByRole('button', { name: /Excel/ }))
@@ -123,14 +126,14 @@ describe('Transactions (/cashflow)', () => {
   it('a customer with no transactions sees an empty state, not zeros invented', async () => {
     api.getMyFinance.mockResolvedValue({ ...FINANCE, transactions: [], summary: { ...FINANCE.summary, inflows: 0, outflows: 0, net: 0, monthly: [] } })
     await renderAt('/cashflow')
-    expect(screen.getByText(/No transactions yet/)).toBeTruthy()
-    expect(screen.getByText('No posted money movements yet.')).toBeTruthy()
+    expect(screen.getByText(/No Transactions Yet/)).toBeTruthy()
+    expect(screen.queryByRole('table', { name: 'Transaction history' })).toBeNull()
   })
 
   it('says which figures LAS could not read', async () => {
     api.getMyFinance.mockResolvedValue({ ...FINANCE, available: { ...FINANCE.available, flows: false } })
     await renderAt('/cashflow')
-    expect(within(kpi('Total inflows')).getByText('Unavailable')).toBeTruthy()
+    expect(within(kpi('Total Inflows')).getByText('Unavailable')).toBeTruthy()
     expect(screen.getByText(/Some of your money movements can’t be shown/)).toBeTruthy()
   })
 })
@@ -138,15 +141,15 @@ describe('Transactions (/cashflow)', () => {
 describe('Cashflows (/repayments)', () => {
   it('groups the schedule by sanction and drawdown, with due, paid and remaining', async () => {
     await renderAt('/repayments')
-    expect(within(kpi('Overdue amount')).getByText('₹4,857.53')).toBeTruthy()
-    expect(within(kpi('Next payment')).getByText('₹8,300.00')).toBeTruthy()
+    expect(within(kpi('Overdue Amount')).getByText('₹4,857.53')).toBeTruthy()
+    expect(within(kpi('Next Payment')).getByText('₹8,300.00')).toBeTruthy()
     const loan = screen.getByRole('region', { name: 'Sanction 100411' })
     const t = within(loan).getByRole('table', { name: 'Instalments of drawdown 23000068' })
     expect(within(t).getAllByRole('row')).toHaveLength(5) // header + 4 instalments
     expect(within(t).getByText('Overdue')).toBeTruthy()
     expect(within(t).getAllByText('₹8,300.00')).toHaveLength(2) // due and remaining: interest 7,800 + fee 500
     expect(within(loan).getAllByText('₹10,13,157.53').length).toBeGreaterThan(0) // remaining on the sanction and the drawdown
-    expect(screen.getByRole('region', { name: 'Upcoming payment' }).textContent).toMatch(/Other charges₹500\.00/)
+    expect(screen.getByRole('region', { name: 'Upcoming Payment' }).textContent).toMatch(/Other Charges₹500\.00/)
   })
 
   it('filters the instalments by status', async () => {
@@ -154,7 +157,7 @@ describe('Cashflows (/repayments)', () => {
     await pick('Status', 'overdue')
     expect(within(screen.getByRole('table', { name: 'Instalments of drawdown 23000068' })).getAllByRole('row')).toHaveLength(2)
     await pick('Status', 'due')
-    expect(screen.getByText('No instalments match these filters.')).toBeTruthy()
+    expect(screen.getByText('No Instalments Match These Filters.')).toBeTruthy()
   })
 
   it('says the schedule cannot be shown when LAS could not read it', async () => {
@@ -167,7 +170,7 @@ describe('Cashflows (/repayments)', () => {
   it('has an empty state before any drawdown is disbursed', async () => {
     api.getMyFinance.mockResolvedValue({ ...FINANCE, schedule: [], summary: { ...FINANCE.summary, nextDue: '' } })
     await renderAt('/repayments')
-    expect(screen.getByText(/No repayment schedule yet/)).toBeTruthy()
+    expect(screen.getByText(/No Repayment Schedule Yet/)).toBeTruthy()
   })
 })
 
@@ -175,12 +178,12 @@ describe('Receipts (/payments)', () => {
   it('counts a receipt as received only once approved, and shows each one’s allocation status', async () => {
     await renderAt('/payments')
     expect(within(kpi('Received')).getByText('₹12,000.00')).toBeTruthy()
-    expect(within(kpi('Pending approval')).getByText('₹5,000.00')).toBeTruthy()
-    expect(within(kpi('Allocated to dues')).getByText('₹10,602.74')).toBeTruthy()
+    expect(within(kpi('Pending Approval')).getByText('₹5,000.00')).toBeTruthy()
+    expect(within(kpi('Allocated to Dues')).getByText('₹10,602.74')).toBeTruthy()
     expect(within(kpi('Unallocated')).getByText('₹1,397.26')).toBeTruthy()
     const t = table('Payment history')
-    expect(within(t).getByText('Partially allocated')).toBeTruthy()
-    expect(within(t).getByText('Pending approval')).toBeTruthy()
+    expect(within(t).getByText('Partially Allocated')).toBeTruthy()
+    expect(within(t).getByText('Pending Approval')).toBeTruthy()
     await pick('Allocation', 'pending_approval')
     expect(bodyRows('Payment history')).toHaveLength(1)
   })
@@ -190,8 +193,8 @@ describe('Receipts (/payments)', () => {
     await click(within(table('Payment history')).getByText('7001'))
     const dialog = screen.getByRole('dialog', { name: 'Receipt 7001' })
     expect(within(dialog).getByText('Overdue')).toBeTruthy() // purpose
-    expect(within(dialog).getByText('Partially allocated')).toBeTruthy()
-    const lines = within(dialog).getByRole('list', { name: 'Allocation history' })
+    expect(within(dialog).getByText('Partially Allocated')).toBeTruthy()
+    const lines = within(dialog).getByRole('list', { name: 'Allocation History' })
     expect(within(lines).getAllByRole('listitem')).toHaveLength(2)
     expect(within(lines).getAllByText(/Sanction 100411 · Drawdown 23000068/)).toHaveLength(2)
     expect(within(lines).getByText('₹7,602.74')).toBeTruthy()
@@ -207,7 +210,7 @@ describe('Receipts (/payments)', () => {
   it('says when there are no receipts, and when LAS could not read them', async () => {
     api.getMyFinance.mockResolvedValue({ ...FINANCE, payments: [] })
     await renderAt('/payments')
-    expect(screen.getByText('No payments received yet.')).toBeTruthy()
+    expect(screen.getByText('No Payments Received Yet.')).toBeTruthy()
     cleanup()
     clearFinanceCache()
     api.getMyFinance.mockResolvedValue({ ...FINANCE, payments: null, available: { ...FINANCE.available, payments: false } })
@@ -222,7 +225,7 @@ describe('Notification bell', () => {
     const bell = screen.getByRole('button', { name: 'Notifications: 1 unread' })
     await click(bell)
     const panel = screen.getByRole('dialog', { name: 'Notifications' })
-    expect(within(panel).getByText('Needs your attention')).toBeTruthy()
+    expect(within(panel).getByText('Needs Your Attention')).toBeTruthy()
     await click(within(panel).getByText('₹4,857.53 is overdue'))
     expect(screen.getByTestId('where').textContent).toBe('/repayments')
     expect(api.markNotificationsRead).toHaveBeenCalledWith(['overdue-2026-10-31'])
@@ -231,7 +234,7 @@ describe('Notification bell', () => {
   it('marks everything read at once', async () => {
     await renderAt('/drawdowns')
     await click(screen.getByRole('button', { name: /^Notifications/ }))
-    await click(screen.getByRole('button', { name: 'Mark all read' }))
+    await click(screen.getByRole('button', { name: 'Mark All Read' }))
     expect(api.markNotificationsRead).toHaveBeenCalledWith('all')
   })
 })

@@ -11,7 +11,7 @@ export default function NotFoundPage() {
   const { isAuthenticated, stage } = useAuth()
   const homePath = homeForStage(stage)
   return (
-    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#f4f7fb]">
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#f4f8fc]">
       <div className="pointer-events-none absolute -right-28 top-20 size-96 rounded-full border-[60px] border-[#d3e7fa]/50" aria-hidden="true" />
       <header className="relative z-10 border-b border-slate-200 bg-white px-5 py-3 sm:px-8">
         <AppLogo compact />

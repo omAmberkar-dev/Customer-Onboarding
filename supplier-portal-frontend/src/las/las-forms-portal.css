@@ -11,11 +11,395 @@
 }
 .las-scope table[aria-label="Sanction collateral"] td:not(.numeric) {
   white-space: normal;
-  overflow-wrap: anywhere;
+  /* Between words only: "anywhere" let the browser split a security code or an ISIN mid-number. */
+  overflow-wrap: normal;
   line-height: 1.4;
 }
 .las-scope table[aria-label="Sanction collateral"] th {
   white-space: normal;
   vertical-align: bottom;
   line-height: 1.3;
+}
+
+/* ── The DSA Central look (human, 2026-11-19: "make the buttons darker", "match the styling of image.png") ──────────
+   LAS's uniform layer draws every button as a transparent outline that only fills on hover, and halves a disabled
+   one's colour, so a form's Cancel and Submit read as faded. In the portal they are solid: a blue primary with white
+   type, a white secondary with dark navy type on a grey border, and a disabled button stays readable. The doubled
+   class outranks the uniform layer's !important rules. */
+.las-scope .button.button {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--primary-fill) !important;
+  border-radius: 8px;
+  background: var(--primary-fill) !important;
+  color: #fff !important;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(11 55 104 / 0.18), 0 4px 10px -4px rgb(18 101 200 / 0.55);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+}
+.las-scope .button.button:hover:not(:disabled),
+.las-scope .button.button:focus-visible:not(:disabled) {
+  border-color: #0f56c7 !important;
+  background: #0f56c7 !important;
+  color: #fff !important;
+}
+.las-scope .button.button:active:not(:disabled) {
+  border-color: #0b2b52 !important;
+  background: #0b2b52 !important;
+  filter: none !important;
+  transform: translateY(1px);
+}
+.las-scope .button.button.secondary {
+  border-color: #c5d5e5 !important;
+  background: #fff !important;
+  color: #243e58 !important;
+  box-shadow: 0 1px 2px rgb(11 55 104 / 0.06);
+}
+.las-scope .button.button.secondary:hover:not(:disabled),
+.las-scope .button.button.secondary:focus-visible:not(:disabled) {
+  border-color: #9aaabd !important;
+  background: #f4f8fc !important;
+  color: #243e58 !important;
+}
+.las-scope .button.button.secondary:active:not(:disabled) {
+  border-color: #9aaabd !important;
+  background: #edf0f4 !important;
+}
+.las-scope .button.button.danger {
+  border-color: #c53b3b !important;
+  background: #c53b3b !important;
+  color: #fff !important;
+}
+.las-scope .button.button.danger:hover:not(:disabled) {
+  border-color: #a83030 !important;
+  background: #a83030 !important;
+}
+.las-scope .button.button.secondary.danger {
+  border-color: #f0bfbf !important;
+  background: #fff !important;
+  color: #b42318 !important;
+}
+.las-scope .button.button.secondary.danger:hover:not(:disabled) {
+  background: #fcebeb !important;
+}
+.las-scope .button.button.warning {
+  border-color: #e5a900 !important;
+  background: #e5a900 !important;
+  color: #000 !important;
+}
+.las-scope .button.button:disabled {
+  opacity: 1;
+  border-color: #d3d9e2 !important;
+  background: #edf0f4 !important;
+  color: #5b708c !important;
+  box-shadow: none;
+}
+.las-scope .button.button.small {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+.las-scope .modal-foot .button.button {
+  min-height: 38px;
+  padding: 0 18px;
+}
+/* Icon buttons (a row's remove, a dialog's close): dark slate, not pale. */
+.las-scope .icon-button {
+  color: #4a5d75;
+}
+.las-scope .icon-button:hover:not(:disabled) {
+  color: #243e58;
+}
+
+/* DSA Central's typeface in LAS's forms too. */
+.las-scope {
+  --font-sans: "Inter Variable", Inter, "Segoe UI", Arial, sans-serif;
+  font-family: var(--font-sans);
+}
+
+/* Fields: a little taller and rounder, as DSA Central's. */
+.las-scope {
+  --control-height: 38px;
+  --control-height-sm: 36px;
+}
+.las-scope :is(input, select, textarea, .combo-trigger) {
+  border-radius: 8px;
+}
+
+/* The dialog: a white face; a white head with the title in dark navy (not the blue band), and a white foot. */
+.overlay.las-scope .modal {
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 24px 64px rgb(8 24 44 / 0.28), 0 2px 6px rgb(8 24 44 / 0.08);
+}
+.overlay.las-scope .modal .modal-head,
+.overlay.las-scope .modal .modal-head.band {
+  padding: 16px 24px 14px;
+  border-bottom: 1px solid #dce5ef;
+  background: #fff;
+}
+.overlay.las-scope .modal .modal-head.band::after {
+  display: none;
+}
+.overlay.las-scope .modal .modal-head h2,
+.overlay.las-scope .modal .modal-head.band h2 {
+  color: #243e58;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+.overlay.las-scope .modal .modal-head p,
+.overlay.las-scope .modal .modal-head.band p {
+  margin-top: 3px;
+  color: #5b708c;
+  font-size: 12.5px;
+}
+.overlay.las-scope .modal .modal-head .icon-button,
+.overlay.las-scope .modal .modal-head.band .icon-button {
+  color: #243e58;
+}
+.overlay.las-scope .modal .modal-head.band .icon-button:hover {
+  background: #eef5fc;
+  color: #0f56c7;
+}
+.overlay.las-scope .modal .modal-body {
+  padding: 16px 24px;
+}
+.overlay.las-scope .modal .modal-foot {
+  padding: 14px 24px;
+  gap: 10px;
+  border-top: 1px solid #dce5ef;
+  background: #fff;
+}
+
+/* A form's sections: a bold title over a thin rule, as DSA Central's cards (not a tinted band with a blue bar). */
+.overlay.las-scope .modal form .form-grid > .form-section {
+  margin: 10px 0 2px;
+  padding: 4px 0 8px;
+  border-top: 0;
+  border-bottom: 1px solid #dce5ef;
+  background: none;
+  color: #243e58;
+  font-size: 14px;
+  font-weight: 700;
+}
+.overlay.las-scope .modal form .form-grid > .form-section:first-child {
+  margin-top: 0;
+}
+.overlay.las-scope .modal form .form-grid > .form-section::before,
+.las-scope .section-label::before {
+  display: none;
+}
+
+/* No boxes inside boxes (human, 2026-11-19: "remove the internal outlining so that it not looks that box-box"). The
+   form sits straight on the dialog's white face: no card around it; a table keeps its pale header and row rules but
+   loses its frame; fields are white with a thin border (below). Sections are told apart by their bold titles and
+   space. */
+.overlay.las-scope .modal form .form-grid {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+.overlay.las-scope .modal form .form-grid > .form-section {
+  margin-top: 14px;
+  padding: 0 0 6px;
+  border-bottom-color: #eef2f7;
+}
+.overlay.las-scope .modal form .form-grid > .form-section:first-child {
+  margin-top: 0;
+}
+.las-scope .form-grid .table-wrap,
+.las-scope .modal .table-wrap {
+  border: 0 !important;
+  border-radius: 8px !important;
+}
+.las-scope .form-grid .table-wrap thead th {
+  border-bottom: 0;
+}
+/* Fields (human, 2026-11-19: "don't show the greyed fields, just keep the border thinnest, around 1px"): every field is
+   white with one thin 1px border, never a grey fill. The border darkens on hover, turns blue with a soft ring while typed
+   in, and red on an error. A locked field is white too, with the same thin border, its lock and quieter type.
+   Checkboxes and radios keep their own look. */
+.las-scope :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]), select, textarea, .combo-trigger) {
+  border: 1px solid #d5dde8 !important;
+  background-color: #fff !important;
+  box-shadow: none;
+}
+.las-scope :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, .combo-trigger):hover:not(:disabled):not([readonly]) {
+  border-color: #a9b8ca !important;
+}
+.las-scope :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus:not([readonly]),
+.las-scope .combo-trigger:focus-visible,
+.las-scope .combo-trigger[aria-expanded="true"] {
+  border-color: #1769e8 !important;
+  box-shadow: 0 0 0 3px rgb(18 101 200 / 0.14);
+  outline: none;
+}
+.las-scope :is(input, select, textarea)[aria-invalid="true"],
+.las-scope .combo-trigger[aria-invalid="true"],
+.las-scope .has-error :is(input, select, textarea, .combo-trigger) {
+  border-color: #d64545 !important;
+  box-shadow: none;
+}
+.las-scope :is(input, select, textarea):disabled,
+.las-scope :is(input, textarea)[readonly],
+.las-scope .combo-trigger:disabled,
+.las-scope .readonly-control input,
+.las-scope .readonly-control input:hover {
+  border: 1px solid #e3e8ef !important;
+  background-color: #fff !important;
+  color: #4a5d75;
+  box-shadow: none;
+}
+
+/* A table's own buttons above it, right-aligned, and the FSDB price time under it (human, 2026-11-19: "move the add
+   collateral button and all at the top of the table"; "Prices as of … · FSDB at the bottom of the table, Add collateral,
+   Delete selected, Refresh rates right aligned"). LAS's CollateralLines draws the buttons and the price time as one row
+   after the table; here the block is a grid and that row is dissolved into it (display: contents), so each piece takes
+   its own place without changing LAS's copied code. Messages above the table and errors below it keep their order. */
+.las-scope div:has(> .table-wrap [aria-label="Select all collateral lines"]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  column-gap: 8px;
+}
+.las-scope div:has(> .table-wrap [aria-label="Select all collateral lines"]) > * {
+  grid-column: 1 / -1;
+}
+.las-scope div:has(> .table-wrap [aria-label="Select all collateral lines"]) > .table-wrap + div {
+  display: contents;
+}
+.las-scope div:has(> .table-wrap [aria-label="Select all collateral lines"]) > .table-wrap + div > .button {
+  grid-row: 1;
+  margin-bottom: 10px;
+}
+.las-scope div:has(> .table-wrap [aria-label="Select all collateral lines"]) > .table-wrap + div > .button:nth-of-type(1) { grid-column: 2; }
+.las-scope div:has(> .table-wrap [aria-label="Select all collateral lines"]) > .table-wrap + div > .button:nth-of-type(2) { grid-column: 3; }
+.las-scope div:has(> .table-wrap [aria-label="Select all collateral lines"]) > .table-wrap + div > .button:nth-of-type(3) { grid-column: 4; }
+.las-scope div:has(> .table-wrap [aria-label="Select all collateral lines"]) > .table-wrap + div > :not(.button) {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  font-size: 11.5px;
+}
+
+/* No sideways scrolling in a form's tables (human, 2026-11-19: "remove the horizontal scroll from the tables"): the
+   collateral and drawdown tables had fixed minimum widths (936px, 1140px) and cells that never wrap. They now fit the
+   dialog: columns share its width, headings and names wrap, figures stay on one line, and a field in a cell shrinks
+   with its column. */
+.las-scope .table-wrap > table {
+  min-width: 0 !important;
+  width: 100% !important;
+  table-layout: auto !important;
+}
+.las-scope .table-wrap :is(th, th button, td) {
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+/* A figure column is as narrow as its figures: the numbers stay on one line and its heading wraps instead (the fixed
+   130px each that LAS gives them crushed the text columns once the table fits the dialog). */
+.las-scope .table-wrap td.numeric,
+.las-scope .table-wrap td.numeric * {
+  white-space: nowrap;
+}
+.las-scope .table-wrap th.numeric {
+  width: 1% !important;
+  min-width: 72px;
+}
+/* The drawdown form's Sanction collateral: the security reads as a name, the product type and ISIN stay whole. */
+.las-scope table[aria-label="Sanction collateral"] :is(th, td):first-child {
+  width: auto !important;
+  min-width: 190px;
+}
+.las-scope table[aria-label="Sanction collateral"] :is(th, td):nth-child(2),
+.las-scope table[aria-label="Sanction collateral"] :is(th, td):nth-child(3) {
+  width: 1% !important;
+  white-space: nowrap;
+}
+.las-scope table[aria-label="Sanction collateral"] :is(th, td):nth-child(4) {
+  width: auto !important;
+  min-width: 150px;
+}
+.las-scope table[aria-label="Sanction collateral"] :is(th, td) {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.las-scope .table-wrap td :is(input, select, .combo-trigger, .combo) {
+  width: 100%;
+  min-width: 0;
+}
+.las-scope .table-wrap {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+/* The drawdown form's collateral (DrawdownCollateral.jsx; as LAS's components.css): the security's name as a link that
+   opens its details under the line. Here until las-forms.css is next regenerated from LAS. */
+.las-scope .collateral-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1769e8;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: rgb(18 101 200 / 0.35);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.las-scope .collateral-link:hover {
+  color: #0f56c7;
+  text-decoration-color: currentColor;
+}
+.las-scope .collateral-link svg {
+  flex: none;
+  transition: transform 0.2s ease;
+}
+.las-scope .collateral-link[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.las-scope .table-wrap .collateral-detail-row > td {
+  padding: 0 10px 10px !important;
+  background: #f7fafd;
+}
+.las-scope .collateral-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px 20px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #fff;
+  animation: collateral-details-in 0.25s ease;
+}
+@keyframes collateral-details-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.las-scope .collateral-details dt {
+  color: #5b708c;
+  font-size: 11px;
+  font-weight: 600;
+}
+.las-scope .collateral-details dd {
+  margin: 2px 0 0;
+  color: #243e58;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .las-scope .collateral-details {
+    animation: none;
+  }
 }

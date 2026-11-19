@@ -8,8 +8,9 @@ import { sendSupportRequest } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
 import { OPEN_PROFILE_EVENT } from '../utils/events'
 
-const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
-const field = 'mt-1.5 w-full rounded-lg border bg-white px-3 text-[13px] text-navy-900 outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20'
+const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
+// A field without an outline, as every form's (styles/index.css .app-field): a soft grey fill, white with a blue ring while typed in.
+const field = 'mt-1.5 w-full rounded-lg border border-transparent bg-[#f2f5f9] px-3 text-[13px] text-navy-900 outline-none transition hover:bg-[#eaeff5] focus:bg-white focus:ring-2 focus:ring-brand-600'
 
 // The topics the backend accepts (support_requests.TOPICS).
 const SUPPORT_TOPICS = [
@@ -72,7 +73,7 @@ function SupportForm({ customerId }) {
     )
   }
 
-  const border = (key) => (fieldErrors[key] ? 'border-red-400' : 'border-[#c5d5e5]')
+  const border = (key) => (fieldErrors[key] ? 'bg-[#fff6f6] ring-[1.5px] ring-[#d64545]' : '')
   return (
     <form onSubmit={submit} noValidate className="mt-3 grid gap-2.5" aria-busy={sending || undefined}>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -117,10 +118,6 @@ export default function SupportPage() {
   return (
     <AppShell breadcrumb="Support">
       <PageContainer className="grid gap-3 pb-4">
-        <div>
-          <h1 className="text-base font-extrabold text-navy-950">Support</h1>
-          <p className="text-xs text-slate-600">Send Our Team a Message, or Find Where Your Question Is Answered.</p>
-        </div>
         {/* Left: the message form; right: the relationship manager and the common questions, so nothing sits below. */}
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
           <section className={`${card} px-4 py-3.5`} aria-labelledby="support-email">
@@ -146,7 +143,7 @@ export default function SupportPage() {
                       <ChevronRight size={15} className="shrink-0 text-slate-400" aria-hidden="true" />
                     </>
                   )
-                  const cls = 'flex min-h-9 w-full items-center gap-2.5 rounded-lg border border-[#e9eff6] px-2.5 py-2 text-left transition hover:border-brand-100 hover:bg-[#f7fafd]'
+                  const cls = 'flex min-h-9 w-full items-center gap-2.5 rounded-lg border border-[#edf2f7] px-2.5 py-2 text-left transition hover:border-brand-100 hover:bg-[#f7fafd]'
                   return (
                     <li key={t.title}>
                       {t.profile

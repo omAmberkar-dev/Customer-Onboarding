@@ -81,6 +81,6 @@ describe('Agreement pages', () => {
     fireEvent.change(screen.getByLabelText(/Note/), { target: { value: 'Same terms please' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Request Renewal/ })) })
     expect(api.requestRenewal).toHaveBeenCalledWith({ note: 'Same terms please' })
-    expect(screen.getByText('Your renewal request was sent.')).toBeTruthy()
+    expect(screen.getByText('Your Renewal Request Was Sent.')).toBeTruthy()
   })
 })

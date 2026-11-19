@@ -340,6 +340,8 @@ class FakePdf:
 def las_documents(monkeypatch):
     """LAS stand-in: answers a document only for the customer it belongs to (invoice aW52LTEw and memo 1000-55 are 84's)."""
     monkeypatch.setenv("LAS_API_URL", "http://las.test")
+    # The developer's .env names a deployed LAS as the fallback: a miss here must not reach it from a test run.
+    monkeypatch.setenv("LAS_API_URL_FALLBACK", "")
     monkeypatch.setenv("PORTAL_JOURNEY_KEY", JOURNEY_KEY)
     calls = []
     owned = {("invoice", "aW52LTEw"): 84, ("sanction", "1000-55"): 84}

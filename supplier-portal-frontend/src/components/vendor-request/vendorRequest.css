@@ -348,7 +348,7 @@
 }
 .vr-note.info {
   border-color: #c9d6f2;
-  background: var(--color-brand-50, #eaf3ff);
+  background: var(--color-brand-50, #e8f1fc);
   color: var(--primary-dark);
 }
 .vr-note svg {

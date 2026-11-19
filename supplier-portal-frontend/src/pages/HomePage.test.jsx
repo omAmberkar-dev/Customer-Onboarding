@@ -48,7 +48,8 @@ function Where() {
 }
 
 async function renderAt(path) {
-  localStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 85, token: 't' }))
+  // The session lives in sessionStorage (context/AuthContext.jsx, 2026-11-16).
+  sessionStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 85, token: 't' }))
   await act(async () => {
     render(<MemoryRouter initialEntries={[path]}><AppRoutes /><Where /></MemoryRouter>)
   })
@@ -62,7 +63,7 @@ beforeEach(() => {
   api.getMyFinance.mockResolvedValue(FINANCE)
   api.getMyNotifications.mockResolvedValue(NOTIFICATIONS)
 })
-afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); clearFinanceCache() })
+afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); clearFinanceCache() })
 
 const kpi = (label) => screen.getByRole('heading', { name: label }).closest('article')
 
@@ -71,21 +72,21 @@ describe('Home', () => {
     await renderAt('/')
     expect(screen.getByTestId('where').textContent).toBe('/home')
     expect(screen.getByRole('heading', { name: 'Hello, Neekhat!' })).toBeTruthy()
-    expect(within(kpi('Total invoices')).getByText('5')).toBeTruthy()
-    expect(within(kpi('Invoices in review')).getByText('2')).toBeTruthy()
-    expect(within(kpi('Approved invoices')).getByText('1')).toBeTruthy()
+    expect(within(kpi('Total Invoices')).getByText('5')).toBeTruthy()
+    expect(within(kpi('Invoices in Review')).getByText('2')).toBeTruthy()
+    expect(within(kpi('Approved Invoices')).getByText('1')).toBeTruthy()
     // A real zero is shown as 0.
-    expect(within(kpi('Open change requests')).getByText('0')).toBeTruthy()
+    expect(within(kpi('Open Change Requests')).getByText('0')).toBeTruthy()
     // The financial overview is LAS's own figures, as sent.
-    const overview = screen.getByRole('region', { name: 'Financial overview' })
-    expect(within(kpi('Total sanctioned')).getByText('₹50,00,000.00')).toBeTruthy()
-    expect(within(kpi('Total outstanding')).getByText('₹10,04,857.53')).toBeTruthy()
-    expect(within(kpi('Overdue amount')).getByText('₹4,857.53')).toBeTruthy()
+    const overview = screen.getByRole('region', { name: 'Financial Overview' })
+    expect(within(kpi('Total Sanctioned')).getByText('₹50,00,000.00')).toBeTruthy()
+    expect(within(kpi('Total Outstanding')).getByText('₹10,04,857.53')).toBeTruthy()
+    expect(within(kpi('Overdue Amount')).getByText('₹4,857.53')).toBeTruthy()
     expect(within(overview).getByText('Due 31 Jan 2099')).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Loan utilisation' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Loan Utilisation' })).toBeTruthy()
     // Loan events join the activity feed.
     expect(screen.getAllByText('Payment confirmed').length).toBeGreaterThan(0)
-    expect(screen.getByText('Loan customer no.').nextSibling.textContent).toBe('100440')
+    expect(screen.getByText('Loan Customer No.').nextSibling.textContent).toBe('100440')
     expect(screen.getByText('Invoice returned to you for correction')).toBeTruthy()
     expect(screen.getByText('1 invoice needs correction')).toBeTruthy()
     expect(screen.queryByText(/1800|customercentral\.com|Last login/i)).toBeNull()
@@ -94,16 +95,19 @@ describe('Home', () => {
   it('says a section is unavailable instead of showing zero', async () => {
     api.getMyHome.mockResolvedValue({ ...HOME, invoices: null, unavailable: ['invoices'] })
     await renderAt('/home')
-    expect(within(kpi('Total invoices')).getByText('Unavailable')).toBeTruthy()
-    expect(within(kpi('Invoices in review')).getByText('Unavailable')).toBeTruthy()
-    expect(within(kpi('Total invoices')).queryByText('0')).toBeNull()
-    expect(within(kpi('Open change requests')).getByText('0')).toBeTruthy()
+    expect(within(kpi('Total Invoices')).getByText('Unavailable')).toBeTruthy()
+    expect(within(kpi('Invoices in Review')).getByText('Unavailable')).toBeTruthy()
+    expect(within(kpi('Total Invoices')).queryByText('0')).toBeNull()
+    expect(within(kpi('Open Change Requests')).getByText('0')).toBeTruthy()
   })
 
-  it('has no entry point into the Agreement section', async () => {
+  it('has no entry point into the Agreement section outside the sidebar', async () => {
     await renderAt('/home')
-    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'))
-    expect(hrefs.filter((h) => /agreement/.test(h))).toEqual([])
+    const sidebar = screen.getByRole('complementary', { name: 'Sections' })
+    const agreementHrefs = (links) => links.map((a) => a.getAttribute('href') || '').filter((h) => /agreement/.test(h))
+    // Agreements is a section of the sidebar (navigation.js, 2026-11-18); the page itself links to none.
+    expect(agreementHrefs(screen.getAllByRole('link').filter((a) => !sidebar.contains(a)))).toEqual([])
+    expect(agreementHrefs(within(sidebar).getAllByRole('link'))).toEqual(['/agreements'])
     expect(screen.queryByText(/View agreement/)).toBeNull()
   })
 
@@ -111,18 +115,18 @@ describe('Home', () => {
     api.getMyFinance.mockRejectedValueOnce(new Error('Your loan details can’t be loaded right now.'))
     await renderAt('/home')
     const alert = screen.getByText(/Your loan figures can’t be shown right now/)
-    expect(within(kpi('Total invoices')).getByText('5')).toBeTruthy()
+    expect(within(kpi('Total Invoices')).getByText('5')).toBeTruthy()
     await act(async () => { fireEvent.click(within(alert).getByRole('button', { name: /Try again/ })) })
-    expect(within(kpi('Total sanctioned')).getByText('₹50,00,000.00')).toBeTruthy()
+    expect(within(kpi('Total Sanctioned')).getByText('₹50,00,000.00')).toBeTruthy()
     expect(api.getMyFinance).toHaveBeenCalledTimes(2)
   })
 
   it('shows a figure LAS could not read as unavailable, never zero', async () => {
     api.getMyFinance.mockResolvedValue({ ...FINANCE, schedule: null, summary: { ...FINANCE.summary, outstanding: null, overdue: null, nextDue: null }, available: { ...FINANCE.available, schedule: false } })
     await renderAt('/home')
-    expect(within(kpi('Total outstanding')).getByText('Unavailable')).toBeTruthy()
-    expect(within(kpi('Overdue amount')).getByText('Unavailable')).toBeTruthy()
-    expect(within(kpi('Total outstanding')).queryByText('₹0.00')).toBeNull()
+    expect(within(kpi('Total Outstanding')).getByText('Unavailable')).toBeTruthy()
+    expect(within(kpi('Overdue Amount')).getByText('Unavailable')).toBeTruthy()
+    expect(within(kpi('Total Outstanding')).queryByText('₹0.00')).toBeNull()
   })
 })
 
@@ -130,11 +134,14 @@ describe('Shell', () => {
   it('lists the sections with the Dashboard current', async () => {
     await renderAt('/home')
     const sidebar = screen.getByRole('complementary', { name: 'Sections' })
-    const names = within(sidebar).getAllByRole('link').map((a) => a.textContent.trim())
+    const nav = within(sidebar).getByRole('navigation', { name: 'Portal navigation' })
+    const names = within(nav).getAllByRole('link').map((a) => a.textContent.trim())
     expect(names).toEqual(['Dashboard', 'Loans & Sanctions', 'Loans & Drawdown',
-      'Invoice Management', 'Receipts', 'Documents', 'Change Requests', 'Help & Support', 'Contact support'])
-    expect(within(sidebar).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page')
-    expect(within(sidebar).getByRole('button', { name: 'Profile' })).toBeTruthy()
+      'Invoice Management', 'Receipts', 'Documents', 'Agreements', 'Change Requests', 'Help & Support'])
+    expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page')
+    expect(within(nav).getByRole('button', { name: 'Profile' })).toBeTruthy()
+    // The quiet support entry at the foot of the rail.
+    expect(within(sidebar).getByRole('link', { name: /Need Help/ }).getAttribute('href')).toBe('/support')
   })
 
   it('has no search box in the header', async () => {
@@ -173,19 +180,19 @@ describe('Support', () => {
     fireEvent.change(screen.getByLabelText(/What is it about/), { target: { value: 'invoice' } })
     fireEvent.change(screen.getByLabelText(/Invoice, request or loan number/), { target: { value: ' INV-1 ' } })
     fireEvent.change(screen.getByLabelText(/Your message/), { target: { value: '  My invoice was returned, why?  ' } })
-    return screen.getByRole('button', { name: /Send message/ })
+    return screen.getByRole('button', { name: /Send Message/ })
   }
 
   it('has no Agreement question', async () => {
     await renderAt('/support')
-    const questions = screen.getByRole('region', { name: 'Common questions' })
+    const questions = screen.getByRole('region', { name: 'Common Questions' })
     expect(within(questions).queryByText(/agreement/i)).toBeNull()
     expect(within(questions).getAllByRole('listitem')).toHaveLength(3)
   })
 
   it('cannot be sent until a topic and a long enough message are given', async () => {
     await renderAt('/support')
-    const send = screen.getByRole('button', { name: /Send message/ })
+    const send = screen.getByRole('button', { name: /Send Message/ })
     expect(send.disabled).toBe(true)
     fireEvent.change(screen.getByLabelText(/What is it about/), { target: { value: 'general' } })
     fireEvent.change(screen.getByLabelText(/Your message/), { target: { value: 'too short' } })
@@ -206,7 +213,8 @@ describe('Support', () => {
     expect(api.sendSupportRequest).toHaveBeenCalledWith({ topic: 'invoice', reference: 'INV-1', message: 'My invoice was returned, why?' })
     expect(screen.queryByText(/has been sent/)).toBeNull()
     await act(async () => { confirm({ sent: true, request_id: 'SUP-85-20261028173000', submitted_at: '28 Oct 2026, 05:30 PM IST' }) })
-    expect(screen.getByRole('status').textContent).toMatch(/has been sent to our support team.*SUP-85-20261028173000/)
+    // The header's notification live region is also a status; the confirmation is the one holding the message.
+    expect(screen.getByText(/has been sent to our support team/).closest('[role="status"]').textContent).toMatch(/has been sent to our support team.*SUP-85-20261028173000/)
   })
 
   it('shows the backend\'s reason when it could not send, and keeps the message', async () => {
@@ -217,7 +225,7 @@ describe('Support', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/can't be sent from the portal yet/)
     expect(screen.queryByText(/has been sent/)).toBeNull()
     expect(screen.getByLabelText(/Your message/).value).toMatch(/My invoice was returned/)
-    expect(screen.getByRole('button', { name: /Send message/ }).disabled).toBe(false)
+    expect(screen.getByRole('button', { name: /Send Message/ }).disabled).toBe(false)
   })
 
   it('marks the fields the backend refused', async () => {

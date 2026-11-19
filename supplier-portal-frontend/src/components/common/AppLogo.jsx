@@ -9,7 +9,7 @@ export default function AppLogo({ light = false, compact = false, to = '/', subt
       className="inline-flex min-h-8 min-w-10 items-center gap-3 rounded-lg focus-visible:outline-none"
       aria-label="Customer Onboarding Home"
     >
-      <span className={`grid shrink-0 place-items-center rounded-lg border bg-white ${light ? 'border-white/20' : 'border-[#e6ebf2]'} ${compact ? 'size-[38px]' : 'size-11'}`}>
+      <span className={`grid shrink-0 place-items-center rounded-lg border bg-white ${light ? 'border-white/20' : 'border-[#dce5ef]'} ${compact ? 'size-[38px]' : 'size-11'}`}>
         <svg className={compact ? 'size-7' : 'size-8'} viewBox="0 0 48 48" aria-hidden="true">
           <rect x="13" y="8" width="23" height="7" rx="3.5" fill="#c0252d" />
           <rect x="13" y="17" width="17" height="7" rx="3.5" fill="#e3a71d" />

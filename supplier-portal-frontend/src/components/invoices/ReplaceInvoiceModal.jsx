@@ -77,28 +77,28 @@ export default function ReplaceInvoiceModal({ invoice, onClose, onReplaced, onFi
   return createPortal(
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/50 p-4" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !busy && (done ? onFinished() : onClose())}>
       <section className="relative flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="replace-invoice-title">
-        <header className="flex items-start justify-between gap-3 border-b-2 border-[#3f8fe0] bg-[#eaf3ff] px-5 py-3.5">
+        <header className="flex items-start justify-between gap-3 border-b-2 border-[#3f8fe0] bg-[#e8f1fc] px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#d3e7fa] text-[#637690]"><FileText size={18} /></span>
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#d3e7fa] text-[#5b708c]"><FileText size={18} /></span>
             <div className="min-w-0">
-              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#637690]">Invoice Needs Correction</p>
-              <h2 id="replace-invoice-title" className="truncate text-[17px] font-bold text-[#22354c]">{invoice.invoice_number || invoice.name}</h2>
+              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#5b708c]">Invoice Needs Correction</p>
+              <h2 id="replace-invoice-title" className="truncate text-[17px] font-bold text-[#243e58]">{invoice.invoice_number || invoice.name}</h2>
             </div>
           </div>
-          <button type="button" onClick={done ? onFinished : onClose} disabled={busy} aria-label="Close" className="grid size-8 shrink-0 place-items-center rounded-full bg-white/80 text-[#637690] transition hover:bg-white hover:text-[#22354c]"><X size={18} /></button>
+          <button type="button" onClick={done ? onFinished : onClose} disabled={busy} aria-label="Close" className="grid size-8 shrink-0 place-items-center rounded-full bg-white/80 text-[#5b708c] transition hover:bg-white hover:text-[#243e58]"><X size={18} /></button>
         </header>
 
         <div className="space-y-3 overflow-y-auto px-5 py-4 text-xs">
           <div>
             <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.04em] text-[#3d5068]">What to Fix</p>
-            {loading ? <LoaderCircle size={16} className="animate-spin text-[#1265c8]" />
-              : items.length === 0 && !reasons?.overall_remark ? <p className="text-[#637690]">Please check the invoice and upload a corrected copy.</p>
+            {loading ? <LoaderCircle size={16} className="animate-spin text-[#1769e8]" />
+              : items.length === 0 && !reasons?.overall_remark ? <p className="text-[#5b708c]">Please check the invoice and upload a corrected copy.</p>
                 : (
                   <div className="space-y-1.5">
                     {items.map((item) => (
                       <div key={item.item_id ?? `${item.field_label}-${item.reason_label}`} className="rounded-lg border border-red-200 border-l-[3px] border-l-red-500 bg-red-50/50 px-3 py-2">
                         <p className="text-[#7a2a2a]"><span className="font-bold">{item.field_label}</span> · {item.reason_label}</p>
-                        {item.remark && <p className="mt-0.5 text-[#637690]">{item.remark}</p>}
+                        {item.remark && <p className="mt-0.5 text-[#5b708c]">{item.remark}</p>}
                       </div>
                     ))}
                     {reasons?.overall_remark && <p className="whitespace-pre-wrap pt-1 text-[#3d5068]">{reasons.overall_remark}</p>}
@@ -111,13 +111,13 @@ export default function ReplaceInvoiceModal({ invoice, onClose, onReplaced, onFi
             <input ref={input} type="file" accept={ACCEPTED.join(',')} className="hidden" onChange={(event) => { choose(event.target.files?.[0]); event.target.value = '' }} />
             {file ? (
               <div className="flex items-center gap-3 rounded-md border border-[#b7d4f5] bg-[#f7fafd] px-3 py-2.5">
-                <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[#d3e7fa] text-[#637690]"><FileText size={17} /></span>
+                <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[#d3e7fa] text-[#5b708c]"><FileText size={17} /></span>
                 <div className="min-w-0 flex-1">
-                  <button type="button" title="Open the New File in a New Tab" onClick={() => window.open(URL.createObjectURL(file), '_blank', 'noopener')} className="block max-w-full truncate text-left text-[13px] font-semibold text-[#0e50a1] hover:underline" style={BTN_XS_BOLD}>{file.name}</button>
-                  <p className="mt-0.5 text-[11px] text-[#637690]">{formatSize(file.size)}</p>
+                  <button type="button" title="Open the New File in a New Tab" onClick={() => window.open(URL.createObjectURL(file), '_blank', 'noopener')} className="block max-w-full truncate text-left text-[13px] font-semibold text-[#0f56c7] hover:underline" style={BTN_XS_BOLD}>{file.name}</button>
+                  <p className="mt-0.5 text-[11px] text-[#5b708c]">{formatSize(file.size)}</p>
                 </div>
-<button type="button" onClick={() => input.current?.click()} disabled={busy} className="shrink-0 rounded-md border border-[#b7d4f5] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0e50a1] transition hover:bg-[#eaf3ff] disabled:opacity-50" style={BTN_11_SEMI}>Change</button>
-                <button type="button" onClick={() => { setFile(null); setError('') }} disabled={busy} title="Remove File" aria-label="Remove File" className="grid size-7 shrink-0 place-items-center rounded-md border border-[#c5d5e5] bg-white text-[#c53b3b] transition hover:bg-[#eaf3ff] disabled:opacity-50"><Trash2 size={13} /></button>
+<button type="button" onClick={() => input.current?.click()} disabled={busy} className="shrink-0 rounded-md border border-[#b7d4f5] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0f56c7] transition hover:bg-[#e8f1fc] disabled:opacity-50" style={BTN_11_SEMI}>Change</button>
+                <button type="button" onClick={() => { setFile(null); setError('') }} disabled={busy} title="Remove File" aria-label="Remove File" className="grid size-7 shrink-0 place-items-center rounded-md border border-[#c5d5e5] bg-white text-[#c53b3b] transition hover:bg-[#e8f1fc] disabled:opacity-50"><Trash2 size={13} /></button>
               </div>
             ) : (
               <button
@@ -126,23 +126,23 @@ export default function ReplaceInvoiceModal({ invoice, onClose, onReplaced, onFi
                 onDragOver={(event) => { event.preventDefault(); setDragging(true) }}
                 onDragLeave={() => setDragging(false)}
                 onDrop={(event) => { event.preventDefault(); setDragging(false); choose(event.dataTransfer.files?.[0]) }}
-                className={`flex w-full flex-col items-center gap-1.5 rounded-lg border border-dashed px-4 py-4 text-center transition ${dragging ? 'border-[#1265c8] bg-[#eaf3ff]' : 'border-[#b7d4f5] bg-[#fafcfe] hover:border-[#1265c8] hover:bg-[#eaf3ff]/50'}`}
+                className={`flex w-full flex-col items-center gap-1.5 rounded-lg border border-dashed px-4 py-4 text-center transition ${dragging ? 'border-[#1769e8] bg-[#e8f1fc]' : 'border-[#b7d4f5] bg-[#fafcfe] hover:border-[#1769e8] hover:bg-[#e8f1fc]/50'}`}
               >
-                <UploadCloud size={22} className="text-[#1265c8]" />
-                <span className="text-[13px] font-bold text-[#22354c]">Click or Drag the Corrected Invoice Here</span>
-                <span className="text-[11px] text-[#637690]">PDF, PNG or JPG — Max 10 MB</span>
+                <UploadCloud size={22} className="text-[#1769e8]" />
+                <span className="text-[13px] font-bold text-[#243e58]">Click or Drag the Corrected Invoice Here</span>
+                <span className="text-[11px] text-[#5b708c]">PDF, PNG or JPG — Max 10 MB</span>
               </button>
             )}
-            <p className="mt-2 text-[11px] text-[#637690]">Your Invoice Is Read Again, Its Details Are Overwritten and It Goes Back for Approval.</p>
+            <p className="mt-2 text-[11px] text-[#5b708c]">Your Invoice Is Read Again, Its Details Are Overwritten and It Goes Back for Approval.</p>
           </div>
 
           {error && <p className="flex items-start gap-1.5 font-medium text-red-600"><AlertCircle size={14} className="mt-px shrink-0" />{error}</p>}
         </div>
 
-        <footer className="flex items-center gap-2.5 border-t border-[#e6ebf2] bg-[#fafcfe] px-5 py-3">
-          <button type="button" onClick={openCompare} disabled={busy || !file} title={file ? 'See the Current Invoice Next to the New File' : 'Choose a File First'} className="mr-auto inline-flex h-8 items-center gap-2 rounded-md border border-[#b7d4f5] bg-white px-3.5 text-xs font-semibold text-[#0e50a1] transition hover:bg-[#eaf3ff] disabled:opacity-50" style={BTN_XS_BOLD}><Columns2 size={14} /> Compare</button>
-          <button type="button" onClick={onClose} disabled={busy} className="inline-flex h-8 items-center rounded-md border border-[#b7d4f5] bg-white px-3.5 text-xs font-semibold text-[#0e50a1] transition hover:bg-[#eaf3ff] disabled:opacity-50" style={BTN_XS_BOLD}>Cancel</button>
-          <button type="button" onClick={submit} disabled={!file || busy} className="inline-flex h-8 items-center gap-2 rounded-md bg-[#0e50a1] px-3.5 text-xs font-semibold text-white transition hover:bg-[#0e50a1] disabled:opacity-50" style={BTN_XS_BOLD}>
+        <footer className="flex items-center gap-2.5 border-t border-[#dce5ef] bg-[#fafcfe] px-5 py-3">
+          <button type="button" onClick={openCompare} disabled={busy || !file} title={file ? 'See the Current Invoice Next to the New File' : 'Choose a File First'} className="mr-auto inline-flex h-8 items-center gap-2 rounded-md border border-[#b7d4f5] bg-white px-3.5 text-xs font-semibold text-[#0f56c7] transition hover:bg-[#e8f1fc] disabled:opacity-50" style={BTN_XS_BOLD}><Columns2 size={14} /> Compare</button>
+          <button type="button" onClick={onClose} disabled={busy} className="inline-flex h-8 items-center rounded-md border border-[#b7d4f5] bg-white px-3.5 text-xs font-semibold text-[#0f56c7] transition hover:bg-[#e8f1fc] disabled:opacity-50" style={BTN_XS_BOLD}>Cancel</button>
+          <button type="button" onClick={submit} disabled={!file || busy} className="inline-flex h-8 items-center gap-2 rounded-md bg-[#0f56c7] px-3.5 text-xs font-semibold text-white transition hover:bg-[#0f56c7] disabled:opacity-50" style={BTN_XS_BOLD}>
             <Upload size={14} /> Overwrite invoice
           </button>
         </footer>
@@ -151,16 +151,16 @@ export default function ReplaceInvoiceModal({ invoice, onClose, onReplaced, onFi
         {done && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white px-4 text-center" role="status" aria-live="polite">
             <span className="grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-600"><CheckCircle2 size={34} /></span>
-            <p className="text-base font-bold text-[#22354c]">Invoice Replaced Successfully</p>
-            <p className="max-w-sm text-xs leading-5 text-[#637690]">We Have Read Your New File and Updated the Invoice's Details. It Has Been Sent Back for Approval, So It No Longer Needs Correction.</p>
-            <button type="button" onClick={onFinished} className="mt-2 inline-flex h-8 items-center rounded-md bg-[#0e50a1] px-3.5 text-xs font-semibold text-white transition hover:bg-[#0e50a1]" style={BTN_XS_BOLD}>Done</button>
+            <p className="text-base font-bold text-[#243e58]">Invoice Replaced Successfully</p>
+            <p className="max-w-sm text-xs leading-5 text-[#5b708c]">We Have Read Your New File and Updated the Invoice's Details. It Has Been Sent Back for Approval, So It No Longer Needs Correction.</p>
+            <button type="button" onClick={onFinished} className="mt-2 inline-flex h-8 items-center rounded-md bg-[#0f56c7] px-3.5 text-xs font-semibold text-white transition hover:bg-[#0f56c7]" style={BTN_XS_BOLD}>Done</button>
           </div>
         )}
         {busy && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white/85 backdrop-blur-[1px]" role="status" aria-live="polite">
-            <LoaderCircle size={32} className="animate-spin text-[#1265c8]" />
-            <p className="text-sm font-bold text-[#22354c]">Replacing Your Invoice…</p>
-            <p className="max-w-xs text-center text-xs text-[#637690]">The New File Is Being Read and the Invoice Details Are Being Updated. Please Keep This Window Open.</p>
+            <LoaderCircle size={32} className="animate-spin text-[#1769e8]" />
+            <p className="text-sm font-bold text-[#243e58]">Replacing Your Invoice…</p>
+            <p className="max-w-xs text-center text-xs text-[#5b708c]">The New File Is Being Read and the Invoice Details Are Being Updated. Please Keep This Window Open.</p>
           </div>
         )}
       </section>

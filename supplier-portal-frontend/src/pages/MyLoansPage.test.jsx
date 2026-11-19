@@ -33,10 +33,12 @@ const LAS_JOURNEY = {
 }
 
 async function renderLoans() {
-  localStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 85, token: 't' }))
+  // The session lives in this tab's sessionStorage (AuthContext), not localStorage.
+  sessionStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 85, token: 't' }))
   await act(async () => { render(<MemoryRouter initialEntries={['/loans']}><AppRoutes /></MemoryRouter>) })
 }
-const phase = (title) => screen.getByRole('heading', { level: 3, name: title }).closest('li')
+// A phase's heading is its title followed by its info tip, so the title is the heading's first text.
+const phase = (title) => screen.getAllByRole('heading', { level: 3 }).find((h) => h.firstChild?.textContent === title).closest('li')
 
 // Braces matter: a function returned from beforeEach is run by Vitest as a cleanup hook.
 beforeEach(() => {
@@ -44,22 +46,22 @@ beforeEach(() => {
   api.getMyFinance.mockResolvedValue(FINANCE)
   api.getMyNotifications.mockResolvedValue(NOTIFICATIONS)
 })
-afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); clearFinanceCache() })
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.clearAllMocks(); clearFinanceCache() })
 
 describe('Loan tracker', () => {
   it('shows the four phases with the current one marked, and the totals', async () => {
     await renderLoans()
-    const journey = screen.getByRole('list', { name: 'Your loan journey' })
-    expect(within(journey).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Origination', 'Sanction', 'Disbursement', 'Servicing & closure'])
+    const journey = screen.getByRole('list', { name: 'Your Loan Journey' })
+    expect(within(journey).getAllByRole('heading', { level: 3 }).map((h) => h.firstChild.textContent)).toEqual(['Origination', 'Sanction', 'Disbursement', 'Servicing & Closure'])
     // Across all applications a step is done once any application has done it: one drawdown is paid out, so the
     // customer is in servicing (the application still under review shows its own phase in the register).
-    expect(phase('Servicing & closure').getAttribute('aria-current')).toBe('step')
-    expect(within(phase('Servicing & closure')).getByText('You are here')).toBeTruthy()
+    expect(phase('Servicing & Closure').getAttribute('aria-current')).toBe('step')
+    expect(within(phase('Servicing & Closure')).getByText('You are here')).toBeTruthy()
     expect(phase('Origination').getAttribute('aria-current')).toBeNull()
     expect(within(phase('Disbursement')).getByText('₹10,00,000.00 paid out')).toBeTruthy()
-    expect(within(phase('Servicing & closure')).getByText(/Repay by 2099-04-10/)).toBeTruthy()
-    const header = screen.getByRole('region', { name: 'From application to closure' })
-    const totals = within(header).getByText('Sanctioned limit').closest('dl')
+    expect(within(phase('Servicing & Closure')).getByText(/Repay by 2099-04-10/)).toBeTruthy()
+    const header = screen.getByRole('region', { name: /^From Application to Closure/ })
+    const totals = within(header).getByText('Sanctioned Limit').closest('dl')
     expect(within(totals).getByText('₹50,00,000.00')).toBeTruthy() // the approved sanction only
     expect(within(totals).getByText('₹10,00,000.00')).toBeTruthy()
     expect(screen.getByText(/Customer No\. 700000692/)).toBeTruthy()
@@ -67,35 +69,35 @@ describe('Loan tracker', () => {
 
   it('lists each application with its own current phase, and follows one when chosen', async () => {
     await renderLoans()
-    const register = screen.getByRole('region', { name: 'Your applications' })
+    const register = screen.getByRole('region', { name: /^Your Applications/ })
     const rows = within(register).getAllByRole('row').slice(1)
-    expect(rows.map((r) => within(r).getAllByRole('cell')[3].textContent)).toEqual(['Origination', 'Servicing & closure'])
+    expect(rows.map((r) => within(r).getAllByRole('cell')[3].textContent)).toEqual(['Origination', 'Servicing & Closure'])
     await act(async () => { fireEvent.click(within(rows[1]).getByRole('button', { name: /^11/ })) })
     expect(screen.getByText('Sanction Request No. 11 · Sanction No. 100411')).toBeTruthy()
-    expect(phase('Servicing & closure').getAttribute('aria-current')).toBe('step')
+    expect(phase('Servicing & Closure').getAttribute('aria-current')).toBe('step')
     expect(within(phase('Sanction')).getByText('Sanction No. 100411')).toBeTruthy()
     // The chips say the same, and All brings the whole picture back.
     expect(screen.getByRole('button', { name: 'Request 11 · Sanction 100411' }).getAttribute('aria-pressed')).toBe('true')
     // Request 12 alone is still in origination.
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Request 12' })) })
     expect(phase('Origination').getAttribute('aria-current')).toBe('step')
-    expect(within(phase('Origination')).getByText('Your application is with the credit team.')).toBeTruthy()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /All applications/ })) })
-    expect(phase('Servicing & closure').getAttribute('aria-current')).toBe('step')
+    expect(within(phase('Origination')).getByText('Your Application Is With the Credit Team.')).toBeTruthy()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /All Applications/ })) })
+    expect(phase('Servicing & Closure').getAttribute('aria-current')).toBe('step')
   })
 
   it('a customer with no application yet: the application is the next step, no register', async () => {
     api.getMyLoans.mockResolvedValue({ ...LAS_JOURNEY, sanctions: [], drawdowns: [] })
     await renderLoans()
-    expect(within(phase('Origination')).getByText('Your relationship manager raises it for you.')).toBeTruthy()
+    expect(within(phase('Origination')).getByText('Your Relationship Manager Raises It for You.')).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Your applications' })).toBeNull()
-    expect(screen.queryByRole('group', { name: 'Show applications' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Show Applications' })).toBeNull()
   })
 
   it('says invoices can’t be checked when LAS could not read them', async () => {
     api.getMyLoans.mockResolvedValue({ ...LAS_JOURNEY, invoicesAvailable: false })
     await renderLoans()
-    expect(within(phase('Servicing & closure')).getAllByText('Your invoices can’t be shown right now.').length).toBe(1)
+    expect(within(phase('Servicing & Closure')).getAllByText('Your Invoices Can’t Be Shown Right Now.').length).toBe(1)
   })
 
   it('still shows the plain error when the journey cannot be loaded', async () => {
@@ -122,7 +124,7 @@ describe('Your sanctions', () => {
     api.getMyFinance.mockResolvedValue({ ...FINANCE, facilities: [{ ...FINANCE.facilities[0], outstandingPrincipal: null }] })
     await renderLoans()
     const [row] = within(sanctions()).getAllByRole('row').slice(1)
-    expect(within(row).getByText('Can’t be shown')).toBeTruthy()
+    expect(within(row).getByText('Can’t Be Shown')).toBeTruthy()
     expect(within(row).queryByText('₹0.00')).toBeNull()
   })
 
@@ -147,15 +149,15 @@ describe('Collateral on Loans & Sanctions', () => {
       collateralAvailable: true, collateralSummary: { currency: 'INR', totalValue: 2500000, eligibleLoanAmount: 1250000, sanctionedAmount: 5000000, outstanding: 1000000, ltvPct: 40, status: 'Margin call', shortfallAmount: 0, asOf: '2026-11-15' },
       collateralRequests: [{ id: 'CR-1', type: 'Top-up', status: 'Pending', createdAt: '2026-11-14T10:00:00Z', lines: [line] }] })
     await renderLoans()
-    const strip = screen.getByRole('region', { name: 'Collateral health' })
+    const strip = screen.getByRole('region', { name: /^Collateral Health/ })
     expect(strip.querySelector('[data-health]').textContent).toBe('Margin call')
-    expect(within(strip).getByRole('list', { name: 'Collateral requests' })).toBeTruthy()
+    expect(within(strip).getByRole('list', { name: 'Collateral Requests' })).toBeTruthy()
     expect(screen.getAllByRole('table', { name: 'Collateral' })).toHaveLength(1)
   })
 
   it('an older LAS without collateral keys: the page still renders and says collateral can’t be loaded', async () => {
     await renderLoans()
-    expect(within(screen.getByRole('region', { name: 'Collateral health' })).getByText('Collateral details can’t be loaded right now.')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: /^Collateral Health/ })).getByText('Collateral details can’t be loaded right now.')).toBeTruthy()
     expect(screen.queryByRole('table', { name: 'Collateral' })).toBeNull()
   })
 })

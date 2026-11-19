@@ -18,7 +18,7 @@ describe('trackerOf', () => {
       servicing: ['upcoming', 'upcoming,upcoming'],
     })
     expect(t.current).toBe('origination')
-    expect(t.phases[0].steps[1].note).toBe('Your relationship manager raises it for you.')
+    expect(t.phases[0].steps[1].note).toBe('Your Relationship Manager Raises It for You.')
   })
 
   it('an application under review: assessment and approval are in progress', () => {
@@ -48,7 +48,7 @@ describe('trackerOf', () => {
   it('a refused application stops the journey at the sanction', () => {
     const t = trackerOf(journey({ sanctions: [sanction({ status: 'not_approved', decidedOn: '2026-10-04' })] }), { today: TODAY })
     expect(states(t).sanction[0]).toBe('stopped')
-    expect(t.phases[1].steps[0]).toMatchObject({ state: 'stopped', note: 'Your application was not approved.' })
+    expect(t.phases[1].steps[0]).toMatchObject({ state: 'stopped', note: 'Your Application Was Not Approved.' })
     expect(t.current).toBe('sanction')
   })
 
@@ -73,7 +73,7 @@ describe('trackerOf', () => {
     expect(states(t).servicing).toEqual(['done', 'done,done'])
     expect(t.current).toBe('servicing') // all done: the last phase
     const unknown = trackerOf(journey({ ...base, invoicesAvailable: false }), { today: TODAY })
-    expect(unknown.phases[3].steps[0]).toMatchObject({ state: 'unknown', note: 'Your invoices can’t be shown right now.' })
+    expect(unknown.phases[3].steps[0]).toMatchObject({ state: 'unknown', note: 'Your Invoices Can’t Be Shown Right Now.' })
   })
 })
 

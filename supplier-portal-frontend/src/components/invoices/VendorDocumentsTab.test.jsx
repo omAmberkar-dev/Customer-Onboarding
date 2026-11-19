@@ -31,7 +31,7 @@ const LAS = {
 async function renderTab() {
   await act(async () => { render(<VendorDocumentsTab />) })
 }
-const list = () => screen.getByRole('list', { name: 'Supporting documents' })
+const list = () => screen.getByRole('list', { name: 'Supporting Documents' })
 const rows = () => within(list()).getAllByRole('button').map((b) => b.textContent)
 
 beforeEach(() => {
@@ -46,9 +46,9 @@ describe('Supporting documents', () => {
   it('lists the uploaded files and the ones LAS holds, LAS’s marked as such', async () => {
     await renderTab()
     expect(rows()).toEqual([
-      'PAN cardmy-pan.pdf2.0 KB',
-      'Bank account proofcheque.pdf4.0 KBHeld by LAS',
-      'Other supporting documentsnotes.docx10 BHeld by LAS',
+      'PAN Cardmy-pan.pdf2.0 KB',
+      'Bank Account Proofcheque.pdf4.0 KBHeld by LAS',
+      'Other Supporting Documentsnotes.docx10 BHeld by LAS',
     ])
     expect(within(list()).getAllByText('Held by LAS')).toHaveLength(2)
     // Read only: nothing offers to replace or remove.
@@ -68,7 +68,7 @@ describe('Supporting documents', () => {
     api.fetchLasDocumentBlob.mockClear()
     await act(async () => { fireEvent.click(within(list()).getByRole('button', { name: /notes\.docx/ })) })
     expect(api.fetchLasDocumentBlob).not.toHaveBeenCalled()
-    expect(screen.getByText('This file can’t be previewed here.')).toBeTruthy()
+    expect(screen.getByText('This File Can’t Be Previewed Here.')).toBeTruthy()
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Download' })) })
     expect(api.fetchLasDocumentBlob).toHaveBeenCalledWith('10000004009', 'attachment')
   })
@@ -77,7 +77,7 @@ describe('Supporting documents', () => {
     api.getMyLasDocuments.mockRejectedValue(new Error('Your documents can’t be loaded right now.'))
     await renderTab()
     expect(screen.getByRole('status').textContent).toBe(LAS_UNAVAILABLE)
-    expect(rows()).toEqual(['PAN cardmy-pan.pdf2.0 KB'])
+    expect(rows()).toEqual(['PAN Cardmy-pan.pdf2.0 KB'])
   })
 
   it('the uploaded files failing still shows what LAS holds; both failing says so', async () => {
@@ -87,13 +87,13 @@ describe('Supporting documents', () => {
     cleanup()
     api.getMyLasDocuments.mockRejectedValue(new Error('down'))
     await renderTab()
-    expect(screen.getByText('Could not load supporting documents')).toBeTruthy()
+    expect(screen.getByText('Could Not Load Supporting Documents')).toBeTruthy()
   })
 
   it('before onboarding (LAS holds nothing) only the uploaded files show', async () => {
     api.getMyLasDocuments.mockResolvedValue({ onboarded: false, documents: [] })
     await renderTab()
-    expect(rows()).toEqual(['PAN cardmy-pan.pdf2.0 KB'])
+    expect(rows()).toEqual(['PAN Cardmy-pan.pdf2.0 KB'])
     expect(screen.queryByRole('status')).toBeNull()
   })
 })
@@ -102,7 +102,7 @@ describe('LAS document types', () => {
   it('maps every SAP C67 type to a portal upload type and back', () => {
     expect(Object.values(LAS_TO_PORTAL_TYPE).sort()).toEqual(documentTypes.map((t) => t.key).sort())
     for (const [code, key] of Object.entries(LAS_TO_PORTAL_TYPE)) expect(PORTAL_TO_LAS_TYPE[key]).toBe(code)
-    expect(lasTypeLabel('D01', 'PAN')).toBe('PAN card')
+    expect(lasTypeLabel('D01', 'PAN')).toBe('PAN Card')
     expect(lasTypeLabel('D99', 'Board resolution')).toBe('Board resolution')
   })
 })

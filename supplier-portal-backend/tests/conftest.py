@@ -26,6 +26,17 @@ from portal.api import agreements, las_events  # noqa: E402
 import app as portal  # noqa: E402
 from portal.core import auth  # noqa: E402
 
+
+@pytest.fixture(autouse=True)
+def _no_real_outside_services(monkeypatch):
+    """No test may reach a real service. portal/config.py loads the backend's .env, which names the deployed LAS (and a
+    fallback LAS), the SMTP account and Azure storage, so without this a test that misses its own fake would call the
+    deployed LAS with the portal's key or send real email (2026-11-19). A test that needs one of these sets its own fake
+    after this fixture has run."""
+    for name in ("LAS_API_URL", "LAS_API_URL_FALLBACK", "SMTP_HOST", "SMTP_USER", "SMTP_PASS",
+                 "AZURE_STORAGE_CONNECTION_STRING"):
+        monkeypatch.setenv(name, "")
+
 NOW = datetime(2026, 10, 20, 11, 42, 0)
 
 
@@ -216,6 +227,13 @@ class FakeCursor:
             v = st.vendors[vid]
             if v["status"] == old:
                 v.update(status=new, correction_fields=keys)
+                self.rowcount = 1
+        elif s.startswith("UPDATE vendor SET status = %s WHERE vendor_id = %s AND status IN"):
+            # A move from any of several statuses (agreements._advance_stage: agreement_sent or agreement_signed -> active).
+            new, vid, *olds = p
+            v = st.vendors[vid]
+            if v["status"] in olds:
+                v["status"] = new
                 self.rowcount = 1
         elif s.startswith("UPDATE vendor SET status"):
             new, vid, old = ("01", p[0], p[1]) if "'01'" in s else p

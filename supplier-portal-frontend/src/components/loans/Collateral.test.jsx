@@ -17,7 +17,8 @@ const SUMMARY = {
   ltvPct: 32, status: 'OK', shortfallAmount: null, asOf: '2026-11-15',
 }
 const journey = (extra = {}) => ({ collateralAvailable: true, collateralSummary: SUMMARY, collateralRequests: [], ...extra })
-const strip = () => screen.getByRole('region', { name: 'Collateral health' })
+// The region is named by its heading, which also carries the info tip's label and text, so match the heading's start.
+const strip = () => screen.getByRole('region', { name: /^Collateral Health/ })
 const cell = (row, i) => within(row).getAllByRole('cell')[i].textContent
 
 afterEach(cleanup)
@@ -89,7 +90,7 @@ describe('Collateral health', () => {
   it('an older LAS without any collateral keys: treated as unavailable, no crash', () => {
     render(<CollateralHealth journey={{ onboarded: true, sanctions: [] }} />)
     expect(within(strip()).getByText('Collateral details can’t be loaded right now.')).toBeTruthy()
-    expect(screen.queryByRole('list', { name: 'Collateral requests' })).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Collateral Requests' })).toBeNull()
   })
 
   it('lists top-up and release requests with status pills; Reversed reads Correction Required', () => {
@@ -99,7 +100,7 @@ describe('Collateral health', () => {
       { id: 'CR-3', type: 'Release', status: 'Approved', createdAt: '', lines: [LINE, LINE] },
       { id: 'CR-4', type: 'Top-up', status: 'Rejected' },
     ] })} />)
-    const items = within(screen.getByRole('list', { name: 'Collateral requests' })).getAllByRole('listitem')
+    const items = within(screen.getByRole('list', { name: 'Collateral Requests' })).getAllByRole('listitem')
     expect(items.map((li) => li.querySelector('[data-request-status]').textContent)).toEqual(['Pending', 'Correction Required', 'Approved', 'Rejected'])
     expect(items[1].querySelector('[data-request-status]').className).toContain('amber')
     expect(items[3].querySelector('[data-request-status]').className).toContain('red')

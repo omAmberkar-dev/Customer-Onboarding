@@ -118,7 +118,7 @@ export default function CountryCodeSelect({ id, value, onChange, invalid = false
         <div
           ref={popoverRef}
           style={{ position: 'fixed', zIndex: 100, width: POPOVER_WIDTH, left: placement.left, top: placement.top, bottom: placement.bottom }}
-          className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_32px_rgba(16,42,76,0.18)]"
+          className="motion-pop overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_32px_rgba(16,42,76,0.18)]"
         >
           <div className="flex items-center gap-2 border-b border-slate-100 px-3" style={{ height: SEARCH_HEIGHT }}>
             <Search size={15} className="shrink-0 text-slate-400" aria-hidden="true" />

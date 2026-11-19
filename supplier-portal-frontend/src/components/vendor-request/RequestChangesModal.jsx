@@ -78,7 +78,7 @@ export default function RequestChangesModal({ open, onClose, onSent }) {
       onMouseDown={(event) => event.target === event.currentTarget && !busy && onClose()}
     >
       <div ref={dialogRef} tabIndex={-1} className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-[#b7d4f5]/80 bg-white shadow-2xl outline-none" role="dialog" aria-modal="true" aria-labelledby="request-changes-title">
-        <header className="flex items-start justify-between gap-3 border-b border-[#b7d4f5]/80 bg-[#eaf3ff] px-5 py-3">
+        <header className="flex items-start justify-between gap-3 border-b border-[#b7d4f5]/80 bg-[#e8f1fc] px-5 py-3">
           <div className="flex items-start gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-brand-700 shadow-sm ring-1 ring-[#d3e7fa]"><PencilLine size={19} /></span>
             <div>
@@ -133,7 +133,7 @@ export default function RequestChangesModal({ open, onClose, onSent }) {
           ))}
         </div>
 
-        <footer className="border-t border-[#b7d4f5]/80 bg-[#eaf3ff] px-5 py-2.5">
+        <footer className="border-t border-[#b7d4f5]/80 bg-[#e8f1fc] px-5 py-2.5">
           {error && <p role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">{error}</p>}
           <div className="flex items-center justify-between gap-3 text-[13px]">
             <p className="text-xs font-semibold text-slate-600" role="status">

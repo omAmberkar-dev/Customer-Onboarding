@@ -104,7 +104,7 @@ export default function DocumentPreview({ items, activeId, onChange, onClose }) 
         aria-labelledby="doc-preview-title"
         className="flex h-[min(760px,90vh)] w-[min(980px,94vw)] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl outline-none"
       >
-        <header className="flex items-start justify-between gap-3 border-b border-[#b7d4f5] bg-[#eaf3ff] px-4 py-2.5">
+        <header className="flex items-start justify-between gap-3 border-b border-[#b7d4f5] bg-[#e8f1fc] px-4 py-2.5">
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#3d5068]">{item.typeLabel}</p>
             <h2 id="doc-preview-title" className="truncate text-sm font-extrabold text-navy-950" title={item.name}>{item.name}</h2>

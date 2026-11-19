@@ -35,22 +35,22 @@ function Where() {
 
 async function renderWith(profile) {
   api.getVendorProfile.mockResolvedValue(profile)
-  localStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: profile.email, vendor_id: profile.vendor_id, token: 't' }))
+  sessionStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: profile.email, vendor_id: profile.vendor_id, token: 't' }))
   await act(async () => {
     render(<MemoryRouter initialEntries={['/application-status']}><AppRoutes /><Where /></MemoryRouter>)
   })
 }
 
-afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.clearAllMocks() })
 
 describe('Application status', () => {
   it('shows a returned application as Correction Required with the remarks and reopens the form', async () => {
     await renderWith(RETURNED)
     expect(screen.getByRole('heading', { name: 'Correction Required' })).toBeTruthy()
-    const toFix = screen.getByRole('region', { name: 'What to correct' })
+    const toFix = screen.getByRole('region', { name: 'What to Correct' })
     expect(within(toFix).getByText('Please correct the PAN.')).toBeTruthy()
     expect(within(toFix).getByText('PAN')).toBeTruthy()
-    expect(within(toFix).getByText(/Returned after our final review/)).toBeTruthy()
+    expect(within(toFix).getByText(/Returned After Our Final Review/)).toBeTruthy()
     expect(screen.getByText('Earlier corrections (1)')).toBeTruthy()
     expect(screen.getByText('Upload a clearer bank proof.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Request changes/ })).toBeNull()

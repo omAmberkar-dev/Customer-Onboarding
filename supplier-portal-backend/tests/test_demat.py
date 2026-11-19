@@ -84,7 +84,7 @@ def test_badly_formed_demat_id_is_not_sent(service, value):
 @pytest.mark.parametrize("values, draft, error", [
     ({}, False, None),
     ({"demat_id": "12081600", "dp_id": "12081600", "bo_id": "1208160012345678", "depository": "CDSL"}, False, None),
-    ({"dp_id": "IN300214"}, False, "Select the depository (CDSL or NSDL)"),
+    ({"dp_id": "IN300214"}, False, None),  # no depository is required beside an ID (2026-11-17, as LAS)
     ({"dp_id": "IN300214"}, True, None),
     ({"depository": "BSE"}, False, "depository must be CDSL or NSDL"),
     ({"bo_id": "123", "depository": "NSDL"}, False, demat.RULES["bo_id"][1]),

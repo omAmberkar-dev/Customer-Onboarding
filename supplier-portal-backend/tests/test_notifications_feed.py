@@ -412,9 +412,11 @@ def test_a_customer_in_onboarding_sees_their_stages_and_las_is_not_asked(client)
         ("onb-submitted-r1", "submitted", "/application-status"),
     ]
     assert body["unavailable"] == [] and calls == []
-    # Waiting to sign: one item asks for the signature, opening the agreement.
+    # Waiting to sign: one agreement item asks for the signature, opening the Agreements page (the portal is open at approval).
+    # The finance stub reports an overdue amount for every customer, so the repayments action shows here too; it is not the signature.
     signing = bell(app, 87)["items"]
-    assert [(i["id"], i["kind"], i["to"]) for i in signing if i["kind"] == "action"] == [("agr-A-87-v1-issued", "action", "/agreement")]
+    assert [(i["id"], i["kind"], i["to"]) for i in signing if i["workflow"] == "agreement" and i["kind"] == "action"] == [
+        ("agr-A-87-v1-issued", "action", "/agreements")]
     assert app.get("/vendors/me/notifications").status_code == 401
 
 

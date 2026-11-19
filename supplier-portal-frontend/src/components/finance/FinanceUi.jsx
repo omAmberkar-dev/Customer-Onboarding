@@ -6,31 +6,31 @@ import { EmptyState } from '../common/Illustration'
 import { downloadStatement } from '../../api/vendorApi'
 import { label, toneOf } from '../../utils/finance'
 
-export const card = 'rounded-[10px] border border-[#e6ebf2] bg-white shadow-[0_1px_2px_rgb(11_55_104/0.06),0_2px_6px_rgb(11_55_104/0.05)]'
+// DSA Central's surface (.panel / .stat; human, 2026-11-19): white, a 1px blue-grey line, 10px corners, a whisper of shadow.
+export const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 // A row of four KPI cards: two across on a phone (compact, less scrolling), four on a wide screen.
 export const KPI_GRID = 'grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4'
 
-// The reference KPI card (LAS StatCard): a dot and label, an icon tile, the figure, a caption, and an accent rail.
+// DSA Central's stat card: the label and a tinted icon tile on one line, the figure large and bold, a caption under it.
 const KPI_TONE = {
-  blue: ['bg-brand-600', 'bg-brand-50 text-brand-700'],
-  green: ['bg-emerald-600', 'bg-emerald-50 text-emerald-700'],
-  amber: ['bg-amber-500', 'bg-amber-50 text-amber-700'],
-  red: ['bg-red-600', 'bg-red-50 text-red-700'],
-  navy: ['bg-[#173a65]', 'bg-[#eaf3ff] text-[#173a65]'],
+  blue: 'bg-[#eaf3ff] text-[#216ec0]',
+  green: 'bg-[#e9f7f1] text-[#1f7c64]',
+  amber: 'bg-[#fff5e3] text-[#936716]',
+  red: 'bg-[#fff0f1] text-[#bf4252]',
+  navy: 'bg-[#f0edff] text-[#7259c6]',
 }
 export function KpiCard({ label: name, value, caption, icon: Icon, tone = 'blue', unavailable = false }) {
-  const [accent, tile] = KPI_TONE[tone] || KPI_TONE.blue
+  const tile = KPI_TONE[tone] || KPI_TONE.blue
   return (
-    <article className={`${card} relative min-w-0 overflow-hidden px-3 pb-3 pt-2.5 sm:px-3.5`}>
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="flex min-w-0 items-center gap-1.5 text-[11.5px] font-semibold text-slate-600"><i className={`size-1.5 shrink-0 rounded-full ${accent}`} aria-hidden="true" /><span className="truncate">{name}</span></h3>
+    <article className={`${card} min-w-0 px-3.5 py-3 transition duration-200 hover:-translate-y-px hover:shadow-[0_8px_20px_rgb(40_83_130/0.08)] sm:px-4`}>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="min-w-0 truncate text-[11.5px] font-bold tracking-[0.01em] text-[#65768d]">{name}</h3>
         <span className={`grid size-7 shrink-0 place-items-center rounded-lg ${tile}`}><Icon size={15} aria-hidden="true" /></span>
       </div>
       {unavailable
-        ? <p className="mt-0.5 text-[13px] font-semibold text-slate-500">Unavailable</p>
-        : <p className="mt-0.5 break-words text-[15px] font-extrabold leading-6 text-navy-950 sm:text-lg">{value}</p>}
-      {caption && <p className="mt-0.5 truncate text-[11px] text-slate-500" title={caption}>{caption}</p>}
-      <span className={`absolute inset-x-0 bottom-0 h-[3px] ${accent} opacity-80`} aria-hidden="true" />
+        ? <p className="text-[13px] font-semibold text-slate-500">Unavailable</p>
+        : <p className="break-words text-lg font-extrabold leading-7 tracking-[-0.02em] text-[#253e5c] sm:text-[21px]">{value}</p>}
+      {caption && <p className="mt-1 truncate text-[11.5px] text-[#65768c]" title={caption}>{caption}</p>}
     </article>
   )
 }
@@ -82,11 +82,11 @@ export const SubHeading = ({ children }) => <h3 className="mb-1 mt-3 text-[11px]
 export function Panel({ title, subtitle, tip, action, children, className = '', id }) {
   const headingId = id || `panel-${String(title).toLowerCase().replace(/\W+/g, '-')}`
   return (
-    <section className={`${card} min-w-0 px-5 py-4 ${className}`} aria-labelledby={headingId}>
+    <section className={`${card} min-w-0 px-4 py-3.5 ${className}`} aria-labelledby={headingId}>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 id={headingId} className="flex items-center text-[15px] font-extrabold text-navy-950">{title}<InfoTip>{tip}</InfoTip></h2>
-          {subtitle && <p className="mt-0.5 text-[12px] text-slate-500">{subtitle}</p>}
+          <h2 id={headingId} className="flex items-center text-sm font-bold text-navy-950">{title}<InfoTip>{tip}</InfoTip></h2>
+          {subtitle && <p className="mt-1 text-[12px] leading-5 text-[#64778c]">{subtitle}</p>}
         </div>
         {action}
       </div>
@@ -95,23 +95,12 @@ export function Panel({ title, subtitle, tip, action, children, className = '', 
   )
 }
 
-// A page's title row with Refresh.
-export function PageHeader({ title, subtitle, onRefresh, loading, children }) {
+// A page's Refresh, for the actions of its heading (AppShell's LAS-style page heading).
+export function RefreshButton({ onRefresh, loading }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="text-base font-extrabold text-[#22354c]">{title}</h1>
-        {subtitle && <p className="text-xs text-[#637690]">{subtitle}</p>}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {children}
-        {onRefresh && (
-          <button type="button" onClick={onRefresh} disabled={loading} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eaf3ff] disabled:opacity-50">
-            {loading ? <Loader /> : <RefreshCw size={14} />} Refresh
-          </button>
-        )}
-      </div>
-    </div>
+    <button type="button" onClick={onRefresh} disabled={loading} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#e8f1fc] disabled:opacity-50">
+      {loading ? <Loader /> : <RefreshCw size={14} />} Refresh
+    </button>
   )
 }
 
@@ -124,7 +113,7 @@ export function LoadState({ finance, children }) {
       <section className={card}>
         <EmptyState art="error" title="We Couldn’t Load This Screen">
         <p role="alert" className="text-xs font-semibold text-red-700">{error}</p>
-        <button type="button" onClick={reload} className="mt-1 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-xs font-semibold text-navy-900 hover:bg-[#eaf3ff]"><RefreshCw size={14} /> Try again</button>
+        <button type="button" onClick={reload} className="mt-1 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-xs font-semibold text-navy-900 hover:bg-[#e8f1fc]"><RefreshCw size={14} /> Try again</button>
         </EmptyState>
       </section>
     )
@@ -177,7 +166,7 @@ export function StatementButtons({ section, filters, disabled }) {
     setError('')
     try { await downloadStatement(section, format, statementFilters) } catch (err) { setError(err.message) } finally { setBusy('') }
   }
-  const btn = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eaf3ff] disabled:opacity-50'
+  const btn = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12.5px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#e8f1fc] disabled:opacity-50'
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className={btn} disabled={disabled || !!busy} onClick={() => get('pdf')}>{busy === 'pdf' ? <Loader /> : <Download size={14} />} PDF statement</button>
@@ -211,7 +200,7 @@ export function DataTable({ columns, rows, empty, initialSort, rowKey = (r) => r
         <table className="w-full text-left text-[12.5px]" style={{ minWidth }}>
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead>
-            <tr className="border-b border-[#e9eff6] bg-[#f7fafd] text-[10.5px] font-bold uppercase tracking-[0.03em] text-slate-500">
+            <tr className="border-b border-[#edf2f7] bg-[#f7fafd] text-[10.5px] font-bold uppercase tracking-[0.03em] text-slate-500">
               {columns.map((c) => {
                 const on = sort.key === c.key
                 return (
@@ -226,7 +215,7 @@ export function DataTable({ columns, rows, empty, initialSort, rowKey = (r) => r
           </thead>
           <tbody>
             {shown.map((r) => (
-              <tr key={rowKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} className={`border-b border-[#eef3f8] last:border-0 ${onRowClick ? 'cursor-pointer hover:bg-[#eaf3ff]/50' : ''}`}>
+              <tr key={rowKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} className={`border-b border-[#eef3f8] last:border-0 ${onRowClick ? 'cursor-pointer hover:bg-[#e8f1fc]/50' : ''}`}>
                 {columns.map((c) => (
                   <td key={c.key} className={`px-2.5 py-1.5 align-middle ${c.align === 'right' ? 'text-right tabular-nums' : ''} ${c.nowrap !== false ? 'whitespace-nowrap' : ''}`}>{c.render ? c.render(r) : (r[c.key] ?? '—')}</td>
                 ))}
@@ -239,8 +228,8 @@ export function DataTable({ columns, rows, empty, initialSort, rowKey = (r) => r
         <div className="flex items-center justify-between gap-2 border-t border-[#edf0f4] pt-2 text-xs text-slate-600">
           <span>{current * PAGE + 1}–{Math.min(sorted.length, current * PAGE + PAGE)} of {sorted.length}</span>
           <span className="flex gap-1">
-            <button type="button" aria-label="Previous Page" disabled={current === 0} onClick={() => setPage(current - 1)} className="grid size-8 place-items-center rounded-md border border-[#e6ebf2] disabled:opacity-40"><ChevronLeft size={14} /></button>
-            <button type="button" aria-label="Next Page" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="grid size-8 place-items-center rounded-md border border-[#e6ebf2] disabled:opacity-40"><ChevronRight size={14} /></button>
+            <button type="button" aria-label="Previous Page" disabled={current === 0} onClick={() => setPage(current - 1)} className="grid size-8 place-items-center rounded-md border border-[#dce5ef] disabled:opacity-40"><ChevronLeft size={14} /></button>
+            <button type="button" aria-label="Next Page" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="grid size-8 place-items-center rounded-md border border-[#dce5ef] disabled:opacity-40"><ChevronRight size={14} /></button>
           </span>
         </div>
       )}

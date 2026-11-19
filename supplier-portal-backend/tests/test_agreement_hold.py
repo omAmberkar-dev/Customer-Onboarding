@@ -202,6 +202,7 @@ def test_renewal_needs_a_signed_agreement_and_central(env):
 
 
 def test_renewal_routes_are_for_active_vendors(env):
-    env.state.vendors[7]["status"] = "agreement_sent"
+    # The portal opens at onboarding approval, so an approved / agreement_sent vendor is already active; a vendor still in review is not.
+    env.state.vendors[7]["status"] = "pending"
     env.db.commit_now()
     assert env.client.get("/vendors/me/renewal", headers=env.headers).status_code == 403

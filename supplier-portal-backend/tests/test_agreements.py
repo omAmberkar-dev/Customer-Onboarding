@@ -148,7 +148,7 @@ def test_sign_stamps_posts_to_central_and_moves_the_stage(ag):
     r = post(ag, "/sign", sign_body(proof))
     assert r.status_code == 200, r.get_json()
     assert r.get_json()["status"] == "signed" and r.get_json()["signed"]["url"].endswith("/signed-document")
-    assert ag.state.vendors[7]["status"] == "agreement_signed"
+    assert ag.state.vendors[7]["status"] == "active"  # the first signature opens the portal (auth.STATUS_ACTIVE)
 
     (event,) = ag.central_events
     assert event["event_type"] == "portal.agreement.signed.v1" and event["customer_id"] == 7 and event["agreement_id"] == "LASAGR-1"
@@ -218,10 +218,16 @@ def test_preview_stamps_without_a_certificate_or_a_code(ag):
 
 
 def test_signing_routes_need_the_signing_stage(ag):
-    ag.state.vendors[7]["status"] = "approved"
+    # A vendor still in review has no agreement stage to sign from.
+    ag.state.vendors[7]["status"] = "pending"
     ag.db.commit_now()
     assert post(ag, "/signing/otp").status_code == 403
+    assert ag.client.get("/vendors/me/agreements", headers=ag.headers).status_code == 403
+    # Once onboarding is approved the portal is open, and agreements are signed from /agreements (no gate).
+    ag.state.vendors[7]["status"] = "approved"
+    ag.db.commit_now()
     assert ag.client.get("/vendors/me/agreements", headers=ag.headers).status_code == 200
+    assert post(ag, "/signing/otp").status_code == 200
 
 
 # --- the inbound notice ------------------------------------------------------------------------------------------------
@@ -238,7 +244,7 @@ def notice(env, monkeypatch, customer_id=7, secret=SECRET, **over):
 
 @pytest.mark.parametrize("status,code,gated,after", [
     ("approved", 200, True, "agreement_sent"),
-    ("agreement_signed", 200, True, "agreement_sent"),
+    ("agreement_signed", 200, False, "agreement_signed"),  # a status that already counts as unlocked: no gate, status untouched
     ("active", 200, False, "active"),
     ("01", 409, None, "01"),
 ])

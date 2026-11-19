@@ -74,7 +74,8 @@ def test_an_organization_gives_its_gstin_and_year():
 
 def test_an_individual_gives_an_aadhaar_number_and_a_date_of_birth_at_least_21_years_ago():
     assert check({**PERSON, "aadhaar_no": None}) == "aadhaar_no is required for an Individual"
-    assert check({**PERSON, "date_of_birth": None}) == "date_of_birth is required for an Individual"
+    # Optional since 2026-11-17 (as LAS): a missing date of birth is not refused, one given must be a real, valid age.
+    assert check({**PERSON, "date_of_birth": None}) is None
     assert check({**PERSON, "date_of_birth": "1990-02-30"}) == "date_of_birth must be a valid date (YYYY-MM-DD)"
     assert check({**PERSON, "date_of_birth": "2099-01-01"}) == "The date of birth cannot be in the future"
     young = date.today().replace(year=date.today().year - 20).isoformat()
@@ -96,8 +97,9 @@ def test_dates_read_as_las_reads_them():
 
 
 def test_the_mandatory_documents_follow_the_customer_type():
-    assert vendors.mandatory_document_types("Individual") == ["pan", "aadhaar"]
-    assert vendors.mandatory_document_types("") == ["pan", "aadhaar"]
+    # 2026-11-17 (as LAS, vendors.mandatory_document_types): an Individual's Aadhaar card, an Organization's PAN card; the other is optional.
+    assert vendors.mandatory_document_types("Individual") == ["aadhaar"]
+    assert vendors.mandatory_document_types("") == []
     assert vendors.mandatory_document_types("Organization") == ["pan"]
 
 

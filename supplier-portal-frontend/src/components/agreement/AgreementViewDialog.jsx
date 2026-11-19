@@ -23,7 +23,7 @@ export default function AgreementViewDialog({ open, title, eyebrow = 'Customer A
   return createPortal(
     <div className="fixed inset-0 z-50 grid place-items-center bg-navy-950/55 p-3 backdrop-blur-[2px] sm:p-4" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div className="flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="agreement-view-title">
-        <header className="flex items-center justify-between gap-3 border-b border-[#b7d4f5] bg-[#eaf3ff] px-5 py-3">
+        <header className="flex items-center justify-between gap-3 border-b border-[#b7d4f5] bg-[#e8f1fc] px-5 py-3">
           <div className="min-w-0">
             <p className="eyebrow">{eyebrow}</p>
             <h2 id="agreement-view-title" className="mt-0.5 truncate text-base font-extrabold text-navy-950">{title}</h2>
@@ -33,7 +33,7 @@ export default function AgreementViewDialog({ open, title, eyebrow = 'Customer A
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
           <AgreementPdfViewer source={source} url={url} label={title} onDownload={onDownload} className="h-[72vh] min-h-[360px]" />
         </div>
-        {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[#b7d4f5] bg-[#eaf3ff] px-5 py-2.5">{footer}</footer>}
+        {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[#b7d4f5] bg-[#e8f1fc] px-5 py-2.5">{footer}</footer>}
       </div>
     </div>,
     document.body,

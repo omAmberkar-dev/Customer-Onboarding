@@ -28,7 +28,7 @@ function Actions({ invoice, onView }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <button type="button" onClick={() => onView(doc)} className={`${ACTION} border-brand-600 bg-brand-600 text-white hover:border-brand-700 hover:bg-brand-700`}><Eye size={13} aria-hidden="true" /> View<span className="sr-only"> invoice {invoice.invoiceNo || invoice.title}</span></button>
-      <button type="button" onClick={download} disabled={busy} aria-label={`Download invoice ${invoice.invoiceNo || invoice.title}`} className={`${ACTION} border-[#c5d5e5] bg-white text-navy-900 hover:border-brand-600 hover:bg-[#eaf3ff]`}>{busy ? <Loader /> : <Download size={13} aria-hidden="true" />} Download</button>
+      <button type="button" onClick={download} disabled={busy} aria-label={`Download invoice ${invoice.invoiceNo || invoice.title}`} className={`${ACTION} border-[#c5d5e5] bg-white text-navy-900 hover:border-brand-600 hover:bg-[#e8f1fc]`}>{busy ? <Loader /> : <Download size={13} aria-hidden="true" />} Download</button>
       {error && <span role="alert" className="w-full text-[11px] font-semibold text-red-700">{error}</span>}
     </div>
   )
@@ -86,7 +86,7 @@ export default function LasInvoices() {
         title="LAS Invoices"
         id="las-invoices"
         subtitle="Invoices issued to you by Loans Against Securities for interest, repayments and charges. They appear here as soon as they are issued."
-        action={<button type="button" onClick={() => run(false)} disabled={loading} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#eaf3ff] disabled:opacity-50">{loading ? <Loader /> : <RefreshCw size={13} aria-hidden="true" />} Refresh</button>}
+        action={<button type="button" onClick={() => run(false)} disabled={loading} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#c5d5e5] bg-white px-3 text-[12px] font-semibold text-navy-900 transition hover:border-brand-600 hover:bg-[#e8f1fc] disabled:opacity-50">{loading ? <Loader /> : <RefreshCw size={13} aria-hidden="true" />} Refresh</button>}
       >
         {loading && !data ? (
           <div role="status" className="flex items-center gap-2 text-xs font-semibold text-slate-600"><Loader /> Loading your LAS invoices…</div>

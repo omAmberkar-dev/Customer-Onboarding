@@ -24,7 +24,7 @@ const LOCKED = 'Your details can’t be changed after your loan has been disburs
 async function openEditor(profile = PROFILE) {
   const onSent = vi.fn()
   await act(async () => { render(<EditDetailsModal open profile={profile} onClose={vi.fn()} onSent={onSent} />) })
-  return { dialog: screen.getByRole('dialog', { name: 'Edit details' }), onSent }
+  return { dialog: screen.getByRole('dialog', { name: 'Edit Details' }), onSent }
 }
 const send = (dialog) => within(dialog).getByRole('button', { name: /Send request/ })
 
@@ -81,7 +81,7 @@ describe('the MSME status decides between the CIN and the Udyam number, for ever
     expect(cinField(dialog)).toBeNull()
     expect(udyamField(dialog).required).toBe(true)
     await act(async () => { fireEvent.submit(dialog) })
-    expect(within(dialog).getByRole('alert').textContent).toContain('Udyam registration number is required')
+    expect(within(dialog).getByRole('alert').textContent).toContain('Udyam Registration Number Is Required')
     expect(api.createUpdateRequest).not.toHaveBeenCalled()
     fireEvent.change(udyamField(dialog), { target: { value: 'UDYAM-MH-01-0000042' } })
     await act(async () => { fireEvent.submit(dialog) })
@@ -98,7 +98,7 @@ describe('the MSME status decides between the CIN and the Udyam number, for ever
       expect(udyamField(dialog)).toBeNull()
       expect(cinField(dialog).required).toBe(true)
       await act(async () => { fireEvent.submit(dialog) })
-      expect(within(dialog).getByRole('alert').textContent).toContain('CIN is required')
+      expect(within(dialog).getByRole('alert').textContent).toContain('CIN Is Required')
     }
     expect(api.createUpdateRequest).not.toHaveBeenCalled()
   })

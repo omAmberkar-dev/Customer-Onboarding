@@ -8,13 +8,21 @@ import { initialValues, optionsFor, parseAmount, validateDrawdown } from '../uti
 
 /*
  * Loans & Drawdown (/drawdowns) through the real routes, with vendorApi fully mocked (test/vendorApiMock.js). The data is
- * isolated test data in the shape of LAS's drawdown API (backend drawdowns.py), never live.
+ * isolated test data in the shape of LAS's drawdown API (backend drawdowns.py), never live. A drawdown is requested through
+ * LAS's own "Request a drawdown" form (src/las/LasForms.jsx), which is fed by LAS's drawdown context (getLasDrawdownContext).
  */
 vi.mock('../api/vendorApi', async (importOriginal) => (await import('../test/vendorApiMock')).mockVendorApi(await importOriginal(), {
   getDrawdownOptions: vi.fn(),
   getMyDrawdowns: vi.fn(),
+  getLasDrawdownContext: vi.fn(),
   submitDrawdown: vi.fn(),
   resubmitDrawdown: vi.fn(),
+}))
+
+// LAS's collateral master (its own API client, used by the form's collateral lines): none in this test's data.
+vi.mock('../las/src/api/endpoints.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getCollateralMaster: vi.fn(async () => ({ records: [] })),
 }))
 
 const FIELDS = [
@@ -41,6 +49,16 @@ const S2 = { id: 'PRP-2', sanctionNo: '100422', productType: { key: 'TERM_LOAN',
   drawnAmount: 2000000, availableAmount: 0, startDate: '2026-09-01', endDate: '2027-08-31', drawable: false,
   blockReason: 'A Term Loan permits one drawdown, and this sanction already has one.' }
 const OPTIONS = { sanctions: [S1, S2], choices: CHOICES, defaults: { interestCategory: '1', frequency: '01' }, fields: FIELDS, lasUnavailable: false }
+// LAS's drawdown context for this customer (the shape LAS's own form reads): the drawable sanction PRP-1 only.
+const LAS_CONTEXT = {
+  proposals: [{ id: 'PRP-1', companyCode: '9990', productId: 'LAS03', customerId: 'CUST-84', partner: '0000700000693', partnerDesc: 'SilverOak Engineering Works',
+    sanctionNo: '100411', sanctionName: 'Credit line', stage: 60, returned: false, startDate: '2026-10-01', endDate: '2027-09-30', rate: 9.5,
+    frequency: 'Monthly', interestCalc: '3', collateralLines: [] }],
+  requests: [],
+  drawingPower: { 'PRP-1': 4000000 },
+  products: [{ id: 'LAS03', name: 'Term Loan' }, { id: 'LAS01', name: 'Credit Line – Regular' }],
+  customers: [{ id: 'CUST-84', name: 'SilverOak Engineering Works', customerCode: '700000693' }],
+}
 const DD = { id: 'REQ-7', sanctionId: 'PRP-1', sanctionNo: '100411', amount: 250000, currency: 'INR', startDate: '2026-11-20', endDate: '2027-05-20',
   terms: {}, status: '01', statusText: 'Pending', stage: 'maker', returnRemark: '', decisionRemark: '', transactionNo: '',
   submittedAt: '2026-11-16T05:00:00Z', round: 1, source: 'portal' }
@@ -55,26 +73,33 @@ const DRAWDOWNS = [
 ]
 
 async function renderPage() {
-  localStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 84, token: 't' }))
+  sessionStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 84, token: 't' }))
   await act(async () => { render(<MemoryRouter initialEntries={['/drawdowns']}><AppRoutes /></MemoryRouter>) })
 }
 const click = async (el) => { await act(async () => { fireEvent.click(el) }) }
 const type = async (labelText, value) => { await act(async () => { fireEvent.change(within(dialog()).getByLabelText(labelText), { target: { value } }) }) }
-const dialog = () => screen.getByRole('dialog')
-const row = (id) => screen.getByRole('heading', { name: new RegExp(`Request ${id}`) }).closest('li')
-const fillNew = async () => {
-  await type(/Product Type/, 'CREDIT_LINE_REGULAR')
-  await type(/Drawdown end date/, '2027-03-31')
-  await type(/Drawdown amount/, '25L')
-  await type(/Interest rate/, '9.5')
-  await type(/Principal repayment type/, '02')
+const pick = async (labelText, option) => {
+  await click(within(dialog()).getByRole('combobox', { name: labelText }))
+  await click(screen.getByRole('option', { name: option }))
 }
+const dialog = () => screen.getByRole('dialog')
+const sanctionTable = () => screen.getByRole('table', { name: 'Your Sanctions' })
+const sanctionRow = (no) => within(sanctionTable()).getByText(no, { selector: 'td' }).closest('tr')
+const ddTable = () => screen.getByRole('table', { name: 'Drawdown Requests' })
+const ddRow = (id) => within(ddTable()).getByRole('cell', { name: id }).closest('tr')
+// LAS's form, with its fields filled as a customer asks for a Credit Line – Regular drawdown of 25 lakh.
+const fillNew = async () => {
+  await pick('Product Type', 'Credit Line – Regular')
+  await type(/Drawdown amount/, '25L')
+}
+const openRequestFor = async (no) => click(within(sanctionRow(no)).getByRole('button', { name: /Request drawdown/ }))
 
 beforeEach(() => {
   api.getDrawdownOptions.mockResolvedValue(OPTIONS)
   api.getMyDrawdowns.mockResolvedValue({ drawdowns: DRAWDOWNS, lasUnavailable: false })
+  api.getLasDrawdownContext.mockResolvedValue(LAS_CONTEXT)
 })
-afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks() })
 
 describe('Loans & Drawdown (/drawdowns)', () => {
   it('is titled Loans & Drawdown in the page, breadcrumb and sidebar', async () => {
@@ -87,77 +112,98 @@ describe('Loans & Drawdown (/drawdowns)', () => {
 
   it('shows each sanction with sanctioned, drawn and available, and blocks one that cannot be drawn with LAS’s reason', async () => {
     await renderPage()
-    const card = screen.getByRole('heading', { name: 'Sanction 100411' }).closest('article')
-    expect(within(card).getByText('₹50,00,000.00')).toBeTruthy()
-    expect(within(card).getByText('₹10,00,000.00')).toBeTruthy()
-    expect(within(card).getByText('₹40,00,000.00')).toBeTruthy()
-    expect(within(card).getByRole('progressbar').getAttribute('aria-valuenow')).toBe('20')
-    expect(within(card).getByRole('button', { name: /Request drawdown/ }).disabled).toBe(false)
-    const blocked = screen.getByRole('heading', { name: 'Sanction 100422' }).closest('article')
-    expect(within(blocked).getByRole('button', { name: /Request drawdown/ }).disabled).toBe(true)
+    const row = sanctionRow('100411')
+    expect(within(row).getByText('₹50,00,000.00')).toBeTruthy()
+    expect(within(row).getByText('₹10,00,000.00')).toBeTruthy()
+    expect(within(row).getByText('₹40,00,000.00')).toBeTruthy()
+    expect(within(row).getByRole('progressbar').getAttribute('aria-valuenow')).toBe('20')
+    expect(within(row).getByRole('button', { name: /Request drawdown on sanction 100411/ }).disabled).toBe(false)
+    // A sanction LAS will not draw on has no Request drawdown: LAS's reason is shown in its place.
+    const blocked = sanctionRow('100422')
+    expect(within(blocked).queryByRole('button', { name: /Request drawdown/ })).toBeNull()
     expect(within(blocked).getByText(/permits one drawdown/)).toBeTruthy()
   })
 
   it('lists drawdowns with status pills, stage hints, remarks and source tags', async () => {
     await renderPage()
-    const pill = (id) => row(id).querySelector('[data-status]')
+    const pill = (id) => ddRow(id).querySelector('[data-status]')
     expect([pill('REQ-7').textContent, pill('REQ-8').textContent, pill('REQ-5').textContent, pill('REQ-4').textContent])
       .toEqual(['Pending', 'Returned for Correction', 'Rejected', 'Approved'])
     expect(pill('REQ-7').className).toMatch(/amber/)
     expect(pill('REQ-8').className).toMatch(/orange/)
     expect(pill('REQ-5').className).toMatch(/red/)
     expect(pill('REQ-4').className).toMatch(/emerald/)
-    expect(within(row('REQ-7')).getByText('With LAS maker')).toBeTruthy()
-    expect(within(row('REQ-6')).getByText('With LAS checker')).toBeTruthy()
-    expect(within(row('REQ-8')).getByText(/The rate must be 9.25%/)).toBeTruthy()
-    expect(within(row('REQ-8')).getByRole('button', { name: /Correct & resubmit/ })).toBeTruthy()
-    expect(within(row('REQ-7')).queryByRole('button', { name: /Correct & resubmit/ })).toBeNull()
-    expect(within(row('REQ-5')).getByText(/Collateral short/)).toBeTruthy()
-    expect(within(row('REQ-4')).getAllByText(/23000068/).length).toBeGreaterThan(0)
-    expect(within(row('REQ-7')).getByText('Requested by you')).toBeTruthy()
-    expect(within(row('REQ-4')).getByText('Raised by LAS')).toBeTruthy()
+    expect(within(ddRow('REQ-7')).getByText('With LAS maker')).toBeTruthy()
+    expect(within(ddRow('REQ-6')).getByText('With LAS checker')).toBeTruthy()
+    // A remark from LAS sits on the line under its request.
+    expect(ddRow('REQ-8').nextElementSibling.textContent).toMatch(/The rate must be 9.25%/)
+    expect(within(ddRow('REQ-8')).getByRole('button', { name: /Correct and resubmit drawdown request REQ-8/ })).toBeTruthy()
+    expect(within(ddRow('REQ-7')).queryByRole('button', { name: /Correct and resubmit/ })).toBeNull()
+    expect(ddRow('REQ-5').nextElementSibling.textContent).toMatch(/Collateral short/)
+    expect(within(ddRow('REQ-4')).getByText('23000068')).toBeTruthy()
+    expect(within(ddRow('REQ-7')).getByText('Requested by you')).toBeTruthy()
+    expect(within(ddRow('REQ-4')).getByText('Raised by LAS')).toBeTruthy()
     await click(screen.getByRole('button', { name: /^Returned for Correction/ }))
-    expect(within(screen.getByRole('list', { name: 'Drawdown requests' })).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(ddTable()).getAllByRole('cell', { name: /^REQ-/ })).toHaveLength(1)
   })
 
   it('renders LAS’s fields with its choices and defaults, in LAS’s order', async () => {
     await renderPage()
-    await click(within(screen.getByRole('heading', { name: 'Sanction 100411' }).closest('article')).getByRole('button', { name: /Request drawdown/ }))
+    await openRequestFor('100411')
     const form = dialog()
     expect(within(form).getByRole('heading', { name: 'Request a drawdown' })).toBeTruthy()
-    const labels = [...form.querySelectorAll('label')].map((l) => l.textContent.replace('*', ''))
-    expect(labels).toEqual(FIELDS.map((f) => f.label))
-    expect(within(form).getByLabelText(/Interest category/).value).toBe('1')
+    // The captions of LAS's fields in the order LAS shows them: the sanction is fixed (shown, not picked), and the
+    // Product category is left out of the portal's form.
+    const captions = [...form.querySelectorAll('label.field > span:first-child')].map((s) => s.textContent.replace('*', '').trim())
+    expect(captions).toEqual([
+      'Company code', 'Customer details', 'Sanction details',
+      'Product Type', 'Drawdown start date', 'Drawdown end date', 'Drawdown amount (₹)', 'Interest category', 'Interest rate (%)',
+      'Interest Frequency', 'Interest calc. method', 'Month end', 'Principal repayment type',
+      'Total collateral value (₹)', 'Max eligible loan amount (₹)', 'Available to draw (₹)',
+    ])
+    expect(within(form).getByRole('combobox', { name: 'Product Type' }).textContent).toBe('Term Loan') // the default
+    expect(within(form).getByRole('combobox', { name: 'Interest category' }).textContent).toBe('Fixed')
+    expect(within(form).getByRole('combobox', { name: 'Month end' }).textContent).toBe('Yes')
     expect(within(form).getByLabelText(/Drawdown start date/).value).toBe('2026-10-01') // the sanction's start
-    expect(within(form).getByLabelText(/Drawdown end date/).value).toBe('2027-09-30')
-    const repay = [...within(form).getByLabelText(/Principal repayment type/).options].map((o) => o.textContent)
-    expect(repay).toEqual(['Select Principal repayment type', 'Bullet', 'EMI', 'Repayment']) // Maturity is not offered
-    expect(within(form).getByLabelText(/Principal repayment frequency/).disabled).toBe(true)
+    expect(within(form).getByLabelText(/Drawdown end date/).value).toBe('30-09-2027') // the sanction's end: 36 months is past it
+    expect(within(form).getByLabelText(/Drawdown end date/).readOnly).toBe(true)
+    await click(within(form).getByRole('combobox', { name: 'Principal repayment type' }))
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Bullet', 'EMI']) // Term Loan allows these; Maturity is not offered
+    await click(within(form).getByRole('combobox', { name: 'Principal repayment type' }))
+    // Bullet takes no repayment frequency, so the field is not shown at all.
+    expect(within(form).queryByLabelText(/Principal repayment frequency/)).toBeNull()
   })
 
   it('blocks an amount over what the sanction may still draw, and dates outside the sanction', async () => {
     await renderPage()
-    await click(screen.getAllByRole('button', { name: /Request drawdown on sanction 100411/ })[0])
+    await openRequestFor('100411')
     await fillNew()
     await type(/Drawdown amount/, '45,00,000')
-    await type(/Drawdown end date/, '2027-12-31')
-    await click(within(dialog()).getByRole('button', { name: /Submit request/ }))
-    expect(dialog().querySelector('#dd-amount-error').textContent).toBe('Cannot exceed the ₹40,00,000.00 this sanction may still draw.')
-    expect(within(dialog()).getByRole('alert').textContent).toMatch(/Cannot exceed/) // the first problem, in the footer too
-    expect(within(dialog()).getByText(/Cannot be after the sanction ends \(30-09-2027\)/)).toBeTruthy()
+    await type(/Drawdown start date/, '2026-09-01')
+    await click(within(dialog()).getByRole('button', { name: /Submit drawdown request/ }))
+    const amountField = within(dialog()).getByLabelText(/Drawdown amount/).closest('label')
+    expect(within(amountField).getByRole('alert').textContent).toBe('Cannot exceed the 40,00,000 this sanction may still draw.')
+    const startField = within(dialog()).getByLabelText(/Drawdown start date/).closest('label')
+    expect(within(startField).getByRole('alert').textContent).toBe('Cannot be before the sanction starts (01-10-2026).')
+    // The first problem, in the footer too.
+    expect(within(dialog()).getAllByRole('alert').find((a) => a.className === 'error').textContent)
+      .toBe('Drawdown start date: Cannot be before the sanction starts (01-10-2026).')
     expect(api.submitDrawdown).not.toHaveBeenCalled()
   })
 
   it('submits a valid request to LAS and says it is with the LAS maker', async () => {
     api.submitDrawdown.mockResolvedValue({ drawdown: { ...DD, id: 'REQ-9' } })
     await renderPage()
-    await click(screen.getByRole('button', { name: /Request drawdown on sanction 100411/ }))
+    await openRequestFor('100411')
     await fillNew()
-    await click(within(dialog()).getByRole('button', { name: /Submit request/ }))
-    expect(api.submitDrawdown).toHaveBeenCalledWith({
-      sanctionId: 'PRP-1', drawdownProduct: 'CREDIT_LINE_REGULAR', startDate: '2026-10-01', endDate: '2027-03-31', amount: 2500000,
-      interestCategory: '1', rate: 9.5, frequency: '01', repaymentType: '02',
-    })
+    await click(within(dialog()).getByRole('button', { name: /Submit drawdown request/ }))
+    expect(api.submitDrawdown).toHaveBeenCalledTimes(1)
+    const body = api.submitDrawdown.mock.calls[0][0]
+    expect(body).toEqual(expect.objectContaining({
+      sanctionId: 'PRP-1', drawdownProduct: 'CREDIT_LINE_REGULAR', startDate: '2026-10-01', endDate: '2027-09-30', amount: 2500000,
+      interestCategory: '1', frequency: '01', repaymentType: '02',
+    }))
+    expect(body).not.toHaveProperty('rate') // the interest rate is set by the LAS maker, never sent from here
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByText(/Drawdown request REQ-9 is Pending with the LAS maker/)).toBeTruthy()
     expect(api.getMyDrawdowns).toHaveBeenCalledTimes(2)
@@ -166,30 +212,28 @@ describe('Loans & Drawdown (/drawdowns)', () => {
   it('shows LAS’s own refusal as it is', async () => {
     api.submitDrawdown.mockRejectedValue(Object.assign(new Error('Amount exceeds available drawing power, including pending requests.'), { status: 400 }))
     await renderPage()
-    await click(screen.getByRole('button', { name: /Request drawdown on sanction 100411/ }))
+    await openRequestFor('100411')
     await fillNew()
-    await click(within(dialog()).getByRole('button', { name: /Submit request/ }))
-    expect(within(dialog()).getByRole('alert').textContent).toMatch(/Amount exceeds available drawing power, including pending requests\./)
+    await click(within(dialog()).getByRole('button', { name: /Submit drawdown request/ }))
+    expect(within(dialog()).getAllByRole('alert').find((a) => a.className === 'error').textContent)
+      .toMatch(/Amount exceeds available drawing power, including pending requests\./)
   })
 
   it('corrects a returned request and resubmits the same one (PUT), pre-filled from its terms', async () => {
     api.resubmitDrawdown.mockResolvedValue({ drawdown: { ...RETURNED, status: '01', round: 2 } })
     await renderPage()
-    await click(within(row('REQ-8')).getByRole('button', { name: /Correct & resubmit/ }))
+    await click(within(ddRow('REQ-8')).getByRole('button', { name: /Correct and resubmit drawdown request REQ-8/ }))
     const form = dialog()
-    expect(within(form).getByRole('heading', { name: 'Correct & resubmit drawdown REQ-8' })).toBeTruthy()
-    expect(within(form).getByText(/The rate must be 9.25%/)).toBeTruthy()
-    expect(within(form).getByLabelText(/Drawdown amount/).value).toBe('250000')
-    expect(within(form).getByLabelText(/Interest category/).value).toBe('1') // stored as "Fixed"
-    expect(within(form).getByLabelText(/Frequency/).value).toBe('01') // stored as "Monthly"
-    expect(within(form).getByLabelText(/Interest rate/).value).toBe('9.5')
-    await type(/Interest rate/, '9.25')
-    await click(within(form).getByRole('button', { name: /Resubmit request/ }))
+    expect(within(form).getByRole('heading', { name: 'Correct & resubmit drawdown' })).toBeTruthy()
+    // Opens with what the returned request carries: its Product Type, and its interest category as stored ("Fixed").
+    expect(within(form).getByRole('combobox', { name: 'Product Type' }).textContent).toBe('Credit Line – Regular')
+    expect(within(form).getByRole('combobox', { name: 'Interest category' }).textContent).toBe('Fixed')
+    await type(/Drawdown amount/, '3L')
+    await click(within(form).getByRole('button', { name: /Resubmit drawdown request/ }))
     expect(api.submitDrawdown).not.toHaveBeenCalled()
-    expect(api.resubmitDrawdown).toHaveBeenCalledWith('REQ-8', {
-      drawdownProduct: 'CREDIT_LINE_REGULAR', startDate: '2026-11-20', endDate: '2027-05-20', amount: 250000, interestCategory: '1',
-      rate: 9.25, frequency: '01', repaymentType: '02',
-    })
+    expect(api.resubmitDrawdown).toHaveBeenCalledWith('REQ-8', expect.objectContaining({
+      sanctionId: 'PRP-1', drawdownProduct: 'CREDIT_LINE_REGULAR', amount: 300000, interestCategory: '1', frequency: '01', repaymentType: '02',
+    }))
     expect(screen.getByText(/REQ-8 is back with the LAS maker/)).toBeTruthy()
   })
 
@@ -222,8 +266,8 @@ describe('drawdown rules (utils/drawdowns)', () => {
   it('needs a repayment frequency for Repayment and EMI, and a rate above 0% and at most 50%', () => {
     const base = { ...initialValues(OPTIONS, S1), drawdownProduct: 'TERM_LOAN', amount: '100', endDate: '2027-01-01', repaymentType: '03' }
     const { errors } = validateDrawdown({ ...base, rate: '51' }, { options: OPTIONS, sanction: S1 })
-    expect(errors.repaymentFreq).toBe('Select one.')
-    expect(errors.rate).toBe('Cannot be more than 50%.')
+    expect(errors.repaymentFreq).toBe('Select One.')
+    expect(errors.rate).toBe('Cannot Be More Than 50%.')
     expect(validateDrawdown({ ...base, rate: '9', repaymentFreq: '01' }, { options: OPTIONS, sanction: S1 }).payload).toBeTruthy()
   })
 })

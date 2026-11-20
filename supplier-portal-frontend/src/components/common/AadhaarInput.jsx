@@ -8,7 +8,7 @@ import { flagClass, useFlag } from '../../context/flags-context'
 // One field that groups what is typed or pasted into three sets of four digits ("1234 5678 9012").
 // The value kept in the form carries the spaces; strip them before sending it anywhere.
 // The digits are hidden (dots) until the eye is pressed; `action` is an optional button beside the field (Verify).
-export default function AadhaarInput({ tooltip, label, name, register, error, hint, required, action, className = '' }) {
+export default function AadhaarInput({ tooltip, label, name, register, error, alert, required, action, className = '' }) {
   const field = register(name)
   const errorId = error ? `${name}-error` : undefined
   const flag = useFlag(name)
@@ -54,7 +54,7 @@ export default function AadhaarInput({ tooltip, label, name, register, error, hi
         </div>
         {action}
       </div>
-      {hint && !error && <p className="mt-1 text-[11px] leading-4 text-slate-500">{hint}</p>}
+      {alert && !error && <p className="mt-1 text-[11px] font-medium leading-4 text-amber-700" role="alert">{alert}</p>}
       {error && <p id={errorId} className="mt-1 text-[11px] font-medium text-red-600">{error.message}</p>}
       <FlagNote name={name} />
     </div>

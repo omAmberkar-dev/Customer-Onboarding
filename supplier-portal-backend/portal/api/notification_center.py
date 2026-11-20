@@ -10,19 +10,26 @@ Which ones the customer has read is kept in customer_notification_read, as for t
 
     POST /las/notifications                         (LAS, X-LAS-Key) one communication; 201, or 200 {"duplicate": true};
                                                     404 for an unknown portal_id; 503 while the table is missing (LAS retries)
-    GET  /vendors/me/notification-center            {items, unread, counts, unavailable}, newest first; ?limit=10 for the latest ten; ?type=memo|invoice|email|agreement|receipt|allocation|drawdown|sanction|collateral&unread=1
+    GET  /vendors/me/notification-center            {items, unread, counts, unavailable}, newest first; ?limit=10 for the latest ten; ?type=memo|invoice|email|agreement|receipt|allocation|drawdown|sanction|collateral|refund&unread=1
     GET  /vendors/me/notification-center/<id>       one of the customer's own communications with its content (body, sanitised)
     GET  /vendors/me/notification-center/<id>/files/<n>   one of its PDFs as emailed; ?download=1 to save it
     POST /vendors/me/notification-center/read       {ids: [...]} or {all: true}
 
-LAS's push (type memo | invoice | email | receipt | allocation | drawdown | sanction | collateral; the last five have no PDF, their body is plain text; a collateral notice may carry the shortfall email as sent):
+LAS's push (type memo | invoice | email | receipt | allocation | drawdown | sanction | collateral | refund; receipt .. collateral have no PDF, their body is plain text; a collateral notice may carry the shortfall email as sent; a refund carries the Refund Details PDF and a `refund` record, see below):
 {portal_id, source_key, type, subject, summary, body, sent_to, application_ref, sanction_no, drawdown_no, doc_kind,
-doc_id, attachment, sent_at, sent_by, attachments}. body is the email's content (plain text or HTML, kept as sent up to MAX_BODY
+doc_id, attachment, sent_at, sent_by, attachments, refund}. body is the email's content (plain text or HTML, kept as sent up to MAX_BODY
 characters); HTML is sanitised (safe_html.py, a strict allowlist) every time it is returned, never trusted as stored.
 attachments (2026-11-17) is the PDFs the email carried, [{file_name, content_type, content_base64}], the very bytes the customer
 was sent: kept in customer_notification_attachment with the notification, in the same transaction, so a communication is never
 kept without its PDF (customer_notification_attachment.sql). Only PDFs, at most MAX_FILES, MAX_FILE_BYTES each and
 MAX_FILES_BYTES in all; anything else is refused (400), as LAS sends only what fits.
+
+A refund (2026-11-20): LAS pushes it once the checker's approval has gone through in SAP, as type refund with application_ref = the refund
+request's id (RF-xxxxxxxx), the Refund Details PDF and refund = {ref, amount, currency, date, approved_at, sanction_nos, drawdown_nos,
+receipts: [{receiptNo, receiptDate, utrNo, sanctionNo, disbursementNo, receiptAmount, keptForDues, refundAmount}]}. The record is kept in
+customer_refund (customer_refund.sql) in the same transaction as the notification and its PDF, so the Refund screen (customer_refunds.py)
+only ever lists refunds LAS approved, once each (UNIQUE vendor_id + refund_ref, and the notification's own source_key), and the
+notification opens that refund on the screen (/refunds?refund=<ref>). A refund push without its record is refused (400).
 
 A communication's PDFs open from the copy kept here. One pushed before files were sent (no attachments) still opens its memo
 or invoice through GET /vendors/me/loans/documents/<kind>/<id> (customer_journey.py), which asks LAS for it with the signed-in
@@ -32,6 +39,7 @@ replaces or deletes a LAS memo or invoice: they are view and download only.
 import base64
 import binascii
 import hashlib
+import json
 import logging
 import re
 from datetime import date, datetime, timezone
@@ -56,7 +64,7 @@ las_bp.before_request(las_integration._require_key)
 # receipt / allocation / drawdown / sanction (2026-11-19): LAS tells the customer when their payment is recorded, decided or applied to
 # their dues, when its maker or checker raises, changes, corrects, returns or turns down their drawdown or loan application, and when a
 # collateral shortfall is notified or acted on (a sale of securities, collateral added, a repayment): type collateral.
-TYPES = ("memo", "invoice", "email", "agreement", "receipt", "allocation", "drawdown", "sanction", "collateral")
+TYPES = ("memo", "invoice", "email", "agreement", "receipt", "allocation", "drawdown", "sanction", "collateral", "refund")
 DOC_KINDS = ("sanction", "drawdown", "invoice")
 # Where a notification takes the customer: the screen and the very record (2026-11-19). LAS names the record in fields it already sends:
 # a memo's doc_kind / doc_id and a drawdown's or sanction's application_ref are the journey's own ids (customer-journey.mjs rowId, the same
@@ -85,6 +93,8 @@ def _record_link(row):
         return with_ref("/drawdowns", "request", doc_id if doc_kind == "drawdown" else ref)
     if kind == "sanction" or doc_kind == "sanction":
         return with_ref("/loans", "sanction", doc_id if doc_kind == "sanction" else ref)
+    if kind == "refund":
+        return with_ref("/refunds", "refund", ref)
     if kind == "collateral":
         sanction = row.get("sanction_no")
         return "/loans?focus=collateral" + (f"&sanction_no={safe(sanction)}" if sanction and _REF.match(str(sanction)) else "")
@@ -175,6 +185,52 @@ def _body(value):
     return body[:MAX_BODY] or None
 
 
+_REFUND_REF = re.compile(r"^[A-Za-z0-9][\w-]{0,39}$")
+_RECEIPT_FIELDS = ("receiptNo", "receiptDate", "utrNo", "sanctionNo", "disbursementNo")
+_RECEIPT_AMOUNTS = ("receiptAmount", "keptForDues", "refundAmount")
+MAX_REFUND_RECEIPTS = 50
+
+
+def _money(value, name, positive=False):
+    try:
+        amount = round(float(value), 2)
+    except (TypeError, ValueError):
+        raise ValueError(f"refund.{name} must be an amount.") from None
+    if amount != amount or amount in (float("inf"), float("-inf")) or amount < 0 or (positive and amount == 0) or amount > 10**13:
+        raise ValueError(f"refund.{name} must be {'more than 0' if positive else 'an amount of 0 or more'}.")
+    return amount
+
+
+def _refund(value, application_ref):
+    """The push's refund record, cleaned, or raises ValueError saying what is wrong. Its ref is the notification's application_ref."""
+    if not isinstance(value, dict):
+        raise ValueError("A refund notification carries its refund record: refund = {ref, amount, date, approved_at, receipts}.")
+    ref = str(value.get("ref") or "").strip()
+    if not _REFUND_REF.match(ref) or ref != (application_ref or "").strip():
+        raise ValueError("refund.ref is the refund request's id and must equal application_ref.")
+    currency = str(value.get("currency") or "INR").strip().upper()
+    if not re.fullmatch(r"[A-Z]{3}", currency):
+        raise ValueError("refund.currency must be a 3-letter code.")
+    raw = value.get("receipts")
+    if not isinstance(raw, list) or not raw or len(raw) > MAX_REFUND_RECEIPTS or not all(isinstance(r, dict) for r in raw):
+        raise ValueError(f"refund.receipts must be a list of 1 to {MAX_REFUND_RECEIPTS} receipts.")
+    receipts = []
+    for r in raw:
+        row = {name: _clip(r.get(name), 40) or "" for name in _RECEIPT_FIELDS}
+        row.update({name: _money(r.get(name) or 0, f"receipts.{name}") for name in _RECEIPT_AMOUNTS})
+        receipts.append(row)
+    try:
+        approved_at = _sent_at(value.get("approved_at"))
+        day = str(value.get("date") or "").strip()
+        refund_date = date.fromisoformat(day[:10]) if day else None
+    except ValueError:
+        raise ValueError("refund.approved_at and refund.date must be ISO dates.") from None
+    joined = lambda name: _clip(", ".join(str(x).strip() for x in value.get(name) or [] if str(x).strip()), 300)  # noqa: E731
+    return {"ref": ref, "amount": _money(value.get("amount"), "amount", positive=True), "currency": currency, "date": refund_date,
+            "approved_at": approved_at, "sanction_nos": joined("sanction_nos"), "drawdown_nos": joined("drawdown_nos"),
+            "receipts": json.dumps(receipts, separators=(",", ":"))}
+
+
 class _Db:
     def __enter__(self):
         self.conn = get_connection()
@@ -237,6 +293,12 @@ def receive():
         return jsonify({"error": str(err)}), 400
     if raw_body and len(raw_body.strip()) > MAX_BODY:
         log.warning("NOTIFICATION_BODY_CUT portal=%s key=%s: %s characters kept of %s", portal_id, source_key, MAX_BODY, len(raw_body))
+    refund = None
+    if kind == "refund":
+        try:
+            refund = _refund(data.get("refund"), _clip(data.get("application_ref"), 40))
+        except ValueError as err:
+            return jsonify({"error": str(err)}), 400
     summary = _clip(data.get("summary"), 1000)
     if not summary and body:  # older LAS builds send a summary; a body alone still gives the list its one-line preview
         summary = _clip(safe_html.text_of(body) if safe_html.is_html(body) else body, 1000)
@@ -262,6 +324,13 @@ def receive():
                         "INSERT INTO customer_notification_attachment (notification_id, seq, file_name, content_type, size_bytes, "
                         "sha256, content) VALUES (%s, %s, %s, %s, %s, %s, %s)",
                         (notification_id, seq, name, content_type, len(content), hashlib.sha256(content).hexdigest(), content),
+                    )
+                if refund:  # the Refund screen's record, in the same transaction: never one without the other
+                    cursor.execute(
+                        "INSERT INTO customer_refund (vendor_id, notification_id, refund_ref, amount, currency, refund_date, approved_at, "
+                        "status, sanction_nos, drawdown_nos, receipts_json) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                        (int(portal_id), notification_id, refund["ref"], refund["amount"], refund["currency"], refund["date"],
+                         refund["approved_at"], "Approved", refund["sanction_nos"], refund["drawdown_nos"], refund["receipts"]),
                     )
                 conn.commit()
             except MySQLError as err:

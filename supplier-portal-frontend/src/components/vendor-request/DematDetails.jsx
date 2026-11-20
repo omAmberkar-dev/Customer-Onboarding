@@ -9,7 +9,6 @@ import { DEPOSITORIES } from '../../utils/demat'
 // contact details are done.
 export default function DematDetails({ register, errors, watch, setValue, demat, disabled = false }) {
   const dematIdFilled = Boolean(watch('dematId')?.trim())
-  const dematHint = demat.verified ? demat.message : demat.loading ? 'Verifying the Demat ID…' : '8–16 letters or digits. Verify to fill in the DP ID, BO ID and depository.'
 
   return (
     <FormSection title="Demat Account Details">
@@ -20,7 +19,6 @@ export default function DematDetails({ register, errors, watch, setValue, demat,
           name="dematId"
           register={register}
           error={errors.dematId || (demat.failed ? { message: demat.message } : undefined)}
-          hint={dematHint}
           maxLength={20}
           autoComplete="off"
           action={demat.verified ? VERIFIED_CHIP : (
@@ -33,7 +31,6 @@ export default function DematDetails({ register, errors, watch, setValue, demat,
           name="dpId"
           register={register}
           error={errors.dpId}
-          hint="8 letters or digits"
           maxLength={10}
           autoComplete="off"
         />
@@ -43,7 +40,6 @@ export default function DematDetails({ register, errors, watch, setValue, demat,
           name="boId"
           register={register}
           error={errors.boId}
-          hint="16 letters or digits"
           maxLength={20}
           autoComplete="off"
         />

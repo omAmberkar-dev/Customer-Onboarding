@@ -28,7 +28,6 @@ export default function AddressFields({ prefix, register, errors, watch, setValu
         name={`${prefix}Address1`}
         register={register}
         error={errors[`${prefix}Address1`]}
-        hint={lockedFields.includes(`${prefix}Address1`) ? 'Filled Automatically From GSTIN Verification' : undefined}
         locked={lockedFields.includes(`${prefix}Address1`)}
         required
       />
@@ -39,7 +38,7 @@ export default function AddressFields({ prefix, register, errors, watch, setValu
         register={register}
         error={errors[postalName]}
         inputMode="numeric"
-        hint={pincodeStatusHint[pincodeStatus] || (lockedFields.includes(postalName) ? 'Filled Automatically From GSTIN Verification' : 'City and District Fill in From the PIN Code')}
+        alert={['notfound', 'error'].includes(pincodeStatus) ? pincodeStatusHint[pincodeStatus] : undefined}
         locked={lockedFields.includes(postalName)}
         required
       />

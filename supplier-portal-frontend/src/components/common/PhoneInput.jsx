@@ -6,7 +6,7 @@ import { flagClass, useFlag } from '../../context/flags-context'
 
 // react-hook-form wrapper around PhoneField. The country code and the number are two separate form values
 // (`codeName` and `name`); join them with joinPhone() when the full number is needed.
-export default function PhoneInput({ tooltip, label, name, codeName, register, watch, setValue, error, hint, required, className = '' }) {
+export default function PhoneInput({ tooltip, label, name, codeName, register, watch, setValue, error, alert, required, action, className = '' }) {
   const code = watch(codeName) || DEFAULT_COUNTRY_CODE
   const errorId = error ? `${name}-error` : undefined
   const flag = useFlag(name)
@@ -25,19 +25,24 @@ export default function PhoneInput({ tooltip, label, name, codeName, register, w
       </label>
       <FieldTip name={name} tooltip={tooltip} />
       <input type="hidden" {...register(codeName)} />
-      <PhoneField
-        id={name}
-        codeId={codeName}
-        code={code}
-        onCodeChange={handleCodeChange}
-        inputProps={register(name)}
-        onNumberReplace={(digits) => setValue(name, digits, { shouldDirty: true, shouldValidate: true })}
-        invalid={Boolean(error)}
-        required={required}
-        describedBy={errorId}
-        controlClassName={flagClass(flag)}
-      />
-      {hint && !error && <p className="mt-1 text-[11px] leading-4 text-slate-500">{hint}</p>}
+      <div className={action ? 'flex items-center gap-2' : undefined}>
+        <div className="min-w-0 flex-1">
+        <PhoneField
+          id={name}
+          codeId={codeName}
+          code={code}
+          onCodeChange={handleCodeChange}
+          inputProps={register(name)}
+          onNumberReplace={(digits) => setValue(name, digits, { shouldDirty: true, shouldValidate: true })}
+          invalid={Boolean(error)}
+          required={required}
+          describedBy={errorId}
+          controlClassName={flagClass(flag)}
+        />
+        </div>
+        {action}
+      </div>
+      {alert && !error && <p className="mt-1 text-[11px] font-medium leading-4 text-amber-700" role="alert">{alert}</p>}
       {error && <p id={errorId} className="mt-1 text-[11px] font-medium text-red-600">{error.message}</p>}
       <FlagNote name={name} />
     </div>

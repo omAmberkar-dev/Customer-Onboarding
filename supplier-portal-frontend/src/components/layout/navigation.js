@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Banknote, CalendarClock, FileSignature, FileText, Files, Inbox, LayoutDashboard, Landmark, LifeBuoy, Replace, UserRound, Wallet } from 'lucide-react'
+import { ArrowLeftRight, Banknote, CalendarClock, FileSignature, FileText, Files, Inbox, LayoutDashboard, Landmark, LifeBuoy, Replace, Undo2, UserRound, Wallet } from 'lucide-react'
 
 // The support mailbox, as the backend's SUPPORT_EMAIL (app.py) and its emails name it. No phone line is configured.
 export const SUPPORT_EMAIL = 'support@fourthsignal.com'
@@ -22,6 +22,7 @@ export const NAV_ITEMS = [
   { to: '/drawdowns', label: 'Loans & Drawdown', icon: Banknote, eyebrow: 'Lending', description: 'Request drawdowns against your approved sanctions and follow each one to disbursement.' },
   { to: '/invoices', label: 'Invoice Management', icon: FileText, eyebrow: 'Servicing', description: 'Invoices issued to you by LAS for interest, repayments and charges, each with its invoice number, due date, payment status and PDF.' },
   { to: '/payments', label: 'Receipts', icon: Wallet, eyebrow: 'Servicing', description: 'Payments the bank has received from you, and how each was allocated to your dues.' },
+  { to: '/refunds', label: 'Refunds', icon: Undo2, eyebrow: 'Servicing', description: 'Refunds the bank has approved from your excess payments, each with its Refund Details PDF.' },
   { to: '/documents', label: 'Documents', icon: Files, eyebrow: 'Records', description: 'Your KYC documents and the PDFs sent with your approval emails, all in one place.' },
   { to: '/agreements', label: 'Agreements', icon: FileSignature, match: ['/agreements'], eyebrow: 'Records', description: 'Sign the agreements waiting for you and see the ones in force.' },
   { to: '/update-requests', label: 'Change Requests', icon: Replace, eyebrow: 'Records', description: 'Track the changes you asked for. Your current details stay active until a request is approved.' },

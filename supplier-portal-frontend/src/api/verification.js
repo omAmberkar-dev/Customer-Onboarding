@@ -73,11 +73,11 @@ export async function lookupPincode(pincode) {
 async function checkExists(path, payload, errorMessage) {
   const response = await authFetch(`/vendors/${path}`, jsonRequest('POST', payload))
 
-  if (!response.ok) {
-    throw new Error(errorMessage)
-  }
-
   const body = await response.json().catch(() => null)
+  // A 503 for the PAN means SAP could not be asked (pan_registry): its own words say so, and the form stays stopped.
+  if (!response.ok) {
+    throw new Error(body?.error || errorMessage)
+  }
   return Boolean(body?.exists)
 }
 

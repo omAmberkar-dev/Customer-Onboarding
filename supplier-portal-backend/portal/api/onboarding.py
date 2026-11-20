@@ -20,7 +20,7 @@ from portal.api import documents as document_routes
 from portal.api import phone_verification
 from portal.api import profile
 from portal.integrations import shared_services
-from portal.services import vendors
+from portal.services import pan_registry, vendors
 from portal.integrations.shared_services import _email_verification_request, _relay_email_verification, _send_registration_emails
 from portal.integrations import las_mail
 from portal.services.vendors import EMAIL_HELD_SQL, FRONTEND_BASE_URL, PAN_CLAIMED_SQL, REQUIRED_FIELDS, SIGNUP_CREDENTIALS_TEMPLATE, SOURCE_SELF_SERVICE, STATUS_PENDING, STATUS_REGISTERED, SUPPORT_EMAIL, VENDOR_RESPONSE_FIELDS, _serialize_row, clear_hidden_msme_fields, generate_password, iso_date, mandatory_document_types, pan_duplicate_check_enabled
@@ -437,6 +437,13 @@ def submit_my_application():
         duplicate_error = vendors._find_duplicate_identity({"pan": final.get("pan")}, exclude_vendor_id=vendor_id)
         if duplicate_error:
             return jsonify({"error": duplicate_error}), 409
+        # The same PAN must not already be an existing customer's in SAP (pan_registry, through LAS). Unchecked is refused.
+        if pan_registry.sap_check_enabled():
+            try:
+                if pan_registry.taken_in_sap(final.get("pan"), vendor_id):
+                    return jsonify({"error": pan_registry.TAKEN, "code": "PAN_TAKEN"}), 409
+            except pan_registry.PanCheckUnavailable:
+                return jsonify({"error": pan_registry.UNAVAILABLE, "code": "PAN_CHECK_UNAVAILABLE"}), 503
         # The real guarantee behind the form's Verify buttons: PAN (and GSTIN / Aadhaar when given) must verify now.
         verification_error = verification.enforce_on_submit(final)
         if verification_error:
@@ -611,6 +618,10 @@ def email_verification_status(verification_id):
 
 @bp.post("/vendors/check-pan")
 def check_vendor_pan():
+    """Whether the PAN is already a customer's: first among the portal's own applications (VENDOR_PAN_DUPLICATE_CHECK),
+    then among SAP's existing customers through LAS (pan_registry; VENDOR_PAN_SAP_CHECK, on by default). The form lets
+    the customer go on only on {"exists": false}; SAP not answering is a 503, so an unchecked PAN never passes as free.
+    SAP is asked only for a signed-in customer (the onboarding form), never for an anonymous caller."""
     data = request.get_json(silent=True) or {}
 
     pan = data.get("pan")
@@ -618,34 +629,36 @@ def check_vendor_pan():
         return jsonify({"error": "pan is required"}), 400
 
     normalized_pan = pan.strip().upper()
+    own_id = auth.current_vendor_id()
+    taken = {"message": "PAN exists", "code": 200, "exists": True, "data": []}
+    free = {"message": "PAN not found", "code": 200, "exists": False, "data": []}
 
-    if not pan_duplicate_check_enabled():
-        # TODO: re-enable after testing. While the switch is off no PAN is reported as already used.
-        return jsonify({"message": "PAN not found", "code": 200, "exists": False, "data": []}), 200
+    if pan_duplicate_check_enabled():
+        conn = None
+        cursor = None
+        try:
+            conn = get_connection()
+            cursor = conn.cursor(dictionary=True)
+            # A vendor filling in their own form must not be told their own saved PAN is a duplicate.
+            cursor.execute(
+                f"SELECT vendor_id FROM vendor WHERE UPPER(TRIM(pan)) = %s AND vendor_id <> %s AND {PAN_CLAIMED_SQL} LIMIT 1",
+                (normalized_pan, own_id if own_id is not None else -1),
+            )
+            if cursor.fetchone():
+                return jsonify(taken), 200
+        except MySQLError as err:
+            return error_response(err)
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if conn is not None:
+                conn.close()
 
-    conn = None
-    cursor = None
-    try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
+    if own_id is not None and pan_registry.sap_check_enabled() and pan_registry.PAN_PATTERN.match(normalized_pan):
+        try:
+            if pan_registry.taken_in_sap(normalized_pan, own_id):
+                return jsonify(taken), 200
+        except pan_registry.PanCheckUnavailable:
+            return jsonify({"error": pan_registry.UNAVAILABLE, "code": "PAN_CHECK_UNAVAILABLE"}), 503
 
-        # A vendor filling in their own form must not be told their own saved PAN is a duplicate.
-        own_id = auth.current_vendor_id()
-        cursor.execute(
-            f"SELECT vendor_id FROM vendor WHERE UPPER(TRIM(pan)) = %s AND vendor_id <> %s AND {PAN_CLAIMED_SQL} LIMIT 1",
-            (normalized_pan, own_id if own_id is not None else -1),
-        )
-        vendor = cursor.fetchone()
-
-        if vendor:
-            return jsonify({"message": "PAN exists", "code": 200,"exists": True, "data": []}), 200
-        else:
-            return jsonify({"message": "PAN not found", "code": 200, "exists": False, "data": []}), 200
-
-    except MySQLError as err:
-        return error_response(err)
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
+    return jsonify(free), 200

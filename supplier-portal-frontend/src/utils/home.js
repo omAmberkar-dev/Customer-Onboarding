@@ -47,3 +47,17 @@ export function upcomingItems(home, loans, today = new Date()) {
   if (home?.change_requests?.open) items.push({ kind: 'change_request', title: 'Change Request in Review', detail: `${home.change_requests.open} open`, to: '/update-requests' })
   return items.sort((x, y) => (x.date || '9999').localeCompare(y.date || '9999')).slice(0, 4)
 }
+
+/*
+ * Total drawdown: the approved amounts of every approved drawdown (approved, disbursed or settled), from LAS's own
+ * drawdown rows. Amounts in different currencies are never added: `amount` is null then.
+ */
+export function drawdownTotal(drawdowns = []) {
+  const approved = (drawdowns || []).filter((d) => DRAWDOWN_APPROVED.includes(d.status))
+  const currencies = new Set(approved.map((d) => d.currency || 'INR'))
+  return {
+    count: approved.length,
+    amount: currencies.size > 1 ? null : approved.reduce((sum, d) => sum + (Number(d.approvedAmount) || 0), 0),
+    currency: currencies.size === 1 ? [...currencies][0] : 'INR',
+  }
+}

@@ -36,6 +36,9 @@ def _no_real_outside_services(monkeypatch):
     for name in ("LAS_API_URL", "LAS_API_URL_FALLBACK", "SMTP_HOST", "SMTP_USER", "SMTP_PASS",
                  "AZURE_STORAGE_CONNECTION_STRING"):
         monkeypatch.setenv(name, "")
+    # The PAN check against SAP (pan_registry, through LAS) is on by default and refuses when LAS cannot be asked;
+    # tests that cover it switch it on with their own fake LAS (test_pan_registry.py).
+    monkeypatch.setenv("VENDOR_PAN_SAP_CHECK", "off")
 
 NOW = datetime(2026, 10, 20, 11, 42, 0)
 

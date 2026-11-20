@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysFrom, inDays, loansSummary, upcomingItems } from './home'
+import { daysFrom, drawdownTotal, inDays, loansSummary, upcomingItems } from './home'
 
 const TODAY = new Date('2026-10-28T15:30:00')
 
@@ -61,5 +61,21 @@ describe('upcomingItems', () => {
   it('ignores dues while loans are not onboarded, and words one returned invoice in the singular', () => {
     const items = upcomingItems(home({ invoices: { returned: 1 } }), { onboarded: false, invoices: [{ dueDate: '2026-11-30' }] }, TODAY)
     expect(items.map((i) => i.title)).toEqual(['1 invoice needs correction'])
+  })
+})
+
+describe('drawdownTotal', () => {
+  it('adds approved amounts of approved, disbursed and settled drawdowns only', () => {
+    expect(drawdownTotal([
+      { status: 'disbursed', approvedAmount: 1000000, currency: 'INR' },
+      { status: 'approved', approvedAmount: 250000, currency: 'INR' },
+      { status: 'settled', approvedAmount: '500000', currency: 'INR' },
+      { status: 'requested', requestedAmount: 300000, approvedAmount: null, currency: 'INR' },
+      { status: 'not_approved', approvedAmount: null, currency: 'INR' },
+    ])).toEqual({ count: 3, amount: 1750000, currency: 'INR' })
+  })
+  it('is zero with no approved drawdowns, and null when currencies differ', () => {
+    expect(drawdownTotal([])).toEqual({ count: 0, amount: 0, currency: 'INR' })
+    expect(drawdownTotal([{ status: 'approved', approvedAmount: 1, currency: 'INR' }, { status: 'approved', approvedAmount: 1, currency: 'USD' }]).amount).toBeNull()
   })
 })

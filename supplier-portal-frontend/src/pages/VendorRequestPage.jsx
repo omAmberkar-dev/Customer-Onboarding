@@ -341,8 +341,8 @@ export default function VendorRequestPage() {
           return
         }
         clearErrors('pan')
-      } catch {
-        setSubmitError('PAN Availability Could Not Be Verified. Please Try Again.')
+      } catch (err) {
+        setSubmitError(err?.message && err.message !== 'Failed to verify PAN' ? err.message : 'PAN Availability Could Not Be Verified. Please Try Again.')
         return
       } finally {
         setCheckingDuplicates(false)

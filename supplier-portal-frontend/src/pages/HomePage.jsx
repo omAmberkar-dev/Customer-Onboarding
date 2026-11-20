@@ -15,7 +15,7 @@ import useLiveRefresh from '../hooks/useLiveRefresh'
 import { greetingName } from '../utils/customer'
 import { formatLoanDate, formatMoney } from '../utils/loans'
 import { instalmentsOf, useFinance } from '../utils/finance'
-import { daysFrom, inDays, upcomingItems } from '../utils/home'
+import { daysFrom, drawdownTotal, inDays, upcomingItems } from '../utils/home'
 import { OPEN_PROFILE_EVENT } from '../utils/events'
 
 const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
@@ -73,10 +73,11 @@ function FinanceOverview({ finance }) {
   if (!data?.onboarded) return <p className={`${card} px-3.5 py-3 text-xs text-slate-600`}>Your Loan Account Is Being Set Up. Your Facilities and Figures Will Appear Here Once It Is Ready.</p>
   const s = data.summary
   const next = s.nextDue
+  const drawdown = drawdownTotal(data.drawdowns)
   return (
     <section aria-label="Financial Overview" className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
       <FinanceKpi label="Total Sanctioned" value={formatMoney(s.sanctioned)} caption={`${data.facilities.length} approved facilit${data.facilities.length === 1 ? 'y' : 'ies'}`} icon={Landmark} />
-      <FinanceKpi label="Total Disbursed" value={formatMoney(s.disbursed)} caption="Posted payouts" icon={Banknote} tone="navy" unavailable={!data.available.flows} />
+      <FinanceKpi label="Total Drawdown" value={formatMoney(drawdown.amount, drawdown.currency)} caption={`${drawdown.count} approved drawdown${drawdown.count === 1 ? '' : 's'}`} icon={Banknote} tone="navy" unavailable={!data.available.flows || drawdown.amount === null} />
       <FinanceKpi label="Total Outstanding" value={formatMoney(s.outstanding)} caption="Principal + dues already due" icon={Scale} tone="amber" unavailable={s.outstanding === null} />
       <FinanceKpi label="Available Limit" value={formatMoney(s.available)} caption="Drawing power, less pending" icon={Wallet} tone="green" />
       <FinanceKpi label="Upcoming Payment" value={next ? formatMoney(next.total) : '—'} caption={next ? `Due ${formatLoanDate(next.date)}` : 'Nothing scheduled'} icon={CalendarClock} unavailable={next === null} />

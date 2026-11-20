@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CalendarCheck, Info, RefreshCw, Undo2, Wallet } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
@@ -9,7 +9,8 @@ import { EmptyState } from '../components/common/Illustration'
 import { SkeletonKpis, SkeletonRegion, SkeletonTable } from '../components/common/Skeleton'
 import { DataTable, Drawer, Facts, KPI_GRID, KpiCard, Panel, RefreshButton, StatusPill, SubHeading, Unavailable, card } from '../components/finance/FinanceUi'
 import useLiveRefresh from '../hooks/useLiveRefresh'
-import { downloadRefundPdf, fetchRefundPdfUrl, getMyRefunds } from '../api/vendorApi'
+import { MyRefundRequests, RequestRefundDialog } from '../components/refunds/RefundRequests'
+import { downloadRefundPdf, fetchRefundPdfUrl, getMyRefunds, getRefundRequests } from '../api/vendorApi'
 import { formatDate, formatMoney } from '../utils/finance'
 
 const cents = (v) => Math.round((Number(v) || 0) * 100)
@@ -40,7 +41,24 @@ function useRefunds() {
   }, [])
   useEffect(() => { run(false) }, [run])
   useLiveRefresh(() => run(true))
-  return { ...state, reload: () => run(false) }
+  return { ...state, reload: () => run(false), quiet: () => run(true) }
+}
+
+const POLL_MS = 30000
+
+// { data, error, loading, reload }: the customer's refund requests (LAS is the record). Loaded on open, quietly when LAS pushes something
+// and every 30 seconds while the tab is visible, so a maker's or checker's decision appears without reloading.
+function useRefundRequests() {
+  const [state, setState] = useState({ data: null, error: '', loading: true })
+  const run = useCallback((quiet) => {
+    if (!quiet) setState((s) => ({ ...s, loading: true, error: '' }))
+    getRefundRequests()
+      .then((data) => setState({ data: data || { requests: [], unavailable: false }, error: '', loading: false }))
+      .catch((err) => setState((s) => (quiet && s.data ? s : { data: null, error: err.message || 'Your refund requests can’t be loaded right now. Please try again.', loading: false })))
+  }, [])
+  useEffect(() => { run(false) }, [run])
+  useLiveRefresh(() => run(true))
+  return { ...state, reload: () => run(false), quiet: () => run(true) }
 }
 
 function PdfBlock({ refund, onView }) {
@@ -81,7 +99,7 @@ function RefundDetail({ refund: r, onClose, onView }) {
   )
 }
 
-function Body({ refunds, onOpen, onView }) {
+function Body({ refunds, onOpen, onView, requestsPanel }) {
   const total = refunds.reduce((a, r) => a + cents(r.amount), 0) / 100
   const latest = refunds[0]
   const columns = [
@@ -106,6 +124,7 @@ function Body({ refunds, onOpen, onView }) {
         <Info size={14} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
         <span>A refund appears here once the bank has approved it. It is the part of your receipts that was more than the dues payable, paid back to your registered bank account; allow up to three working days for it to reflect.</span>
       </p>
+      {requestsPanel}
       <Panel title="Refund History" subtitle="Open a refund to see which receipts it came from, or view and download its Refund Details PDF.">
         <DataTable columns={columns} rows={refunds} rowKey={(r) => r.id} onRowClick={onOpen} minWidth={940} caption="Refund history" initialSort={{ key: 'approvedAt', dir: 'desc' }} empty="No Refunds Yet. An approved refund will appear here." />
       </Panel>
@@ -115,7 +134,18 @@ function Body({ refunds, onOpen, onView }) {
 
 // Refunds: the refunds the bank approved for the signed-in customer, each with its Refund Details PDF. Nothing here can be changed.
 export default function RefundsPage() {
-  const { data, error, loading, reload } = useRefunds()
+  const { data, error, loading, reload, quiet: quietRefunds } = useRefunds()
+  const requests = useRefundRequests()
+  const { quiet: quietRequests } = requests
+  const [requesting, setRequesting] = useState(false)
+  const [notice, setNotice] = useState('')
+  // Every 30 seconds while the tab is visible (LAS's maker / checker may have acted), without a spinner over what is on screen.
+  const poll = useRef(() => {})
+  useEffect(() => { poll.current = () => { quietRefunds(); quietRequests() } })
+  useEffect(() => {
+    const id = setInterval(() => { if (document.visibilityState === 'visible') poll.current() }, POLL_MS)
+    return () => clearInterval(id)
+  }, [])
   const [detail, setDetail] = useState(null)
   const [viewing, setViewing] = useState(null)
   // A notification for one refund (/refunds?refund=<refund id>) opens that refund's details once, when the refunds are loaded.
@@ -132,6 +162,10 @@ export default function RefundsPage() {
   const current = detail && refunds.find((r) => r.id === detail.id)
   const missing = Boolean(wanted && data && !data.unavailable && !refunds.some((r) => r.id === wanted))
 
+  const requestsPanel = (
+    <MyRefundRequests requests={requests.data} loading={requests.loading} error={requests.error} refunds={refunds}
+      onRequest={() => { setNotice(''); setRequesting(true) }} onOpenRefund={setDetail} />
+  )
   let content
   if (loading && !data) {
     content = (
@@ -150,18 +184,22 @@ export default function RefundsPage() {
       </section>
     )
   } else if (data?.unavailable) {
-    content = <Unavailable what="Your refunds" />
+    content = <>{requestsPanel}<Unavailable what="Your refunds" /></>
   } else {
     content = (
       <>
         {missing && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">We couldn’t find refund {wanted} among your refunds.</p>}
-        <Body refunds={refunds} onOpen={setDetail} onView={setViewing} />
+        <Body refunds={refunds} onOpen={setDetail} onView={setViewing} requestsPanel={requestsPanel} />
       </>
     )
   }
   return (
     <AppShell breadcrumb="Refunds" actions={<RefreshButton onRefresh={reload} loading={loading} />}>
-      <PageContainer className="grid gap-3 pb-4">{content}</PageContainer>
+      <PageContainer className="grid gap-3 pb-4">
+        {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{notice}</p>}
+        {content}
+      </PageContainer>
+      {requesting && <RequestRefundDialog onClose={() => setRequesting(false)} onSent={() => { setRequesting(false); setNotice('Sent. Your refund request is now with your Relationship Manager.'); requests.reload() }} />}
       {current && <RefundDetail refund={current} onClose={() => setDetail(null)} onView={setViewing} />}
       <LoanDocumentDialog document={viewing} onClose={() => setViewing(null)} />
     </AppShell>

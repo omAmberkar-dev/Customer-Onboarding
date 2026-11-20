@@ -137,7 +137,7 @@ describe('Shell', () => {
     const nav = within(sidebar).getByRole('navigation', { name: 'Portal navigation' })
     const names = within(nav).getAllByRole('link').map((a) => a.textContent.trim())
     expect(names).toEqual(['Dashboard', 'Loans & Sanctions', 'Loans & Drawdown',
-      'Invoice Management', 'Receipts', 'Documents', 'Agreements', 'Change Requests', 'Help & Support'])
+      'Invoice Management', 'Receipts', 'Refunds', 'Documents', 'Agreements', 'Change Requests', 'Help & Support'])
     expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page')
     expect(within(nav).getByRole('button', { name: 'Profile' })).toBeTruthy()
     // The quiet support entry at the foot of the rail.

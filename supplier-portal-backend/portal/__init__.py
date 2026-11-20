@@ -74,7 +74,7 @@ def _wire(settings):
 
 def _blueprints():
     from portal.api import (account, agreements, change_requests, change_requests_review, customer_documents,
-                            customer_finance, customer_home, customer_journey, customer_refunds, document_sync, documents, drawdowns,
+                            customer_finance, customer_home, customer_journey, customer_refund_requests, customer_refunds, document_sync, documents, drawdowns,
                             invoice_versions, invoices, las_events, las_forms, las_integration, loan_applications, login_captcha,
                             notification_center, notifications_feed, onboarding, phone_verification, profile,
                             support_requests)
@@ -86,7 +86,7 @@ def _blueprints():
         las_integration.bp, las_events.bp, document_sync.bp, document_sync.las_bp, change_requests_review.bp, change_requests_review.las_bp,
         notification_center.bp, notification_center.las_bp,
         # The active customer's workspace, read from LAS.
-        customer_home.bp, support_requests.bp, customer_journey.bp, customer_documents.bp, customer_finance.bp, customer_refunds.bp,
+        customer_home.bp, support_requests.bp, customer_journey.bp, customer_documents.bp, customer_finance.bp, customer_refunds.bp, customer_refund_requests.bp,
         notifications_feed.bp, invoice_versions.bp, loan_applications.bp, drawdowns.bp, las_forms.bp,
     ]
 

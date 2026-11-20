@@ -24,7 +24,7 @@ import logging
 
 from flask import Blueprint, g, jsonify, request
 
-from portal.services import agreement_hold, las_refusals
+from portal.services import agreement_hold, customer_readiness, las_refusals
 from portal.core import auth
 from portal.api import customer_journey
 from portal.api.customer_journey import LasUnavailable
@@ -111,6 +111,9 @@ def las_sanction():
     if len(json.dumps(form, default=str)) > MAX_BODY:
         return jsonify({"error": "The application is too large."}), 400
     vendor_id = g.vendor["vendor_id"]
+    blocked = customer_readiness.guard(vendor_id, "demat")  # the Demat details come before a loan application
+    if blocked:
+        return blocked
     try:
         response = customer_journey._las_post("/sanctions", json={"portalId": str(vendor_id), "body": form})
     except LasUnavailable as err:

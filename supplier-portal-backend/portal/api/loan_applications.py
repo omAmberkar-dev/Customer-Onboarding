@@ -48,7 +48,7 @@ from flask import Blueprint, g, jsonify, request
 
 from portal.services import agreement_hold
 from portal.services import application_history
-from portal.services import las_refusals
+from portal.services import customer_readiness, las_refusals
 from portal.core import auth
 from portal.api import customer_journey
 from portal.api.customer_journey import LasUnavailable
@@ -331,6 +331,9 @@ def submit_application():
         values = validate(request.get_json(silent=True))
     except Invalid as err:
         return _bad(err)
+    blocked = customer_readiness.guard(vendor_id, "demat")  # LAS must hold the Demat details before a loan application; a malformed one is refused first
+    if blocked:
+        return blocked
     try:
         response = customer_journey._las_post(LAS_PATH, json=las_payload(vendor_id, values))
     except LasUnavailable as err:

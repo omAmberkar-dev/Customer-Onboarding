@@ -33,7 +33,7 @@ from flask import Blueprint, g, jsonify, request
 
 from portal.services import agreement_hold
 from portal.services import application_history
-from portal.services import las_refusals
+from portal.services import customer_readiness, las_refusals
 from portal.core import auth
 from portal.api import customer_journey
 from portal.api.customer_journey import LasUnavailable
@@ -274,6 +274,9 @@ def _checked(vendor_id, new):
 @agreement_hold.signed_guard
 def submit_drawdown():
     vendor_id = g.vendor["vendor_id"]
+    blocked = customer_readiness.guard(vendor_id, "bank")  # the Bank details come before a drawdown
+    if blocked:
+        return blocked
     values, failed = _checked(vendor_id, new=True)
     if failed:
         return failed
@@ -286,6 +289,9 @@ def submit_drawdown():
 @agreement_hold.signed_guard
 def resubmit_drawdown(drawdown_id):
     vendor_id = g.vendor["vendor_id"]
+    blocked = customer_readiness.guard(vendor_id, "bank")  # the Bank details come before a drawdown
+    if blocked:
+        return blocked
     if not _ID.match(drawdown_id):
         return jsonify({"error": REFUSED[404]}), 404
     values, failed = _checked(vendor_id, new=False)

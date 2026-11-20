@@ -67,8 +67,11 @@ const LOOKUPS = {
   'sap/product-types': { records: [] },
 }
 
+const READY = { demat: { ready: true, missing: [], request: null }, bank: { ready: true, missing: [], request: null }, unavailable: false }
+const DEMAT_MISSING = [{ key: 'dp_id', label: 'DP ID' }, { key: 'bo_id', label: 'BO ID' }]
 beforeEach(() => {
   api.getMyLoanApplications.mockResolvedValue({ applications: [APPROVED], lasUnavailable: false })
+  api.getReadiness.mockResolvedValue(READY)
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -221,3 +224,57 @@ describe('What the LAS maker set', () => {
   })
 })
 
+
+describe('Apply for a Loan and the Demat details LAS holds', () => {
+  it('turns Apply off with the reason and a notice naming the missing fields while LAS lacks the Demat details', async () => {
+    api.getReadiness.mockResolvedValue({ ...READY, demat: { ready: false, missing: DEMAT_MISSING, request: null } })
+    await renderSection()
+    expect(applyButton().disabled).toBe(true)
+    expect(applyButton().getAttribute('aria-disabled')).toBe('true')
+    expect(applyButton().getAttribute('title')).toBe('Add Your Demat Details to Apply for a Loan')
+    const notice = screen.getByRole('region', { name: 'Add Your Demat Details to Apply for a Loan' })
+    expect(applyButton().getAttribute('aria-describedby')).toBe(notice.id)
+    expect(within(notice).getByText(/DP ID and BO ID/)).toBeTruthy()
+    expect(within(notice).getByRole('button', { name: 'Update Your Demat Details' }).disabled).toBe(false)
+    await act(async () => { fireEvent.click(applyButton()) })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('says Sent to LAS and keeps Apply off while the request is with LAS', async () => {
+    api.getReadiness.mockResolvedValue({ ...READY, demat: { ready: false, missing: DEMAT_MISSING, request: { id: 'DU-1', status: 'Requested', requestedAt: '2026-11-21T10:00:00', remark: '' } } })
+    await renderSection()
+    expect(screen.getByText('Sent to LAS. Waiting for Your Details to Be Updated.')).toBeTruthy()
+    expect(applyButton().disabled).toBe(true)
+    expect(screen.getByRole('button', { name: 'Update Your Demat Details' }).disabled).toBe(true)
+  })
+
+  it('keeps Apply on when only the Bank details are missing', async () => {
+    api.getReadiness.mockResolvedValue({ ...READY, bank: { ready: false, missing: [{ key: 'ifsc_code', label: 'IFSC' }], request: null } })
+    await renderSection()
+    expect(applyButton().disabled).toBe(false)
+    expect(screen.queryByText('Add Your Demat Details to Apply for a Loan')).toBeNull()
+    expect(screen.queryByText('Add Your Bank Details to Request a Drawdown')).toBeNull()
+  })
+
+  it('keeps Apply on, with no notice, when LAS holds the details or cannot say', async () => {
+    await renderSection()
+    expect(applyButton().disabled).toBe(false)
+    expect(screen.queryByRole('region', { name: /Add Your Demat Details/ })).toBeNull()
+    cleanup()
+    api.getReadiness.mockResolvedValue({ ...READY, demat: { ready: false, missing: DEMAT_MISSING, request: null }, unavailable: true })
+    await renderSection()
+    expect(applyButton().disabled).toBe(false)
+  })
+
+  it('opens Apply once a refresh says LAS holds the details', async () => {
+    api.getReadiness.mockResolvedValueOnce({ ...READY, demat: { ready: false, missing: DEMAT_MISSING, request: null } }).mockResolvedValue(READY)
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      await renderSection()
+      expect(applyButton().disabled).toBe(true)
+      await act(async () => { await vi.advanceTimersByTimeAsync(30500) })
+      expect(applyButton().disabled).toBe(false)
+      expect(screen.queryByRole('region', { name: /Add Your Demat Details/ })).toBeNull()
+    } finally { vi.useRealTimers() }
+  })
+})

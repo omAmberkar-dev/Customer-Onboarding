@@ -46,6 +46,10 @@ def _no_real_outside_services(monkeypatch):
     # The PAN check against SAP (pan_registry, through LAS) is on by default and refuses when LAS cannot be asked;
     # tests that cover it switch it on with their own fake LAS (test_pan_registry.py).
     monkeypatch.setenv("VENDOR_PAN_SAP_CHECK", "off")
+    # LAS's readiness is kept for a few seconds per customer (customer_readiness.py): never from one test into the next.
+    from portal.services import customer_readiness
+
+    customer_readiness.clear_cache()
 
 NOW = datetime(2026, 10, 20, 11, 42, 0)
 

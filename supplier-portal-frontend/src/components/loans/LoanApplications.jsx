@@ -12,6 +12,9 @@ import { formatLoanDate, formatMoney, formatRate } from '../../utils/loans'
 import { formatServerDate } from '../../utils/serverTime'
 import { loanTypeText } from '../../utils/collateral'
 import { CollateralTable } from './Collateral'
+import DetailsNotice from '../readiness/DetailsReadiness'
+import useReadiness from '../../hooks/useReadiness'
+import { gateOf } from '../../utils/readiness'
 
 const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 
@@ -97,6 +100,9 @@ export default function LoanApplications() {
   const [loading, setLoading] = useState(true)
   const [formOpen, setFormOpen] = useState(false)
   const [notice, setNotice] = useState('')
+  const readiness = useReadiness()
+  // LAS must hold the Demat details before a loan application (the Bank details do not matter here).
+  const demat = gateOf(readiness.data, 'demat')
 
   const load = useCallback(() => {
     setLoading(true)
@@ -114,7 +120,7 @@ export default function LoanApplications() {
   const open = items.find(blocksNewApplication)
   // Off while one is with LAS (01 / 04), and while LAS can't be read (whether one is open is not known, and LAS could not
   // take a new one anyway).
-  const canApply = Boolean(data) && !data.lasUnavailable && !open
+  const canApply = Boolean(data) && !data.lasUnavailable && !open && !demat.blocked
 
   const submitted = (application) => {
     setFormOpen(false)
@@ -137,12 +143,14 @@ export default function LoanApplications() {
         </div>
         <div className="flex items-center gap-2">
           {data && <button type="button" onClick={load} disabled={loading} aria-label="Refresh Loan Applications" title="Refresh" className="interactive-icon min-h-8! min-w-8!">{loading ? <Loader /> : <RefreshCw size={15} />}</button>}
-          <Button className="min-h-8! px-3! py-1! text-[12.5px]!" onClick={() => { setNotice(''); setFormOpen(true) }} disabled={!canApply} title={open ? 'You Already Have an Application With LAS' : undefined}>
+          <Button className="min-h-8! px-3! py-1! text-[12.5px]!" onClick={() => { setNotice(''); setFormOpen(true) }} disabled={!canApply} title={demat.blocked ? demat.reason : open ? 'You Already Have an Application With LAS' : undefined}
+            aria-disabled={!canApply || undefined} aria-describedby={demat.describedBy}>
             <FilePlus2 size={15} /> Apply for a Loan
           </Button>
         </div>
       </div>
 
+      <DetailsNotice kind="demat" gate={demat} onSent={readiness.refresh} className="mt-3" />
       {notice && <p role="status" className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{notice}</p>}
       {data?.lasUnavailable && (
         <p role="status" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">LAS can’t be reached right now, so your applications can’t be shown. Please try again in a little while.</p>
@@ -172,7 +180,7 @@ export default function LoanApplications() {
 
       {/* LAS's own New loan application (src/las), with the signed-in customer fixed. */}
       {/* A 409 means LAS already holds an open application: reload, so it shows and Apply turns off. */}
-      {formOpen && <LasForm kind="sanction" onClose={closeForm} onSaved={submitted} onRefused={load} />}
+      {formOpen && <LasForm kind="sanction" onClose={closeForm} onSaved={submitted} onRefused={() => { load(); readiness.refresh() }} />}
     </section>
   )
 }

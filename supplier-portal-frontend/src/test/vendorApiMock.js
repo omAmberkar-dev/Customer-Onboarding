@@ -16,6 +16,7 @@ const SHELL = {
   getMyDocuments: async () => [],
   getUpdateRequests: async () => [],
   getNotificationCenter: async () => ({ items: [], unread: 0, counts: {}, readState: true, unavailable: [] }),
+  getReadiness: async () => ({ demat: { ready: true, missing: [], request: null }, bank: { ready: true, missing: [], request: null }, unavailable: false }),
   getMyLoanApplications: async () => ({ applications: [], lasUnavailable: false }),
   getDrawdownOptions: async () => ({ sanctions: [], choices: {}, defaults: {}, fields: [], lasUnavailable: false }),
   getMyDrawdowns: async () => ({ drawdowns: [], lasUnavailable: false }),

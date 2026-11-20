@@ -2,17 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 import { verifyIdentity } from '../api/vendorApi'
 import { DEMAT_RULES, dematText } from '../utils/demat'
 
-const IDLE = { loading: false, dematId: '', verified: false, failed: false, message: '' }
+const IDLE = { loading: false, dematId: '', verified: false, failed: false, unavailable: false, message: '' }
 const NOT_FOUND = 'No Demat Details Found for This Demat ID.'
-// The backend's fill (column names) -> the form's fields.
-const FILLED = { dp_id: 'dpId', bo_id: 'boId', depository: 'depository' }
+// The form's field names, and the backend's fill (column names) -> the form's fields.
+const FORM_NAMES = { dematId: 'dematId', dpId: 'dpId', boId: 'boId', depository: 'depository' }
+const lookupOnboarding = (dematId) => verifyIdentity('DEMAT', dematId)
 
 // The Verify beside the Demat ID: the backend looks the Demat ID up with the demat service and, when an account is found under
 // exactly that ID, fills its DP ID, BO ID and depository (all still editable). Verifying is optional: it only saves typing.
 // One lookup at a time; an answer for a Demat ID that has since been edited is dropped, and editing a verified Demat ID undoes
 // the check (not the values it filled). Lives on the page so the result survives moving between steps.
-export default function useDematVerification({ watch, setValue, clearErrors }) {
-  const dematId = dematText(watch('dematId'))
+// The Update Your Demat Details dialog (components/readiness) uses it too, with its own `lookup` (the route an active customer may call)
+// and `names` (its fields are LAS's keys); `unavailable` says the service itself could not be reached (a lookup's error carries it).
+export default function useDematVerification({ watch, setValue, clearErrors, lookup = lookupOnboarding, names = FORM_NAMES }) {
+  const filled = { dp_id: names.dpId, bo_id: names.boId, depository: names.depository }
+  const dematId = dematText(watch(names.dematId))
   const [check, setCheck] = useState(IDLE)
   const inFlight = useRef(false)
   const current = useRef(dematId)
@@ -27,17 +31,17 @@ export default function useDematVerification({ watch, setValue, clearErrors }) {
     }
     inFlight.current = true
     setCheck({ ...IDLE, dematId, loading: true })
-    clearErrors('dematId')
+    clearErrors(names.dematId)
     try {
-      const result = await verifyIdentity('DEMAT', dematId)
+      const result = await lookup(dematId)
       if (current.current !== dematId) return setCheck(IDLE)
       if (!result.verified) return setCheck({ ...IDLE, dematId, failed: true, message: result.message || NOT_FOUND })
       const options = { shouldDirty: true, shouldValidate: true }
-      setValue('dematId', dematId, options)
-      Object.entries(FILLED).forEach(([key, name]) => result.fill?.[key] && setValue(name, result.fill[key], options))
+      setValue(names.dematId, dematId, options)
+      Object.entries(filled).forEach(([key, name]) => result.fill?.[key] && setValue(name, result.fill[key], options))
       setCheck({ ...IDLE, dematId, verified: true, message: result.message })
     } catch (err) {
-      setCheck(current.current === dematId ? { ...IDLE, dematId, failed: true, message: err.message || 'The Demat ID could not be verified. Please try again.' } : IDLE)
+      setCheck(current.current === dematId ? { ...IDLE, dematId, failed: true, unavailable: Boolean(err.unavailable), message: err.message || 'The Demat ID could not be verified. Please try again.' } : IDLE)
     } finally {
       inFlight.current = false
     }

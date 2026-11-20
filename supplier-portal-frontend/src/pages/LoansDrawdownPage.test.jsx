@@ -94,7 +94,10 @@ const fillNew = async () => {
 }
 const openRequestFor = async (no) => click(within(sanctionRow(no)).getByRole('button', { name: /Request drawdown/ }))
 
+const READY = { demat: { ready: true, missing: [], request: null }, bank: { ready: true, missing: [], request: null }, unavailable: false }
+const BANK_MISSING = [{ key: 'bank_account_no', label: 'Account No' }, { key: 'ifsc_code', label: 'IFSC' }]
 beforeEach(() => {
+  api.getReadiness.mockResolvedValue(READY)
   api.getDrawdownOptions.mockResolvedValue(OPTIONS)
   api.getMyDrawdowns.mockResolvedValue({ drawdowns: DRAWDOWNS, lasUnavailable: false })
   api.getLasDrawdownContext.mockResolvedValue(LAS_CONTEXT)
@@ -269,5 +272,50 @@ describe('drawdown rules (utils/drawdowns)', () => {
     expect(errors.repaymentFreq).toBe('Select One.')
     expect(errors.rate).toBe('Cannot Be More Than 50%.')
     expect(validateDrawdown({ ...base, rate: '9', repaymentFreq: '01' }, { options: OPTIONS, sanction: S1 }).payload).toBeTruthy()
+  })
+})
+
+describe('Request a drawdown and the Bank details LAS holds', () => {
+  const requestButton = () => within(sanctionRow('100411')).getByRole('button', { name: /Request drawdown on sanction 100411/ })
+
+  it('turns Request drawdown (and Correct and resubmit) off with the reason and a notice while LAS lacks the Bank details', async () => {
+    api.getReadiness.mockResolvedValue({ ...READY, bank: { ready: false, missing: BANK_MISSING, request: null } })
+    await renderPage()
+    expect(requestButton().disabled).toBe(true)
+    expect(requestButton().getAttribute('aria-disabled')).toBe('true')
+    expect(requestButton().getAttribute('title')).toBe('Add Your Bank Details to Request a Drawdown')
+    const notice = screen.getByRole('region', { name: 'Add Your Bank Details to Request a Drawdown' })
+    expect(requestButton().getAttribute('aria-describedby')).toBe(notice.id)
+    expect(within(notice).getByText(/Account No and IFSC/)).toBeTruthy()
+    expect(within(notice).getByRole('button', { name: 'Update Your Bank Details' }).disabled).toBe(false)
+    expect(within(ddRow('REQ-8')).getByRole('button', { name: /Correct and resubmit drawdown request REQ-8/ }).disabled).toBe(true)
+    await click(requestButton())
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('says Sent to LAS and keeps the buttons off while the request is with LAS', async () => {
+    api.getReadiness.mockResolvedValue({ ...READY, bank: { ready: false, missing: BANK_MISSING, request: { id: 'DU-2', status: 'Requested', requestedAt: '2026-11-21T10:00:00', remark: '' } } })
+    await renderPage()
+    expect(screen.getByText('Sent to LAS. Waiting for Your Details to Be Updated.')).toBeTruthy()
+    expect(requestButton().disabled).toBe(true)
+    expect(screen.getByRole('button', { name: 'Update Your Bank Details' }).disabled).toBe(true)
+  })
+
+  it('keeps Request drawdown on when only the Demat details are missing', async () => {
+    api.getReadiness.mockResolvedValue({ ...READY, demat: { ready: false, missing: [{ key: 'dp_id', label: 'DP ID' }], request: null } })
+    await renderPage()
+    expect(requestButton().disabled).toBe(false)
+    expect(screen.queryByText('Add Your Bank Details to Request a Drawdown')).toBeNull()
+    expect(screen.queryByText('Add Your Demat Details to Apply for a Loan')).toBeNull()
+  })
+
+  it('keeps Request drawdown on when LAS holds the details or cannot say', async () => {
+    await renderPage()
+    expect(requestButton().disabled).toBe(false)
+    expect(screen.queryByRole('region', { name: /Add Your Bank Details/ })).toBeNull()
+    cleanup()
+    api.getReadiness.mockResolvedValue({ ...READY, bank: { ready: false, missing: BANK_MISSING, request: null }, unavailable: true })
+    await renderPage()
+    expect(requestButton().disabled).toBe(false)
   })
 })

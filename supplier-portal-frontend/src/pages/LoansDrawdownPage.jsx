@@ -13,6 +13,9 @@ import { DOCUMENTS, formatLoanDate, formatMoney } from '../utils/loans'
 import { formatServerDate } from '../utils/serverTime'
 import useLiveRefresh from '../hooks/useLiveRefresh'
 import useFocusTarget from '../hooks/useFocusTarget'
+import useReadiness from '../hooks/useReadiness'
+import DetailsNotice from '../components/readiness/DetailsReadiness'
+import { gateOf } from '../utils/readiness'
 import DocumentButtons from '../components/loans/DocumentButtons'
 import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
 import { useSearchParams } from 'react-router-dom'
@@ -49,7 +52,7 @@ function Section({ title, subtitle, id, toolbar, children }) {
 }
 
 // The approved sanctions: one row each, with what is drawn and left, and Request drawdown.
-function SanctionsTable({ sanctions, onRequest, disabled }) {
+function SanctionsTable({ sanctions, onRequest, disabled, gate }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[920px] border-separate border-spacing-0" aria-label="Your Sanctions">
@@ -92,7 +95,8 @@ function SanctionsTable({ sanctions, onRequest, disabled }) {
                   {blocked ? (
                     <span className="inline-block max-w-56 whitespace-normal text-left text-[11px] font-semibold leading-4 text-slate-600">{s.blockReason || 'This Sanction Cannot Be Drawn Right Now.'}</span>
                   ) : (
-                    <Button className={SMALL_BTN} onClick={() => onRequest(s)} disabled={disabled} title={disabled ? 'Drawdown requests are unavailable right now: LAS has not sent the drawdown form. Please refresh in a little while.' : undefined} aria-label={`Request drawdown on sanction ${s.sanctionNo || s.id}`}>
+                    <Button className={SMALL_BTN} onClick={() => onRequest(s)} disabled={disabled || gate.blocked} aria-disabled={disabled || gate.blocked || undefined} aria-describedby={gate.describedBy}
+                      title={gate.blocked ? gate.reason : disabled ? 'Drawdown requests are unavailable right now: LAS has not sent the drawdown form. Please refresh in a little while.' : undefined} aria-label={`Request drawdown on sanction ${s.sanctionNo || s.id}`}>
                       <Plus size={13} /> Request drawdown
                     </Button>
                   )}
@@ -109,7 +113,7 @@ function SanctionsTable({ sanctions, onRequest, disabled }) {
 const DD_COLUMNS = ['Request No.', 'Sanction No.', 'Amount', 'Start date', 'End date', 'Submitted', 'Status', 'Source', 'Transaction No.', 'Memo', 'Action']
 
 // Every drawdown on the customer's sanctions: one row each; a remark from LAS goes on a line under its row.
-function DrawdownsTable({ drawdowns, onCorrect, onView }) {
+function DrawdownsTable({ drawdowns, onCorrect, onView, gate }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[1040px] border-separate border-spacing-0" aria-label="Drawdown Requests">
@@ -154,7 +158,7 @@ function DrawdownsTable({ drawdowns, onCorrect, onView }) {
                   </td>
                   <td className={`${TD} ${NUM}`}>
                     {returned ? (
-                      <Button className={SMALL_BTN} onClick={() => onCorrect(d)} aria-label={`Correct and resubmit drawdown request ${d.id}`}><PencilLine size={13} /> Correct & resubmit</Button>
+                      <Button className={SMALL_BTN} onClick={() => onCorrect(d)} disabled={gate.blocked} aria-disabled={gate.blocked || undefined} aria-describedby={gate.describedBy} title={gate.blocked ? gate.reason : undefined} aria-label={`Correct and resubmit drawdown request ${d.id}`}><PencilLine size={13} /> Correct & resubmit</Button>
                     ) : <span className="text-slate-400">—</span>}
                   </td>
                 </tr>
@@ -191,6 +195,9 @@ export default function LoansDrawdownPage() {
   const [form, setForm] = useState(null) // { sanction, drawdown }
   const [notice, setNotice] = useState('')
   const [viewing, setViewing] = useState(null) // the Drawdown Memo open in the viewer
+  const readiness = useReadiness()
+  // LAS must hold the Bank details before a drawdown is requested or resubmitted (the Demat details do not matter here).
+  const bank = gateOf(readiness.data, 'bank')
 
   const apply = useCallback(([opts, dds]) => {
     setOptions({ sanctions: [], choices: {}, defaults: {}, fields: [], ...(opts || {}) })
@@ -253,6 +260,7 @@ export default function LoansDrawdownPage() {
   return (
     <AppShell breadcrumb="Loans & Drawdown" actions={<RefreshButton onRefresh={load} loading={loading} />}>
       <PageContainer className="grid gap-3 pb-4">
+        <DetailsNotice kind="bank" gate={bank} onSent={readiness.refresh} />
         {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{notice}</p>}
         {lasDown && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">LAS can’t be reached right now, so some of your sanctions or drawdowns can’t be shown. Please try again in a little while.</p>}
 
@@ -268,7 +276,7 @@ export default function LoansDrawdownPage() {
             {error && <p role="alert" className="text-xs font-semibold text-red-700">{error}</p>}
             <Section title="Your Sanctions" id="dd-sanctions" subtitle="Draw against an approved sanction up to what it may still draw.">
               {sanctions.length ? (
-                <SanctionsTable sanctions={sanctions} onRequest={request} disabled={!options?.fields?.length} />
+                <SanctionsTable sanctions={sanctions} onRequest={request} disabled={!options?.fields?.length} gate={bank} />
               ) : (
                 !options?.lasUnavailable && <EmptyState compact art="approval" detail="You have no approved sanctions to draw from yet. They appear here once LAS approves your loan." />
               )}
@@ -276,7 +284,7 @@ export default function LoansDrawdownPage() {
 
             <Section title="Drawdown Requests" id="dd-requests" subtitle="Every drawdown on your sanctions, whether you requested it or LAS raised it." toolbar={toolbar}>
               {shown.length ? (
-                <DrawdownsTable drawdowns={shown} onCorrect={correct} onView={setViewing} />
+                <DrawdownsTable drawdowns={shown} onCorrect={correct} onView={setViewing} gate={bank} />
               ) : list?.lasUnavailable ? null : (
                 <EmptyState compact art={items.length ? 'search' : 'drawdown'} detail={items.length ? 'No Drawdowns Match This Filter.' : 'No Drawdown Requests Yet. Choose Request Drawdown on a Sanction to Raise One.'} />
               )}
@@ -285,7 +293,7 @@ export default function LoansDrawdownPage() {
         )}
       </PageContainer>
       {/* LAS's own Request a drawdown form (src/las): on this sanction, or a returned request opened to be corrected. */}
-      {form && <LasForm key={form.drawdown?.id || form.sanction?.id} kind="drawdown" sanctionId={form.sanction?.id || ''} drawdown={form.drawdown} onClose={closeForm} onSaved={(d) => saved(d, Boolean(form.drawdown))} />}
+      {form && <LasForm key={form.drawdown?.id || form.sanction?.id} kind="drawdown" sanctionId={form.sanction?.id || ''} drawdown={form.drawdown} onClose={closeForm} onSaved={(d) => saved(d, Boolean(form.drawdown))} onRefused={readiness.refresh} />}
       <LoanDocumentDialog document={viewing} onClose={() => setViewing(null)} />
     </AppShell>
   )

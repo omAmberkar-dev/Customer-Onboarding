@@ -152,10 +152,14 @@ def las_api(monkeypatch):
     # The backend's .env may name a fallback LAS: only the one stub here answers.
     monkeypatch.setenv("LAS_API_URL_FALLBACK", "")
     monkeypatch.setenv("PORTAL_JOURNEY_KEY", JOURNEY_KEY)
-    fake =SimpleNamespace(calls=[], get=FakeResponse(200, {"applications": []}), post=FakeResponse(201, {"application": LAS_APP}))
+    ready = {"found": True, "demat": {"missing": [], "request": None}, "bank": {"missing": [], "request": None}}
+    fake = SimpleNamespace(calls=[], get=FakeResponse(200, {"applications": []}), post=FakeResponse(201, {"application": LAS_APP}),
+                           readiness=FakeResponse(200, ready))
 
     def answer(method):
         def call(url, **kwargs):
+            if url.endswith("/readiness"):  # the submit's Demat check (customer_readiness.py): LAS says ready; not one of the calls these tests count
+                return fake.readiness
             fake.calls.append({"method": method, "url": url, **kwargs})
             reply = getattr(fake, method)
             if isinstance(reply, Exception):

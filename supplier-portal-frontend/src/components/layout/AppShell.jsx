@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ChevronDown, ChevronRight, LifeBuoy, LogOut, Menu, UserCog, X } from 'lucide-react'
 import AppLogo from '../common/AppLogo'
+import FourthSignalMark from '../common/FourthSignalMark'
 import useAuth from '../../hooks/useAuth'
 import VendorProfilePanel from './VendorProfilePanel'
 import AgreementBanner from './AgreementBanner'
@@ -22,16 +23,11 @@ import { displayName } from '../../utils/customer'
 // The avatar's initials.
 const initials = (name) => name.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'C'
 
-// The brand mark: the Fourth Signal bars in a white tile.
+// The brand mark: the Fourth Signal mark (the same artwork as the browser tab icon) in a white tile.
 function BrandMark() {
   return (
     <span className="shell-brand__mark" aria-hidden="true">
-      <svg viewBox="0 0 48 48">
-        <rect x="13" y="8" width="23" height="7" rx="3.5" fill="#c0252d" />
-        <rect x="13" y="17" width="17" height="7" rx="3.5" fill="#e3a71d" />
-        <rect x="13" y="26" width="19" height="7" rx="3.5" fill="#23855d" />
-        <circle cx="17" cy="39" r="4" fill="#626970" />
-      </svg>
+      <FourthSignalMark />
     </span>
   )
 }

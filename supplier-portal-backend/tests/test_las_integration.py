@@ -1,11 +1,13 @@
 """The LAS maker / checker API (las_integration.py), run against a throwaway SQLite database through sqlite_db."""
+import base64
 import sqlite3
 
 import pytest
 
 import app as portal
-from portal.api import las_integration
+from portal.api import documents, las_integration
 from portal.core import sqlite_db
+from portal.services import document_store
 
 KEY = "test-las-key"
 SCHEMA = """
@@ -46,7 +48,7 @@ def client(tmp_path, monkeypatch):
     db.close()
     monkeypatch.setattr(las_integration, "get_connection", lambda: sqlite_db.Connection(path))
     monkeypatch.setitem(las_integration.deps, "profile_fields", lambda: ["vendor_id", "email", "vendor_legal_name", "pan", "gstin", "demat_id", "dp_id", "bo_id", "depository", "account_holder_name", "bank_name", "branch_name", "bank_account_no", "ifsc_code", "status", "submission_round", "submitted_at"])
-    monkeypatch.setitem(las_integration.deps, "documents", lambda vendor_id: [{"type": "pan", "blob_name": f"vendor_{vendor_id}/pan.pdf"}])
+    monkeypatch.setitem(las_integration.deps, "documents", lambda vendor_id: [{"id": "pan_1", "type": "PAN card", "original_name": "pan.pdf", "size": 3, "content_base64": "JVBE"}])
     # The audit_log demat fallback: none here unless a test sets it (the table has the demat column).
     monkeypatch.setitem(las_integration.deps, "extra_details", lambda vendor_id: {})
     monkeypatch.setenv("LAS_INTEGRATION_KEY", KEY)
@@ -79,7 +81,7 @@ def test_queues_list_only_submitted_portal_applications(client):
 def test_application_details_include_demat_and_documents(client):
     body = call(client, "get", "/las/applications/84").get_json()
     assert body["queue"] == "maker" and body["details"]["demat_id"] == "12081600"
-    assert body["documents"] == [{"type": "pan", "blob_name": "vendor_84/pan.pdf"}]
+    assert body["documents"] == [{"id": "pan_1", "type": "PAN card", "original_name": "pan.pdf", "size": 3, "content_base64": "JVBE"}]
     assert call(client, "get", "/las/applications/86").status_code == 404  # not a portal application
 
 
@@ -217,3 +219,87 @@ def test_an_empty_value_for_an_empty_field_is_no_change(client, editable):
 def test_edit_needs_the_by_field_and_the_values(client, editable):
     assert call(client, "post", "/las/applications/84/edit", json={"values": {"branch_name": "Pune"}}).status_code == 400
     assert call(client, "post", "/las/applications/84/edit", json={"by": "maker1", "values": {}}).status_code == 400
+
+
+# --- the application's documents: held in the database, read by LAS with the application (2026-11-20) -----------------------
+
+PAN_BYTES = b"%PDF-1.4 pan " + bytes([0xFB, 0xFF, 0xFE, 0xFB, 0xEF])  # its base64 holds + and /, where base64url would hold - and _
+AADHAAR_BYTES = b"%PDF-1.4 aadhaar scan"
+HELD_TABLE = """CREATE TABLE onboarding_document (blob_name TEXT PRIMARY KEY, vendor_id INTEGER NOT NULL, metadata_json TEXT,
+  size_bytes INTEGER NOT NULL, content BLOB NOT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP);"""
+
+
+@pytest.fixture
+def held(client, monkeypatch):
+    """The real document export and release on the same throwaway database, with two files held for application 84."""
+    db = sqlite3.connect(client.path)
+    db.executescript(HELD_TABLE)
+    db.close()
+    monkeypatch.setattr(document_store, "get_connection", lambda: sqlite_db.Connection(client.path))
+    monkeypatch.setitem(las_integration.deps, "documents", documents.documents_for_las)
+    monkeypatch.setitem(las_integration.deps, "release_documents", documents.release_documents)
+    store = document_store.DbContainer()
+    for vendor, doc_type, name, content in ((84, "pan", "my pan.pdf", PAN_BYTES), (84, "aadhaar", "aadhaar.pdf", AADHAAR_BYTES), (85, "pan", "k-pan.pdf", PAN_BYTES)):
+        store.upload_blob(f"vendor_{vendor}/{doc_type}_{name[:3].strip()}{vendor}.pdf", content, metadata={
+            "vendor_id": str(vendor), "doc_type": doc_type, "original_name": name.replace(" ", "%20"), "uploaded_at": "now"})
+    return client
+
+
+def held_names(client, vendor_id):
+    return [r[0] for r in sqlite3.connect(client.path).execute("SELECT blob_name FROM onboarding_document WHERE vendor_id = ? ORDER BY blob_name", (vendor_id,))]
+
+
+def test_application_serves_each_document_with_its_file(held):
+    docs = call(held, "get", "/las/applications/84").get_json()["documents"]
+    assert [d["type"] for d in docs] == ["Aadhaar card", "PAN card"]
+    for d in docs:
+        assert set(d) == {"id", "type", "doc_type", "original_name", "size", "content_base64"}  # exactly this, no blob_name
+        assert isinstance(d["id"], str) and d["id"]
+        raw = base64.b64decode(d["content_base64"], validate=True)  # standard base64, padded
+        assert d["size"] == len(raw)
+        assert set(d["content_base64"]) <= set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=")
+        assert base64.b64encode(raw).decode() == d["content_base64"]
+    aadhaar, pan = docs
+    assert (aadhaar["doc_type"], aadhaar["original_name"], base64.b64decode(aadhaar["content_base64"])) == ("D02", "aadhaar.pdf", AADHAAR_BYTES)
+    assert (pan["doc_type"], pan["original_name"], base64.b64decode(pan["content_base64"])) == ("D01", "my pan.pdf", PAN_BYTES)
+    assert "+" in pan["content_base64"] or "/" in pan["content_base64"]
+    assert "blob_name" not in call(held, "get", "/las/applications/84").get_data(as_text=True)
+    assert len({d["id"] for d in docs}) == 2  # stable and distinct: the same call gives the same ids
+    assert [d["id"] for d in call(held, "get", "/las/applications/84").get_json()["documents"]] == [d["id"] for d in docs]
+
+
+def test_the_list_carries_no_file_bytes(held):
+    text = call(held, "get", "/las/applications?queue=all").get_data(as_text=True)
+    assert "content_base64" not in text and "documents" not in text
+
+
+def test_the_separate_document_route_is_gone(held):
+    assert call(held, "get", "/las/applications/84/documents/content?blob_name=vendor_84/pan_my84.pdf").status_code == 404
+
+
+def test_application_is_not_served_without_its_documents(client, monkeypatch):
+    def broken(vendor_id):
+        raise document_store.StorageError("storage down")
+
+    monkeypatch.setitem(las_integration.deps, "documents", broken)
+    r = call(client, "get", "/las/applications/84")
+    assert r.status_code == 503 and "documents" in r.get_json()["error"] and "details" not in r.get_json()
+
+
+def test_the_checkers_approval_releases_the_held_files_of_that_application_only(held):
+    assert len(held_names(held, 85)) == 1 and len(held_names(held, 84)) == 2
+    # A read, a maker action or a return keeps them: LAS copies them into SAP at the approval.
+    call(held, "get", "/las/applications/85")
+    assert len(held_names(held, 85)) == 1
+    r = call(held, "post", "/las/applications/85/actions", json={"role": "checker", "action": "approve", "by": "checker"})
+    assert r.status_code == 200 and status_of(held, 85) == "approved"
+    assert held_names(held, 85) == [] and len(held_names(held, 84)) == 2
+
+
+def test_a_release_that_fails_never_undoes_the_approval(held, monkeypatch):
+    def broken(vendor_id):
+        raise document_store.StorageError("storage down")
+
+    monkeypatch.setitem(las_integration.deps, "release_documents", broken)
+    r = call(held, "post", "/las/applications/85/actions", json={"role": "checker", "action": "approve", "by": "checker"})
+    assert r.status_code == 200 and status_of(held, 85) == "approved" and len(held_names(held, 85)) == 1

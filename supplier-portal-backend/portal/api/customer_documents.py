@@ -9,7 +9,7 @@ The vendor id sent is always the signed-in one's, so a customer only ever sees t
     GET /vendors/me/las-documents                               {"onboarded", "documents": [...], "stage"}
     GET /vendors/me/las-documents/<doc_id>/content?disposition=inline|attachment   one file, streamed through
 
-The documents uploaded with the onboarding application stay where they are (Azure Blob, GET /vendors/me/documents); nothing
+The documents uploaded with the onboarding application stay where they are (the portal database until LAS approves them, GET /vendors/me/documents); nothing
 here uploads to, replaces in or removes from LAS. Any failure is logged with its reason and answered in plain words.
 """
 import logging

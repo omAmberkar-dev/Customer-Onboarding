@@ -453,6 +453,18 @@ def submit_my_application():
         if documents_error:
             return jsonify({"error": documents_error, "field": "documents"}), 400
 
+        # The documents go to LAS now, while the customer is still looking at the form: LAS holds them through the maker's and checker's
+        # review and stores them in SAP at the approval. If LAS cannot take them nothing is submitted; the files stay as a draft here.
+        pushed = False
+        if document_routes.push_enabled():
+            try:
+                document_routes.push_documents_to_las(vendor_id, (before.get("submission_round") or 0) + 1)
+                pushed = True
+            except document_routes.DocumentPushError as err:
+                log.error("DOCUMENT_PUSH_FAILED vendor=%s: %s", vendor_id, err)
+                return jsonify({"error": "We couldn't send your documents to the bank's system right now, so nothing was submitted. "
+                                         "Your application is saved; please try again in a few minutes."}), 503
+
         # What was submitted in this round is kept (vendor_submission), so a later resubmission never overwrites it.
         current = {**before, **values}
         submitted = {field: current.get(field) for field in ("email", *ONBOARDING_FIELDS, *_demat_fields(), *_birth_date_fields())}
@@ -502,6 +514,12 @@ def submit_my_application():
     except MySQLError as err:
         return error_response(err)
 
+    if pushed:
+        # LAS holds the files now; the portal keeps each file's record only. A failure leaves the bytes here, which LAS also still reads.
+        try:
+            document_routes.release_pushed(vendor_id)
+        except Exception:  # noqa: BLE001
+            log.exception("Could not release the pushed documents of vendor %s", vendor_id)
     _send_registration_emails(
         vendor_id,
         vendor.get("vendor_legal_name") or vendor.get("name"),

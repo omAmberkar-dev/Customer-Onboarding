@@ -1,13 +1,14 @@
 """Customer documents between the portal and LAS (user decision, 2026-11-16).
 
-1. Transfer at onboarding. The documents a customer uploads with their application stay in the portal's Azure Blob container
-   until LAS's checker approves the application. LAS then copies each one into SAP DMS against the customer's new T009
+1. Transfer at onboarding. The documents a customer uploads with their application stay in the portal's database (document_store.py,
+   no blob storage) until LAS's checker approves the application; LAS now reads them with the application itself (las_integration.py,
+   content_base64) and the portal deletes the bytes after the approval. This report-back route remains for a transfer LAS records. LAS then copies each one into SAP DMS against the customer's new T009
    request (T017 link, the file's SHA-256 in T017 Comments) and reports each result here. The portal records it in
    document_transfer (one row per customer and SHA-256, so a repeated report never makes a second row). A transferred blob is
    kept 30 days (retain_until) and is then eligible for deletion; nothing here deletes it.
 
 2. Document change requests. An active customer adds or replaces a document by staging the file here
-   (document_change_request, the file in blob storage under doc_change/vendor_<id>/). LAS's maker forwards it (or returns /
+   (document_change_request, the file in the portal database under doc_change/vendor_<id>/). LAS's maker forwards it (or returns /
    rejects it), and a different LAS checker approves it: LAS writes DMS FIRST (a new document, or a new version of the one it
    replaces), then calls the approve action here with the DMS result. The rules are change_requests_review.py's: the request
    must be in the role's queue, the approving checker cannot be the maker who forwarded it, and nothing is forwarded or
@@ -42,12 +43,11 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote, unquote
 
-from azure.core.exceptions import AzureError
-from azure.storage.blob import ContentSettings
 from flask import Blueprint, Response, g, jsonify, request
 from mysql.connector import Error as MySQLError
 
 from portal.services import agreement_hold
+from portal.services.document_store import ContentSettings, StorageError
 from portal.services import application_history
 from portal.core import auth
 from portal.api import change_requests_review
@@ -218,7 +218,7 @@ def las_onboarding_documents(vendor_id):
         documents = onboarding_documents(_container(), vendor_id)
     except LookupError as err:
         return jsonify({"error": str(err)}), 503
-    except AzureError:
+    except StorageError:
         log.exception("Listing onboarding documents for vendor %s failed", vendor_id)
         return jsonify({"error": "Unable to read the customer's documents right now."}), 502
     items = [{**d, "transfer": _transfer_view(transfers.get(d["sha256"]))} for d in documents]
@@ -236,7 +236,7 @@ def las_onboarding_document_content(vendor_id):
         return _file_response(_read_blob(container, blob_name), blob_name)
     except LookupError as err:
         return jsonify({"error": str(err)}), 503
-    except AzureError:
+    except StorageError:
         log.exception("Reading an onboarding document for vendor %s failed", vendor_id)
         return jsonify({"error": "Unable to read the document right now."}), 502
 
@@ -281,7 +281,7 @@ def las_record_transfer(vendor_id):
         documents = onboarding_documents(_container(), vendor_id)
     except LookupError as err:
         return jsonify({"error": str(err)}), 503
-    except AzureError:
+    except StorageError:
         log.exception("Listing onboarding documents for vendor %s failed", vendor_id)
         return jsonify({"error": "Unable to read the customer's documents right now."}), 502
     document = next((d for d in documents if d["blob_name"] == report["blob_name"]), None)
@@ -475,7 +475,7 @@ def stage_change():
         on_file = onboarding_documents(container, vendor_id, with_hashes=False)
     except LookupError as err:
         return jsonify({"error": str(err)}), 503
-    except AzureError:
+    except StorageError:
         log.exception("Listing documents for vendor %s failed", vendor_id)
         return jsonify({"error": "Unable to check your documents right now. Please try again."}), 502
     held = {d["sha256"] for d in on_file if d["sha256"]} | {t["sha256"] for t in transfers} | {
@@ -510,7 +510,7 @@ def stage_change():
             metadata={"vendor_id": str(vendor_id), "doc_type": "doc_change", "original_name": quote(item.filename[:255], safe=""),
                       "uploaded_at": deps["now_text"](), "sha256": sha},
         )
-    except AzureError:
+    except StorageError:
         log.exception("Staging a document change for vendor %s failed", vendor_id)
         return jsonify({"error": "Unable to save the document. Please try again."}), 502
     try:
@@ -531,7 +531,7 @@ def stage_change():
     except MySQLError as err:
         try:
             container.delete_blob(blob_name)
-        except AzureError:
+        except StorageError:
             log.exception("Could not remove the staged file %s", blob_name)
         return _db_error(err)
     log.info("DOCUMENT_CHANGE_REQUESTED request=%s vendor=%s type=%s replaces=%s", request_id, vendor_id, doc_type, replaces)
@@ -543,7 +543,7 @@ def _staged_file(row):
         return _file_response(_read_blob(_container(), row["staged_blob_name"]), row["original_name"] or row["staged_blob_name"])
     except LookupError as err:
         return jsonify({"error": str(err)}), 503
-    except AzureError:
+    except StorageError:
         log.exception("Reading staged file of document change %s failed", row["request_id"])
         return jsonify({"error": "Unable to load the document right now."}), 502
 

@@ -33,9 +33,16 @@ def _no_real_outside_services(monkeypatch):
     fallback LAS), the SMTP account and Azure storage, so without this a test that misses its own fake would call the
     deployed LAS with the portal's key or send real email (2026-11-19). A test that needs one of these sets its own fake
     after this fixture has run."""
-    for name in ("LAS_API_URL", "LAS_API_URL_FALLBACK", "SMTP_HOST", "SMTP_USER", "SMTP_PASS",
-                 "AZURE_STORAGE_CONNECTION_STRING"):
+    for name in ("LAS_API_URL", "LAS_API_URL_FALLBACK", "SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
         monkeypatch.setenv(name, "")
+    # Nor the database that holds the uploaded documents (document_store.py): a test that needs them patches `_docs_container`
+    # with its own fake, or the store's connection (test_document_store.py). Unpatched, the documents simply cannot be read.
+    from mysql.connector import Error as MySQLError
+    from portal.services import document_store
+
+    def no_database():
+        raise MySQLError("no database in tests")
+    monkeypatch.setattr(document_store, "get_connection", no_database)
     # The PAN check against SAP (pan_registry, through LAS) is on by default and refuses when LAS cannot be asked;
     # tests that cover it switch it on with their own fake LAS (test_pan_registry.py).
     monkeypatch.setenv("VENDOR_PAN_SAP_CHECK", "off")

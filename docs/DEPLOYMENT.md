@@ -49,7 +49,7 @@ supplier-portal-backend/
    | `LAS_API_URL` | `https://fs-las-api-dwadfachgqbpgnfm.centralindia-01.azurewebsites.net` |
    | `LAS_INTEGRATION_KEY` | = `PORTAL_LAS_KEY` in LAS's settings |
    | `PORTAL_JOURNEY_KEY` | = `PORTAL_JOURNEY_KEY` in LAS's settings |
-   | `AZURE_STORAGE_CONNECTION_STRING`, `AZURE_DOCS_BLOB_CONTAINER` | document storage |
+   | _(none)_ | onboarding documents are kept in the database (`migrations/onboarding_document.sql`), not in blob storage |
    | `SHARED_SERVICE_API_KEY`, `SMTP_*`, `SUPPORT_*` … | as in `.env.example` |
 
    Leave `LAS_API_URL_FALLBACK` unset in Azure (it is for a developer's local LAS).

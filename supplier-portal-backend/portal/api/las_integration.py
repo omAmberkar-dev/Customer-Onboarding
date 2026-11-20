@@ -12,11 +12,13 @@ vendor.status, so the customer's portal shows where the application stands:
 
 Called server to server: every request carries the shared key from LAS_INTEGRATION_KEY in the X-LAS-Key header.
 
-    GET  /las/applications?queue=maker|checker|all      submitted portal applications (summaries)
+    GET  /las/applications?queue=maker|checker|all      submitted portal applications (summaries, no documents' bytes)
     GET  /las/applications/<id>                          one application: every detail, demat included, its documents and its
                                                          history (each round's submission, the returns with their reasons, the
-                                                         audit trail: application_history.las_history)
-    GET  /las/applications/<id>/documents/content?blob_name=...   one document's file
+                                                         audit trail: application_history.las_history). Each document carries its
+                                                         file: {id, type, doc_type, original_name, size, content_base64}
+                                                         (documents.documents_for_las). There is no blob storage and no separate
+                                                         route for a file: the application is the one place LAS reads them.
     GET  /las/return-reasons                             the reasons a field can be returned for
     POST /las/applications/<id>/actions                  {"role", "action", "by", "remark", "items", "to"}
 
@@ -25,6 +27,7 @@ actor and the LAS user in after_value. A resubmitted application is the same ven
 raised; a checker's return to the maker keeps the round.
 """
 import hmac
+import logging
 import os
 from datetime import date, datetime
 from decimal import Decimal
@@ -39,6 +42,7 @@ from portal.services.vendors import REQUIRED_FIELDS
 from portal.core.db import error_response, get_connection
 
 bp = Blueprint("las_integration", __name__, url_prefix="/las")
+log = logging.getLogger(__name__)
 deps = {}
 
 SOURCE = "self_service"
@@ -62,8 +66,8 @@ DEMAT_LABELS = {"demat_id": "Demat ID", "dp_id": "DP ID", "bo_id": "BO ID", "dep
 
 
 def configure(**kwargs):
-    """profile_fields() -> the vendor columns to return; documents(vendor_id) -> the documents list;
-    document_response(vendor_id, blob_name) -> one document's response; editable_fields() -> the form's fields the maker may
+    """profile_fields() -> the vendor columns to return; documents(vendor_id) -> the documents LAS reads (with content_base64);
+    release_documents(vendor_id) -> deletes the application's held files after the checker's approval; editable_fields() -> the form's fields the maker may
     edit; normalise_values(data) -> (values, demat_values), cleaned as the customer's own save cleans them; demat_columns() ->
     whether the vendor table has the demat columns; save_demat_fallback(cursor, vendor_id, values) -> keeps demat values in
     audit_log while it does not (onboarding.py)."""
@@ -151,8 +155,11 @@ def get_application(vendor_id):
         return jsonify({"error": "Application not found."}), 404
     try:
         documents = deps["documents"](vendor_id)
-    except Exception:  # noqa: BLE001 - storage being unreachable must not hide the application itself
-        documents = None
+    except Exception:  # noqa: BLE001
+        # LAS copies these files into SAP when its checker approves: an application served without them (or with some missing) would be
+        # approved with no documents in SAP, and the bytes are deleted after approval. So it is not served at all until they can be read.
+        log.exception("Could not read the documents of application %s for LAS", vendor_id)
+        return jsonify({"error": "The application's documents can't be read right now. Please try again."}), 503
     details = {key: _plain(value) for key, value in row.items() if key not in ("password", "correction_fields")}
     # Details kept outside the vendor row (app.demat_fallback: the demat values while the table has no demat columns).
     for key, value in (deps.get("extra_details", lambda _id: {})(vendor_id) or {}).items():
@@ -162,13 +169,6 @@ def get_application(vendor_id):
     except MySQLError as err:  # the application itself still shows; the history says why it is missing
         history = {"error": str(err)}
     return jsonify({**_summary(row), "details": details, "documents": documents, "history": history}), 200
-
-
-@bp.get("/applications/<int:vendor_id>/documents/content")
-def document_content(vendor_id):
-    if _application(vendor_id) is None:
-        return jsonify({"error": "Application not found."}), 404
-    return deps["document_response"](vendor_id, (request.args.get("blob_name") or "").strip())
 
 
 @bp.get("/return-reasons")
@@ -292,6 +292,14 @@ def act(vendor_id):
         return error_response(err)
     finally:
         conn.close()
+    if (role, action) == ("checker", "approve"):
+        # LAS read the files with the application before this approval and has copied them into SAP: the portal need not keep them.
+        # A failure here never undoes the approval; the files stay until a later release (logged).
+        try:
+            if deps.get("release_documents"):
+                log.info("APPLICATION_DOCUMENTS_RELEASED application=%s files=%s", vendor_id, deps["release_documents"](vendor_id))
+        except Exception:  # noqa: BLE001
+            log.exception("Could not delete the documents of approved application %s", vendor_id)
     return jsonify(_summary({**row, "status": new_status})), 200
 
 

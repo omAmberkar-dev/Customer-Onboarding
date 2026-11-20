@@ -108,12 +108,12 @@ export function useFinance() {
       .catch((err) => setState({ data: null, error: err.message || 'Unable to Load Your Loan Figures.', loading: false }))
   }, [])
   useEffect(() => { run(false) }, [run])
-  // LAS pushed something for this customer (a receipt decided, money allocated, an invoice issued): fetch the new position
-  // quietly, keeping what is on screen until it arrives (a failed quiet fetch leaves it as it is).
-  useLiveRefresh(() => {
-    loadFinance({ fresh: true }).then((data) => setState({ data, error: '', loading: false })).catch(() => {})
-  })
-  return { ...state, reload: () => run(true) }
+  // Fetches the new position quietly, keeping what is on screen until it arrives (a failed quiet fetch leaves it as it is).
+  // Returns the promise, so a timed refresh (hooks/useAutoRefresh.js) can wait for it.
+  const quiet = useCallback(() => loadFinance({ fresh: true }).then((data) => setState({ data, error: '', loading: false })).catch(() => {}), [])
+  // LAS pushed something for this customer (a receipt decided, money allocated, an invoice issued).
+  useLiveRefresh(quiet)
+  return { ...state, reload: () => run(true), quiet }
 }
 
 // The schedule as instalments: one row per disbursement and due date, its principal, interest and charges (fees and

@@ -42,8 +42,8 @@ def _wire(settings):
     las_integration.configure(
         profile_fields=lambda: [*vendors.VENDOR_RESPONSE_FIELDS, *onboarding._demat_fields(), *onboarding._birth_date_fields()],
         extra_details=lambda *args, **kwargs: onboarding.demat_fallback(*args, **kwargs),
-        documents=lambda vendor_id: documents._documents_for(vendor_id),
-        document_response=lambda vendor_id, blob_name: documents._document_response(vendor_id, blob_name),
+        documents=lambda vendor_id: documents.documents_for_las(vendor_id),
+        release_documents=lambda vendor_id: documents.release_documents(vendor_id),
         # The maker's edit (las_integration.edit): the same fields and cleaning the customer's own form uses.
         # The demat fields are always editable: without the vendor table's demat columns, the edit keeps them through
         # save_demat_fallback (audit_log), as the customer's own save does. Gating them on the columns refused LAS's maker.

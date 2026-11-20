@@ -11,6 +11,7 @@ import { KpiCard as FinanceKpi, Panel } from '../components/finance/FinanceUi'
 import { MonthlyChart, UtilisationChart } from '../components/finance/Charts'
 import { getMyActivity, getMyHome, getMyLoans } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
+import useAutoRefresh from '../hooks/useAutoRefresh'
 import useLiveRefresh from '../hooks/useLiveRefresh'
 import { greetingName } from '../utils/customer'
 import { formatLoanDate, formatMoney } from '../utils/loans'
@@ -29,9 +30,11 @@ function useSection(load) {
     load().then((data) => setState({ data, error: '', loading: false })).catch((err) => setState({ data: null, error: err.message || 'Unable to Load This.', loading: false }))
   }, [load])
   useEffect(() => { reload() }, [reload])
-  // Something new arrived from LAS for this customer: fetch it quietly (the figures stay up while it loads).
-  useLiveRefresh(() => { load().then((data) => setState({ data, error: '', loading: false })).catch(() => {}) })
-  return { ...state, reload }
+  // Fetches it quietly (the figures stay up while it loads); a failed quiet fetch leaves them as they are.
+  const quiet = useCallback(() => load().then((data) => setState({ data, error: '', loading: false })).catch(() => {}), [load])
+  // Something new arrived from LAS for this customer.
+  useLiveRefresh(quiet)
+  return { ...state, reload, quiet }
 }
 
 // A section that could not be loaded: says so (never a zero) and offers to retry.
@@ -241,6 +244,9 @@ export default function HomePage() {
   const home = useSection(getMyHome)
   const loans = useSection(getMyLoans)
   const finance = useFinance()
+  // The KPIs, charts and lists stay current on their own: every 30 s while the tab is in view and when the customer returns to it,
+  // besides the push-driven refresh above (some figures change with no message sent: utilisation, a due date passing, collateral).
+  useAutoRefresh(() => Promise.all([home.quiet(), loans.quiet(), finance.quiet()]))
   const h = home.data
   const unavailable = (key) => Boolean(home.error) || Boolean(h?.unavailable?.includes(key))
 

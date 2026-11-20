@@ -1,6 +1,13 @@
-"""Supporting documents uploaded with the onboarding request (Azure Blob Storage, no database table).
+"""Supporting documents uploaded with the onboarding request, kept in the portal database (document_store.py).
 
-Moved out of app.py (2026-11-17 restructure); behaviour unchanged."""
+Not in blob storage any more (2026-11-20): each file is a row of `onboarding_document` (onboarding_document.sql), validated as before
+(PDF, JPG or PNG, at most 5 MB, real content for its extension), and held with the application until LAS's checker approves it.
+Before the customer submits, the files are a draft hold here. At Submit the portal pushes them to LAS (push_documents_to_las, when
+PORTAL_PUSH_DOCUMENTS_TO_LAS is on) and drops their bytes (release_pushed), keeping only each file's record so the form still lists it;
+LAS holds them through the maker's and checker's review and stores them in SAP at the checker's approval. While a file's bytes are
+still here (not pushed, or pushing is off), GET /las/applications/<id> serves them too (documents_for_las: content_base64). After the
+approval release_documents removes what is left."""
+import base64
 import logging
 import hashlib
 import os
@@ -8,14 +15,13 @@ import uuid
 from pathlib import Path
 from urllib.parse import quote, unquote
 
-from azure.core.exceptions import AzureError
-from azure.storage.blob import BlobServiceClient, ContentSettings
 from flask import Blueprint, Response, g, jsonify, request
 from mysql.connector import Error as MySQLError
 
 from portal.core import auth
 from portal.core.db import error_response, get_connection
 from portal.services import agreement_hold, rejections
+from portal.services.document_store import ContentSettings, DbContainer, StorageError
 from portal.api import agreements
 from portal.integrations.shared_services import _now_ist_text
 
@@ -23,9 +29,8 @@ log = logging.getLogger(__name__)
 bp = Blueprint("documents", __name__)
 
 
-# Supporting documents uploaded with an onboarding request, kept in the Azure Blob container named by
-# AZURE_DOCS_BLOB_CONTAINER (no database table needed):
-#   vendor_<id>/<type>_<random>.<ext>, with the original file name, type and upload time as blob metadata.
+# Supporting documents uploaded with an onboarding request, kept in the onboarding_document table (document_store.py), each under a unique
+# name, vendor_<id>/<type>_<random>.<ext>, with the original file name, type, upload time and SHA-256 kept beside it.
 # Each type maps to how many files it accepts. Keep this in step with the portal's "Upload supporting documents".
 DOCUMENT_TYPES = {
     "pan": ("PAN card", 1),
@@ -52,13 +57,18 @@ DOCUMENT_CONTENT_TYPES = {
 }
 
 
+class DocumentPushError(Exception):
+    """The documents could not be sent to LAS; the message is for the log, the route answers the customer in plain words."""
+
+
+def push_enabled():
+    """Whether Submit sends the documents to LAS (LAS must have PUT /api/customer-portal/portal-applications/<id>/documents)."""
+    return os.getenv("PORTAL_PUSH_DOCUMENTS_TO_LAS", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def _docs_container():
-    """The supporting-documents blob container, or None when Azure storage is not configured."""
-    connection_string = os.getenv("AZURE_STORAGE_CONNECTION_STRING")
-    container_name = os.getenv("AZURE_DOCS_BLOB_CONTAINER")
-    if not connection_string or not container_name:
-        return None
-    return BlobServiceClient.from_connection_string(connection_string).get_container_client(container_name)
+    """Where the documents are kept: the portal database (never blob storage). Always available; a database problem is a StorageError."""
+    return DbContainer()
 
 
 @bp.post("/vendors/<int:vendor_id>/documents")
@@ -169,20 +179,20 @@ def upload_vendor_documents(vendor_id):
                 "size": len(content),
                 "uploaded_at": uploaded_at,
             })
-    except AzureError:
+    except StorageError:
         log.exception("Uploading supporting documents for vendor %s failed", vendor_id)
         # Do not leave half a set behind: remove whatever this request already stored.
         for blob_name in uploaded_blobs:
             try:
                 container.delete_blob(blob_name)
-            except AzureError:
+            except StorageError:
                 log.exception("Could not remove %s after a failed upload", blob_name)
         return jsonify({"error": "Unable to save the documents. Please try again."}), 502
 
     for blob_name in replaced_blobs:
         try:
             container.delete_blob(blob_name)
-        except AzureError:
+        except StorageError:
             log.exception("Could not remove the replaced document %s", blob_name)
 
     # A replaced document answers a "doc_<type>" flag on the open return.
@@ -203,6 +213,7 @@ def _documents_on_file(container, vendor_id):
             "size": blob.size,
             "uploaded_at": metadata.get("uploaded_at"),
             "blob_name": blob.name,
+            "held": getattr(blob, "held", True),
         })
     return documents
 
@@ -217,7 +228,7 @@ def list_my_documents():
         return jsonify({"documents": [], "storage_configured": False}), 200
     try:
         documents = _documents_on_file(container, vendor_id)
-    except AzureError:
+    except StorageError:
         log.exception("Listing documents for vendor %s failed", vendor_id)
         return jsonify({"error": "Unable to load your documents right now."}), 502
     return jsonify({"documents": documents, "storage_configured": True}), 200
@@ -249,8 +260,10 @@ def _document_response(vendor_id, blob_name):
         match = next((item for item in _documents_on_file(container, vendor_id) if item["blob_name"] == blob_name), None)
         if match is None:  # also excludes the agreement files, which are not listed with the supporting documents
             return jsonify({"error": "Document not found."}), 404
+        if not match["held"]:
+            return jsonify({"error": "This document was sent to the bank with your application and can't be previewed here."}), 404
         content = container.get_blob_client(blob_name).download_blob().readall()
-    except AzureError:
+    except StorageError:
         log.exception("Reading a document for vendor %s failed", vendor_id)
         return jsonify({"error": "Unable to load the document right now."}), 502
     extension = Path(blob_name).suffix.lower()
@@ -284,7 +297,73 @@ def delete_my_document():
             return jsonify({"error": "Document not found."}), 404
         container.delete_blob(blob_name)
         documents = [item for item in documents if item["blob_name"] != blob_name]
-    except AzureError:
+    except StorageError:
         log.exception("Removing a document for vendor %s failed", vendor_id)
         return jsonify({"error": "Unable to remove the document. Please try again."}), 502
     return jsonify({"documents": documents, "storage_configured": True}), 200
+
+
+def documents_for_las(vendor_id):
+    """The application's documents as LAS reads them (GET /las/applications/<id>) and as Submit pushes them: one entry per uploaded
+    file, each with its bytes while the portal still holds them.
+        {id, type, doc_type, original_name, size, content_base64}
+    A file already pushed to LAS (its bytes released) is listed without content_base64: LAS holds it, and a push is the full list, so
+    LAS keeps what it holds, stores what is new and drops what is no longer listed.
+    id is stable (the file's own unique name without its folder or extension); type is the document type's name as SAP's customer
+    document types are named (PAN card, Aadhaar card, ...); doc_type its SAP code (D01 PAN card, D02 Aadhaar card, D03 GST registration
+    certificate, D04 bank account proof, D05 CIN, D06 other); size is the decoded length of content_base64, which is standard
+    base64 with padding. Raises StorageError when a file cannot be read: LAS must not approve on a list that is missing one."""
+    from portal.api.document_sync import LAS_TYPES  # the portal types as SAP's document type codes
+
+    container = _docs_container()
+    documents = []
+    for item in _documents_on_file(container, vendor_id):
+        if item["type"] not in DOCUMENT_TYPES:
+            continue
+        entry = {
+            "id": Path(item["blob_name"]).stem,
+            "type": DOCUMENT_TYPES[item["type"]][0],
+            "doc_type": LAS_TYPES.get(item["type"]),
+            "original_name": item["original_name"],
+            "size": item["size"],
+        }
+        if item["held"]:
+            content = container.get_blob_client(item["blob_name"]).download_blob().readall()
+            entry["size"] = len(content)
+            entry["content_base64"] = base64.b64encode(content).decode("ascii")
+        documents.append(entry)
+    return documents
+
+
+def push_documents_to_las(vendor_id, round_no):
+    """Sends the application's documents to LAS: PUT {LAS}/api/customer-portal/portal-applications/<id>/documents
+    {"round": n, "documents": [documents_for_las entries]}. LAS answers 2xx once it holds them (see docs/LAS-DOCUMENT-PUSH.md).
+    Raises DocumentPushError when it did not; nothing is released then. Idempotent: pushing the same list again changes nothing."""
+    from portal.integrations import las_client
+
+    try:
+        payload = {"round": round_no, "documents": documents_for_las(vendor_id)}
+        response = las_client.put(f"/portal-applications/{vendor_id}/documents", json=payload)
+    except (StorageError, las_client.LasUnavailable) as err:
+        raise DocumentPushError(str(err)) from err
+    if not response.ok:
+        raise DocumentPushError(f"LAS answered HTTP {response.status_code}: {(response.text or '')[:200]}")
+    return len(payload["documents"])
+
+
+def release_pushed(vendor_id):
+    """Drops the bytes of every file LAS now holds, keeping each file's record. Returns how many."""
+    container = _docs_container()
+    names = [item["blob_name"] for item in _documents_on_file(container, vendor_id) if item["type"] in DOCUMENT_TYPES and item["held"]]
+    for name in names:
+        container.release_blob(name)
+    return len(names)
+
+
+def release_documents(vendor_id):
+    """Deletes the application's uploaded files once LAS's checker has approved it and LAS has copied them into SAP. Returns how many."""
+    container = _docs_container()
+    names = [item["blob_name"] for item in _documents_on_file(container, vendor_id) if item["type"] in DOCUMENT_TYPES]
+    for name in names:
+        container.delete_blob(name)
+    return len(names)

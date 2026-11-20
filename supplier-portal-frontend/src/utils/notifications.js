@@ -7,6 +7,8 @@
 // event is left out so it is not told twice; what LAS does not push (the application, change requests, a drawdown disbursed or settled,
 // repayments due) stays. Nothing is copied or stored: this only merges what the two endpoints answer.
 
+import { parseServerTime } from './serverTime'
+
 // A bell item's workflow, from the page it opens when the backend did not say (an item from before workflows were sent).
 export const WORKFLOWS = [
   ['onboarding', 'Application'], ['agreement', 'Agreement'], ['loans', 'Loans'], ['drawdowns', 'Drawdowns'], ['invoices', 'Invoices'],
@@ -43,7 +45,8 @@ export const fromCenter = (item) => ({
 })
 export const fromBell = (item) => ({
   id: item.id, source: 'bell', kind: item.kind === 'action' ? 'action' : 'update', type: '', title: item.title, text: (item.detail || []).filter(Boolean).join(' · '),
-  when: item.on ? `${item.on}T12:00:00` : '', read: Boolean(item.read), link: item.to || '', tone: item.tone || 'pending', workflow: workflowOf(item), stage: item.stage || '', raw: item,
+  // The bell dates an item by the day only: for ordering it counts as noon IST (06:30 UTC) of that day (utils/serverTime.js).
+  when: item.on ? `${String(item.on).slice(0, 10)}T06:30:00Z` : '', read: Boolean(item.read), link: item.to || '', tone: item.tone || 'pending', workflow: workflowOf(item), stage: item.stage || '', raw: item,
 })
 
 // The one list: the Notification Center's messages and the bell's items that LAS does not push, newest first (the same id once;
@@ -51,7 +54,11 @@ export const fromBell = (item) => ({
 export function mergeNotifications(center, bell) {
   const seen = new Set()
   const merged = [...(center || []).map(fromCenter), ...(bell || []).filter(keepDerived).map(fromBell)].filter((n) => (seen.has(n.id) ? false : (seen.add(n.id), true)))
-  merged.sort((a, b) => b.when.localeCompare(a.when) || a.id.localeCompare(b.id))
+  // Newest first by the real moment, never by the text of the timestamp: the two sources write times differently (a space or
+  // a T, with or without a zone), which text order would get wrong. An item with no readable time goes last.
+  const moment = (n) => parseServerTime(n.when)?.getTime() ?? -Infinity
+  const key = new Map(merged.map((n) => [n.id, moment(n)]))
+  merged.sort((a, b) => (key.get(b.id) === key.get(a.id) ? a.id.localeCompare(b.id) : key.get(b.id) > key.get(a.id) ? 1 : -1))
   return merged
 }
 export const unreadOf = (list) => list.filter((n) => !n.read).length

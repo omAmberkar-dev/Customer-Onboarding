@@ -68,7 +68,7 @@ async function renderCenter() {
 const list = () => screen.getByRole('region', { name: 'Notifications' })
 const rows = () => within(list()).getAllByTestId('nc-item')
 const row = (subject) => rows().find((r) => r.textContent.includes(subject))
-// A row is two buttons (2026-11-19): the row itself goes to the notification's record; the arrow shows its content and PDFs in place.
+// A row is two buttons: its title and the arrow. Both (and a click on the row itself) show its content and PDFs in place.
 const main = (subject) => within(row(subject)).getAllByRole('button')[0]
 const header = (subject) => within(row(subject)).getByRole('button', { name: /details of/ })
 const open = async (subject) => { await act(async () => { fireEvent.click(header(subject)) }) }
@@ -101,7 +101,6 @@ describe('Notification Center', () => {
     const cells = within(row('Your drawdown DD-501')).getAllByRole('cell').map((c) => c.textContent)
     expect(cells).toEqual(expect.arrayContaining(['1000-55', 'SN-77', 'DD-501']))
     expect(within(row('Your drawdown DD-501')).getByText('16 Nov 2026', { exact: false })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Notification Center: 2 unread' }).getAttribute('href')).toBe('/notifications')
     // ONE list: no category tabs (Emails, Memos, Invoices, Agreements, Receipts, ...), only the unread toggle.
     for (const tab of ['All', 'Emails', 'Memos', 'Invoices', 'Agreements', 'Receipts', 'Allocations', 'Drawdowns', 'Sanctions'])
       expect(screen.queryByRole('button', { name: new RegExp(`^${tab}\\d*$`) })).toBeNull()
@@ -164,7 +163,7 @@ describe('Notification Center', () => {
     expect(within(panel).getByText('Your sanction is approved.')).toBeTruthy()
     expect(within(panel).getByText('Sanction_Memo_SN-77.pdf')).toBeTruthy()
     expect(within(panel).queryByText('View Only')).toBeNull()
-    expect(within(panel).getByRole('link', { name: /Go to Loans & Sanctions/ }).getAttribute('href')).toBe('/loans')
+    expect(within(panel).getByRole('link', { name: /Go to Sanctions/ }).getAttribute('href')).toBe('/loans')
     await act(async () => { fireEvent.click(within(panel).getByRole('button', { name: 'Download Sanction Memo' })) })
     expect(api.downloadLoanDocument).toHaveBeenCalledWith('sanction', '1000-55', 'Sanction_Memo_SN-77.pdf')
     await act(async () => { fireEvent.click(within(panel).getByRole('button', { name: 'View Sanction Memo' })) })
@@ -223,14 +222,31 @@ describe('Notification Center', () => {
     expect(rows()).toHaveLength(4) // the history stays
   })
 
-  it('goes to the notification’s own record when its row is opened, marking it read', async () => {
+  it('expands a row in place when it is clicked, marking it read, and stays on the page', async () => {
     const RECEIPT = { ...EMAIL, id: 'comm-8', type: 'receipt', subject: 'Receipt 30000005 approved', link: '/payments?receipt=30000005', hasBody: false, read: false }
     answer({ items: [RECEIPT, ...ALL.items], unread: 3 })
     await renderCenter()
-    await act(async () => { fireEvent.click(main('Receipt 30000005 approved')) })
+    // Anywhere on the row (not only its title button) opens it.
+    await act(async () => { fireEvent.click(within(row('Receipt 30000005 approved')).getByText('Receipt 30000005 approved')) })
     expect(api.markNotificationCenterRead).toHaveBeenCalledWith(['comm-8'])
-    // Receipts (the page the link names), not the Notification Center any more.
-    expect(await screen.findByRole('heading', { level: 1, name: 'Receipts' })).toBeTruthy()
+    expect(header('Receipt 30000005 approved').getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('heading', { level: 1, name: 'Notification Center' })).toBeTruthy()
+    await act(async () => { fireEvent.click(main('Receipt 30000005 approved')) })
+    expect(header('Receipt 30000005 approved').getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('shows a self-contained HTML email as itself in a sandboxed frame, not in the portal’s styling', async () => {
+    const PAGE = '<!doctype html><html><head><style>td{border:1px solid #ccc}</style></head><body><p onclick="x()">Your loan sanction is approved</p><script>window.__pwned=1</script></body></html>'
+    api.getNotificationCenterItem.mockResolvedValue({ ...EMAIL, body: PAGE, bodyFormat: 'document' })
+    await renderCenter()
+    await open('Your drawdown DD-501 is approved')
+    const frame = await screen.findByTitle(/Your drawdown DD-501 is approved/, { selector: 'iframe' })
+    const sandbox = frame.getAttribute('sandbox').split(/\s+/)
+    expect(sandbox).not.toContain('allow-scripts') // nothing in the email can run
+    expect(frame.getAttribute('srcdoc')).toContain('Content-Security-Policy')
+    expect(frame.getAttribute('srcdoc')).toContain('td{border:1px solid #ccc}')
+    for (const bad of ['<script', 'onclick', '__pwned']) expect(frame.getAttribute('srcdoc')).not.toContain(bad)
+    expect(window.__pwned).toBeUndefined()
   })
 
   it('lists documents only: memos, invoices, receipts and anything with a PDF; a plain message is the bell’s', async () => {
@@ -258,7 +274,7 @@ describe('Notification Center', () => {
     expect(screen.queryByRole('button', { name: /Mark all read/ })).toBeNull()
     await open('Sanction SN-77 approved')
     expect(api.markNotificationCenterRead).not.toHaveBeenCalled()
-    expect(within(document.getElementById('nc-item-comm-1')).getByRole('link', { name: /Go to Loans & Sanctions/ })).toBeTruthy()
+    expect(within(document.getElementById('nc-item-comm-1')).getByRole('link', { name: /Go to Sanctions/ })).toBeTruthy()
   })
 
   it('shows empty, partly unavailable and unavailable states', async () => {
@@ -306,24 +322,6 @@ describe('Notification Center', () => {
     expect(api.downloadLoanDocument).not.toHaveBeenCalled()
   })
 
-  it('says at once when a new message arrives, with its PDF, and shows it in the open list', async () => {
-    await renderCenter()
-    // What was unread at sign-in is the count only, never an alert.
-    expect(screen.queryByTestId('nc-alert')).toBeNull()
-    answer({ items: [KEPT, ...ALL.items], unread: 3, counts: { ...ALL.counts, memo: 2 } })
-    await act(async () => { window.dispatchEvent(new Event(api.NOTIFICATION_CENTER_CHANGED_EVENT)) })
-    const alert = screen.getByTestId('nc-alert')
-    expect(alert.textContent).toContain('New message')
-    expect(alert.textContent).toContain(KEPT.subject)
-    expect(alert.textContent).toContain('Sanction_Memo_SN-78.pdf')
-    expect(screen.getByRole('link', { name: 'Notification Center: 3 unread' })).toBeTruthy()
-    expect(row(KEPT.subject)).toBeTruthy()
-    await act(async () => { fireEvent.click(within(alert).getByRole('button', { name: 'Dismiss' })) })
-    expect(screen.queryByTestId('nc-alert')).toBeNull()
-    // Checked again with nothing new: no alert.
-    await act(async () => { window.dispatchEvent(new Event(api.NOTIFICATION_CENTER_CHANGED_EVENT)) })
-    expect(screen.queryByTestId('nc-alert')).toBeNull()
-  })
 })
 
 describe('SafeHtml', () => {

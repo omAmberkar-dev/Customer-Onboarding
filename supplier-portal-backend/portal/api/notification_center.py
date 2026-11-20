@@ -409,9 +409,12 @@ def _communications_reader(cursor, vendor_id):
 
 
 def _content(body):
-    """(content, format): sanitised HTML, or plain text as it was sent."""
+    """(content, format): a whole HTML page as sent ("document", shown in a sandboxed frame), sanitised HTML ("html"), or plain
+    text as it was sent ("text")."""
     if not body:
         return None, None
+    if safe_html.is_document(body):
+        return body, "document"
     if safe_html.is_html(body):
         return safe_html.sanitise(body), "html"
     return body, "text"

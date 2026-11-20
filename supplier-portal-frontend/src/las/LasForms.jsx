@@ -28,6 +28,7 @@ import { date } from './src/utils/format.js'
 import { getBusinessPartners } from './src/api/endpoints.js'
 import { getLasDrawdownContext, resubmitDrawdown, submitDrawdown, submitLasSanction } from '../api/vendorApi'
 import { OPEN_PROFILE_EVENT } from '../utils/events'
+import { Bone, SkeletonFields, SkeletonRegion } from '../components/common/Skeleton'
 
 // The `details.code` of LAS's 409 when the customer's Demat (before a sanction) or Bank (before a drawdown) details are missing.
 const DETAILS_MISSING = 'CUSTOMER_DETAILS_MISSING'
@@ -60,7 +61,7 @@ const SUBMIT = {
     label: 'Submit application',
     confirm: {
       title: 'Submit loan application',
-      message: 'Your loan application goes to the LAS maker for review, then to the checker for approval. You can follow it on Loans & Sanctions.',
+      message: 'Your loan application goes to the LAS maker for review, then to the checker for approval. You can follow it on Sanctions.',
       ok: 'Submit application',
     },
   },
@@ -202,8 +203,15 @@ const penalDisplay = (f) => ({
   submit: false,
   tip: `Extra interest charged on overdue amounts: ${DEFAULT_PENAL_INTEREST}%, set by the lender. It cannot be edited here.`,
 })
+/* Company code, Customer and Customer type are not the customer's to see or pick (human, 2026-11-21): the portal fixes
+   all three (the default company code, the signed-in customer's business partner, the type SAP holds for it). They are
+   left out of the drawing only: the form still loads, computes, checks and sends them, so LAS gets the same request. */
+const FIXED_FROM_VIEW = new Set(['companyCode', 'partner', 'customerType'])
 function portalSanctionFields(fields) {
-  const shown = fields.map((f) => (f.name === 'penalCharges' ? penalDisplay(f) : f))
+  const shown = fields
+    .map((f) => (f.name === 'penalCharges' ? penalDisplay(f) : f))
+    .map((f) => (FIXED_FROM_VIEW.has(f.name) ? { ...f, hidden: () => true } : f))
+    .map((f) => (f.name === 'hCustomer' ? { ...f, label: 'Application details' } : f))
   const at = shown.findIndex((f) => f.name === 'penalCharges')
   if (at === -1 || shown.some((f) => f.name === 'purpose')) return shown
   return [...shown.slice(0, at + 1), purposeField, ...shown.slice(at + 1)]
@@ -337,8 +345,15 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
     )
   if (!modal)
     return (
-      <Modal title={kind === 'sanction' ? 'New loan application' : 'Request a drawdown'} wide="narrow" onClose={close}>
-        <p role="status" style={{ margin: 0 }}>Loading the form…</p>
+      <Modal title={kind === 'sanction' ? 'New loan application' : 'Request a drawdown'} wide={kind === 'sanction' ? 'form' : undefined} onClose={close}>
+        {/* The shape of the form while LAS is read: a few quiet blocks, no spinner and no line of text. */}
+        <SkeletonRegion label="Loading the form…" className="grid gap-5 py-1">
+          <Bone className="h-3 w-44" />
+          <SkeletonFields count={kind === 'sanction' ? 3 : 4} className="grid gap-4 sm:grid-cols-3" />
+          <Bone className="h-3 w-36" />
+          <Bone className="h-24 w-full rounded-lg" />
+          <SkeletonFields count={2} className="grid gap-4 sm:grid-cols-2" />
+        </SkeletonRegion>
       </Modal>
     )
   const own = SUBMIT[modal.action] || {}

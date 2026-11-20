@@ -19,7 +19,7 @@ export const getMyLoanApplications = () =>
 export const submitLoanApplication = (payload) =>
   agreementCall('/vendors/me/loan-applications', jsonRequest('POST', payload), 'Your application could not be sent. Please try again.')
 
-// ---- Loans & Drawdown -----------------------------------------------------------------------------------------------
+// ---- Drawdowns -----------------------------------------------------------------------------------------------
 // Drawdown requests against an approved sanction, sent to LAS's maker / checker through the backend (drawdowns.py; the
 // portal keeps none). Options: { sanctions: [{ id, sanctionNo, productType, availableAmount, drawable, blockReason, ... }],
 // choices, defaults, fields: [{ key, label, type, required }], lasUnavailable }.
@@ -35,6 +35,19 @@ export const submitDrawdown = (payload) =>
 // it is no longer returned).
 export const resubmitDrawdown = (id, payload) =>
   agreementCall(`/vendors/me/drawdowns/${encodeURIComponent(id)}`, jsonRequest('PUT', payload), 'Your corrected drawdown request could not be sent. Please try again.')
+
+// ---- Sanction closure -----------------------------------------------------------------------------------------------
+// A customer asks for one of their sanctions to be closed; LAS's maker and checker decide (loan_closures.py; the portal
+// keeps none). Options: { sanctions: [{ id, sanctionNo, canClose, reason }], lasUnavailable }.
+export const getClosureOptions = () =>
+  agreementCall('/vendors/me/closures/options', undefined, 'Your sanctions can’t be checked right now. Please try again in a little while.')
+// { closures: [{ id, sanctionId, sanctionNo, status '01'..'05', statusText, requestedOn, decidedOn, remark }], lasUnavailable }
+export const getMyClosures = () =>
+  agreementCall('/vendors/me/closures', undefined, 'Your closure requests can’t be loaded right now. Please try again in a little while.')
+// A new request ({ sanctionId, remarks }; 201 { closure }). Throws LAS's / the backend's reason with `status`
+// (400 / 404 / 409 / 422, 503 LAS unreachable).
+export const requestClosure = (payload) =>
+  agreementCall('/vendors/me/closures', jsonRequest('POST', payload), 'Your closure request could not be sent. Please try again.')
 
 // ---- LAS's own forms (src/las) --------------------------------------------------------------------------------------
 // The New loan application and New drawdown forms are LAS's own code (src/las/src/forms); their API calls come here

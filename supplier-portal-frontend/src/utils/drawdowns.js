@@ -1,4 +1,4 @@
-// Loans & Drawdown: the drawdown request form's rules, mirroring LAS's own Loans & Drawdown screen (LAS's
+// Drawdowns: the drawdown request form's rules, mirroring LAS's own Drawdowns screen (LAS's
 // src/forms/workflowForms.js drawdown form and server/services/commands/loans.mjs drawdownRequest / drawdownTerms). LAS
 // is the authority and re-checks everything; these checks only make the form helpful. LAS's own message always wins.
 import { formatMoney } from './loans'

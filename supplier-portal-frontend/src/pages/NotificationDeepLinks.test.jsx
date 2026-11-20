@@ -78,7 +78,7 @@ describe('Receipts', () => {
   })
 })
 
-describe('Loans & Drawdown', () => {
+describe('Drawdowns', () => {
   it('scrolls to and rings the drawdown the notification names, once', async () => {
     await at('/drawdowns?request=9990-10000257', <LoansDrawdownPage />)
     const row = document.getElementById('dd-row-9990-10000257')
@@ -113,7 +113,7 @@ describe('Loans & Drawdown', () => {
   })
 })
 
-describe('Loans & Sanctions', () => {
+describe('Sanctions', () => {
   it('rings the sanction a notification names', async () => {
     await at('/loans?sanction=9990-10000249', <MyLoansPage />)
     const card = document.getElementById('loans-sanction-9990-10000249')

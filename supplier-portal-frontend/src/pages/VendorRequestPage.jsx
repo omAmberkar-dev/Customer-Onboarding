@@ -497,7 +497,7 @@ export default function VendorRequestPage() {
                 <p className="vr-saved warn" role="status">Couldn&apos;t Save Your Progress Yet, Trying Again…</p>
               ) : savedAt && (
                 <p className="vr-saved" role="status">
-                  <Check size={13} /> Progress Saved at {savedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}
+                  <Check size={13} /> Progress Saved at {savedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}
                 </p>
               )}
             </header>

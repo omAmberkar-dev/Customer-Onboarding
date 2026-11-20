@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 // DSA Central's typeface (human, 2026-11-19: the portal follows DSA Central's design).
-import '@fontsource-variable/inter'
+import '@fontsource-variable/host-grotesk'
 import './styles/index.css'
 import './styles/shell.css'
 import './styles/login.css'

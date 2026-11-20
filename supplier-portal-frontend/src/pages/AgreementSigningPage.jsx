@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, Download, Eye, FileClock, LifeBuoy, RefreshCw, Send } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Download, Eye, FileClock, RefreshCw, Send } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/common/Button'
@@ -17,7 +17,6 @@ import { SkeletonDocument, SkeletonLines, SkeletonRegion } from '../components/c
 const panel = 'rounded-xl border border-[#b7d4f5]/80 bg-white px-4 py-10 text-center shadow-[0_6px_18px_rgb(11_55_104/0.12)] sm:px-10'
 const PREPARING_POLL_MS = 30000
 
-const supportLink = (reference) => `/support?topic=general&reference=${encodeURIComponent(reference || '')}`
 
 function Centered({ children }) {
   return (
@@ -166,9 +165,6 @@ export default function AgreementSigningPage() {
               {agreement.issued_at && <div><dt className="font-bold uppercase tracking-[0.06em] text-slate-500">Issued</dt><dd className="font-semibold text-navy-900">{formatDate(agreement.issued_at)}</dd></div>}
               {(agreement.effective_date || agreement.end_date) && <div><dt className="font-bold uppercase tracking-[0.06em] text-slate-500">Period</dt><dd className="font-semibold text-navy-900">{formatDate(agreement.effective_date)} - {formatDate(agreement.end_date)}</dd></div>}
             </dl>
-            <Link to={supportLink(agreement.reference)} className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-brand-700 underline-offset-2 hover:underline lg:mt-auto">
-              <LifeBuoy size={14} aria-hidden="true" /> Contact Support
-            </Link>
           </aside>
           <div className="flex min-h-0 min-w-0 flex-col px-4 py-3 xl:px-7">
             {notice && <p role="status" className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">{notice}</p>}

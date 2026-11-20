@@ -1,5 +1,5 @@
 /*
- * The loan tracker on Loans & Sanctions: LAS's Lifecycle view (its LifecyclePage: four numbered phases, each with an
+ * The loan tracker on Sanctions: LAS's Lifecycle view (its LifecyclePage: four numbered phases, each with an
  * owner and its steps) for one customer, built only from what LAS's customer journey API sends (GET /vendors/me/loans):
  * sanctions (under_review, approved, not_approved), drawdowns (requested, approved, disbursed, settled, not_approved)
  * and posted invoices.

@@ -182,7 +182,7 @@ function DrawdownsTable({ drawdowns, onCorrect, onView, gate }) {
 
 const FILTERS = [['', 'All'], ...Object.entries(DRAWDOWN_STATUS).map(([code, s]) => [code, s.text])]
 
-// Loans & Drawdown: the customer's approved sanctions, drawdown requests against them (to LAS's maker, then checker), and
+// Drawdowns: the customer's approved sanctions, drawdown requests against them (to LAS's maker, then checker), and
 // every drawdown with its LAS status, as LAS's own tables. A request LAS's maker returns is corrected and resubmitted as
 // the same request.
 export default function LoansDrawdownPage() {
@@ -258,7 +258,7 @@ export default function LoansDrawdownPage() {
   )
 
   return (
-    <AppShell breadcrumb="Loans & Drawdown" actions={<RefreshButton onRefresh={load} loading={loading} />}>
+    <AppShell breadcrumb="Drawdowns" actions={<RefreshButton onRefresh={load} loading={loading} />}>
       <PageContainer className="grid gap-3 pb-4">
         <DetailsNotice kind="bank" gate={bank} onSent={readiness.refresh} />
         {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{notice}</p>}

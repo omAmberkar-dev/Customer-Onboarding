@@ -43,7 +43,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); clearFinanceCache() })
 
 describe('every module', () => {
-  // /drawdowns is Loans & Drawdown now, read from LAS's drawdown API (LoansDrawdownPage.test.jsx).
+  // /drawdowns is Drawdowns now, read from LAS's drawdown API (LoansDrawdownPage.test.jsx).
   it.each(['/cashflow', '/repayments', '/payments'])('%s shows loading until LAS answers', async (path) => {
     api.getMyFinance.mockReturnValue(new Promise(() => {}))
     await renderAt(path)
@@ -60,7 +60,7 @@ describe('every module', () => {
     expect(within(sidebar).queryByRole('link', { name: title })).toBeNull()
   })
 
-  it.each([['/drawdowns', 'Loans & Drawdown'], ['/payments', 'Receipts']])('%s is titled %s, with its breadcrumb and sidebar entry', async (path, title) => {
+  it.each([['/drawdowns', 'Drawdowns'], ['/payments', 'Receipts']])('%s is titled %s, with its breadcrumb and sidebar entry', async (path, title) => {
     await renderAt(path)
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeTruthy()
     expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText(title).getAttribute('aria-current')).toBe('page')

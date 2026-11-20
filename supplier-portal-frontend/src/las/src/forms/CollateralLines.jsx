@@ -25,7 +25,7 @@
  */
 import React, { useEffect, useRef, useState } from "react";
 import { TableTotals } from "../components/TableTotals.jsx";
-import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { getFsdbRates } from "../api/endpoints.js";
 import { Button } from "../components/Button.jsx";
 import { Combo } from "../components/Combo.jsx";
@@ -196,9 +196,8 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
      future prices). */
   const startDay = String((valuationDateOf ? valuationDateOf(values || {}) : "") || "");
   const asOf = /^\d{4}-\d{2}-\d{2}$/.test(startDay) && startDay < localDay() ? startDay : "";
-  const [ticked, setTicked] = useState([]),
-    [refreshing, setRefreshing] = useState(false);
-  // The latest FSDB time among the lines valued, shown once beside Refresh rates.
+  const [ticked, setTicked] = useState([]);
+  // The latest FSDB time among the lines valued, shown once in the price field's hover tip.
   const pricedAt = lines
     .map((l) => (l.rate?.for === l.securityId && l.rate.status === "ok" ? l.rate : null))
     .filter(Boolean)
@@ -326,10 +325,6 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
     const keys = latest.current.filter((l) => l.securityId).map((l) => l.key);
     if (keys.length) valuate(keys);
   }, [asOf, records.loading]);
-  const refresh = () => {
-    setRefreshing(true);
-    valuate(latest.current.map((l) => l.key), true).finally(() => setRefreshing(false));
-  };
   const remove = () => {
     onChange(lines.filter((l) => !ticked.includes(l.key)));
     setTicked([]);
@@ -541,7 +536,7 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
                         tabIndex={-1}
                         aria-invalid={rate?.status === "error" || undefined}
                         aria-busy={rate?.status === "loading" || undefined}
-                        data-tip="FSDB's market price of one unit. It cannot be typed."
+                        data-tip={`FSDB's market price of one unit. It cannot be typed.${pricedAt ? ` Prices as of ${pricedAt} · FSDB${asOf ? ` · for the start date ${asOf.split("-").reverse().join("-")}` : ""}.` : ""}`}
                         placeholder="—"
                         value={l.collateralValue}
                       />
@@ -660,22 +655,6 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
           <Trash2 size={15} />
           Delete selected
         </Button>
-        <Button
-          type="button"
-          secondary
-          disabled={!lines.some((l) => master.records.has(l.securityId))}
-          loading={refreshing}
-          tip="Read every line's market price from FSDB again"
-          onClick={refresh}
-        >
-          <RefreshCw size={15} />
-          Refresh rates
-        </Button>
-        {pricedAt && (
-          <small className="muted" aria-label="FSDB valuation time" style={{ alignSelf: "center" }}>
-            Prices as of {pricedAt} · FSDB{asOf ? ` · for the start date ${asOf.split("-").reverse().join("-")}` : ""}
-          </small>
-        )}
       </div>
       {error && (
         <small role="alert" style={{ display: "block", marginTop: 8 }}>

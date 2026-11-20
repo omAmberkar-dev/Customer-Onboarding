@@ -12,6 +12,7 @@ import { cancelChangeRequest } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
 import { OPEN_PROFILE_EVENT, OPEN_REQUEST_CHANGES_EVENT } from '../utils/events'
 import { STAGES } from '../utils/stages'
+import { DISPLAY_ZONE, formatServerDate } from '../utils/serverTime'
 
 const POLL_INTERVAL_MS = 5000
 
@@ -70,10 +71,7 @@ const HEADLINES = {
 // Which review sent it back, in the customer's words (the reviewer's name never reaches the portal).
 const RETURNED_BY = { maker: 'Returned After Our First Review', checker: 'Returned After Our Final Review' }
 
-const formatDate = (value) => {
-  const date = value ? new Date(value) : null
-  return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
-}
+const formatDate = (value) => formatServerDate(value, { day: 'numeric', month: 'short', year: 'numeric' })
 
 const openProfile = () => window.dispatchEvent(new Event(OPEN_PROFILE_EVENT))
 
@@ -373,7 +371,7 @@ export default function ApplicationStatusPage() {
               </div>
               {!rejected && (
                 <p className="mt-1.5 text-center text-[11px] text-slate-500" role="status">
-                  Updated {checkedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} · updates automatically
+                  Updated {checkedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: DISPLAY_ZONE })} · updates automatically
                 </p>
               )}
             </div>

@@ -13,6 +13,9 @@ import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
 import LoanApplications from '../components/loans/LoanApplications'
 import { CollateralHealth } from '../components/loans/Collateral'
 import { DrawdownCard, InvoiceCard, SanctionCard } from '../components/loans/LoanCards'
+import { ClosureDialog } from '../components/loans/SanctionClosure'
+import useClosures from '../hooks/useClosures'
+import { closureOf } from '../utils/closures'
 import { getMyLoans } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
 import useLiveRefresh from '../hooks/useLiveRefresh'
@@ -50,7 +53,7 @@ function Section({ icon: Icon, title, items, empty, notice, children }) {
         {items.length > 0 && <span className="rounded-full bg-[#e8f1fc] px-2 py-0.5 text-[11px] font-bold text-brand-700">{items.length}</span>}
       </h2>
       {notice && <p role="status" className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{notice}</p>}
-      {items.length ? <div className="grid gap-2">{children}</div> : <p className={`${card} px-3.5 py-3 text-xs text-slate-500`}>{empty}</p>}
+      {items.length ? <div className="grid grid-cols-1 gap-2">{children}</div> : <p className={`${card} px-3.5 py-3 text-xs text-slate-500`}>{empty}</p>}
     </section>
   )
 }
@@ -103,6 +106,10 @@ export default function MyLoansPage() {
   useLiveRefresh(() => { getMyLoans().then(setJourney).catch(() => {}) })
 
   const active = stage === STAGES.active
+  // Which sanctions may be closed, and the closure requests already made (an active customer only; best effort).
+  const closures = useClosures(Boolean(active && journey?.onboarded))
+  const [closing, setClosing] = useState(null)
+  const closed = useCallback(() => { setClosing(null); closures.reload() }, [closures])
   // A notification opens its record: /loans?sanction=<id> rings that sanction's card, /loans?focus=collateral the collateral health.
   const [params] = useSearchParams()
   const sanction = /^[\w-]{1,60}$/.test(params.get('sanction') || '') ? params.get('sanction') : ''
@@ -110,7 +117,7 @@ export default function MyLoansPage() {
   useFocusTarget(target, Boolean(journey?.onboarded))
   return (
     <AppShell
-      breadcrumb="Loans & Sanctions"
+      breadcrumb="Sanctions"
       actions={journey?.onboarded && <Button variant="secondary" className="min-h-8! px-3! text-[12.5px]!" onClick={load} disabled={loading}>{loading ? <Loader /> : <RefreshCw size={16} />} Refresh</Button>}
     >
       <PageContainer className="pb-4">
@@ -125,7 +132,7 @@ export default function MyLoansPage() {
           ) : !journey?.onboarded ? (
             <EmptyState active={active} stage={stage} />
           ) : (
-            <div className="grid gap-5">
+            <div className="grid grid-cols-1 gap-5">
               {journey.customerNo && <p className="-mb-3 break-words text-[12.5px] text-slate-500">{journey.customerName ? `${journey.customerName} · ` : ''}Customer No. {journey.customerNo}</p>}
               <div id="loans-collateral" className="rounded-[10px]"><CollateralHealth journey={journey} /></div>
               {/* Applications the customer starts here (loan_applications.py); the backend accepts them from active customers. */}
@@ -133,10 +140,10 @@ export default function MyLoansPage() {
               <FacilitiesPanel />
               <LoanTracker journey={journey} />
 
-              <div className="grid min-w-0 gap-5 xl:grid-cols-3 xl:items-start">
+              <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-3 xl:items-start">
                 {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 xl:col-span-3">{error}</p>}
                 <Section icon={FileCheck2} title="Sanctions" items={journey.sanctions} empty="No Sanctions Yet.">
-                  {journey.sanctions.map((s) => <div key={s.id} id={`loans-sanction-${s.id}`} className="rounded-[10px]"><SanctionCard sanction={s} onView={setViewing} /></div>)}
+                  {journey.sanctions.map((s) => <div key={s.id} id={`loans-sanction-${s.id}`} className="min-w-0 rounded-[10px]"><SanctionCard sanction={s} onView={setViewing} closure={active ? closureOf(s, closures) : null} onRequestClosure={setClosing} /></div>)}
                 </Section>
                 <Section icon={Banknote} title="Drawdowns" items={journey.drawdowns} empty="No Drawdowns Yet.">
                   {journey.drawdowns.map((d) => <DrawdownCard key={d.id} drawdown={d} onView={setViewing} />)}
@@ -156,6 +163,7 @@ export default function MyLoansPage() {
         </div>
       </PageContainer>
       <LoanDocumentDialog document={viewing} onClose={closeViewer} />
+      {closing && <ClosureDialog sanction={closing} onClose={() => setClosing(null)} onDone={closed} />}
     </AppShell>
   )
 }

@@ -136,7 +136,7 @@ describe('Shell', () => {
     const sidebar = screen.getByRole('complementary', { name: 'Sections' })
     const nav = within(sidebar).getByRole('navigation', { name: 'Portal navigation' })
     const names = within(nav).getAllByRole('link').map((a) => a.textContent.trim())
-    expect(names).toEqual(['Dashboard', 'Loans & Sanctions', 'Loans & Drawdown',
+    expect(names).toEqual(['Dashboard', 'Sanctions', 'Drawdowns',
       'Invoice Management', 'Receipts', 'Refunds', 'Documents', 'Agreements', 'Change Requests', 'Help & Support'])
     expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page')
     expect(within(nav).getByRole('button', { name: 'Profile' })).toBeTruthy()
@@ -243,6 +243,6 @@ describe('Home links', () => {
     const main = screen.getByRole('main')
     // Cashflows and Transactions are hidden for now (2026-11-16): the Dashboard links to neither.
     expect(within(main).queryByRole('link', { name: /Cashflows|Transactions/ })).toBeNull()
-    expect(within(main).getByRole('link', { name: 'Loans & Sanctions' }).getAttribute('href')).toBe('/loans')
+    expect(within(main).getByRole('link', { name: 'Sanctions' }).getAttribute('href')).toBe('/loans')
   })
 })

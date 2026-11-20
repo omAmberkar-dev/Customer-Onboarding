@@ -7,6 +7,7 @@ import PageContainer from '../components/layout/PageContainer'
 import useAuth from '../hooks/useAuth'
 import { getUpdateRequests, UPDATE_REQUESTS_CHANGED_EVENT } from '../api/vendorApi'
 import { SkeletonList, SkeletonRegion } from '../components/common/Skeleton'
+import { formatServerDate, formatServerDateTime, parseServerTime } from '../utils/serverTime'
 
 const POLL_INTERVAL_MS = 10000
 const PAGE_SIZES = [5, 10, 20, 50]
@@ -58,23 +59,14 @@ const HOW_IT_WORKS = [
   { icon: ShieldCheck, title: 'A LAS Checker Approves It', text: 'Once the LAS Checker Approves, Your Customer Details Are Updated Everywhere.' },
 ]
 
-// The database stores timestamps in UTC without a timezone marker ("2026-10-01 05:54:31"), so
-// they are read as UTC and shown in the viewer's own local time.
-const parseDate = (value) => {
-  if (!value) return null
-  const text = String(value).trim().replace(' ', 'T')
-  const hasZone = /(Z|[+-]\d{2}:?\d{2})$/.test(text)
-  const date = new Date(hasZone ? text : `${text}Z`)
-  return Number.isNaN(date.getTime()) ? null : date
-}
-
+// The database stores timestamps in UTC without a timezone marker ("2026-10-01 05:54:31"); utils/serverTime reads
+// them as UTC and shows them in IST.
 const formatDate = (value) => {
-  const date = parseDate(value)
-  return date ? date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : String(value || '')
+  return parseServerTime(value) ? formatServerDate(value) : String(value || '')
 }
 
 const timeAgo = (value) => {
-  const date = parseDate(value)
+  const date = parseServerTime(value)
   if (!date) return ''
   const minutes = Math.max(0, Math.round((Date.now() - date.getTime()) / 60000))
   if (minutes < 1) return 'just now'
@@ -316,10 +308,7 @@ function StatTile({ icon: Icon, tone, label, value }) {
 }
 
 const formatDateTime = (value) => {
-  const date = parseDate(value)
-  return date
-    ? `${date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}, ${date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
-    : ''
+  return parseServerTime(value) ? formatServerDateTime(value) : ''
 }
 
 // One entry per stage, with when it happened once it has - so the vendor can see how far the

@@ -7,7 +7,6 @@ import useAuth from '../../hooks/useAuth'
 import VendorProfilePanel from './VendorProfilePanel'
 import AgreementBanner from './AgreementBanner'
 import NotificationBell from './NotificationBell'
-import NotificationCenterLink from './NotificationCenterLink'
 import { NAV_ITEMS, isActivePath, pageFor } from './navigation'
 import { OPEN_PROFILE_EVENT } from '../../utils/events'
 import { STAGES, WAITING_STAGES, homeForStage } from '../../utils/stages'
@@ -200,8 +199,7 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
               {breadcrumb && <Breadcrumbs page={breadcrumb} homePath={homePath} linkHome={isActive} />}
             </div>
             <div className="shell-topbar__right">
-              {/* The Notification Center and the bell only exist once onboarding is complete. */}
-              {user && isActive && <NotificationCenterLink />}
+              {/* The bell only exists once onboarding is complete. */}
               {user && isActive && <NotificationBell />}
               <AccountMenu name={name} canViewProfile={canViewProfile} onProfile={openProfile} onSignOut={handleSignOut} />
             </div>

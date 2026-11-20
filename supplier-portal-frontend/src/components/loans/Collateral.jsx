@@ -80,7 +80,7 @@ function CollateralRequests({ items }) {
   )
 }
 
-// Collateral health near the top of Loans & Sanctions: what the pledged securities are worth against the loan.
+// Collateral health near the top of Sanctions: what the pledged securities are worth against the loan.
 export function CollateralHealth({ journey }) {
   const summary = collateralHealth(journey)
   const currency = summary?.currency || 'INR'

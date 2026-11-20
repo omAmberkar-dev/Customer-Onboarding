@@ -1,8 +1,7 @@
+import { formatServerDate } from '../../utils/serverTime'
+
 // Small helpers shared by the agreement screens.
-export const formatDate = (value) => {
-  const date = value ? new Date(value) : null
-  return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
-}
+export const formatDate = (value) => formatServerDate(value, { day: 'numeric', month: 'short', year: 'numeric' })
 
 // An agreement's status as LAS Central reports it: [words, status badge tone].
 export const STATUS_BADGES = {

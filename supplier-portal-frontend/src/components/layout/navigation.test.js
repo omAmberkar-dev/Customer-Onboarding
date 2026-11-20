@@ -11,15 +11,15 @@ describe('navigation', () => {
       if (item.profile) expect(item.to).toBeUndefined()
       else expect(ROUTES).toContain(item.to)
     }
-    expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Dashboard', 'Loans & Sanctions', 'Loans & Drawdown',
+    expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Dashboard', 'Sanctions', 'Drawdowns',
       'Invoice Management', 'Receipts', 'Refunds', 'Documents', 'Agreements', 'Change Requests', 'Profile', 'Help & Support'])
   })
 
   it('keeps the module paths links already point at, and links Documents at /documents', () => {
     const path = (name) => NAV_ITEMS.find((i) => i.label === name).to
-    expect([path('Receipts'), path('Loans & Sanctions')]).toEqual(['/payments', '/loans'])
-    // Loans & Drawdown replaced Drawdown History at the same path, so links to /drawdowns keep working.
-    expect(path('Loans & Drawdown')).toBe('/drawdowns')
+    expect([path('Receipts'), path('Sanctions')]).toEqual(['/payments', '/loans'])
+    // Drawdowns replaced Drawdown History at the same path, so links to /drawdowns keep working.
+    expect(path('Drawdowns')).toBe('/drawdowns')
     expect(NAV_ITEMS.some((i) => i.label === 'Drawdown History')).toBe(false)
     // Cashflows and Transactions are hidden for now (2026-11-16)
     expect(NAV_ITEMS.some((i) => ['/repayments', '/cashflow'].includes(i.to))).toBe(false)

@@ -33,6 +33,7 @@ import { pick, display, numberValue, amount, dateValue, invoiceNumber, vendorNam
 import { DetailSection, Overview, Amounts } from './invoiceDetailViews'
 import SortableHeaderCell from '../../utils/SortableHeaderCell'
 import { nextSortState, sortRows } from '../../utils/tableSort'
+import { formatServerDateTime } from '../../utils/serverTime'
 import { SkeletonList, SkeletonRegion } from '../common/Skeleton'
 
 // The global `button { font: inherit }` rule beats Tailwind's font utilities (they are layered), so button text sizes are set inline.
@@ -697,8 +698,7 @@ function VendorInfoModal({ invoice, onClose }) {
     if (key === 'gst_status') return verified ? `Verified${gstStatus ? ` · ${gstStatus}` : ''}` : (gstStatus || 'Not verified')
     if (key === 'gstin') return profile?.gstin || vendorGstin(invoice)
     if (key === 'created_at' || key === 'updated_at') {
-      const date = profile?.[key] ? new Date(profile[key]) : null
-      return date && !Number.isNaN(date.getTime()) ? date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : ''
+      return profile?.[key] ? formatServerDateTime(profile[key], { day: 'numeric', month: 'short', year: 'numeric' }, { hour: 'numeric', minute: '2-digit' }) : ''
     }
     return displayProfileValue(key, profile?.[key])
   }

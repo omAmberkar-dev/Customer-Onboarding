@@ -33,8 +33,27 @@ describe('the merged list', () => {
       [message('comm-1', '2026-11-19T05:00:00'), message('comm-3', '2026-11-19T09:00:00'), message('comm-2', '2026-11-18T23:59:00')],
       [bell('onb-1', 'onboarding', 'checker', '2026-11-19'), bell('onb-0', 'onboarding', 'submitted', '2026-11-10')],
     )
-    // A bell item is dated by the day only, taken as noon, so on 19 Nov it sits between the 09:00 push and an evening one.
-    expect(merged.map((n) => n.id)).toEqual(['onb-1', 'comm-3', 'comm-1', 'comm-2', 'onb-0'])
+    // A bell item is dated by the day only, taken as noon IST (06:30 UTC): on 19 Nov it sits between the 05:00 and the 09:00 push.
+    expect(merged.map((n) => n.id)).toEqual(['comm-3', 'onb-1', 'comm-1', 'comm-2', 'onb-0'])
+  })
+
+  it('orders by the real moment, not by the text of the time, whatever format each source used', () => {
+    const merged = mergeNotifications(
+      [
+        message('a', '2026-11-21 07:12:00'), // a space instead of a T: text order would put it above 11:00
+        message('b', '2026-11-21T11:00:00'),
+        message('c', '2026-11-21T05:00:00+05:30'), // IST wall time: 23:30 UTC the day before
+        message('d', '2026-11-20T23:45:00Z'),
+        message('e', ''), // no readable time: last
+      ],
+      [],
+    )
+    expect(merged.map((n) => n.id)).toEqual(['b', 'a', 'd', 'c', 'e'])
+  })
+
+  it('puts the same moment in a steady order', () => {
+    const merged = mergeNotifications([message('m2', '2026-11-21T08:00:00'), message('m1', '2026-11-21 08:00:00')], [])
+    expect(merged.map((n) => n.id)).toEqual(['m1', 'm2'])
   })
 
   it('tells the same notification once (an agreement event is in both sources) and the centre’s copy wins', () => {

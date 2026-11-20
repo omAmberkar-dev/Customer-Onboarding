@@ -1,10 +1,8 @@
 import { AlertTriangle, ArrowRight, Check, ChevronRight, CircleDashed } from 'lucide-react'
 import { FORM_FIELD_BY_KEY, isDocumentKey } from '../../utils/rejectionFields'
+import { formatServerDate } from '../../utils/serverTime'
 
-const formatDate = (value) => {
-  const date = value ? new Date(value) : null
-  return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
-}
+const formatDate = (value) => (value ? formatServerDate(value, { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 
 // "the maker" / "the checker", as LAS records who returned it; "our team" when it does not say.
 const byWhom = (role) => {

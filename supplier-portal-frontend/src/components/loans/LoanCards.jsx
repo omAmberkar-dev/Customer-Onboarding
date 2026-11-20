@@ -3,6 +3,7 @@ import { Download, Eye } from 'lucide-react'
 import StatusBadge from '../common/StatusBadge'
 import Loader from '../common/Loader'
 import { CollateralTable } from './Collateral'
+import { ClosureStrip } from './SanctionClosure'
 import { downloadLoanDocument } from '../../api/vendorApi'
 import { DOCUMENTS, formatLoanDate, formatMoney, formatRate, statusTone } from '../../utils/loans'
 
@@ -53,7 +54,7 @@ function LoanCard({ eyebrow, title, status, statusLabel, facts, doc, onView, chi
   )
 }
 
-export function SanctionCard({ sanction: s, onView }) {
+export function SanctionCard({ sanction: s, onView, closure = null, onRequestClosure }) {
   return (
     <LoanCard
       eyebrow={s.product || 'Loan Against Securities'}
@@ -71,6 +72,7 @@ export function SanctionCard({ sanction: s, onView }) {
       onView={onView}
     >
       <CollateralTable items={s.collateral} label="Collateral" />
+      {closure && <ClosureStrip sanction={s} closure={closure} onRequest={onRequestClosure} />}
     </LoanCard>
   )
 }

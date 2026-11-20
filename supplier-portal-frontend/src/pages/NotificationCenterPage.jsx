@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { AlertCircle, ArrowRight, CheckCheck, ChevronDown, Download, Eye, Paperclip, RefreshCw } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import { Illustration } from '../components/common/Illustration'
@@ -7,6 +7,7 @@ import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/common/Button'
 import Loader from '../components/common/Loader'
 import SafeHtml from '../components/common/SafeHtml'
+import EmailFrame from '../components/common/EmailFrame'
 import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
 import DocumentButtons from '../components/loans/DocumentButtons'
 import { typeMeta } from '../components/layout/notificationTypes'
@@ -22,7 +23,7 @@ import { SkeletonLines, SkeletonList, SkeletonRegion } from '../components/commo
 const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 
 const SOURCES = { communications: 'Messages From LAS (Memos, Invoices, Receipts and Emails)', agreements: 'Agreement Updates' }
-const PAGES = { '/application-status': 'your application', '/repayments': 'Repayments', '/update-requests': 'Change Requests', '/loans': 'Loans & Sanctions', '/payments': 'Receipts', '/invoices': 'Invoices', '/drawdowns': 'Loans & Drawdown', '/home': 'your dashboard', '/agreements': 'Agreements', '/agreement': 'your agreement' }
+const PAGES = { '/application-status': 'your application', '/repayments': 'Repayments', '/update-requests': 'Change Requests', '/loans': 'Sanctions', '/payments': 'Receipts', '/invoices': 'Invoices', '/drawdowns': 'Drawdowns', '/home': 'your dashboard', '/agreements': 'Agreements', '/agreement': 'your agreement' }
 
 // What a row is, as a small label (a Notification Center message's kind, or the bell item's workflow): a label, not a category to filter by.
 const TypeChip = ({ n }) => {
@@ -48,6 +49,8 @@ function Content({ item, detail }) {
   if (item.hasBody) {
     if (!detail || detail.loading) return <SkeletonRegion label="Loading the message…"><SkeletonLines lines={4} /></SkeletonRegion>
     if (detail.error) return <p role="alert" className="text-xs font-semibold text-red-700">{detail.error}</p>
+    // A whole page the email brought its own styling for: shown as itself, in a sandboxed frame.
+    if (detail.bodyFormat === 'document') return <EmailFrame html={detail.body} title={item.subject || 'Email'} />
     if (detail.bodyFormat === 'html') return <SafeHtml html={detail.body} className="text-[12.5px] leading-5 text-navy-900" />
     if (detail.body) return <p className="whitespace-pre-line break-words text-[12.5px] leading-5 text-navy-900">{detail.body}</p>
   }
@@ -134,11 +137,10 @@ const pageOf = (link) => PAGES[String(link || '').split('?')[0]] || 'the page'
 // The Notification Center: ONE list of every notification sent to the customer, newest first (2026-11-19): LAS's emails (customer
 // creation, sanction, drawdown, approvals and other notices) with their content, Sanction and Drawdown Memos, invoices (view and
 // download only), receipts, allocations, drawdowns, sanctions, collateral shortfalls and the actions taken against them, and agreement
-// events (notification_center.py). There are no category tabs: each row carries a small label of what it is. Opening a row marks it
-// read and takes the customer to its own record (item.link: the receipt, the drawdown, the invoice, the sanction's collateral); the
-// arrow at the row's end shows its content and PDFs in place instead. A new one arrives at the top by itself (the header icon).
+// events (notification_center.py). There are no category tabs: each row carries a small label of what it is. Clicking a row marks it
+// read and expands it in place to show its content and PDFs (2026-11-21: it no longer takes the customer to the record). A new one
+// arrives at the top by itself.
 export default function NotificationCenterPage() {
-  const navigate = useNavigate()
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [data, setData] = useState(null) // { center, bell, centerUnread, readState, unavailable }
   const [loading, setLoading] = useState(true)
@@ -198,19 +200,21 @@ export default function NotificationCenterPage() {
       .then((body) => setDetails((d) => ({ ...d, [item.id]: { body: body?.body || '', bodyFormat: body?.bodyFormat || 'text' } })))
       .catch((err) => setDetails((d) => ({ ...d, [item.id]: { error: err?.message || 'This Message Can’t Be Loaded Right Now. Please Try Again.' } })))
   }
-  // The arrow: a message's content and PDFs in place (marks it read, as opening it does).
+  // What a row can show in place: its content, its PDFs or its summary.
+  const hasMoreOf = (item) => Boolean(item.hasBody || item.files?.length > 0 || item.document || item.attachment || item.summary)
+  // The row (or its arrow): the message's content and PDFs in place, marking it read. It never leaves the page.
   const toggle = (n) => {
     const item = n.raw
+    if (!n.read && data?.readState) markRead([n.id])
+    if (!hasMoreOf(item)) return
     if (openId === n.id) { setOpenId(null); return }
     setOpenId(n.id)
-    if (!n.read && data?.readState) markRead([n.id])
     if (n.source === 'center' && item.hasBody && (!details[n.id] || details[n.id].error)) loadDetail(item)
   }
-  // The row: marks it read and goes to its own record.
-  const follow = (n) => {
-    if (!n.read && data?.readState) markRead([n.id])
-    if (n.link) navigate(n.link)
-    else if (n.source === 'center') toggle(n)
+  // A click anywhere on the row toggles it, except on the buttons inside it (their own jobs).
+  const onRowClick = (e, n) => {
+    if (e.target.closest('button, a')) return
+    toggle(n)
   }
 
   const chip = (active) => `inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs transition ${active ? 'border-[#1769e8] bg-[#1769e8] font-bold text-white' : 'border-[#c5d5e5] bg-white font-medium text-[#5b708c] hover:border-[#1769e8] hover:text-[#1769e8]'}`
@@ -276,15 +280,15 @@ export default function NotificationCenterPage() {
                   {items.map((n) => {
                     const item = n.raw
                     const open = openId === n.id
-                    const hasMore = item.hasBody || item.files?.length > 0 || item.document || item.attachment || item.summary
+                    const hasMore = hasMoreOf(item)
                     const cell = 'px-2.5 py-2 align-top whitespace-nowrap text-navy-900'
                     return (
                       <tbody key={n.id} data-testid="nc-item" className={`border-b border-[#eef3f8] last:border-0 ${n.read ? '' : 'bg-[#f7fafd]'}`}>
-                        <tr className="hover:bg-[#eef5fc]">
+                        <tr className={`hover:bg-[#eef5fc] ${hasMore ? 'cursor-pointer' : ''}`} onClick={(e) => onRowClick(e, n)}>
                           <td className="py-2 pl-4 align-top"><i className={`mt-1.5 block size-2 rounded-full ${n.read ? 'bg-transparent' : 'bg-brand-600'}`} aria-hidden="true" /></td>
                           <td className={cell}><TypeChip n={n} /></td>
                           <th scope="row" className="min-w-64 max-w-md px-2.5 py-2 text-left align-top font-normal">
-                            <button type="button" onClick={() => follow(n)} aria-label={`${n.title}${n.read ? '' : ' (unread)'}${n.link ? `. Open ${pageOf(n.link)}` : ''}`} className="block w-full text-left focus-visible:outline-none">
+                            <button type="button" onClick={() => toggle(n)} aria-expanded={hasMore ? open : undefined} aria-label={`${n.title}${n.read ? '' : ' (unread)'}`} className="block w-full text-left focus-visible:outline-none">
                               <b className={`block break-words leading-5 text-navy-900 ${n.read ? 'font-semibold' : 'font-extrabold'}`}>{n.title}{!n.read && <span className="sr-only"> (unread)</span>}{(item.document || item.attachment || item.files?.length > 0) && <Paperclip size={12} className="ml-1 inline text-slate-400" aria-label="Has an Attachment" />}</b>
                               {!open && n.text && <small className="block truncate text-[11px] font-normal text-slate-500">{n.text}</small>}
                             </button>
@@ -295,7 +299,6 @@ export default function NotificationCenterPage() {
                           <td className={`${cell} text-[11.5px] text-slate-600`}><time dateTime={n.when || undefined}>{formatServerDateTime(n.when)}</time></td>
                           <td className="whitespace-nowrap px-2.5 py-1.5 text-right align-top">
                             <DocumentButtons doc={keptFilesOf(item)[0] || documentOf(item)} onView={setViewing} />
-                            {n.link && <button type="button" onClick={() => follow(n)} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[12px] font-semibold text-brand-700 hover:bg-[#e8f1fc]">Open <ArrowRight size={13} aria-hidden="true" /><span className="sr-only"> {pageOf(n.link)}</span></button>}
                             {hasMore && (
                               <button type="button" onClick={() => toggle(n)} aria-expanded={open} aria-controls={open ? `nc-item-${n.id}` : undefined} aria-label={`${open ? 'Hide' : 'Show'} details of ${n.title}`}
                                 className="inline-grid size-8 place-items-center rounded-lg align-middle text-slate-500 hover:bg-[#e8f1fc] hover:text-brand-700">

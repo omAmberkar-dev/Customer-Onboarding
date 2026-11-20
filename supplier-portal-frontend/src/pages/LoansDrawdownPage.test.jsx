@@ -7,7 +7,7 @@ import * as api from '../api/vendorApi'
 import { initialValues, optionsFor, parseAmount, validateDrawdown } from '../utils/drawdowns'
 
 /*
- * Loans & Drawdown (/drawdowns) through the real routes, with vendorApi fully mocked (test/vendorApiMock.js). The data is
+ * Drawdowns (/drawdowns) through the real routes, with vendorApi fully mocked (test/vendorApiMock.js). The data is
  * isolated test data in the shape of LAS's drawdown API (backend drawdowns.py), never live. A drawdown is requested through
  * LAS's own "Request a drawdown" form (src/las/LasForms.jsx), which is fed by LAS's drawdown context (getLasDrawdownContext).
  */
@@ -104,12 +104,12 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks() })
 
-describe('Loans & Drawdown (/drawdowns)', () => {
-  it('is titled Loans & Drawdown in the page, breadcrumb and sidebar', async () => {
+describe('Drawdowns (/drawdowns)', () => {
+  it('is titled Drawdowns in the page, breadcrumb and sidebar', async () => {
     await renderPage()
-    expect(screen.getByRole('heading', { level: 1, name: 'Loans & Drawdown' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Drawdowns' })).toBeTruthy()
     const sidebar = screen.getByRole('complementary', { name: 'Sections' })
-    expect(within(sidebar).getByRole('link', { name: 'Loans & Drawdown' }).getAttribute('aria-current')).toBe('page')
+    expect(within(sidebar).getByRole('link', { name: 'Drawdowns' }).getAttribute('aria-current')).toBe('page')
     expect(screen.queryByText('Drawdown History')).toBeNull()
   })
 

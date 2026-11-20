@@ -8,7 +8,7 @@ import { clearFinanceCache } from '../utils/finance'
 import { FINANCE, NOTIFICATIONS } from '../test/financeFixture'
 
 /*
- * Loans & Sanctions with the loan tracker, through the real routes, on a journey shaped as LAS's customer journey API
+ * Sanctions with the loan tracker, through the real routes, on a journey shaped as LAS's customer journey API
  * answers (its customer-journey.mjs), stubbed at the API module as isolated test data.
  */
 vi.mock('../api/vendorApi', async (importOriginal) => (await import('../test/vendorApiMock')).mockVendorApi(await importOriginal(), {
@@ -142,7 +142,7 @@ describe('Your sanctions', () => {
   })
 })
 
-describe('Collateral on Loans & Sanctions', () => {
+describe('Collateral on Sanctions', () => {
   it('shows the collateral health strip near the top and the collateral under its sanction', async () => {
     const line = { lineNo: 1, security: 'Reliance Industries', isin: 'INE002A01018', quantity: 1000, unitValue: 2500, value: 2500000, ltvPct: 50, maxLoanAmount: 1250000, currency: 'INR', pledgeStatus: 'Pledged', dealNo: '' }
     api.getMyLoans.mockResolvedValue({ ...LAS_JOURNEY, sanctions: [LAS_JOURNEY.sanctions[0], { ...LAS_JOURNEY.sanctions[1], collateral: [line] }],

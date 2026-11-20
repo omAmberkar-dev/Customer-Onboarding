@@ -211,10 +211,11 @@ export default function SigningWizard({ agreement, onSigned, onStale, clock = Da
         <section className="flex min-h-0 flex-1 flex-col gap-3" aria-label="Review">
           <SignerCard signatory={signatory} />
           {!canStart && <Banner tone="amber">{SIGNING_REASONS[signing.reason] || 'This Agreement Cannot Be Signed Online Right Now. Please Contact Support.'}</Banner>}
-          <AgreementPdfViewer source={agreementSource(agreement)} className="min-h-[420px] flex-1 p-2! sm:p-4!" />
-          <div className="flex justify-end">
-            <Button className={SMALL_BUTTON} onClick={() => setStep('verify')} disabled={!canStart}>Continue to Verify <ArrowRight size={15} /></Button>
-          </div>
+          <AgreementPdfViewer
+            source={agreementSource(agreement)}
+            className="min-h-[420px] flex-1 p-2! sm:p-4!"
+            actions={<Button className={SMALL_BUTTON} onClick={() => setStep('verify')} disabled={!canStart}>Continue to Verify <ArrowRight size={15} /></Button>}
+          />
         </section>
       )}
 
@@ -233,7 +234,7 @@ export default function SigningWizard({ agreement, onSigned, onStale, clock = Da
                   <input
                     id="signing-otp"
                     ref={codeRef}
-                    className="app-field min-h-8! h-9 w-40 py-1! tracking-[0.3em]"
+                    className="app-field min-h-8! h-9 w-40 border! border-[#c5d5e5]! bg-white! py-1! tracking-[0.3em]"
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     maxLength={codeLength}

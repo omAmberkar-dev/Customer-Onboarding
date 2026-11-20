@@ -18,6 +18,7 @@ import { formatLoanDate, formatMoney } from '../utils/loans'
 import { instalmentsOf, useFinance } from '../utils/finance'
 import { daysFrom, drawdownTotal, inDays, upcomingItems } from '../utils/home'
 import { OPEN_PROFILE_EVENT } from '../utils/events'
+import { formatServerDateTime } from '../utils/serverTime'
 
 const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 const openProfile = () => window.dispatchEvent(new Event(OPEN_PROFILE_EVENT))
@@ -47,12 +48,7 @@ function Unavailable({ what, onRetry }) {
   )
 }
 
-const dateTime = (iso) => {
-  const d = iso ? new Date(iso) : null
-  return d && !Number.isNaN(d.getTime())
-    ? d.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-    : '—'
-}
+const dateTime = (iso) => formatServerDateTime(iso, { day: 'numeric', month: 'short', year: 'numeric' })
 // A compact KPI: icon, label over figure, and an arrow to the list behind it.
 function KpiCard({ icon: Icon, tone, label, value, to, linkLabel, unavailable }) {
   return (
@@ -210,7 +206,7 @@ function Upcoming({ home, loans }) {
 
 const QUICK_ACTIONS = [
   { icon: FilePlus2, title: 'Upload Invoice', text: 'Submit Your Invoice for Processing', to: '/invoices' },
-  { icon: Landmark, title: 'Loans & Sanctions', text: 'Your Sanctions, Drawdowns and Their Memos', to: '/loans' },
+  { icon: Landmark, title: 'Sanctions', text: 'Your Sanctions, Drawdowns and Their Memos', to: '/loans' },
   { icon: Replace, title: 'Request a Change', text: 'Ask to Update Your Details', profile: true },
   { icon: UserRound, title: 'View Profile', text: 'Your Account and Company Details', profile: true },
 ]

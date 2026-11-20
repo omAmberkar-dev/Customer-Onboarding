@@ -12,19 +12,15 @@ import { PIN_PATTERN } from '../../hooks/usePincodeAutofill'
 import { useFlag } from '../../context/flags-context'
 import { PAN_TAKEN_MESSAGE } from '../../utils/constants'
 import { indianStates } from '../../data/mockData'
-import { MIN_AGE, VENDOR_TYPES, cinApplies, isIndividual, isOrganization, latestBirthDate, udyamApplies } from '../../data/vendorTypes'
+import { VENDOR_TYPES, cinApplies, isIndividual, isOrganization, latestBirthDate, udyamApplies } from '../../data/vendorTypes'
 
 const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 
-// What the date of birth says under it (LAS's birthHint): whether it matches the verified Aadhaar record.
+// The date of birth's alert (LAS's birthHint): shown only when it does not match the verified Aadhaar record.
 function birthHint(identity, dateOfBirth) {
   const check = identity.enabled ? identity.birthDateCheck(dateOfBirth) : 'unverified'
-  if (!String(dateOfBirth || '').trim()) return `Optional. At least ${MIN_AGE} years old if given.`
-  if (check === 'unverified') return `Optional. At least ${MIN_AGE} years old; verify the Aadhaar number to confirm it.`
-  if (check === 'none') return 'Optional. The Aadhaar Record Gives No Date of Birth to Compare With.'
-  if (check === 'match') return 'Matches the Aadhaar Record.'
-  return `Optional. At least ${MIN_AGE} years old; must match the Aadhaar record.`
+  return check === 'mismatch' ? 'Must Match the Aadhaar Record.' : undefined
 }
 
 export default function VendorInformation({ register, errors, watch, setValue, setError, clearErrors, lockedFields = [], disabled = false, gstLookup, setGstLookup, onGstLookupSuccess, onPanTakenChange, onPanCheckingChange, takenRef, identity }) {
@@ -54,7 +50,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
   // The PAN is not typed: it comes from the verified GSTIN and is shown greyed out, like the legal name.
   const panFromGstin = identity.enabled
   const failureOf = (service) => (identity.failure(service) ? { message: identity.failure(service) } : undefined)
-  const needsVerify = (service, label, filled, hint) => (identity.enabled && filled && identity.pending.includes(service) ? `Verify the ${label} to continue.` : hint)
+  const needsVerify = (service, label, filled) => (identity.enabled && filled && identity.pending.includes(service) ? `Verify the ${label} to continue.` : undefined)
 
   // City and District come from the GSTIN's PIN code, right after the lookup rather than once the vendor reaches the
   // address step. They stay editable. A failed PIN lookup is silent: the address step retries it and tells the vendor.
@@ -184,7 +180,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
     setGstLookup({ loading: false, gstin: '', message: '' })
   }, [gstin, gstLookup.gstin, setGstLookup, setValue, clearErrors, onPanTakenChange, takenRef, identity.enabled])
 
-  const checkingPan = useDuplicateCheck({
+  useDuplicateCheck({
     value: pan,
     isValid: PAN_PATTERN.test(pan),
     checkFn: checkPanExists,
@@ -215,7 +211,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           name="gstin"
           register={register}
           error={errors.gstin || failureOf('GSTIN')}
-          hint={gstVerified && gstLookup.gstin === gstin && gstLookup.message ? gstLookup.message : needsVerify('GSTIN', 'GSTIN', Boolean(gstin), identity.enabled ? 'Verify to Auto-Fill Legal Name, Address and PAN.' : `15-character GST identification number${organization ? '' : ', if applicable'}`)}
+          alert={needsVerify('GSTIN', 'GSTIN', Boolean(gstin))}
           locked={lockedFields.includes('gstin')}
           required={organization}
           action={gstVerified ? VERIFIED_CHIP : (
@@ -233,7 +229,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           name="pan"
           register={register}
           error={errors.pan || failureOf('PAN')}
-          hint={checkingPan ? 'Checking Availability…' : identity.enabled ? (identity.isVerified('PAN') ? 'PAN Verified.' : needsVerify('PAN', 'PAN', Boolean(pan), 'Filled Automatically From GSTIN Verification')) : 'Format: ABCDE1234F'}
+          alert={needsVerify('PAN', 'PAN', Boolean(pan))}
           locked={panFromGstin}
           action={identity.enabled ? (identity.isVerified('PAN') ? VERIFIED_CHIP : pan ? (
             <VerifyButton onClick={() => identity.verify('PAN')} busy={identity.isBusy('PAN')} label="Verify PAN" />
@@ -246,7 +242,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           name="aadhaar"
           register={register}
           error={errors.aadhaar || failureOf('AADHAAR')}
-          hint={identity.enabled && aadhaarFilled && identity.isVerified('AADHAAR') ? 'Aadhaar Number Verified.' : needsVerify('AADHAAR', 'Aadhaar Number', aadhaarFilled, individual ? '12-digit Aadhaar number. Verify it to confirm the date of birth.' : '12-digit Aadhaar number, if applicable')}
+          alert={needsVerify('AADHAAR', 'Aadhaar Number', aadhaarFilled)}
           required={individual}
           action={identity.enabled ? (identity.isVerified('AADHAAR') ? VERIFIED_CHIP : (
             <VerifyButton onClick={() => identity.verify('AADHAAR')} busy={identity.isBusy('AADHAAR')} disabled={!aadhaarFilled} label="Verify Aadhaar Number" />
@@ -258,7 +254,6 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           name="vendorLegalName"
           register={register}
           error={errors.vendorLegalName}
-          hint={lockedFields.includes('vendorLegalName') ? 'Filled Automatically From GSTIN Verification' : undefined}
           locked={lockedFields.includes('vendorLegalName')}
           required
         />
@@ -283,7 +278,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
             max={latestBirthDate()}
             register={register}
             error={errors.dateOfBirth}
-            hint={birthHint(identity, watch('dateOfBirth'))}
+            alert={birthHint(identity, watch('dateOfBirth'))}
           />
         )}
         {organization && (
@@ -329,7 +324,6 @@ export default function VendorInformation({ register, errors, watch, setValue, s
             register={register}
             error={errors.cin}
             style={{ textTransform: 'uppercase' }}
-            hint="21-character corporate identification number"
             required={cinRequired}
           />
         )}
@@ -343,7 +337,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
             error={errors.udyamNumber || failureOf('UDYAM')}
             required={udyamRequired}
             style={{ textTransform: 'uppercase' }}
-            hint={udyamVerifiable && identity.isVerified('UDYAM') ? 'Udyam Number Verified.' : needsVerify('UDYAM', 'Udyam Registration Number', udyamFilled, 'Format: UDYAM-MH-26-0012345')}
+            alert={needsVerify('UDYAM', 'Udyam Registration Number', udyamFilled)}
             action={udyamVerifiable ? (identity.isVerified('UDYAM') ? VERIFIED_CHIP : (
               <VerifyButton onClick={() => identity.verify('UDYAM')} busy={identity.isBusy('UDYAM')} disabled={!udyamFilled} label="Verify Udyam Number" />
             )) : undefined}

@@ -32,7 +32,6 @@ export default function BankDetails({ register, errors }) {
           name="ifsc"
           register={register}
           error={errors.ifsc}
-          hint="11 characters"
         />
         <Input
           className="vr-field"

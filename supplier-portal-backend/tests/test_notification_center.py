@@ -269,7 +269,7 @@ def test_list_is_only_the_customers_own_with_references_and_filters(client):
     mine = client.get("/vendors/me/notification-center", headers=customer(84)).get_json()
     subjects = [i["subject"] for i in mine["items"]]
     assert "Kestrel's own" not in subjects and len(subjects) == 5  # four from LAS and the agreement event
-    assert mine["counts"] == {"memo": 1, "invoice": 1, "email": 2, "agreement": 1, "receipt": 0, "allocation": 0, "drawdown": 0, "sanction": 0, "collateral": 0}
+    assert mine["counts"] == {"memo": 1, "invoice": 1, "email": 2, "agreement": 1, "receipt": 0, "allocation": 0, "drawdown": 0, "sanction": 0, "collateral": 0, "refund": 0}
     assert mine["unread"] == 5
     email = next(i for i in mine["items"] if i["subject"] == EMAIL["subject"])
     assert (email["applicationRef"], email["sanctionNo"], email["drawdownNo"], email["hasBody"]) == ("1000-55", "SN-77", None, True)

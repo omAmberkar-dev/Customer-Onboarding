@@ -2,7 +2,7 @@ import FieldTip from './FieldTip'
 import FlagNote from './FlagNote'
 import { flagClass, useFlag } from '../../context/flags-context'
 
-export default function Input({ tooltip, label, name, register, error, hint, required, action, endAdornment, locked = false, className = '', ...props }) {
+export default function Input({ tooltip, label, name, register, error, alert, required, action, endAdornment, locked = false, className = '', ...props }) {
   const errorId = error ? `${name}-error` : undefined
   const flag = useFlag(name)
   return (
@@ -27,7 +27,7 @@ export default function Input({ tooltip, label, name, register, error, hint, req
         </div>
         {action}
       </div>
-      {hint && !error && <p className="mt-1.5 text-[12px] leading-4 text-slate-500">{hint}</p>}
+      {alert && !error && <p className="mt-1.5 text-[12px] font-medium leading-4 text-amber-700" role="alert">{alert}</p>}
       {error && <p id={errorId} className="mt-1.5 text-[12px] font-medium text-red-600">{error.message}</p>}
       <FlagNote name={name} />
     </div>

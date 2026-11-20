@@ -418,7 +418,7 @@ export default function VendorRequestPage() {
     if (step === 1) {
       return (
         <div className="flex flex-col gap-2">
-          <ContactDetails {...props} />
+          <ContactDetails {...props} verifiedPhone={{ number: initialValues.vendorPhone, code: initialValues.vendorPhoneCode }} />
           <VendorInformation
             {...props}
             disabled={!contactReady}

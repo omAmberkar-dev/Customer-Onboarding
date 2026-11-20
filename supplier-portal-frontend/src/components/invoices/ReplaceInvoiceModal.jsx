@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AlertCircle, CheckCircle2, Columns2, FileText, LoaderCircle, Trash2, Upload, UploadCloud, X } from 'lucide-react'
 import { getInvoiceReturnReasons, replaceInvoice } from '../../api/vendorApi'
-import { CompareOverlay, loadInvoicePdfUrl } from './InvoiceCompare'
+import { CompareOverlay } from './InvoiceCompare'
+import { loadInvoicePdfUrl } from '../../utils/invoicePdf'
 
 // The global `button { font: inherit }` rule beats Tailwind's font utilities (they are layered), so button text sizes are set inline.
 const BTN_XS_BOLD = { fontSize: '0.75rem', lineHeight: '1rem', fontWeight: 600 }
@@ -152,7 +153,7 @@ export default function ReplaceInvoiceModal({ invoice, onClose, onReplaced, onFi
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white px-4 text-center" role="status" aria-live="polite">
             <span className="grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-600"><CheckCircle2 size={34} /></span>
             <p className="text-base font-bold text-[#243e58]">Invoice Replaced Successfully</p>
-            <p className="max-w-sm text-xs leading-5 text-[#5b708c]">We Have Read Your New File and Updated the Invoice's Details. It Has Been Sent Back for Approval, So It No Longer Needs Correction.</p>
+            <p className="max-w-sm text-xs leading-5 text-[#5b708c]">We Have Read Your New File and Updated the Invoice’s Details. It Has Been Sent Back for Approval, So It No Longer Needs Correction.</p>
             <button type="button" onClick={onFinished} className="mt-2 inline-flex h-8 items-center rounded-md bg-[#0f56c7] px-3.5 text-xs font-semibold text-white transition hover:bg-[#0f56c7]" style={BTN_XS_BOLD}>Done</button>
           </div>
         )}

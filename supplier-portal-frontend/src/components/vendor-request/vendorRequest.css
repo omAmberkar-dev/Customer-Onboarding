@@ -1117,3 +1117,70 @@
 .vr-step-btn:not(:disabled):hover span {
   color: var(--vr-blue);
 }
+
+/* One screen, no scrolling (2026-11-20): on a desktop the workspace is already the height of the window, so the step is made to fit
+   it, not to scroll inside it: tighter header, cards, rows and footer, the cards' one-line subtitles dropped (the title says it).
+   Nothing is hidden that the customer needs: errors, alerts and notes keep their room. A very short window still scrolls the body
+   rather than cut a field off. Phones and tablets keep the layout above. */
+@media (min-width: 1101px) {
+  .vr-screen {
+    --vr-control-h: 34px;
+  }
+  .vr-head {
+    padding: 8px 18px 6px;
+  }
+  .vr-head h1 {
+    font-size: 17px;
+    line-height: 1.25;
+  }
+  .vr-head p {
+    margin-top: 0;
+    font-size: 12px;
+  }
+  .vr-head .vr-saved {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+  .vr-aside {
+    width: 200px;
+    padding: 12px 10px;
+  }
+  .vr-body {
+    gap: 8px;
+    padding: 10px 14px 12px;
+  }
+  .vr-section-head {
+    min-height: 34px;
+    padding: 4px 14px;
+  }
+  .vr-section-icon {
+    width: 24px;
+    height: 24px;
+  }
+  .vr-section-head h2 {
+    font-size: 14px;
+  }
+  .vr-section-head p {
+    display: none;
+  }
+  .vr-section-body {
+    padding: 8px 14px 10px;
+  }
+  .vr-grid {
+    gap: 6px 14px;
+  }
+  .vr-field > label {
+    margin-bottom: 2px;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .vr-screen .app-field {
+    padding-top: 5px;
+    padding-bottom: 5px;
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .vr-foot {
+    padding: 6px 18px;
+  }
+}

@@ -98,7 +98,11 @@ export function loadFinance({ fresh = false } = {}) {
 }
 export const clearFinanceCache = () => { cached = null }
 
-// { data, error, loading, reload } for a screen.
+// How often an open screen re-reads LAS's position while the tab is visible, on top of the live refresh.
+export const FINANCE_REFRESH_MS = 30_000
+
+// { data, error, loading, reload } for a screen. It reads LAS on every arrival (a cached answer is never shown as the
+// current position), re-reads quietly while visible and when the tab comes back, and on a LAS push.
 export function useFinance() {
   const [state, setState] = useState({ data: null, error: '', loading: true })
   const run = useCallback((fresh) => {
@@ -107,12 +111,22 @@ export function useFinance() {
       .then((data) => setState({ data, error: '', loading: false }))
       .catch((err) => setState({ data: null, error: err.message || 'Unable to Load Your Loan Figures.', loading: false }))
   }, [])
-  useEffect(() => { run(false) }, [run])
-  // LAS pushed something for this customer (a receipt decided, money allocated, an invoice issued): fetch the new position
-  // quietly, keeping what is on screen until it arrives (a failed quiet fetch leaves it as it is).
-  useLiveRefresh(() => {
+  // Quiet: keeps what is on screen until the new position arrives (a failed quiet fetch leaves it as it is).
+  const quiet = useCallback(() => {
     loadFinance({ fresh: true }).then((data) => setState({ data, error: '', loading: false })).catch(() => {})
-  })
+  }, [])
+  useEffect(() => { run(true) }, [run])
+  useEffect(() => {
+    const tick = () => { if (document.visibilityState === 'visible') quiet() }
+    const timer = setInterval(tick, FINANCE_REFRESH_MS)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [quiet])
+  // LAS pushed something for this customer (a receipt decided, money allocated, an invoice issued).
+  useLiveRefresh(quiet)
   return { ...state, reload: () => run(true) }
 }
 

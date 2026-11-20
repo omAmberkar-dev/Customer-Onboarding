@@ -3,7 +3,7 @@ import { NAV_ITEMS, SUPPORT_EMAIL, isActivePath } from './navigation'
 import { displayName, greetingName } from '../../utils/customer'
 
 // Every route the sidebar can send a customer to must exist (src/routes/AppRoutes.jsx).
-const ROUTES = ['/home', '/loans', '/drawdowns', '/repayments', '/cashflow', '/invoices', '/payments', '/documents', '/agreements', '/update-requests', '/support']
+const ROUTES = ['/home', '/loans', '/drawdowns', '/repayments', '/cashflow', '/invoices', '/payments', '/refunds', '/documents', '/agreements', '/update-requests', '/support']
 
 describe('navigation', () => {
   it('links only to routes that exist; Profile opens the panel', () => {
@@ -12,7 +12,7 @@ describe('navigation', () => {
       else expect(ROUTES).toContain(item.to)
     }
     expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Dashboard', 'Loans & Sanctions', 'Loans & Drawdown',
-      'Invoice Management', 'Receipts', 'Documents', 'Agreements', 'Change Requests', 'Profile', 'Help & Support'])
+      'Invoice Management', 'Receipts', 'Refunds', 'Documents', 'Agreements', 'Change Requests', 'Profile', 'Help & Support'])
   })
 
   it('keeps the module paths links already point at, and links Documents at /documents', () => {

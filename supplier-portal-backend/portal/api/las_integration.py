@@ -232,15 +232,6 @@ def act(vendor_id):
         return jsonify({"error": "Application not found."}), 404
     if _queue_of(row["status"]) != role:
         return jsonify({"error": f"The application is not with the {role} (status {row['status']}).", "status": row["status"]}), 409
-    if (role, action) in (("maker", "submit"), ("checker", "approve")):
-        missing = _missing_maker_details(_saved_details(vendor_id, row))
-        if missing:
-            step = "submitting it for approval" if role == "maker" else "approving it"
-            return jsonify({
-                "error": f"Complete the Demat and Bank details before {step}: " + ", ".join(MAKER_REQUIRED_LABELS[f] for f in missing),
-                "fields": missing,
-            }), 400
-
     items = []
     if action == "return":
         if role == "checker" and to == "maker":
@@ -313,26 +304,16 @@ EDIT_LOCKED = (
     "vendor_legal_name", "vendor_type", "year_established", "pan", "gstin", "msme_status", "cin", "udyam_number",
     "registration_number", "aadhaar_no",
 )
-# The Demat and Bank details the LAS maker must complete before the application goes to the checker, and the checker
-# approves it (2026-11-18). A submit or an approval is refused while any is empty. LAS's portal-application-rules.mjs holds the same list.
-MAKER_REQUIRED = (
-    "demat_id", "dp_id", "bo_id", "depository",
-    "account_holder_name", "bank_name", "branch_name", "bank_account_no", "ifsc_code",
-)
-MAKER_REQUIRED_LABELS = {
-    "demat_id": "Demat ID", "dp_id": "DP ID", "bo_id": "BO ID", "depository": "Depository",
-    "account_holder_name": "Account Holder", "bank_name": "Bank", "branch_name": "Branch",
-    "bank_account_no": "Account No", "ifsc_code": "IFSC",
-}
+# Nothing is required of the LAS maker any more (2026-11-20). The Demat and Bank details are optional when a customer is onboarded
+# (it listed all nine of them until then): LAS asks for the Demat details before a sanction and the Bank details before a drawdown,
+# and refuses that request with a 409 if they are missing. They stay editable here while empty (see edit()), and a maker's submit and
+# a checker's approval go through with any of them empty.
+MAKER_REQUIRED = ()
 
 
 def _saved_details(vendor_id, row):
     """The application's details as saved: the vendor row, with the demat values kept outside it where the table lacks them."""
     return {**(deps.get("extra_details", lambda _id: {})(vendor_id) or {}), **{k: _plain(v) for k, v in row.items()}}
-
-
-def _missing_maker_details(details):
-    return [field for field in MAKER_REQUIRED if not _norm(details.get(field))]
 
 
 @bp.post("/applications/<int:vendor_id>/edit")

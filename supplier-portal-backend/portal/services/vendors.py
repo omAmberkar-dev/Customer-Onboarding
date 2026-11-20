@@ -311,11 +311,15 @@ def _validate_vendor_values(values, existing=None, draft=False):
         problem = birth_date_problem(birth)
         if problem:
             return problem
-    # The vendor is created in SAP from this number, and SAP's BankAccount holds 18 characters: a longer or non-numeric one is
-    # refused there. Checked on submit and on a change request (when the number is being written), not on a draft, which may be partial.
+    # The bank details are optional (2026-11-20, LAS asks for them before a drawdown), but one that is given must be well formed. The
+    # vendor is created in SAP from the account number, whose BankAccount holds 18 characters: a longer or non-numeric one is refused
+    # there. Checked on submit and on a change request (when the value is being written), not on a draft, which may be partial.
     account = str(values.get("bank_account_no") or "").strip()
-    if not draft and account and not re.fullmatch(r"\d{9,18}", account):
-        return "bank_account_no must be 9 to 18 digits (digits only)"
+    if not draft and account and not re.fullmatch(r"\d{6,17}", account):
+        return "bank_account_no must be 6 to 17 digits (digits only)"
+    ifsc = str(values.get("ifsc_code") or "").strip()
+    if not draft and ifsc and not re.fullmatch(r"[A-Z]{4}0[A-Z0-9]{6}", ifsc):
+        return "ifsc_code must be a valid IFSC, e.g. HDFC0001234"
     return demat.validation_error(final, draft=draft)
 
 

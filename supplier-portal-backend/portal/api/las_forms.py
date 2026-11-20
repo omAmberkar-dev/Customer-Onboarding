@@ -24,7 +24,7 @@ import logging
 
 from flask import Blueprint, g, jsonify, request
 
-from portal.services import agreement_hold
+from portal.services import agreement_hold, las_refusals
 from portal.core import auth
 from portal.api import customer_journey
 from portal.api.customer_journey import LasUnavailable
@@ -60,6 +60,9 @@ def _answer(response, fallback, ok=(200, 201)):
         return None
     if response.status_code in ok and isinstance(body, dict):
         return jsonify(body), response.status_code
+    if response.status_code == 409 and (missing := las_refusals.details_missing(body)):
+        log.info("LAS_DETAILS_MISSING vendor=%s kind=%s", g.vendor["vendor_id"], missing["details"]["kind"])  # a refusal, not a failure
+        return jsonify(missing), 409
     if response.status_code in PASS_THROUGH:
         message = body.get("error") if isinstance(body, dict) else None
         return jsonify({"error": message or fallback}), response.status_code

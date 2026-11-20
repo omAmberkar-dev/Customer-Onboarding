@@ -33,6 +33,7 @@ from flask import Blueprint, g, jsonify, request
 
 from portal.services import agreement_hold
 from portal.services import application_history
+from portal.services import las_refusals
 from portal.core import auth
 from portal.api import customer_journey
 from portal.api.customer_journey import LasUnavailable
@@ -241,6 +242,9 @@ def _send(vendor_id, method, path, values, refused, action, ok_status):
         _audit(vendor_id, action, drawdown, values)
         log.info("DRAWDOWN_%s vendor=%s las_id=%s", action.upper(), vendor_id, drawdown.get("id"))
         return jsonify({"drawdown": drawdown or None}), ok_status
+    if response.status_code == 409 and (missing := las_refusals.details_missing(body)):
+        log.info("DRAWDOWN_DETAILS_MISSING vendor=%s kind=%s", vendor_id, missing["details"]["kind"])  # a refusal, not a failure
+        return jsonify(missing), 409
     if response.status_code in refused:
         said = body.get("error") if isinstance(body, dict) else None
         return jsonify({"error": said.strip() if isinstance(said, str) and said.strip() else refused[response.status_code]}), response.status_code

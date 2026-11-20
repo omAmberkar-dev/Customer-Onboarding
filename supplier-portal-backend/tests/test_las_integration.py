@@ -93,15 +93,22 @@ def test_maker_submits_then_checker_approves(client):
     assert r.status_code == 200 and r.get_json()["stage"] == "active" and status_of(client, 88) == "approved"
 
 
-def test_submit_and_approve_need_the_demat_and_bank_details(client):
-    # 84 has no bank or DP details: the maker cannot submit it, and nothing changes.
+def test_submit_and_approve_go_through_with_every_demat_and_bank_field_empty(client):
+    # The Demat and Bank details are optional (2026-11-20): LAS asks for them later, before a sanction and before a drawdown.
+    assert las_integration.MAKER_REQUIRED == ()
+    db = sqlite3.connect(client.path)
+    db.execute("UPDATE vendor SET demat_id = NULL, dp_id = NULL, bo_id = NULL, depository = NULL, account_holder_name = NULL, "
+               "bank_name = NULL, branch_name = NULL, bank_account_no = NULL, ifsc_code = NULL WHERE vendor_id IN (84, 85)")
+    db.commit()
+    # 84 has none of them: the maker submits it, and it goes to the checker.
     r = call(client, "post", "/las/applications/84/actions", json={"role": "maker", "action": "submit", "by": "maker"})
-    assert r.status_code == 400 and "submitting it for approval" in r.get_json()["error"] and "Bank" in r.get_json()["error"]
-    assert "ifsc_code" in r.get_json()["fields"] and status_of(client, 84) == "Pending"
-    # 85 is with the checker but its IFSC was lost: no approval, so no SAP customer for it.
-    sqlite3.connect(client.path).execute("UPDATE vendor SET ifsc_code = NULL WHERE vendor_id = 85").connection.commit()
+    assert r.status_code == 200 and r.get_json()["queue"] == "checker" and status_of(client, 84) == "01"
+    # 85 is with the checker and has none either: the approval succeeds, with no message about them.
     r = call(client, "post", "/las/applications/85/actions", json={"role": "checker", "action": "approve", "by": "checker"})
-    assert r.status_code == 400 and "approving it" in r.get_json()["error"] and status_of(client, 85) == "01"
+    assert r.status_code == 200 and "Demat" not in str(r.get_json()) and status_of(client, 85) == "approved"
+    # The application as LAS reads it reports no "missing required" list (the edit tests below cover the maker still filling them in).
+    body = call(client, "get", "/las/applications/84").get_json()
+    assert not any("missing" in key or "required" in key for key in body)
 
 
 def test_acting_out_of_turn_is_refused(client):

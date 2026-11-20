@@ -27,6 +27,10 @@ import { CALC_METHODS, FREQUENCIES, INTEREST_CATEGORIES, MONTH_END, REPAYMENT_TY
 import { date } from './src/utils/format.js'
 import { getBusinessPartners } from './src/api/endpoints.js'
 import { getLasDrawdownContext, resubmitDrawdown, submitDrawdown, submitLasSanction } from '../api/vendorApi'
+import { OPEN_PROFILE_EVENT } from '../utils/events'
+
+// The `details.code` of LAS's 409 when the customer's Demat (before a sanction) or Bank (before a drawdown) details are missing.
+const DETAILS_MISSING = 'CUSTOMER_DETAILS_MISSING'
 
 /* A drawdown's tenor in the portal (human, 2026-11-17): its end date is 36 months from its SANCTION's start date,
    capped at the sanction's own end date (LAS refuses a drawdown ending after its sanction); a day the end month lacks
@@ -236,6 +240,7 @@ function workspaceFor(data, form) {
 export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClose, onRefused }) {
   const [modal, setModal] = useState(null)
   const [problem, setProblem] = useState('')
+  const [detailsKind, setDetailsKind] = useState('') // 'demat' | 'bank' after LAS refused for missing details
   const saving = useRef(false)
   // The sanction the drawdown is on and LAS's context, for the fixed fields (portalDrawdownFields).
   const drawdownCtx = useRef({})
@@ -308,9 +313,18 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
       onSaved?.(result || null)
     } catch (e) {
       saving.current = false
+      // LAS has no Demat / Bank details for this customer (409 CUSTOMER_DETAILS_MISSING): its words, and the relationship manager
+      // line the backend adds, are the error the form shows. Not retried. The profile holds the Bank details, so offer to open them.
+      const missing = e?.status === 409 && e.body?.details?.code === DETAILS_MISSING ? e.body.details : null
+      setDetailsKind(missing?.kind || '')
       if (e?.status === 409) onRefused?.(e)
       throw e
     }
+  }
+
+  const openBankDetails = () => {
+    close()
+    window.dispatchEvent(new Event(OPEN_PROFILE_EVENT))
   }
 
   const sized = useMemo(() => (modal ? formSize(modal) : undefined), [modal])
@@ -342,6 +356,11 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
           onClose={close}
           onSubmit={submitForm}
         />
+        {detailsKind === 'bank' && (
+          <p style={{ margin: '12px 0 0' }}>
+            <button type="button" onClick={openBankDetails}>Open Bank details</button>
+          </p>
+        )}
       </Modal>
     </>
   )

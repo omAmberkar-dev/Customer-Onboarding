@@ -188,7 +188,7 @@ DETAILS = {
     "assigned_rm": "Priya Nair", "pan": "ABCDE1234F", "gstin": "27ABCDE1234F1Z5", "cin": "U74999MH2011PTC000042", "street": "4 Harbour Road", "city": "Mumbai", "district": "Mumbai",
     "region": "Maharashtra", "postal_code": "400001", "account_holder_name": "Osprey Securities Pvt Ltd", "bank_name": "Axis Bank",
     "branch_name": "Fort", "bank_account_no": "123456789012", "ifsc_code": "UTIB0000004", "demat_id": "12081600",
-    "dp_id": "12081600", "bo_id": "1208160012345678", "depository": "CDSL",  # the maker needs the DP ID and BO ID too (las_integration)
+    "dp_id": "12081600", "bo_id": "1208160012345678", "depository": "CDSL",  # all optional since 2026-11-20 (test_optional_demat_bank.py submits without them)
 }
 
 

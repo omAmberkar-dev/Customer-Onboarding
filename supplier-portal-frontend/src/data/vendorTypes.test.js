@@ -88,4 +88,40 @@ describe('the onboarding form schema', () => {
     const young = `${new Date().getFullYear() - 20}-01-01`
     expect(errorsOf({ ...INDIVIDUAL, dateOfBirth: young })).toEqual({ dateOfBirth: 'The customer must be at least 21 years old' })
   })
+
+  // The Demat and Bank details are optional (2026-11-20): LAS asks for them before a sanction and before a drawdown.
+  const NO_DEMAT_OR_BANK = {
+    dematId: '', dpId: '', boId: '', depository: '',
+    accountHolderName: '', bankName: '', branchName: '', accountNumber: '', confirmAccountNumber: '', ifsc: '',
+  }
+
+  it('does not need any Demat or Bank detail', () => {
+    expect(errorsOf({ ...ORGANIZATION, ...NO_DEMAT_OR_BANK })).toEqual({})
+    expect(errorsOf({ ...INDIVIDUAL, ...NO_DEMAT_OR_BANK })).toEqual({})
+    const missing = { ...ORGANIZATION }
+    for (const key of Object.keys(NO_DEMAT_OR_BANK)) delete missing[key]
+    expect(errorsOf(missing)).toEqual({})
+  })
+
+  it('still checks a Demat or Bank value that is filled in', () => {
+    const base = { ...ORGANIZATION, ...NO_DEMAT_OR_BANK }
+    expect(errorsOf({ ...base, ifsc: '123' })).toEqual({ ifsc: 'Enter a valid IFSC, e.g. HDFC0001234' })
+    expect(errorsOf({ ...base, dematId: '1234567' })).toHaveProperty('dematId')
+    expect(errorsOf({ ...base, dpId: 'ABC' })).toHaveProperty('dpId')
+    expect(errorsOf({ ...base, boId: '123' })).toHaveProperty('boId')
+    expect(errorsOf({ ...base, dematId: '12345678', dpId: 'IN300214', boId: '1208160012345678', depository: 'NSDL' })).toEqual({})
+  })
+
+  it('takes an account number of 6 to 17 digits, confirmed only when one is entered', () => {
+    const base = { ...ORGANIZATION, ...NO_DEMAT_OR_BANK }
+    const pair = (number, confirm = number) => ({ ...base, accountNumber: number, confirmAccountNumber: confirm })
+    expect(errorsOf(pair('123456'))).toEqual({})
+    expect(errorsOf(pair('1'.repeat(17)))).toEqual({})
+    expect(errorsOf(pair('12345'))).toHaveProperty('accountNumber')
+    expect(errorsOf(pair('1'.repeat(18)))).toHaveProperty('accountNumber')
+    expect(errorsOf(pair('1234567', ''))).toEqual({ confirmAccountNumber: 'Confirm the account number' })
+    expect(errorsOf(pair('1234567', '7654321'))).toEqual({ confirmAccountNumber: 'The account numbers do not match' })
+    // No account number: nothing to confirm, so a stray confirmation is ignored.
+    expect(errorsOf(pair('', '1234567'))).toEqual({})
+  })
 })

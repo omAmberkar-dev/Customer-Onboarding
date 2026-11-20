@@ -17,7 +17,7 @@ from types import SimpleNamespace
 import pytest
 import requests
 
-from portal.services import agreement_hold, central_agreements
+from portal.services import agreement_hold, central_agreements, las_refusals
 from portal.integrations import las_central
 import app as portal
 from portal.api import profile  # noqa: E402
@@ -241,6 +241,19 @@ def test_las_refusals_reach_the_customer_in_las_words(client, las_api, status, s
     las_api.post = FakeResponse(status, {})  # no words of its own: the portal's
     r = submit(client)
     assert r.status_code == status and r.get_json()["error"] == loan_applications.REFUSED[status]
+    assert query(client, "SELECT * FROM audit_log WHERE entity_type = 'loan_application'") == []
+
+
+def test_a_409_for_missing_demat_details_reaches_the_customer(client, las_api):
+    # LAS asks for the Demat details before a sanction (2026-11-20): its text, the relationship manager line, the kind and what is missing.
+    said = "Demat details must be entered before a sanction is created: DP ID and BO ID are missing from the customer's record."
+    las_api.post = FakeResponse(409, {"error": said, "details": {
+        "code": "CUSTOMER_DETAILS_MISSING", "kind": "demat", "partner": "1000123", "missing": [{"key": "dp_id", "label": "DP ID"}]}})
+    r = submit(client)
+    assert r.status_code == 409
+    assert r.get_json() == {"error": f"{said} {las_refusals.RM_HINT}", "details": {
+        "code": "CUSTOMER_DETAILS_MISSING", "kind": "demat", "missing": [{"key": "dp_id", "label": "DP ID"}]}}
+    assert len([c for c in las_api.calls if c["method"] == "post"]) == 1, "never retried"
     assert query(client, "SELECT * FROM audit_log WHERE entity_type = 'loan_application'") == []
 
 

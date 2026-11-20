@@ -48,6 +48,7 @@ from flask import Blueprint, g, jsonify, request
 
 from portal.services import agreement_hold
 from portal.services import application_history
+from portal.services import las_refusals
 from portal.core import auth
 from portal.api import customer_journey
 from portal.api.customer_journey import LasUnavailable
@@ -344,6 +345,9 @@ def submit_application():
         _audit_submitted(vendor_id, application, values)
         log.info("LOAN_APPLICATION_SENT_TO_LAS vendor=%s las_id=%s", vendor_id, application.get("id"))
         return jsonify({"application": application or None}), 201
+    if response.status_code == 409 and (missing := las_refusals.details_missing(body)):
+        log.info("LOAN_APPLICATION_DETAILS_MISSING vendor=%s kind=%s", vendor_id, missing["details"]["kind"])  # a refusal, not a failure
+        return jsonify(missing), 409
     if response.status_code in REFUSED:
         return jsonify({"error": _said(body, REFUSED[response.status_code])}), response.status_code
     log.warning("LOAN_APPLICATION_LAS_FAILED vendor=%s: LAS answered HTTP %s: %s", vendor_id, response.status_code, response.text[:300])

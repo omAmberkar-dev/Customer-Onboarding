@@ -43,10 +43,10 @@ export const vendorRequestSchema = z.object({
   if (data.vendorPhone?.trim() && !phoneRule.pattern.test(data.vendorPhone.replace(/\s/g, ''))) add('vendorPhone', phoneRule.message)
   if (data.ifsc?.trim() && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(data.ifsc.trim())) add('ifsc', 'Enter a valid IFSC, e.g. HDFC0001234')
   const account = data.accountNumber?.trim()
-  if (account && !/^\d{9,18}$/.test(account)) add('accountNumber', 'Enter a valid 9–18 digit account number (digits only)')
-  // An account number given must be typed twice; none given, none to confirm.
+  if (account && !/^\d{6,17}$/.test(account)) add('accountNumber', 'Enter a valid 6–17 digit account number (digits only)')
+  // An account number given must be typed twice and match; none given, nothing to confirm (a stray confirmation is ignored).
   if (account && !data.confirmAccountNumber?.trim()) add('confirmAccountNumber', 'Confirm the account number')
-  else if (data.confirmAccountNumber?.trim() && data.confirmAccountNumber.trim() !== (account || '')) add('confirmAccountNumber', 'The account numbers do not match')
+  else if (account && data.confirmAccountNumber.trim() !== account) add('confirmAccountNumber', 'The account numbers do not match')
   Object.entries(DEMAT_RULES).forEach(([name, [pattern, message]]) => { if (dematText(data[name]) && !pattern.test(dematText(data[name]))) add(name, message) })
   // Every demat field is optional (2026-11-17, as LAS): no depository is required beside an ID.
 })

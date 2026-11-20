@@ -45,14 +45,16 @@ export default function useDuplicateCheck({ value, isValid, checkFn, message, fi
         } else {
           clearErrors(fieldName)
         }
-      } catch {
+      } catch (err) {
         if (current !== token.current) return
-        // If the check itself fails the value stays blocked (and the message stays) until it can be verified.
+        // If the check itself fails the value stays blocked (and the message stays) until it can be verified. The backend's own
+        // words say why when it gave them (for example that SAP could not be asked); otherwise the generic line.
+        const unverified = err?.fromServer && err.message ? err.message : 'Could Not Verify Availability. Please Try Again.'
         if (takenRef) {
           takenRef.current[fieldName] = String(value).trim()
-          takenRef.current[`${fieldName}Message`] = 'Could Not Verify Availability. Please Try Again.'
+          takenRef.current[`${fieldName}Message`] = unverified
         }
-        setError(fieldName, { type: 'manual', message: 'Could Not Verify Availability. Please Try Again.' })
+        setError(fieldName, { type: 'manual', message: unverified })
         onChecked?.(true)
         onTakenChange?.(true)
       } finally {

@@ -76,7 +76,8 @@ async function checkExists(path, payload, errorMessage) {
   const body = await response.json().catch(() => null)
   // A 503 for the PAN means SAP could not be asked (pan_registry): its own words say so, and the form stays stopped.
   if (!response.ok) {
-    throw new Error(body?.error || errorMessage)
+    // `fromServer`: the backend's own words (the PAN check names why it could not ask SAP); the form shows them, not a generic line.
+    throw Object.assign(new Error(body?.error || errorMessage), { fromServer: Boolean(body?.error) })
   }
   return Boolean(body?.exists)
 }

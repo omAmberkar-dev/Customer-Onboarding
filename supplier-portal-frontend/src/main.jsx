@@ -2,13 +2,23 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
-// DSA Central's typeface (human, 2026-11-19: the portal follows DSA Central's design).
-import '@fontsource-variable/inter'
+// The LAS design system (las-ui-port): LAS's typeface and its tokens, base, components, layout, pages and uniform
+// sheets, copied from Loans-Against-Securities/src/styles. Loaded after the portal's own sheets so LAS's tokens win.
+import '@fontsource-variable/host-grotesk'
 import './styles/index.css'
 import './styles/shell.css'
 import './styles/login.css'
 import './styles/illustration.css'
 import './styles/motion.css'
+import './styles/las/tokens.css'
+import './styles/las/base.css'
+import './styles/las/components.css'
+import './styles/las/layout.css'
+import './styles/las/pages.css'
+import './styles/las/tableLayouts.css'
+import './styles/las/uniform.css'
+import './styles/las/skeleton.css'
+import './styles/las/motion.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

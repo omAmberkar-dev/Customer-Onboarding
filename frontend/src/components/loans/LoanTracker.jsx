@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react'
 import { Check, ChevronRight, Circle, CircleDot, FileCheck2, GitBranch, HandCoins, HelpCircle, Landmark, ShieldCheck, Users, WalletCards, XCircle } from 'lucide-react'
 import { currentPhaseOf, sameSanction, trackerOf } from '../../utils/loanTracker'
 import { formatLoanDate, formatMoney } from '../../utils/loans'
+import RecordCard from '../common/RecordCard'
+import usePhoneLayout from '../../hooks/usePhoneLayout'
 
 const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 const PHASE_ICON = { origination: Users, sanction: ShieldCheck, disbursement: WalletCards, servicing: HandCoins }
@@ -78,9 +80,25 @@ function Phase({ phase, index, current, last }) {
 // The application register (LAS's "Application register"): each application with its current phase; choosing one
 // focuses the tracker on it.
 function Register({ journey, focus, onFocus }) {
+  const phone = usePhoneLayout()
   return (
     <section className={`${card} min-w-0 px-5 py-4`} aria-labelledby="tracker-register">
       <h3 id="tracker-register" className="mb-2 flex items-center text-[15px] font-extrabold text-navy-950">Your Applications<InfoTip>Choose a request number to follow that application on its own in the tracker above.</InfoTip></h3>
+      {phone ? (
+        <div role="list" aria-label="Your applications" className="grid gap-2">
+          {journey.sanctions.map((s, index) => {
+            const phase = currentPhaseOf(journey, s.id)
+            const selected = focus === s.id
+            const draws = journey.drawdowns.filter((d) => sameSanction(s.sanctionNo, d.sanctionNo)).length
+            return (
+              <RecordCard key={s.id} role="listitem" index={index} eyebrow="Request no."
+                title={<button type="button" onClick={() => onFocus(selected ? 'all' : s.id)} aria-pressed={selected} className={`inline-flex min-h-10 items-center gap-1 rounded-lg text-left font-extrabold text-brand-700 ${selected ? 'underline' : ''}`}>{s.requestNo || s.id} <span className="sr-only">{selected ? '(shown in the tracker, choose to show all)' : '(show in the tracker)'}</span></button>}
+                badge={<span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${LOOK[phase.state].badge}`}>{phase.title}{phase.state === 'stopped' ? ' · not approved' : ''}</span>}
+                fields={[{ label: 'Sanction no.', value: s.sanctionNo }, { label: 'Product', value: s.product }, { label: 'Limit', value: formatMoney(s.limit, s.currency), figure: true }, { label: 'Applied on', value: formatLoanDate(s.appliedOn) }, { label: 'Drawdowns', value: draws }]} />
+            )
+          })}
+        </div>
+      ) : (
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-left text-[12.5px]">
           <thead>
@@ -112,6 +130,7 @@ function Register({ journey, focus, onFocus }) {
           </tbody>
         </table>
       </div>
+      )}
     </section>
   )
 }
@@ -122,7 +141,7 @@ export default function LoanTracker({ journey }) {
   const [focus, setFocus] = useState('all')
   const tracker = useMemo(() => trackerOf(journey, { sanctionId: focus }), [journey, focus])
   const chosen = journey.sanctions.find((s) => s.id === focus)
-  const chip = (active) => `inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${active ? 'border-brand-600 bg-brand-600 text-white' : 'border-[#c5d5e5] bg-white text-navy-900 hover:border-brand-600 hover:bg-brand-50'}`
+  const chip = (active) => `inline-flex min-h-10 items-center sm:min-h-8 gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${active ? 'border-brand-600 bg-brand-600 text-white' : 'border-[#c5d5e5] bg-white text-navy-900 hover:border-brand-600 hover:bg-brand-50'}`
   return (
     <div className="grid gap-5">
       <section className="flex flex-col gap-4 rounded-xl border border-[#c9d7f5] bg-gradient-to-r from-[#eef5fc] to-[#eaf0ff] px-5 py-4 lg:flex-row lg:items-center lg:justify-between" aria-labelledby="tracker-title">

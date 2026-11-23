@@ -6,6 +6,8 @@ import { SkeletonKpis, SkeletonRegion, SkeletonTable } from '../common/Skeleton'
 import { EmptyState } from '../common/Illustration'
 import { downloadStatement } from '../../api/vendorApi'
 import StatusBadge from '../common/StatusBadge'
+import RecordCard from '../common/RecordCard'
+import usePhoneLayout from '../../hooks/usePhoneLayout'
 import { badgeOf, label } from '../../utils/finance'
 
 // DSA Central's surface (.panel / .stat; human, 2026-11-19): white, a 1px blue-grey line, 10px corners, a whisper of shadow.
@@ -181,6 +183,7 @@ const PAGE = 25
 export function DataTable({ columns, rows, empty, initialSort, rowKey = (r) => r.id, onRowClick, minWidth = 760, caption }) {
   const [sort, setSort] = useState(initialSort || { key: columns[0].key, dir: 'desc' })
   const [page, setPage] = useState(0)
+  const phone = usePhoneLayout()
   const sorted = useMemo(() => {
     const col = columns.find((c) => c.key === sort.key) || columns[0]
     const value = col.sort || ((r) => r[col.key])
@@ -196,6 +199,32 @@ export function DataTable({ columns, rows, empty, initialSort, rowKey = (r) => r
   if (!rows.length) return <div className="rounded-lg bg-[#f7fafd]"><EmptyState compact size={96} art="empty" detail={empty} /></div>
   return (
     <div>
+      {phone ? (
+        <>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <label className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold text-slate-600">Sort by
+              <select value={sort.key} onChange={(event) => { setSort((current) => ({ ...current, key: event.target.value })); setPage(0) }} className="app-field min-h-10! min-w-0 flex-1 py-1! text-xs!">
+                {columns.map((column) => <option key={column.key} value={column.key}>{column.label}</option>)}
+              </select>
+            </label>
+            <button type="button" aria-label={`Sorted ${sort.dir === 'asc' ? 'ascending' : 'descending'}. Switch to ${sort.dir === 'asc' ? 'descending' : 'ascending'}`} onClick={() => { setSort((current) => ({ ...current, dir: current.dir === 'asc' ? 'desc' : 'asc' })); setPage(0) }} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-md border border-[#dce5ef] bg-white px-3 text-xs font-semibold text-brand-700 transition hover:bg-[#e8f1fc]">
+              {sort.dir === 'asc' ? <ArrowUp size={14} aria-hidden="true" /> : <ArrowDown size={14} aria-hidden="true" />}{sort.dir === 'asc' ? 'Ascending' : 'Descending'}
+            </button>
+          </div>
+          <div className="grid gap-2" aria-label={caption} role={caption ? 'list' : undefined}>
+            {shown.map((r, index) => {
+              const [lead, ...rest] = columns
+              const badgeColumn = rest.find((c) => c.badge || c.label === 'Status')
+              return (
+                <RecordCard key={rowKey(r)} role={caption ? 'listitem' : undefined} index={index} onOpen={onRowClick ? () => onRowClick(r) : undefined}
+                  eyebrow={lead.label} title={lead.render ? lead.render(r) : (r[lead.key] ?? '—')}
+                  badge={badgeColumn ? (badgeColumn.render ? badgeColumn.render(r) : r[badgeColumn.key]) : undefined}
+                  fields={rest.filter((c) => c !== badgeColumn).map((c) => ({ label: c.label, value: c.render ? c.render(r) : r[c.key], wide: c.nowrap === false, figure: c.align === 'right' }))} />
+              )
+            })}
+          </div>
+        </>
+      ) : (
       <div className="overflow-x-auto">
         <table className="w-full text-left text-[12.5px]" style={{ minWidth }}>
           {caption && <caption className="sr-only">{caption}</caption>}
@@ -224,12 +253,13 @@ export function DataTable({ columns, rows, empty, initialSort, rowKey = (r) => r
           </tbody>
         </table>
       </div>
+      )}
       {pages > 1 && (
         <div className="flex items-center justify-between gap-2 border-t border-[#edf0f4] pt-2 text-xs text-slate-600">
           <span>{current * PAGE + 1}–{Math.min(sorted.length, current * PAGE + PAGE)} of {sorted.length}</span>
           <span className="flex gap-1">
-            <button type="button" aria-label="Previous Page" disabled={current === 0} onClick={() => setPage(current - 1)} className="grid size-8 place-items-center rounded-md border border-[#dce5ef] disabled:opacity-40"><ChevronLeft size={14} /></button>
-            <button type="button" aria-label="Next Page" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="grid size-8 place-items-center rounded-md border border-[#dce5ef] disabled:opacity-40"><ChevronRight size={14} /></button>
+            <button type="button" aria-label="Previous Page" disabled={current === 0} onClick={() => setPage(current - 1)} className="grid size-10 place-items-center rounded-md border border-[#dce5ef] disabled:opacity-40 sm:size-8"><ChevronLeft size={14} /></button>
+            <button type="button" aria-label="Next Page" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="grid size-10 place-items-center rounded-md border border-[#dce5ef] disabled:opacity-40 sm:size-8"><ChevronRight size={14} /></button>
           </span>
         </div>
       )}

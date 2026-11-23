@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getInvoiceVersion, getInvoiceVersionFile, getInvoiceVersions } from '../api/vendorApi'
-import { loadInvoicePdfUrl } from '../components/invoices/InvoiceCompare'
+import { loadInvoicePdfUrl } from '../components/invoices/invoicePdf'
 import { normalizeInvoice } from './useInvoiceUploads'
 
 // The earlier versions of a replaced invoice, for the invoice detail popup. Nothing is fetched until the popup opens on an invoice that

@@ -9,6 +9,7 @@ import Loader from '../components/common/Loader'
 import SafeHtml from '../components/common/SafeHtml'
 import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
 import DocumentButtons from '../components/loans/DocumentButtons'
+import usePhoneLayout from '../hooks/usePhoneLayout'
 import { typeMeta } from '../components/layout/notificationTypes'
 import {
   NOTIFICATION_CENTER_ARRIVED_EVENT, downloadLoanDocument, downloadNotificationFile, fetchNotificationFileUrl, getNotificationCenter,
@@ -84,7 +85,7 @@ function Expanded({ item, detail, onView }) {
   const facts = [['Sent to', item.sentTo], ['From', item.source]].filter(([, value]) => value)
 
   return (
-    <div id={`nc-item-${item.id}`} className="border-t border-[#edf0f4] bg-[#fafcfe] px-4 pb-3 pl-9 pt-2">
+    <div id={`nc-item-${item.id}`} className="border-t border-[#edf0f4] bg-[#fafcfe] px-4 pb-3 pt-2 sm:pl-9">
       <div className="max-h-80 overflow-y-auto pr-1"><Content item={item} detail={detail} /></div>
       {facts.length > 0 && (
         <p className="mt-1.5 flex flex-wrap gap-x-3 text-[11px] text-slate-500">
@@ -137,7 +138,48 @@ const pageOf = (link) => PAGES[String(link || '').split('?')[0]] || 'the page'
 // events (notification_center.py). There are no category tabs: each row carries a small label of what it is. Opening a row marks it
 // read and takes the customer to its own record (item.link: the receipt, the drawdown, the invoice, the sanction's collateral); the
 // arrow at the row's end shows its content and PDFs in place instead. A new one arrives at the top by itself (the header icon).
+// One document or notice as a card on a phone: the same name, actions and details as its table row.
+function NotificationCard({ n, index, open, detail, onFollow, onToggle, onView }) {
+  const item = n.raw
+  const hasMore = item.hasBody || item.files?.length > 0 || item.document || item.attachment || item.summary
+  const refs = [['Application', item.applicationRef], ['Sanction', item.sanctionNo], ['Drawdown', item.drawdownNo]].filter(([, value]) => value)
+  return (
+    <article data-testid="nc-item" role="listitem" style={{ '--card-index': index }} className={`mobile-record-card overflow-hidden rounded-lg border shadow-[0_1px_2px_rgb(11_55_104/0.05)] ${n.read ? 'border-[#dce5ef] bg-white' : 'border-[#b7d4f5] bg-[#f7fafd]'}`}>
+      <div className="p-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex min-w-0 items-center gap-2">
+            <i className={`block size-2 shrink-0 rounded-full ${n.read ? 'bg-transparent' : 'bg-brand-600'}`} aria-hidden="true" />
+            <TypeChip n={n} />
+          </span>
+          <time dateTime={n.when || undefined} className="shrink-0 text-[11px] text-slate-600">{formatServerDateTime(n.when)}</time>
+        </div>
+        <button type="button" onClick={() => onFollow(n)} aria-label={`${n.title}${n.read ? '' : ' (unread)'}${n.link ? `. Open ${pageOf(n.link)}` : ''}`} className="mt-1.5 block min-h-10 w-full text-left focus-visible:outline-none">
+          <b className={`block break-words text-[13px] leading-5 text-navy-900 ${n.read ? 'font-semibold' : 'font-extrabold'}`}>{n.title}{!n.read && <span className="sr-only"> (unread)</span>}{(item.document || item.attachment || item.files?.length > 0) && <Paperclip size={12} className="ml-1 inline text-slate-400" aria-label="Has an Attachment" />}</b>
+          {!open && n.text && <small className="mt-0.5 line-clamp-2 block text-[11.5px] font-normal text-slate-500">{n.text}</small>}
+        </button>
+        {refs.length > 0 && (
+          <dl className="mt-2 grid grid-cols-3 gap-x-3 border-t border-[#edf2f7] pt-2 text-xs">
+            {refs.map(([term, value]) => <div key={term} className="min-w-0"><dt className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">{term}</dt><dd className="mt-0.5 break-words font-semibold text-navy-900">{value}</dd></div>)}
+          </dl>
+        )}
+        <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#edf2f7] pt-2">
+          <DocumentButtons doc={keptFilesOf(item)[0] || documentOf(item)} onView={onView} />
+          {n.link && <button type="button" onClick={() => onFollow(n)} className="inline-flex min-h-10 items-center gap-1 rounded-lg px-3 text-[12px] font-semibold text-brand-700 hover:bg-[#e8f1fc]">Open <ArrowRight size={13} aria-hidden="true" /><span className="sr-only"> {pageOf(n.link)}</span></button>}
+          {hasMore && (
+            <button type="button" onClick={() => onToggle(n)} aria-expanded={open} aria-controls={open ? `nc-item-${n.id}` : undefined} aria-label={`${open ? 'Hide' : 'Show'} details of ${n.title}`}
+              className="inline-grid size-10 place-items-center rounded-lg text-slate-500 hover:bg-[#e8f1fc] hover:text-brand-700">
+              <ChevronDown size={16} className={`transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+      {open && <div className="border-t border-[#edf2f7]"><Expanded item={item} detail={detail} onView={onView} /></div>}
+    </article>
+  )
+}
+
 export default function NotificationCenterPage() {
+  const phone = usePhoneLayout()
   const navigate = useNavigate()
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [data, setData] = useState(null) // { center, bell, centerUnread, readState, unavailable }
@@ -259,6 +301,11 @@ export default function NotificationCenterPage() {
           ) : (
             <>
               {error && <p role="alert" className="border-b border-red-100 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700">{error}</p>}
+              {phone ? (
+                <div role="list" aria-label="Documents" className="grid gap-2 p-3">
+                  {items.map((n, index) => <NotificationCard key={n.id} n={n} index={index} open={openId === n.id} detail={details[n.id]} onFollow={follow} onToggle={toggle} onView={setViewing} />)}
+                </div>
+              ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[56rem] border-collapse text-left text-[12.5px]" aria-label="Documents">
                   <thead>
@@ -310,6 +357,7 @@ export default function NotificationCenterPage() {
                   })}
                 </table>
               </div>
+              )}
             </>
           )}
         </section>

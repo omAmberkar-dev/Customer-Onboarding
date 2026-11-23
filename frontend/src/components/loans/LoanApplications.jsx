@@ -13,6 +13,7 @@ import { formatServerDate } from '../../utils/serverTime'
 import { loanTypeText } from '../../utils/collateral'
 import { CollateralTable } from './Collateral'
 import DetailsNotice from '../readiness/DetailsReadiness'
+import usePhoneLayout from '../../hooks/usePhoneLayout'
 import useReadiness from '../../hooks/useReadiness'
 import { gateOf } from '../../utils/readiness'
 
@@ -62,6 +63,23 @@ function ApplicationRows({ app, columns }) {
   )
 }
 
+function ApplicationCard({ app, columns, index }) {
+  const [open, setOpen] = useState(false)
+  const status = statusOf(app)
+  const hasDetails = (app.collateral?.length || 0) > 0 || (app.lasCollateral?.length || 0) > 0
+  return (
+    <article role="listitem" style={{ '--card-index': index }} className="mobile-record-card rounded-lg border border-[#dce5ef] bg-white p-3 shadow-[0_1px_2px_rgb(11_55_104/0.05)]">
+      <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">Application</p><h3 className="break-words text-sm font-extrabold text-navy-950">{app.id}</h3>{app.purpose && <p className="mt-0.5 text-[11px] text-slate-600">{app.purpose}</p>}</div><StatusBadge data-status={app.status} tone={status.tone}>{status.text}</StatusBadge></div>
+      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#edf2f7] pt-2.5 text-xs">
+        {columns.map((c) => <div key={c.label} className={c.label === 'Loan Type' ? 'col-span-2 min-w-0' : 'min-w-0'}><dt className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">{c.label}</dt><dd className={`mt-0.5 break-words font-semibold text-navy-900 ${c.right ? 'tabular-nums' : ''}`}>{c.value(app) || '—'}</dd></div>)}
+      </dl>
+      {app.status === '04' && <p className="mt-3 text-[11px] text-amber-800">LAS is correcting this application. Nothing is needed from you.</p>}
+      {app.status === '03' && <p className="mt-3 text-[11px] text-red-700">{app.decisionRemark ? `Reason: ${app.decisionRemark}. ` : ''}You can apply again.</p>}
+      {hasDetails && <><button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="mt-3 inline-flex min-h-10 items-center gap-1 rounded-lg px-2.5 text-xs font-bold text-brand-700 hover:bg-brand-50">{open ? <ChevronDown size={14} /> : <ChevronRight size={14} />} {open ? 'Hide details' : 'View details'}</button>{open && <div className="mt-2 border-t border-[#edf2f7] pt-2">{app.collateral?.length > 0 && <p className="break-words text-[11.5px] text-slate-600"><span className="font-semibold text-slate-500">Securities:</span> {securitiesText(app.collateral)}</p>}<CollateralTable items={app.lasCollateral} label="Collateral" note="Set by LAS" /></div>}</>}
+    </article>
+  )
+}
+
 // The table's columns after the application number: its heading, how a row's cell reads, and whether it is a figure.
 const COLUMNS = [
   { label: 'Loan Type', value: (a) => loanTypeText(a.loanType) },
@@ -75,6 +93,14 @@ const COLUMNS = [
 ]
 
 function ApplicationsTable({ items }) {
+  const phone = usePhoneLayout()
+  if (phone) {
+    return (
+      <div className="grid gap-2" role="list" aria-label="My loan applications">
+        {items.map((app, index) => <ApplicationCard key={app.id} app={app} columns={COLUMNS} index={index} />)}
+      </div>
+    )
+  }
   return (
     <div className="overflow-x-auto rounded-lg border border-[#dce5ef]">
       <table className="w-full min-w-[60rem] border-collapse text-left" aria-label="My loan applications">

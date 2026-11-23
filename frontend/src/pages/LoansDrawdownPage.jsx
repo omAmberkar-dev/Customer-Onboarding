@@ -13,6 +13,7 @@ import { DOCUMENTS, formatLoanDate, formatMoney } from '../utils/loans'
 import { formatServerDate } from '../utils/serverTime'
 import useLiveRefresh from '../hooks/useLiveRefresh'
 import useFocusTarget from '../hooks/useFocusTarget'
+import usePhoneLayout from '../hooks/usePhoneLayout'
 import useReadiness from '../hooks/useReadiness'
 import DetailsNotice from '../components/readiness/DetailsReadiness'
 import { gateOf } from '../utils/readiness'
@@ -31,10 +32,19 @@ const TH = 'sticky top-0 z-[1] whitespace-nowrap border-b border-[#dce5ef] bg-[#
 const TD = 'whitespace-nowrap border-b border-[#edf2f7] px-3 py-1.5 align-middle text-xs text-navy-950 tabular-nums'
 const NUM = 'text-right'
 const SMALL_BTN = 'min-h-7! px-2.5! py-0.5! text-xs!'
+// On a phone a card's own buttons are 40px tall.
+const PHONE_BTN = 'min-h-10! px-3.5! text-xs!'
 // The Action column stays pinned to the table's right edge, so Request drawdown is always in sight however wide the
 // table is (it was the last of nine columns and sat off-screen on a laptop).
 const PIN_TH = 'right-0 z-[2] shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.18)]'
 const PIN_TD = 'sticky right-0 z-[1] bg-white shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.18)] group-hover:bg-[#eef5fc]'
+
+function MobileFields({ children }) {
+  return <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#edf2f7] pt-2.5 text-xs">{children}</dl>
+}
+function MobileField({ label, children, wide = false }) {
+  return <div className={wide ? 'col-span-2 min-w-0' : 'min-w-0'}><dt className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">{label}</dt><dd className="mt-0.5 break-words font-semibold text-navy-900">{children || '—'}</dd></div>
+}
 
 function Section({ title, subtitle, id, toolbar, children }) {
   return (
@@ -53,8 +63,22 @@ function Section({ title, subtitle, id, toolbar, children }) {
 
 // The approved sanctions: one row each, with what is drawn and left, and Request drawdown.
 function SanctionsTable({ sanctions, onRequest, disabled, gate }) {
+  const phone = usePhoneLayout()
   return (
-    <div className="overflow-x-auto">
+    <>
+      {phone && <div role="list" className="grid gap-2 p-3">
+        {sanctions.map((s, index) => {
+          const used = pct(s.drawnAmount, s.sanctionedAmount)
+          const blocked = s.drawable === false
+          const currency = s.currency || 'INR'
+          return <article role="listitem" key={s.id} style={{ '--card-index': index }} className="mobile-record-card rounded-lg border border-[#dce5ef] bg-white p-3 shadow-[0_1px_2px_rgb(11_55_104/0.05)]">
+            <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">Sanction</p><h3 className="text-sm font-extrabold text-navy-950">{s.sanctionNo || s.id}</h3></div><span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">{formatMoney(s.availableAmount, currency)} available</span></div>
+            <MobileFields><MobileField label="Product type">{s.productType?.label}</MobileField><MobileField label="Period">{formatLoanDate(s.startDate)} – {endText(s.endDate)}</MobileField><MobileField label="Sanctioned">{formatMoney(s.sanctionedAmount, currency)}</MobileField><MobileField label="Drawn">{formatMoney(s.drawnAmount, currency)}</MobileField><MobileField label="Utilised" wide><span className="flex items-center gap-2"><span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-[#e6ecf3]"><span className="block h-full rounded-full bg-brand-600" style={{ width: `${used}%` }} /></span>{Math.round(used)}%</span></MobileField></MobileFields>
+            <div className="mt-3">{blocked ? <p className="text-xs font-semibold text-slate-600">{s.blockReason || 'This Sanction Cannot Be Drawn Right Now.'}</p> : <Button className="w-full min-h-10!" onClick={() => onRequest(s)} disabled={disabled || gate.blocked} aria-describedby={gate.describedBy} title={gate.blocked ? gate.reason : undefined}><Plus size={14} /> Request drawdown</Button>}</div>
+          </article>
+        })}
+      </div>}
+    {!phone && <div className="overflow-x-auto">
       <table className="w-full min-w-[920px] border-separate border-spacing-0" aria-label="Your Sanctions">
         <thead>
           <tr>
@@ -106,7 +130,8 @@ function SanctionsTable({ sanctions, onRequest, disabled, gate }) {
           })}
         </tbody>
       </table>
-    </div>
+    </div>}
+    </>
   )
 }
 
@@ -114,8 +139,27 @@ const DD_COLUMNS = ['Request No.', 'Sanction No.', 'Amount', 'Start date', 'End 
 
 // Every drawdown on the customer's sanctions: one row each; a remark from LAS goes on a line under its row.
 function DrawdownsTable({ drawdowns, onCorrect, onView, gate }) {
+  const phone = usePhoneLayout()
   return (
-    <div className="overflow-x-auto">
+    <>
+      {phone && <div role="list" className="grid gap-2 p-3">
+        {drawdowns.map((d, index) => {
+          const status = statusOf(d)
+          const hint = stageHint(d)
+          const returned = isReturned(d)
+          const remark = returned
+            ? { tone: 'border-orange-200 bg-orange-50 text-orange-900', lead: 'Returned by the LAS Maker.', text: d.returnRemark || 'Please Check the Details and Resubmit.' }
+            : status.code === '03' && d.decisionRemark ? { tone: 'border-red-200 bg-red-50 text-red-800', lead: 'Rejected.', text: `Reason: ${d.decisionRemark}` } : null
+          return <article role="listitem" key={d.id} id={`dd-row-${d.id}`} style={{ '--card-index': index }} className="mobile-record-card rounded-lg border border-[#dce5ef] bg-white p-3 shadow-[0_1px_2px_rgb(11_55_104/0.05)]">
+            <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">Drawdown request</p><h3 className="text-sm font-extrabold text-navy-950">{d.id}</h3></div><StatusBadge size="xs" data-status={status.code} tone={status.tone}>{status.text}</StatusBadge></div>
+            {hint && <p className="mt-1 text-[11px] text-slate-600">{hint}</p>}
+            <MobileFields><MobileField label="Amount">{formatMoney(d.amount, d.currency || 'INR')}</MobileField><MobileField label="Sanction">{d.sanctionNo || d.sanctionId}</MobileField><MobileField label="Period">{formatLoanDate(d.startDate)} – {formatLoanDate(d.endDate)}</MobileField><MobileField label="Submitted">{d.submittedAt ? formatServerDate(d.submittedAt) : '—'}</MobileField><MobileField label="Source">{sourceText(d)}</MobileField><MobileField label="Transaction">{d.transactionNo}</MobileField></MobileFields>
+            {remark && <p className={`mt-3 rounded-md border px-2.5 py-2 text-xs ${remark.tone}`}><b>{remark.lead}</b> {remark.text}</p>}
+            <div className="mt-3 flex flex-wrap gap-2">{status.code === '02' && <DocumentButtons doc={DOCUMENTS.drawdown({ id: d.id, drawdownNo: d.transactionNo, requestNo: d.id })} onView={onView} />}{returned && <Button className={PHONE_BTN} onClick={() => onCorrect(d)} disabled={gate.blocked} aria-describedby={gate.describedBy} title={gate.blocked ? gate.reason : undefined}><PencilLine size={13} /> Correct & resubmit</Button>}</div>
+          </article>
+        })}
+      </div>}
+    {!phone && <div className="overflow-x-auto">
       <table className="w-full min-w-[1040px] border-separate border-spacing-0" aria-label="Drawdown Requests">
         <thead>
           <tr>
@@ -176,7 +220,8 @@ function DrawdownsTable({ drawdowns, onCorrect, onView, gate }) {
           })}
         </tbody>
       </table>
-    </div>
+    </div>}
+    </>
   )
 }
 

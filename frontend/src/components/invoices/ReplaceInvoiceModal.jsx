@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AlertCircle, CheckCircle2, Columns2, FileText, LoaderCircle, Trash2, Upload, UploadCloud, X } from 'lucide-react'
 import { getInvoiceReturnReasons, replaceInvoice } from '../../api/vendorApi'
-import { CompareOverlay, loadInvoicePdfUrl } from './InvoiceCompare'
+import { CompareOverlay } from './InvoiceCompare'
+import { loadInvoicePdfUrl } from './invoicePdf'
 
 // The global `button { font: inherit }` rule beats Tailwind's font utilities (they are layered), so button text sizes are set inline.
 const BTN_XS_BOLD = { fontSize: '0.75rem', lineHeight: '1rem', fontWeight: 600 }

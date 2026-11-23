@@ -18,6 +18,7 @@ import { formatLoanDate, formatMoney } from '../utils/loans'
 import { instalmentsOf, useFinance } from '../utils/finance'
 import { daysFrom, drawdownTotal, inDays, upcomingItems } from '../utils/home'
 import { OPEN_PROFILE_EVENT } from '../utils/events'
+import usePhoneLayout from '../hooks/usePhoneLayout'
 
 const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 const openProfile = () => window.dispatchEvent(new Event(OPEN_PROFILE_EVENT))
@@ -138,6 +139,7 @@ const CATEGORY = {
 }
 
 function RecentActivity({ finance }) {
+  const phone = usePhoneLayout()
   const [limit, setLimit] = useState(5)
   const load = useCallback(() => getMyActivity(limit), [limit])
   const { data, error, loading, reload } = useSection(load)
@@ -151,10 +153,22 @@ function RecentActivity({ finance }) {
       {loading && !data ? <SkeletonRegion label="Loading your activity…"><SkeletonList rows={4} bare /></SkeletonRegion>
         : error ? <Unavailable what="Your recent activity" onRetry={reload} />
           : events.length === 0 ? <p className="rounded-lg bg-[#f7fafd] px-4 py-4 text-center text-xs text-slate-500">No activity yet. Your uploads, agreements and requests will appear here.</p>
-            : (
+            : phone ? (
+              <div role="list" aria-label="Recent activity" className={`grid gap-2 ${limit > 5 ? 'max-h-72 overflow-y-auto' : ''}`}>
+                {events.map((e, index) => {
+                  const c = CATEGORY[e.category] || CATEGORY.onboarding
+                  return (
+                    <article role="listitem" key={`${e.at}-${e.title}-${index}`} style={{ '--card-index': index }} className="mobile-record-card rounded-lg border border-[#edf2f7] bg-[#f8fafd] px-3 py-2">
+                      <div className="flex items-start gap-2"><span className={`grid size-7 shrink-0 place-items-center rounded-md ${c.tone}`}><c.icon size={14} aria-hidden="true" /></span><div className="min-w-0 flex-1"><p className="font-bold text-navy-900">{e.title}</p><p className="mt-0.5 text-[11px] text-slate-500">{dateTime(e.at)}</p></div><span className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${c.tone}`}>{c.label}</span></div>
+                      {e.reference && <p className="mt-2 border-t border-[#edf2f7] pt-1.5 text-[11px] text-slate-600"><span className="font-semibold text-slate-500">Reference:</span> {e.reference}</p>}
+                    </article>
+                  )
+                })}
+              </div>
+            ) : (
               <div className={`overflow-x-auto ${limit > 5 ? 'max-h-72 overflow-y-auto' : ''}`}>
                 <table className="w-full min-w-[520px] text-left text-[12.5px]">
-                  <thead><tr className="border-b border-[#edf2f7] text-[11px] font-semibold text-slate-500"><th className="py-1.5 pr-3 font-semibold">Date &Amp; Time</th><th className="py-1.5 pr-3 font-semibold">Activity</th><th className="py-1.5 pr-3 font-semibold">Type</th><th className="py-1.5 font-semibold">Reference</th></tr></thead>
+                  <thead><tr className="border-b border-[#edf2f7] text-[11px] font-semibold text-slate-500"><th className="py-1.5 pr-3 font-semibold">Date &amp; Time</th><th className="py-1.5 pr-3 font-semibold">Activity</th><th className="py-1.5 pr-3 font-semibold">Type</th><th className="py-1.5 font-semibold">Reference</th></tr></thead>
                   <tbody>
                     {events.map((e, index) => {
                       const c = CATEGORY[e.category] || CATEGORY.onboarding

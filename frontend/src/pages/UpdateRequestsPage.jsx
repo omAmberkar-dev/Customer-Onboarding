@@ -7,6 +7,8 @@ import PageContainer from '../components/layout/PageContainer'
 import useAuth from '../hooks/useAuth'
 import { getUpdateRequests, UPDATE_REQUESTS_CHANGED_EVENT } from '../api/vendorApi'
 import { SkeletonList, SkeletonRegion } from '../components/common/Skeleton'
+import RecordCard from '../components/common/RecordCard'
+import usePhoneLayout from '../hooks/usePhoneLayout'
 
 const POLL_INTERVAL_MS = 10000
 const PAGE_SIZES = [5, 10, 20, 50]
@@ -88,6 +90,7 @@ const timeAgo = (value) => {
 const fieldNames = (request) => request.changed_fields.map((field) => FIELD_LABELS[field] || field)
 
 export default function UpdateRequestsPage() {
+  const phone = usePhoneLayout()
   const { user } = useAuth()
   const [requests, setRequests] = useState([])
   const [loading, setLoading] = useState(true)
@@ -197,7 +200,7 @@ export default function UpdateRequestsPage() {
               </div>
               <div className="flex gap-1.5 text-xs" role="tablist" aria-label="Filter Requests">
                 {FILTERS.map(([value, label]) => (
-                  <button key={value} type="button" role="tab" aria-selected={filter === value} onClick={() => { setFilter(value); setPage(0) }} className={`rounded-full border px-3 py-1 transition ${filter === value ? 'border-[#1769e8] bg-[#1769e8] text-white' : 'border-[#c5d5e5] bg-white text-[#5b708c] hover:border-[#1769e8] hover:text-[#1769e8]'}`}>
+                  <button key={value} type="button" role="tab" aria-selected={filter === value} onClick={() => { setFilter(value); setPage(0) }} className={`min-h-10 rounded-full border px-3.5 py-1 transition sm:min-h-0 sm:px-3 ${filter === value ? 'border-[#1769e8] bg-[#1769e8] text-white' : 'border-[#c5d5e5] bg-white text-[#5b708c] hover:border-[#1769e8] hover:text-[#1769e8]'}`}>
                     <span className={filter === value ? 'font-bold' : 'font-medium'}>{label}</span>
                   </button>
                 ))}
@@ -213,6 +216,14 @@ export default function UpdateRequestsPage() {
                 <Illustration name="empty" size={110} />
                 <p className="text-sm font-bold text-[#243e58]">{requests.length ? 'No Requests in This View' : 'No Update Requests Yet'}</p>
                 <p className="max-w-md text-xs text-slate-500">{requests.length ? 'Try Another Filter to See Your Other Requests.' : 'When You Edit Your Details From Your Profile and Send a Request, It Will Show Up Here So You Can Follow Its Progress.'}</p>
+              </div>
+            ) : phone ? (
+              <div role="list" aria-label="Request history" className="grid gap-2 border-t border-[#dce5ef] p-3">
+                {visible.map((item, index) => (
+                  <RecordCard key={item.request_id} role="listitem" index={index} onOpen={() => setSelected(item)} eyebrow="Update request" title={`Request #${item.request_id}`}
+                    badge={<StatusBadge status={item.status} />}
+                    fields={[{ label: 'Requested on', value: formatDate(item.requested_at) }, { label: 'Changes', value: fieldNames(item).join(', ') }]} />
+                ))}
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -251,7 +262,7 @@ export default function UpdateRequestsPage() {
                     [ChevronsLeft, 'First page', () => setPage(0), currentPage === 0],
                     [ChevronLeft, 'Previous page', () => setPage(currentPage - 1), currentPage === 0],
                   ].map(([Icon, label, onClick, disabled]) => (
-                    <button key={label} type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="grid size-7 place-items-center rounded-md border border-[#c5d5e5] bg-white text-[#5b708c] transition hover:border-[#1769e8] hover:text-[#1769e8] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#c5d5e5] disabled:hover:text-[#5b708c]"><Icon size={14} /></button>
+                    <button key={label} type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="grid size-10 place-items-center rounded-md border border-[#c5d5e5] bg-white text-[#5b708c] sm:size-7 transition hover:border-[#1769e8] hover:text-[#1769e8] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#c5d5e5] disabled:hover:text-[#5b708c]"><Icon size={14} /></button>
                   ))}
                   {pageNumbers.map((number) => (
                     <button
@@ -259,7 +270,7 @@ export default function UpdateRequestsPage() {
                       type="button"
                       onClick={() => setPage(number)}
                       aria-current={number === currentPage ? 'page' : undefined}
-                      className={`grid size-7 place-items-center rounded-md border text-xs font-bold transition ${number === currentPage ? 'border-[#1769e8] bg-[#1769e8] text-white' : 'border-[#c5d5e5] bg-white text-[#3d5068] hover:border-[#1769e8] hover:text-[#1769e8]'}`}
+                      className={`grid size-10 place-items-center rounded-md border text-xs font-bold transition sm:size-7 ${number === currentPage ? 'border-[#1769e8] bg-[#1769e8] text-white' : 'border-[#c5d5e5] bg-white text-[#3d5068] hover:border-[#1769e8] hover:text-[#1769e8]'}`}
                     >
                       {number + 1}
                     </button>
@@ -268,12 +279,12 @@ export default function UpdateRequestsPage() {
                     [ChevronRight, 'Next Page', () => setPage(currentPage + 1), currentPage >= pageCount - 1],
                     [ChevronsRight, 'Last Page', () => setPage(pageCount - 1), currentPage >= pageCount - 1],
                   ].map(([Icon, label, onClick, disabled]) => (
-                    <button key={label} type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="grid size-7 place-items-center rounded-md border border-[#c5d5e5] bg-white text-[#5b708c] transition hover:border-[#1769e8] hover:text-[#1769e8] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#c5d5e5] disabled:hover:text-[#5b708c]"><Icon size={14} /></button>
+                    <button key={label} type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="grid size-10 place-items-center rounded-md border border-[#c5d5e5] bg-white text-[#5b708c] sm:size-7 transition hover:border-[#1769e8] hover:text-[#1769e8] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#c5d5e5] disabled:hover:text-[#5b708c]"><Icon size={14} /></button>
                   ))}
                 </div>
                 <label className="flex items-center gap-2">
                   Rows
-                  <select value={rowsPerPage} onChange={(event) => { setRowsPerPage(Number(event.target.value)); setPage(0) }} className="h-7 rounded-md border border-[#c5d5e5] bg-white px-2 text-xs text-[#3d5068] outline-none transition focus:border-[#1769e8]">
+                  <select value={rowsPerPage} onChange={(event) => { setRowsPerPage(Number(event.target.value)); setPage(0) }} className="h-10 rounded-md border border-[#c5d5e5] bg-white px-2 text-xs sm:h-7 text-[#3d5068] outline-none transition focus:border-[#1769e8]">
                     {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
                   </select>
                 </label>

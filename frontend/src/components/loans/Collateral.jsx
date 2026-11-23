@@ -1,4 +1,6 @@
 import InfoTip from '../common/InfoTip'
+import RecordCard from '../common/RecordCard'
+import usePhoneLayout from '../../hooks/usePhoneLayout'
 import { ShieldCheck } from 'lucide-react'
 import StatusBadge from '../common/StatusBadge'
 import { formatLoanDate, formatMoney } from '../../utils/loans'
@@ -11,6 +13,7 @@ const TD = 'px-1.5 py-1 align-top text-[11.5px] font-semibold text-navy-900'
 
 // The securities behind a sanction (or set by the LAS maker on an application), as a compact table.
 export function CollateralTable({ items, label = 'Collateral', note = '' }) {
+  const phone = usePhoneLayout()
   const rows = lines(items)
   if (!rows.length) return null
   return (
@@ -18,6 +21,18 @@ export function CollateralTable({ items, label = 'Collateral', note = '' }) {
       <p className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-500">
         {label}{note && <span className="rounded-full bg-[#e8f1fc] px-1.5 py-px text-[9.5px] normal-case tracking-normal text-brand-700">{note}</span>}
       </p>
+      {phone ? (
+        <div role="list" aria-label={note ? `${label} (${note})` : label} className="mt-2 grid gap-2">
+          {rows.map((line, index) => {
+            const money = (value) => formatMoney(value, line.currency || 'INR')
+            return (
+              <RecordCard key={`${line.lineNo ?? ''}-${index}`} role="listitem" index={index} eyebrow="Security" title={line.security || '—'} note={line.isin}
+                badge={line.pledgeStatus ? <StatusBadge size="xs" data-pledge={line.pledgeStatus} tone={pledgeTone(line.pledgeStatus)}>{line.pledgeStatus}</StatusBadge> : undefined}
+                fields={[{ label: 'Qty', value: formatQuantity(line.quantity), figure: true }, { label: 'Unit value', value: money(line.unitValue), figure: true }, { label: 'Value', value: money(line.value), figure: true }, { label: 'LTV', value: formatPct(line.ltvPct), figure: true }, { label: 'Eligible', value: money(line.maxLoanAmount), figure: true }]} />
+            )
+          })}
+        </div>
+      ) : (
       <div className="mt-1 overflow-x-auto">
         <table className="w-full min-w-[34rem] border-collapse" aria-label={note ? `${label} (${note})` : label}>
           <thead>
@@ -49,6 +64,7 @@ export function CollateralTable({ items, label = 'Collateral', note = '' }) {
           </tbody>
         </table>
       </div>
+      )}
     </div>
   )
 }

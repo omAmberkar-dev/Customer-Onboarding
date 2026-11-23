@@ -28,11 +28,13 @@ import useAgreementHold, { HOLD_TOOLTIP } from '../../hooks/useAgreementHold'
 import useInvoiceVersions from '../../hooks/useInvoiceVersions'
 import { VersionHeaderActions, VersionLabel, VersionPill } from './InvoiceVersionBar'
 import InvoicePagination from './InvoicePagination'
-import { CompareOverlay, loadInvoicePdfUrl, pdfSrc } from './InvoiceCompare'
+import { CompareOverlay } from './InvoiceCompare'
+import { loadInvoicePdfUrl, pdfSrc } from './invoicePdf'
 import { pick, display, numberValue, amount, dateValue, invoiceNumber, vendorName, vendorGstin, vendorGstinVerified, totalValue, FlaggedContext, tabOfField } from './invoiceFields'
 import { DetailSection, Overview, Amounts } from './invoiceDetailViews'
 import SortableHeaderCell from '../../utils/SortableHeaderCell'
 import { nextSortState, sortRows } from '../../utils/tableSort'
+import usePhoneLayout from '../../hooks/usePhoneLayout'
 import { SkeletonList, SkeletonRegion } from '../common/Skeleton'
 
 // The global `button { font: inherit }` rule beats Tailwind's font utilities (they are layered), so button text sizes are set inline.
@@ -105,6 +107,7 @@ export default function InvoiceList({ invoices, isLoading = false, error = '', u
   const [page, setPage] = useState(1)
   const [rowsPerPage, setRowsPerPage] = useState(5)
   const [sort, setSort] = useState(null)
+  const phone = usePhoneLayout()
   const [preview, setPreview] = useState(null)
   const extractingInvoice = invoices.find((invoice) => invoice.extractionStatus === 'extracting')
 
@@ -270,7 +273,7 @@ export default function InvoiceList({ invoices, isLoading = false, error = '', u
         {/* Buttons/inputs get `font: inherit` from index.css, so size is set on the parent and weight on an inner span. */}
         <div className="mt-2 flex gap-2 overflow-x-auto px-4 text-xs sm:px-5" role="tablist" aria-label="Uploaded by">
           {SOURCE_TABS.map(([value, label]) => (
-            <button key={value} type="button" role="tab" aria-selected={sourceFilter === value} onClick={() => setSourceFilter(value)} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 transition ${sourceFilter === value ? 'border-[#1769e8] bg-[#1769e8] text-white' : 'border-[#c5d5e5] bg-white text-[#5b708c] hover:border-[#1769e8] hover:text-[#1769e8]'}`}>
+            <button key={value} type="button" role="tab" aria-selected={sourceFilter === value} onClick={() => setSourceFilter(value)} className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 transition sm:min-h-0 ${sourceFilter === value ? 'border-[#1769e8] bg-[#1769e8] text-white' : 'border-[#c5d5e5] bg-white text-[#5b708c] hover:border-[#1769e8] hover:text-[#1769e8]'}`}>
               <span className={sourceFilter === value ? 'font-bold' : 'font-medium'}>{label}</span>
               <span className={`rounded-full px-1.5 text-[10px] font-bold ${sourceFilter === value ? 'bg-white/20 text-white' : 'bg-[#f4f8fc] text-[#1769e8]'}`}>{sourceCounts[value]}</span>
             </button>
@@ -279,7 +282,7 @@ export default function InvoiceList({ invoices, isLoading = false, error = '', u
 
         <div className="mt-1 flex gap-3 overflow-x-auto border-b border-[#dce5ef] px-4 text-xs sm:px-5">
           {filters.map(([value, label]) => (
-            <button key={value} type="button" onClick={() => setFilter(value)} className={`shrink-0 border-b-2 px-0.5 py-2 transition ${filter === value ? 'border-[#1769e8] text-[#1769e8]' : 'border-transparent text-[#5b708c] hover:text-[#1769e8]'}`}>
+            <button key={value} type="button" onClick={() => setFilter(value)} className={`min-h-10 shrink-0 border-b-2 px-0.5 py-2 transition sm:min-h-0 ${filter === value ? 'border-[#1769e8] text-[#1769e8]' : 'border-transparent text-[#5b708c] hover:text-[#1769e8]'}`}>
               <span className={filter === value ? 'font-bold' : 'font-medium'}>{label}</span>
               {value === 'correction' && correctionCount > 0 && <span className="ml-1.5 inline-block min-w-[17px] rounded-full bg-[#c53b3b] px-[5px] text-center align-middle text-[10.5px] font-bold leading-[17px] text-white">{correctionCount}</span>}
             </button>
@@ -290,12 +293,12 @@ export default function InvoiceList({ invoices, isLoading = false, error = '', u
           <label className="relative block w-full max-w-[340px] text-xs">
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5b708c]" />
             <span className="sr-only">Search Invoices</span>
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by Customer, Invoice No. or Id..." className="h-8 w-full rounded-full border border-[#c5d5e5] bg-white pl-9 pr-3 text-xs text-[#3d5068] outline-none transition placeholder:text-[#5b708c] focus:border-[#1769e8] focus:ring-2 focus:ring-[#d3e7fa]" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by Customer, Invoice No. or Id..." className="h-10 w-full sm:h-8 rounded-full border border-[#c5d5e5] bg-white pl-9 pr-3 text-xs text-[#3d5068] outline-none transition placeholder:text-[#5b708c] focus:border-[#1769e8] focus:ring-2 focus:ring-[#d3e7fa]" />
           </label>
-          <div className="flex h-8 items-center gap-2">
+          <div className="flex h-10 items-center gap-2 sm:h-8">
             <span className="rounded-md border border-[#b7d4f5] bg-white px-2.5 py-1.5 text-[10px] font-bold text-[#3d5068]">{filtered.length} total</span>
             <div ref={filterRef} className="relative text-xs">
-              <button type="button" title="Filter Invoices" aria-label="Filter Invoices" aria-expanded={filterOpen} onClick={() => setFilterOpen((open) => !open)} className={`relative grid size-8 place-items-center rounded-md border text-[#1769e8] transition ${filterOpen || activeAdvancedCount ? 'border-[#1769e8] bg-[#e8f1fc]' : 'border-[#b7d4f5] bg-white hover:bg-[#e8f1fc]'}`}>
+              <button type="button" title="Filter Invoices" aria-label="Filter Invoices" aria-expanded={filterOpen} onClick={() => setFilterOpen((open) => !open)} className={`relative grid size-10 place-items-center rounded-md border text-[#1769e8] sm:size-8 transition ${filterOpen || activeAdvancedCount ? 'border-[#1769e8] bg-[#e8f1fc]' : 'border-[#b7d4f5] bg-white hover:bg-[#e8f1fc]'}`}>
                 <SlidersHorizontal size={14} />
                 {activeAdvancedCount > 0 && <span className="absolute -right-1.5 -top-1.5 grid size-4 place-items-center rounded-full bg-[#1769e8] text-[9px] font-bold text-white">{activeAdvancedCount}</span>}
               </button>
@@ -333,8 +336,22 @@ export default function InvoiceList({ invoices, isLoading = false, error = '', u
           <EmptyState title="No Invoices Uploaded Yet" detail="Add PDF invoices above and they will appear here." />
         ) : (
           <>
+            {phone && (
+              // The header row is out of sight on a phone, so the columns are sorted from here instead.
+              <div className="flex items-center gap-2 border-b border-[#dce5ef] bg-[#f7fafd] px-3 py-2">
+                <label className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold text-[#5b708c]">Sort by
+                  <select value={sort?.key || ''} onChange={(event) => setSort(event.target.value ? { key: event.target.value, direction: sort?.direction || 'asc' } : null)} className="min-h-10 min-w-0 flex-1 rounded-md border border-[#c5d5e5] bg-white px-2 text-xs text-[#3d5068]">
+                    <option value="">Default order</option>
+                    {SORT_CHOICES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                </label>
+                <button type="button" disabled={!sort} aria-label={`Sorted ${sort?.direction === 'desc' ? 'descending' : 'ascending'}. Switch to ${sort?.direction === 'desc' ? 'ascending' : 'descending'}`} onClick={() => setSort((current) => (current ? { ...current, direction: current.direction === 'asc' ? 'desc' : 'asc' } : current))} className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-md border border-[#c5d5e5] bg-white px-3 text-xs font-semibold text-[#0f56c7] transition hover:bg-[#e8f1fc] disabled:opacity-50">
+                  {sort?.direction === 'desc' ? 'Descending' : 'Ascending'}
+                </button>
+              </div>
+            )}
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1280px] border-collapse text-left">
+              <table className="mobile-table-cards w-full min-w-[1280px] border-collapse text-left">
                 <thead className="bg-[#f7fafd] text-[9px] font-extrabold uppercase tracking-[0.04em] text-[#5b708c]">
                   <tr>
                     {sortHeader('vendor', 'Customer', 'px-5 py-2')}
@@ -354,7 +371,7 @@ export default function InvoiceList({ invoices, isLoading = false, error = '', u
                     const canPreview = invoice.source === 'api' || Boolean(invoice.url)
                     return (
                       <tr key={invoice.id} className="transition hover:bg-[#e8f1fc]/35">
-                        <td className="px-5 py-2 align-middle">
+                        <td data-label="Customer" className="px-5 py-2 align-middle">
                           <button type="button" title="View Customer Details" onClick={() => setVendorInfo(invoice)} className="block max-w-64 truncate text-left text-xs font-bold text-[#3d5068] transition hover:text-[#1769e8] hover:underline" style={LINK_XS_BOLD}>{vendorName(invoice)}</button>
                           {vendorGstin(invoice) && (
                             <p className="mt-1 flex items-center gap-1 text-[9px] font-medium tracking-[0.04em] text-[#5b708c]">
@@ -363,23 +380,23 @@ export default function InvoiceList({ invoices, isLoading = false, error = '', u
                             </p>
                           )}
                         </td>
-                        <td className="max-w-40 truncate px-4 py-2 text-xs text-[#243e58]">{uploadedByLabel(invoice, uploadedBy)}</td>
-                        <td className="px-4 py-2 text-xs text-[#243e58]">
+                        <td data-label="Uploaded by" className="max-w-40 truncate px-4 py-2 text-xs text-[#243e58]">{uploadedByLabel(invoice, uploadedBy)}</td>
+                        <td data-label="Invoice no." className="px-4 py-2 text-xs text-[#243e58]">
                           {canPreview
                             ? <button type="button" title="View Invoice" onClick={() => openPreview(invoice)} className="text-left text-xs text-[#243e58] transition hover:text-[#1769e8] hover:underline" style={LINK_XS}>{display(invoiceNumber(invoice))}</button>
                             : display(invoiceNumber(invoice))}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-2 text-xs text-[#243e58]">{dateValue(pick(invoice, ['invoice_date']))}</td>
-                        <td className="whitespace-nowrap px-4 py-2 text-xs text-[#243e58]">{dateValue(pick(invoice, ['due_date']))}</td>
-                        <td className="px-4 py-2 text-xs text-[#243e58]">{display(pick(invoice, ['payment_term', 'payment_terms']))}</td>
-                        <td className="whitespace-nowrap px-4 py-2 text-right text-xs font-extrabold text-[#243e58]">{amount(totalValue(invoice), pick(invoice, ['currency'], 'INR'))}</td>
-                        <td className="px-4 py-2">
+                        <td data-label="Invoice date" className="whitespace-nowrap px-4 py-2 text-xs text-[#243e58]">{dateValue(pick(invoice, ['invoice_date']))}</td>
+                        <td data-label="Due date" className="whitespace-nowrap px-4 py-2 text-xs text-[#243e58]">{dateValue(pick(invoice, ['due_date']))}</td>
+                        <td data-label="Payment term" className="px-4 py-2 text-xs text-[#243e58]">{display(pick(invoice, ['payment_term', 'payment_terms']))}</td>
+                        <td data-label="Amount" className="whitespace-nowrap px-4 py-2 text-right text-xs font-extrabold text-[#243e58]">{amount(totalValue(invoice), pick(invoice, ['currency'], 'INR'))}</td>
+                        <td data-label="Status" className="px-4 py-2">
                           <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
                           {Number(invoice.submission_round) > 0 && (
                             <span title={`Replaced ${invoice.submission_round} ${Number(invoice.submission_round) === 1 ? 'time' : 'times'}. Open the invoice to see the earlier versions.`} className="ml-1.5 inline-flex rounded-md border border-[#b7d4f5] bg-[#e8f1fc] px-1.5 py-0.5 text-[10px] font-bold text-[#0f56c7]">v{Number(invoice.submission_round) + 1}</span>
                           )}
                         </td>
-                        <td className="px-5 py-2">
+                        <td data-label="Actions" className="px-5 py-2">
                           <div className="flex items-center justify-center gap-1.5">
                             {/* The same actions on every row of a tab, in the same places; Replace is greyed out unless the invoice needs correction. */}
                             <ActionButton title={canPreview ? 'View Invoice' : 'Preview Unavailable'} disabled={!canPreview} onClick={() => openPreview(invoice)}><Eye size={15} /></ActionButton>
@@ -449,8 +466,10 @@ function ExtractionProgressModal({ invoice }) {
   )
 }
 
+const SORT_CHOICES = [['vendor', 'Customer'], ['uploadedBy', 'Uploaded by'], ['invoiceNo', 'Invoice No.'], ['invoiceDate', 'Invoice Date'], ['dueDate', 'Due Date'], ['paymentTerm', 'Payment Term'], ['amount', 'Amount'], ['status', 'Status']]
+
 function ActionButton({ children, title, onClick, disabled = false, danger = false }) {
-  return <button type="button" title={title} aria-label={title} disabled={disabled} onClick={onClick} className={`grid size-7 place-items-center rounded-md border bg-white transition disabled:cursor-not-allowed disabled:border-[#dce5ef] disabled:text-[#9aaabd] disabled:opacity-60 disabled:hover:bg-white ${danger ? 'border-red-200 text-red-500 hover:bg-red-50' : 'border-[#b7d4f5] text-[#1769e8] hover:bg-[#e8f1fc]'}`}>{children}</button>
+  return <button type="button" title={title} aria-label={title} disabled={disabled} onClick={onClick} className={`grid size-10 place-items-center rounded-md border bg-white transition sm:size-7 disabled:cursor-not-allowed disabled:border-[#dce5ef] disabled:text-[#9aaabd] disabled:opacity-60 disabled:hover:bg-white ${danger ? 'border-red-200 text-red-500 hover:bg-red-50' : 'border-[#b7d4f5] text-[#1769e8] hover:bg-[#e8f1fc]'}`}>{children}</button>
 }
 
 // The same empty state as the enterprise tables: an inbox icon with a title and a line of detail.

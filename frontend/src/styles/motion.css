@@ -101,6 +101,37 @@
   transition: background-color var(--motion-fast) var(--ease-smooth);
 }
 
+/* On phones, dense table rows become record cards. A brief stagger helps the list settle into place
+   after a filter or page change; the delay is capped so long lists never feel sluggish. */
+@media (max-width: 639px) {
+  .mobile-record-card {
+    animation: motion-card-in var(--motion-base) var(--ease-smooth) backwards;
+    animation-delay: min(calc(var(--card-index, 0) * 35ms), 210ms);
+    transition: transform var(--motion-fast) var(--ease-smooth), background-color var(--motion-fast) var(--ease-smooth), border-color var(--motion-fast) var(--ease-smooth), box-shadow var(--motion-fast) var(--ease-smooth);
+  }
+  /* A card that opens its record answers a touch with a small press and a tint; nothing else about it moves. */
+  button.mobile-record-card:active,
+  .mobile-record-card[data-tappable]:active {
+    transform: scale(0.985);
+    background-color: #e8f1fc;
+  }
+  .mobile-record-card[data-tappable] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .mobile-record-card[data-tappable]:focus-visible { outline: 2px solid #1769e8; outline-offset: 2px; }
+  .mobile-table-cards td[data-label="Amount"] { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  /* Complex invoice rows keep their existing controls, but reflow into a labelled card instead of forcing horizontal scroll. */
+  .mobile-table-cards { min-width: 0 !important; display: block; }
+  .mobile-table-cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .mobile-table-cards tbody { display: grid; gap: 0.5rem; padding: 0.75rem; }
+  .mobile-table-cards tbody > tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 0.75rem; border: 1px solid #dce5ef; border-radius: 0.5rem; background: white; padding: 0.75rem; box-shadow: 0 1px 2px rgb(11 55 104 / 0.05); animation: motion-card-in var(--motion-base) var(--ease-smooth) backwards; }
+  .mobile-table-cards tbody > tr:nth-child(2) { animation-delay: 35ms; }
+  .mobile-table-cards tbody > tr:nth-child(3) { animation-delay: 70ms; }
+  .mobile-table-cards tbody > tr:nth-child(4) { animation-delay: 105ms; }
+  .mobile-table-cards td { display: block; min-width: 0; padding: 0 !important; text-align: left !important; white-space: normal !important; }
+  .mobile-table-cards td::before { content: attr(data-label); display: block; margin-bottom: 0.125rem; color: #73859c; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+  .mobile-table-cards td[data-label="Customer"], .mobile-table-cards td[data-label="Invoice no."], .mobile-table-cards td[data-label="Status"], .mobile-table-cards td[data-label="Actions"] { grid-column: span 2; }
+  .mobile-table-cards td[data-label="Actions"] > div { justify-content: flex-start; }
+}
+
 /* Skeleton blocks (components/common/Skeleton.jsx). One soft light band glides across the whole window and every block
    shows its own slice of it (the gradient is fixed to the viewport), so all blocks shimmer in step at one even speed
    instead of each running its own sweep. The skeleton fades in after a beat, so a quick answer never flashes it. */
@@ -135,6 +166,9 @@
 @keyframes motion-pop {
   from { opacity: 0; transform: translateY(-4px) scale(0.98); }
 }
+@keyframes motion-card-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .fixed[role="presentation"],
@@ -144,7 +178,16 @@
   .app-shell__main > *,
   .shell-scrim,
   .skeleton,
+  .mobile-record-card,
+  .mobile-table-cards tbody > tr,
   [aria-busy="true"] {
     animation: none;
+  }
+  /* No entrance, no press-scale: the cards simply appear and tint on touch. */
+  .mobile-record-card,
+  .mobile-record-card[data-tappable]:active,
+  button.mobile-record-card:active {
+    transition: none;
+    transform: none;
   }
 }

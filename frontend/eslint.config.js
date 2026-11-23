@@ -30,4 +30,6 @@ export default [
     },
     settings: { react: { version: 'detect' } },
   },
+  // Build-time scripts run in Node, not the browser.
+  { files: ['scripts/**/*.mjs'], languageOptions: { globals: globals.node } },
 ]

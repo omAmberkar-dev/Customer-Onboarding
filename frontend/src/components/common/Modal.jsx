@@ -16,6 +16,7 @@ export default function Modal({ open, onClose, onConfirm, title = DISCARD_TEXT.t
   const dialogRef = useRef(null)
   useEffect(() => {
     if (!open) return undefined
+    const previous = document.activeElement
     cancelRef.current?.focus()
     const handleKey = (event) => {
       if (event.key === 'Escape' && !busy) onClose()
@@ -36,7 +37,7 @@ export default function Modal({ open, onClose, onConfirm, title = DISCARD_TEXT.t
       }
     }
     document.addEventListener('keydown', handleKey)
-    return () => document.removeEventListener('keydown', handleKey)
+    return () => { document.removeEventListener('keydown', handleKey); previous?.focus?.() }
   }, [open, onClose, busy])
   if (!open) return null
   // Rendered on the body so the dimming covers the whole page, header included.

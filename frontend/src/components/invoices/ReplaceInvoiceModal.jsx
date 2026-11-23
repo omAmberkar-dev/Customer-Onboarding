@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, Columns2, FileText, LoaderCircle, Trash2, Up
 import { getInvoiceReturnReasons, replaceInvoice } from '../../api/vendorApi'
 import { CompareOverlay } from './InvoiceCompare'
 import { loadInvoicePdfUrl } from './invoicePdf'
+import useDialogFocus from '../../hooks/useDialogFocus'
 
 // The global `button { font: inherit }` rule beats Tailwind's font utilities (they are layered), so button text sizes are set inline.
 const BTN_XS_BOLD = { fontSize: '0.75rem', lineHeight: '1rem', fontWeight: 600 }
@@ -28,6 +29,8 @@ export default function ReplaceInvoiceModal({ invoice, onClose, onReplaced, onFi
   // The invoice being replaced, loaded only when the user asks to compare it with the new file.
   const [compare, setCompare] = useState(null)
   const input = useRef(null)
+  const dialogRef = useRef(null)
+  useDialogFocus({ open: true, dialogRef, onClose, busy })
 
   useEffect(() => {
     let ignore = false
@@ -76,8 +79,8 @@ export default function ReplaceInvoiceModal({ invoice, onClose, onReplaced, onFi
 
   const items = (reasons?.items ?? []).filter((item) => !item.fixed)
   return createPortal(
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/50 p-4" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !busy && (done ? onFinished() : onClose())}>
-      <section className="relative flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="replace-invoice-title">
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/50 p-4" role="presentation">
+      <section ref={dialogRef} tabIndex={-1} className="relative flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-white shadow-2xl outline-none" role="dialog" aria-modal="true" aria-labelledby="replace-invoice-title">
         <header className="flex items-start justify-between gap-3 border-b-2 border-[#3f8fe0] bg-[#e8f1fc] px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#d3e7fa] text-[#5b708c]"><FileText size={18} /></span>
@@ -153,7 +156,7 @@ export default function ReplaceInvoiceModal({ invoice, onClose, onReplaced, onFi
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white px-4 text-center" role="status" aria-live="polite">
             <span className="grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-600"><CheckCircle2 size={34} /></span>
             <p className="text-base font-bold text-[#243e58]">Invoice Replaced Successfully</p>
-            <p className="max-w-sm text-xs leading-5 text-[#5b708c]">We Have Read Your New File and Updated the Invoice's Details. It Has Been Sent Back for Approval, So It No Longer Needs Correction.</p>
+            <p className="max-w-sm text-xs leading-5 text-[#5b708c]">We Have Read Your New File and Updated the Invoice&apos;s Details. It Has Been Sent Back for Approval, So It No Longer Needs Correction.</p>
             <button type="button" onClick={onFinished} className="mt-2 inline-flex h-8 items-center rounded-md bg-[#0f56c7] px-3.5 text-xs font-semibold text-white transition hover:bg-[#0f56c7]" style={BTN_XS_BOLD}>Done</button>
           </div>
         )}

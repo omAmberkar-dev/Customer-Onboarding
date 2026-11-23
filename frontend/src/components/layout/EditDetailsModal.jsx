@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, Lock, Send, X } from 'lucide-react'
 import { createUpdateRequest, getUpdateEligibility } from '../../api/vendorApi'
 import Button from '../common/Button'
@@ -9,6 +9,7 @@ import usePincodeAutofill from '../../hooks/usePincodeAutofill'
 import { aadhaarDigits, maskAadhaarInput } from '../../utils/formatters'
 import { CIN_PATTERN, cinApplies, udyamApplies } from '../../data/vendorTypes'
 import { LOCKED_KEYS, displayProfileValue, isRegisteredMsme, requiredKeys, sameValue, sections, toDraft, toUpdatePayload } from './profileFields'
+import useDialogFocus from '../../hooks/useDialogFocus'
 
 const fieldBox = 'mt-1 h-8 min-h-8 w-full rounded-md px-2.5 py-1 text-[13px] leading-5'
 const wideKeys = new Set(['vendor_legal_name', 'street', 'account_holder_name'])
@@ -27,6 +28,7 @@ function SectionHeading({ icon: Icon, title }) {
 // be checked against what it replaces. Every field has the same height on both sides, which keeps the
 // two halves level as you scroll. A changed field is highlighted.
 export default function EditDetailsModal({ open, profile, onClose, onSent }) {
+  const dialogRef = useRef(null)
   const [draft, setDraft] = useState(() => toDraft(profile))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -54,12 +56,11 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
     setPhoneCode(splitPhone(profile?.contact_no).code)
     setError('')
     setFieldErrors({})
-    const onKey = (event) => { if (event.key === 'Escape' && !saving) onClose() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    return undefined
     // Reset only when the popup opens; a background profile refresh must not wipe what is being typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
+  useDialogFocus({ open, dialogRef, onClose, busy: saving })
 
   const changedKeys = useMemo(
     () => new Set(Object.keys(draft).filter((key) => !sameValue(draft[key], profile?.[key], key))),
@@ -135,8 +136,8 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-2 sm:p-4" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !saving && onClose()}>
-      <form onSubmit={submit} className="flex h-[90dvh] max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label="Edit Details">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-2 sm:p-4" role="presentation">
+      <form ref={dialogRef} tabIndex={-1} onSubmit={submit} className="flex h-[90dvh] max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl outline-none" role="dialog" aria-modal="true" aria-label="Edit Details">
         <header className="flex shrink-0 items-start justify-between gap-3 border-b-2 border-[#3f8fe0] bg-[#e8f1fc] px-4 py-3.5">
           <div>
             <h2 className="text-[17px] font-bold text-[#243e58]">Edit Details</h2>

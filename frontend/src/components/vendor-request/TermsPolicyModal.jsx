@@ -1,23 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, LockKeyhole, X } from 'lucide-react'
 import Button from '../common/Button'
+import useDialogFocus from '../../hooks/useDialogFocus'
 
 export default function TermsPolicyModal({ open, onClose, onAccept }) {
   const [reachedEnd, setReachedEnd] = useState(false)
   const contentRef = useRef(null)
   const closeRef = useRef(null)
+  const dialogRef = useRef(null)
 
   useEffect(() => {
     if (!open) return undefined
     setReachedEnd(false)
-    closeRef.current?.focus()
-
-    const handleKey = (event) => {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', handleKey)
-    return () => document.removeEventListener('keydown', handleKey)
-  }, [open, onClose])
+    return undefined
+  }, [open])
+  useDialogFocus({ open, dialogRef, onClose, initialFocusRef: closeRef })
 
   if (!open) return null
 
@@ -33,7 +30,7 @@ export default function TermsPolicyModal({ open, onClose, onAccept }) {
       role="presentation"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
-      <section
+      <section ref={dialogRef} tabIndex={-1}
         className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-[10px] border border-slate-200 bg-white shadow-2xl"
         role="dialog"
         aria-modal="true"

@@ -5,6 +5,7 @@ import Button from '../common/Button'
 import Loader from '../common/Loader'
 import { getChangeRequestFields, requestChanges } from '../../api/vendorApi'
 import { SkeletonFields, SkeletonRegion } from '../common/Skeleton'
+import useDialogFocus from '../../hooks/useDialogFocus'
 
 const SECTION_ORDER = ['Contact', 'Vendor', 'Address', 'Bank', 'Documents']
 const SECTION_TITLES = { Contact: 'Contact', Vendor: 'Company & Tax Details', Address: 'Registered Address', Bank: 'Bank Details', Documents: 'Supporting Documents' }
@@ -32,13 +33,7 @@ export default function RequestChangesModal({ open, onClose, onSent }) {
     return () => { ignore = true }
   }, [open])
 
-  useEffect(() => {
-    if (!open) return undefined
-    dialogRef.current?.focus()
-    const handleKey = (event) => { if (event.key === 'Escape' && !busy) onClose() }
-    document.addEventListener('keydown', handleKey)
-    return () => document.removeEventListener('keydown', handleKey)
-  }, [open, busy, onClose])
+  useDialogFocus({ open, dialogRef, onClose, busy })
 
   const sections = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -76,7 +71,6 @@ export default function RequestChangesModal({ open, onClose, onSent }) {
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-navy-950/55 p-4 backdrop-blur-[2px]"
       role="presentation"
-      onMouseDown={(event) => event.target === event.currentTarget && !busy && onClose()}
     >
       <div ref={dialogRef} tabIndex={-1} className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-[#b7d4f5]/80 bg-white shadow-2xl outline-none" role="dialog" aria-modal="true" aria-labelledby="request-changes-title">
         <header className="flex items-start justify-between gap-3 border-b border-[#b7d4f5]/80 bg-[#e8f1fc] px-5 py-3">

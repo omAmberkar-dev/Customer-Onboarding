@@ -12,6 +12,7 @@ import { cinApplies } from '../../data/vendorTypes'
 import { documentTypes } from '../../data/documentTypes'
 import { OPEN_REQUEST_CHANGES_EVENT } from '../../utils/events'
 import { SkeletonFields, SkeletonList, SkeletonRegion } from '../common/Skeleton'
+import useDialogFocus from '../../hooks/useDialogFocus'
 
 const POLL_INTERVAL_MS = 10000
 const IN_REVIEW = ['update requested', 'sent for approval']
@@ -22,6 +23,7 @@ const wideKeys = new Set(['vendor_legal_name', 'street', 'account_holder_name'])
 // With `readOnly` (the application is still under review) it is a copy of what was submitted: no editing and no update
 // requests, but the uploaded documents are listed and there is a shortcut to ask for changes.
 export default function VendorProfilePanel({ open, onClose, profile, onProfileRefresh, readOnly = false }) {
+  const dialogRef = useRef(null)
   const [editOpen, setEditOpen] = useState(false)
   const { onHold } = useAgreementHold()
   const [openRequest, setOpenRequest] = useState(null)
@@ -89,6 +91,7 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
       window.removeEventListener(UPDATE_REQUESTS_CHANGED_EVENT, refresh)
     }
   }, [open, readOnly, profile?.vendor_id])
+  useDialogFocus({ open, dialogRef, onClose })
 
   if (!open) return null
 
@@ -103,7 +106,7 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
         role="presentation"
         onMouseDown={(event) => event.target === event.currentTarget && onClose()}
       >
-        <aside className={`flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl ${readOnly ? 'pointer-events-auto border-l border-[#b7d4f5]' : ''}`} role="dialog" aria-modal="true" aria-labelledby="vendor-profile-title">
+        <aside ref={dialogRef} tabIndex={-1} className={`flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl outline-none ${readOnly ? 'pointer-events-auto border-l border-[#b7d4f5]' : ''}`} role="dialog" aria-modal="true" aria-labelledby="vendor-profile-title">
           <header className={`flex items-start justify-between border-b px-5 py-4 sm:px-4 ${readOnly ? 'border-[#b7d4f5] bg-[#e8f1fc]' : 'border-slate-200'}`}>
             <div className="min-w-0">
               <p className="eyebrow">{readOnly ? 'Submitted Application' : 'Customer Profile'}</p>

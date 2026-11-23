@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import Loader from '../common/Loader'
 import { requestDocumentChange } from '../../api/vendorApi'
 import { DOCUMENT_ACCEPT, documentProblem, documentTypes } from '../../data/documentTypes'
 import { PORTAL_TO_LAS_TYPE } from '../../data/lasDocumentTypes'
+import useDialogFocus from '../../hooks/useDialogFocus'
 
 const field = 'mt-1 block w-full rounded-lg border border-[#c5d5e5] bg-white px-3 py-2 text-[13px] text-navy-950 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20'
 
@@ -13,6 +14,7 @@ const field = 'mt-1 block w-full rounded-lg border border-[#c5d5e5] bg-white px-
 // checker approves. `lasDocuments` are the rows LAS holds ({ id, docType, typeLabel, name }); `initial` presets the form
 // ({ docType, replaces }) when the customer chose Replace on a document. Rendered only while open, so each opening starts afresh.
 export default function DocumentChangeDialog({ initial, lasDocuments = [], onClose, onSent }) {
+  const dialogRef = useRef(null)
   const [docType, setDocType] = useState(initial?.docType || '')
   const [replaces, setReplaces] = useState(initial?.replaces || '')
   const [file, setFile] = useState(null)
@@ -20,11 +22,7 @@ export default function DocumentChangeDialog({ initial, lasDocuments = [], onClo
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
-    const onKey = (event) => { if (event.key === 'Escape' && !busy) onClose() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [busy, onClose])
+  useDialogFocus({ open: true, dialogRef, onClose, busy })
 
   const candidates = useMemo(() => lasDocuments.filter((d) => d.docType === PORTAL_TO_LAS_TYPE[docType]), [lasDocuments, docType])
 
@@ -50,8 +48,8 @@ export default function DocumentChangeDialog({ initial, lasDocuments = [], onClo
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 grid place-items-center bg-navy-950/55 p-4 backdrop-blur-[2px]" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <form onSubmit={submit} noValidate className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="doc-change-title">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-navy-950/55 p-4 backdrop-blur-[2px]" role="presentation">
+      <form ref={dialogRef} tabIndex={-1} onSubmit={submit} noValidate className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl outline-none" role="dialog" aria-modal="true" aria-labelledby="doc-change-title">
         <header className="flex items-center justify-between gap-3 border-b border-[#b7d4f5] bg-[#e8f1fc] px-5 py-3">
           <h2 id="doc-change-title" className="text-sm font-extrabold text-navy-950">Request Document Change</h2>
           <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="grid size-8 place-items-center rounded-lg text-slate-600 hover:bg-white"><X size={16} /></button>

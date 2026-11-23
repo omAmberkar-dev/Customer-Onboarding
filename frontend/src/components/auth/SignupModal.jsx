@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BadgeCheck, CheckCircle2, MailCheck, MessageCircle, X } from 'lucide-react'
 import Button from '../common/Button'
 import Loader from '../common/Loader'
@@ -8,12 +8,15 @@ import useEmailVerification from '../../hooks/useEmailVerification'
 import usePhoneVerification from '../../hooks/usePhoneVerification'
 import { checkEmailExists, signupVendor } from '../../api/vendorApi'
 import { DEFAULT_COUNTRY_CODE, isValidPhone, joinPhone, phoneRuleFor } from '../../data/countryCodes'
+import useDialogFocus from '../../hooks/useDialogFocus'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 // "Start vendor application": the vendor gives only their contact details (a verified email and a verified phone number).
 // The account is created and the login details are emailed; the rest of the application is filled in after signing in.
 export default function SignupModal({ open, onClose, onSignedUp, initialEmail = '' }) {
+  const dialogRef = useRef(null)
+  const emailRef = useRef(null)
   const [email, setEmail] = useState('')
   const [phoneCode, setPhoneCode] = useState(DEFAULT_COUNTRY_CODE)
   const [phone, setPhone] = useState('')
@@ -27,12 +30,7 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
   // Only a complete, valid number can be verified; while it is being edited the verification is dropped.
   const phoneVerification = usePhoneVerification(phoneValid ? joinPhone(phoneCode, phone) : '')
 
-  useEffect(() => {
-    if (!open) return undefined
-    const onKey = (event) => { if (event.key === 'Escape' && !submitting) onClose() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose, submitting])
+  useDialogFocus({ open, dialogRef, onClose, busy: submitting, initialFocusRef: emailRef })
 
   // Start clean every time the popup is opened.
   useEffect(() => {
@@ -103,9 +101,8 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
     <div
       className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-navy-950/55 p-4 backdrop-blur-[2px]"
       role="presentation"
-      onMouseDown={(event) => event.target === event.currentTarget && !submitting && onClose()}
     >
-      <div role="dialog" aria-modal="true" aria-labelledby="signup-title" className="relative w-full max-w-lg rounded-xl border border-slate-200 bg-white px-6 pb-6 pt-5 text-[13px] shadow-2xl">
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="signup-title" className="relative w-full max-w-lg rounded-xl border border-slate-200 bg-white px-6 pb-6 pt-5 text-[13px] shadow-2xl outline-none">
         {created ? (
           <button type="button" onClick={onClose} aria-label="Close" className="interactive-icon absolute right-3 top-3 !min-h-9 !min-w-9">
             <X size={18} />
@@ -160,6 +157,7 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
               <div className="flex items-center gap-2">
                 <input
                   id="signup-email"
+                  ref={emailRef}
                   type="email"
                   autoComplete="email"
                   className={`app-field min-w-0 flex-1 ${verification.verified ? 'app-field--locked' : ''}`}
@@ -197,7 +195,7 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
               <label htmlFor="signup-phone" className="mb-1.5 block text-[13px] font-semibold text-navy-900">
                 Phone number<span className="ml-1 text-red-600" aria-hidden="true">*</span>
               </label>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 max-sm:flex-wrap">
                 <div className="min-w-0 flex-1">
                   <PhoneField
                     id="signup-phone"
@@ -219,7 +217,7 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
                     type="button"
                     onClick={phoneVerification.send}
                     disabled={!canVerifyPhone}
-                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-brand-100 bg-brand-50 px-3 text-xs font-bold text-brand-700 transition hover:border-brand-500 hover:bg-[#d3e7fa] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-brand-100 bg-brand-50 px-3 text-xs font-bold text-brand-700 transition hover:border-brand-500 hover:bg-[#d3e7fa] disabled:cursor-not-allowed disabled:opacity-50 max-sm:ml-auto"
                   >
                     {phoneVerification.busy && !phoneVerification.pending ? <Loader /> : <MessageCircle size={14} />} Verify
                   </button>

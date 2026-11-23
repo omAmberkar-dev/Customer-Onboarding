@@ -163,6 +163,10 @@ BANK_NAME_MISMATCH_MESSAGE = "The account holder name does not match the bank's 
 BANK_INCOMPLETE_MESSAGE = "Enter the IFSC code and the account holder name, then verify the account."
 BANK_IFSC_MISMATCH_MESSAGE = "The IFSC does not match this bank account."
 BANK_PAN_MISMATCH_MESSAGE = "The PAN of this bank account does not match the customer's PAN."
+BANK_NOT_YOURS_MESSAGE = ("This account could not be matched to your PAN, so its details cannot be filled in. "
+                          "Enter the IFSC code and the account holder name, then verify the account.")
+# What a lookup may fill in, by the form's (LAS's) field names. The holder's PAN is never one of them.
+BANK_FILL_FIELDS = {"ifsc": "ifsc_code", "account_holder_name": "account_holder_name", "bank_name": "bank_name", "branch_name": "branch_name"}
 UDYAM_PAN_MISMATCH_MESSAGE = "The PAN on this Udyam registration does not match the customer's PAN."
 
 _NAME_WORDS = {"PVT": "PRIVATE", "LTD": "LIMITED", "CO": "COMPANY", "CORP": "CORPORATION"}
@@ -206,6 +210,21 @@ def check_bank_matches(record, ifsc=None, holder_name=None, pan=None):
     return None
 
 
+def bank_details_of_owner(record, pan):
+    """{form field: value} of the bank's record to fill in, only when the record carries the customer's own PAN; None otherwise.
+
+    Anyone can type an account number, so the holder name, bank and IFSC of an account are given back only to the customer it belongs
+    to. The customer's PAN is the server's (their own record), never the browser's; a record without a PAN cannot be tied to anyone, so
+    it fills nothing."""
+    record = record or {}
+    recorded = str(record.get("holder_pan") or "").strip().upper()
+    if not pan or not recorded or recorded != str(pan).strip().upper():
+        return None
+    fill = {field: str(record.get(source) or "").strip() for source, field in BANK_FILL_FIELDS.items()}
+    fill["ifsc_code"] = fill["ifsc_code"].upper()
+    return {field: value for field, value in fill.items() if value}
+
+
 def check_udyam_matches(record, pan=None):
     """The message when the PAN on the Udyam registration is not the customer's PAN (both known), else None."""
     entered, recorded = str(pan or "").strip().upper(), str((record or {}).get("pan") or "").strip().upper()
@@ -242,9 +261,11 @@ def birth_date_matches(entered, aadhaar_data):
     return recorded == entered
 
 
-def verify_for_form(service, value, pan=None, gstin=None, date_of_birth=None, ifsc=None, holder_name=None):
+def verify_for_form(service, value, pan=None, gstin=None, date_of_birth=None, ifsc=None, holder_name=None, lookup=False):
     """What the form's Verify button needs. Returns (body, http_status); the body never carries raw API data.
 
+    With `lookup` (a bank account number sent without its IFSC and holder name, from a screen that knows the customer's own PAN) the
+    account's holder name, bank, branch and IFSC come back in "fill", only when the record carries that PAN.
     `pan` / `gstin` are the other tax identifiers currently in the form, used to check that the PAN belongs to
     the GSTIN. For a GSTIN, "fill" holds the only values the form may auto-fill. For an Aadhaar number,
     `date_of_birth` (the form's) is compared with the record's: "birth_date_match" is True, False or None (nothing to
@@ -270,6 +291,10 @@ def verify_for_form(service, value, pan=None, gstin=None, date_of_birth=None, if
         if service == "AADHAAR":
             return _result(True, f"{label} verified.", birth_date_match=birth_date_matches(date_of_birth, outcome["data"]))
         if service == "BANK":
+            if lookup and not (str(ifsc or "").strip() and str(holder_name or "").strip()):
+                # `lookup` is only passed with the signed-in customer's own PAN (read on the server): the account fills in its details.
+                fill = bank_details_of_owner(outcome["data"], normalise("PAN", pan))
+                return _result(True, f"{label} verified.", fill=fill) if fill else _result(False, BANK_NOT_YOURS_MESSAGE)
             error = check_bank_matches(outcome["data"], ifsc, holder_name, normalise("PAN", pan))
             return _result(False, error) if error else _result(True, f"{label} verified.")
         if service == "UDYAM":
@@ -317,13 +342,28 @@ def _verified_gstin(gstin, data):
     return _result(True, "GSTIN verified.", fill=fill, pan_verified=pan_verified, pan_message=pan_message)
 
 
-def enforce_on_submit(values):
+# Which verified service a changed profile field belongs to (a change request checks only what the customer changed).
+CHANGED_FIELD_SERVICE = {
+    "pan": "PAN", "gstin": "GSTIN", "aadhaar_no": "AADHAAR", "udyam_number": "UDYAM", "msme_status": "UDYAM",
+    "bank_account_no": "BANK", "ifsc_code": "BANK", "account_holder_name": "BANK",
+}
+
+
+def services_changed(changed_fields):
+    """The services to verify for a change request: the ones whose fields were changed, so an older record is never held up by a value
+    the customer did not touch."""
+    return {CHANGED_FIELD_SERVICE[field] for field in changed_fields if field in CHANGED_FIELD_SERVICE}
+
+
+def enforce_on_submit(values, only=None):
     """Server-side guarantee for submit: every PAN / GSTIN / Aadhaar (and a registered MSME's Udyam number and the bank account
     number, once their URLs are configured) that is filled in must verify right now.
 
     `values` uses the vendor column names (pan, gstin, aadhaar_no, vendor_type, date_of_birth). An Individual's date of birth must
     also match the Aadhaar record (when the record gives one). Returns (message, http_status) or None.
     Fails closed: if the verification service is down the application cannot be submitted.
+
+    `only` (a set of service names) limits the checks to those services, for a change request that touches just them; None checks all.
     """
     pan = normalise("PAN", values.get("pan"))
     gstin = normalise("GSTIN", values.get("gstin"))
@@ -338,6 +378,8 @@ def enforce_on_submit(values):
     bank = normalise("BANK", values.get("bank_account_no"))
     if bank and configured("BANK"):
         checks.append(("BANK", bank))
+    if only is not None:
+        checks = [(service, value) for service, value in checks if service in only]
     try:
         gstin_data = pan_data = None
         for service, value in checks:
@@ -365,7 +407,7 @@ def enforce_on_submit(values):
                 error = check_udyam_matches(outcome["data"], pan)
                 if error:
                     return error, 422
-        if pan and gstin:
+        if pan and gstin and (only is None or {"PAN", "GSTIN"} <= set(only)):
             error = check_pan_belongs_to_gstin(pan, gstin, gstin_data or {}, pan_data)
             if error:
                 return error, 422

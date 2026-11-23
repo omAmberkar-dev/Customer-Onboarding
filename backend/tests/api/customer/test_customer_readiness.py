@@ -20,7 +20,7 @@ import app as portal
 from conftest import APP_MODULES  # noqa: F401
 from portal.api.customer import customer_readiness as readiness_api, drawdowns, loan_applications
 from portal.core import auth, sqlite_db
-from portal.integrations import las_client
+from portal.integrations import las_client, verification
 from portal.services import agreement_hold, customer_readiness, demat
 from test_drawdowns import DD, OPTIONS, REQUEST, SCHEMA
 from test_portal_las_sync import APPLICATION, LAS_APP
@@ -53,6 +53,9 @@ def client(tmp_path, monkeypatch):
     path = tmp_path / "ready.db"
     db = sqlite3.connect(path)
     db.executescript(SCHEMA)
+    db.execute("ALTER TABLE vendor ADD COLUMN pan TEXT")
+    db.execute("UPDATE vendor SET pan = 'AAKCT1234Q' WHERE vendor_id = 84")
+    db.commit()
     db.close()
 
     def connect():
@@ -470,3 +473,110 @@ def test_only_an_active_signed_in_customer_can_verify(client, demat_service):
     assert verify(client, vendor=90).status_code == 403
     assert client.post("/vendors/me/readiness/verify-demat", data="x", headers=customer(84)).status_code == 400
     assert calls == []
+
+
+# --- the bank account is verified before it is sent to LAS -------------------------------------------------------------------
+
+FULL_BANK = {"kind": "bank", "values": {"account_holder_name": "Tarang Capital", "bank_account_no": ACCOUNT, "ifsc_code": "HDFC0001234", "bank_name": "HDFC Bank"}}
+
+
+def stub_bank(monkeypatch, answer):
+    seen = []
+    monkeypatch.setattr(verification, "configured", lambda service: True)
+
+    def verify(service, value, **context):
+        seen.append((service, value, context))
+        return answer
+    monkeypatch.setattr(verification, "verify_for_form", verify)
+    return seen
+
+
+def test_a_bank_account_that_does_not_verify_is_not_sent(client, las_api, monkeypatch):
+    seen = stub_bank(monkeypatch, ({"verified": False, "message": "The IFSC does not match this bank account."}, 200))
+    r = client.post("/vendors/me/details-requests", json=FULL_BANK, headers=customer(84))
+    assert (r.status_code, r.get_json()) == (422, {"error": "The IFSC does not match this bank account."})
+    assert seen == [("BANK", ACCOUNT, {"pan": "AAKCT1234Q", "ifsc": "HDFC0001234", "holder_name": "Tarang Capital"})] and las_api.calls == []
+
+
+def test_a_verified_bank_account_goes_to_las(client, las_api, monkeypatch):
+    stub_bank(monkeypatch, ({"verified": True, "message": "Bank account number verified."}, 200))
+    assert client.post("/vendors/me/details-requests", json=FULL_BANK, headers=customer(84)).status_code == 201
+    assert len(posts(las_api, "/details-update-requests")) == 1
+
+
+def test_the_bank_check_fails_closed_when_verification_is_down(client, las_api, monkeypatch):
+    stub_bank(monkeypatch, ({"verified": False, "message": verification.UNAVAILABLE_MESSAGE}, 503))
+    r = client.post("/vendors/me/details-requests", json=FULL_BANK, headers=customer(84))
+    assert r.status_code == 503 and las_api.calls == []
+
+
+def test_a_part_of_the_bank_details_is_left_to_las(client, las_api, monkeypatch):
+    # With the IFSC or holder name not sent, the account cannot be judged on its own: LAS holds the rest and checks it.
+    seen = stub_bank(monkeypatch, ({"verified": False, "message": "never asked"}, 200))
+    assert client.post("/vendors/me/details-requests", json=BANK_BODY, headers=customer(84)).status_code == 201
+    assert seen == []
+
+
+# --- the Verify beside the account number: its details fill in --------------------------------------------------------------
+
+def stub_record(monkeypatch, **record):
+    seen = []
+    row = {"ifsc": "HDFC0000123", "account_number": ACCOUNT, "account_status": "ACTIVE", "account_holder_name": "Tarang Capital Holdings Pvt Ltd",
+           "holder_pan": "AAKCT1234Q", "bank_name": "HDFC Bank Ltd", "branch_name": "Nariman Point, Mumbai", **record}
+    monkeypatch.setattr(verification, "configured", lambda service: True)
+
+    def call(service, value):
+        seen.append((service, value))
+        return {"verified": True, "message": "Bank account verified.", "data": row}
+    monkeypatch.setattr(verification, "call", call)
+    return seen
+
+
+def test_the_account_number_alone_fills_in_the_customers_own_account(client, monkeypatch):
+    seen = stub_record(monkeypatch)
+    r = client.post("/vendors/me/readiness/verify-bank", json={"value": ACCOUNT}, headers=customer(84))
+    assert r.status_code == 200 and r.get_json()["verified"] is True
+    assert r.get_json()["fill"] == {"ifsc_code": "HDFC0000123", "account_holder_name": "Tarang Capital Holdings Pvt Ltd", "bank_name": "HDFC Bank Ltd",
+                                    "branch_name": "Nariman Point, Mumbai"}
+    assert seen == [("BANK", ACCOUNT)] and "AAKCT" not in r.get_data(as_text=True)
+
+
+def test_the_pan_comes_from_the_customers_record_not_from_the_browser(client, monkeypatch):
+    stub_record(monkeypatch)
+    # Customer 86 has no PAN on record; sending the account holder's PAN in the request does not make the account theirs.
+    r = client.post("/vendors/me/readiness/verify-bank", json={"value": ACCOUNT, "pan": "AAKCT1234Q"}, headers=customer(86))
+    assert r.status_code == 200 and r.get_json()["verified"] is False and "fill" not in r.get_json()
+    assert "Tarang" not in r.get_data(as_text=True)
+
+
+def test_an_account_of_another_pan_fills_in_nothing(client, monkeypatch):
+    stub_record(monkeypatch, holder_pan="ZZZZZ9999Z")
+    r = client.post("/vendors/me/readiness/verify-bank", json={"value": ACCOUNT}, headers=customer(84))
+    assert r.get_json() == {"verified": False, "message": verification.BANK_NOT_YOURS_MESSAGE}
+
+
+def test_typing_the_ifsc_and_holder_name_after_a_refusal_verifies_by_matching(client, monkeypatch):
+    stub_record(monkeypatch, holder_pan="ZZZZZ9999Z")
+    body = {"value": ACCOUNT, "ifsc": "HDFC0000123", "holder_name": "Tarang Capital Holdings Pvt Ltd"}
+    r = client.post("/vendors/me/readiness/verify-bank", json=body, headers=customer(84))
+    # The record is another PAN's: matching refuses it too, so the account cannot be borrowed by typing its details.
+    assert r.get_json() == {"verified": False, "message": verification.BANK_PAN_MISMATCH_MESSAGE}
+
+
+def test_verify_bank_needs_a_json_body_and_a_signed_in_customer(client):
+    assert client.post("/vendors/me/readiness/verify-bank", data="x", headers=customer(84)).status_code == 400
+    assert client.post("/vendors/me/readiness/verify-bank", json={"value": ACCOUNT}).status_code == 401
+
+
+def test_an_active_customer_can_read_what_can_be_verified_and_verify(client, monkeypatch):
+    # Edit details (an active customer) uses the onboarding form's routes: they must not be limited to draft and returned customers.
+    r = client.get("/vendors/verify", headers=customer(84))
+    assert r.status_code == 200 and "bank" in r.get_json()["services"]
+    monkeypatch.setattr(verification, "call", lambda service, value: {"verified": True, "message": "", "data": {"pan": "ABCDE1234F"}})
+    r = client.post("/vendors/verify/pan", json={"value": "ABCDE1234F"}, headers=customer(84))
+    assert r.status_code == 200 and r.get_json()["verified"] is True
+
+
+def test_the_verification_routes_still_need_a_signed_in_customer(client):
+    assert client.get("/vendors/verify").status_code == 401
+    assert client.post("/vendors/verify/pan", json={"value": "ABCDE1234F"}).status_code == 401

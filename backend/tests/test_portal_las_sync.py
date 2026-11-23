@@ -26,7 +26,7 @@ from portal.core import auth
 from portal.api.las import change_requests_review
 from portal.api.customer import customer_home
 from portal.api.customer import customer_journey
-from portal.integrations import las_client
+from portal.integrations import las_client, verification
 from portal.api.las import las_integration
 from portal.api.customer import loan_applications
 from portal.api.customer import notification_center
@@ -438,8 +438,9 @@ def test_details_changed_meanwhile_are_not_overwritten(client):
     assert vendor(client)["city"] == "Nagpur"
 
 
-def test_a_detail_change_follows_the_msme_rule_for_every_customer_type(client):
+def test_a_detail_change_follows_the_msme_rule_for_every_customer_type(client, monkeypatch):
     # 2026-11-16: Registered -> the Udyam number only; any other status -> the CIN only. An Organization included.
+    stub_verification(monkeypatch, {"verified": True, "message": "", "data": {}})  # the Udyam number is verified now; that is not under test here
     cin = "U74999MH2011PTC000042"
     conn = sqlite3.connect(client.path)
     conn.execute("UPDATE vendor SET vendor_type = 'Organization', msme_status = 'Not registered', cin = ? WHERE vendor_id = 84", (cin,))
@@ -523,3 +524,42 @@ def test_read_marks_only_the_customers_own_items(client):
     assert client.get("/vendors/me/notification-center", headers=customer(84)).get_json()["unread"] == 0
     only_memos = client.get("/vendors/me/notification-center?type=memo", headers=customer(84)).get_json()["items"]
     assert [i["type"] for i in only_memos] == ["memo"]
+
+
+# --- a change request verifies the verifiable details it changes (and only those) -------------------------------------------------
+
+def stub_verification(monkeypatch, outcome):
+    calls = []
+
+    def call(service, value):
+        calls.append((service, value))
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+    monkeypatch.setattr(verification, "call", call)
+    monkeypatch.setattr(verification, "configured", lambda service: True)
+    return calls
+
+
+def test_a_changed_aadhaar_that_does_not_verify_is_refused_and_no_request_is_made(client, monkeypatch):
+    calls = stub_verification(monkeypatch, {"verified": False, "message": "No Aadhaar record found.", "data": {}})
+    r = request_change(client, aadhaar_no="234567890123")
+    assert (r.status_code, r.get_json()["error"]) == (422, "No Aadhaar record found.")
+    assert calls == [("AADHAAR", "234567890123")]
+    assert client.get("/vendors/update-requests?vendor_id=84", headers=customer(84)).get_json() == []
+
+
+def test_a_changed_aadhaar_that_verifies_is_sent(client, monkeypatch):
+    stub_verification(monkeypatch, {"verified": True, "message": "", "data": {}})
+    assert request_change(client, aadhaar_no="234567890123").status_code == 201
+
+
+def test_a_change_that_touches_nothing_verifiable_calls_no_verification(client, monkeypatch):
+    calls = stub_verification(monkeypatch, {"verified": False, "message": "never asked", "data": {}})
+    assert request_change(client, city="Mumbai").status_code == 201 and calls == []
+
+
+def test_a_changed_aadhaar_fails_closed_when_verification_is_down(client, monkeypatch):
+    stub_verification(monkeypatch, verification.VerificationUnavailable("down"))
+    r = request_change(client, aadhaar_no="234567890123")
+    assert r.status_code == 503 and r.get_json()["error"] == verification.UNAVAILABLE_MESSAGE

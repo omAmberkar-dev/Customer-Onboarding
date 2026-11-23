@@ -26,6 +26,7 @@ from portal.api.customer import customer_journey
 from portal.api.customer.customer_journey import LasUnavailable
 from portal.core import auth
 from portal.core.db import get_connection
+from portal.integrations import verification
 from portal.services import agreement_hold, application_history, customer_readiness, demat
 
 log = logging.getLogger(__name__)
@@ -159,6 +160,56 @@ def verify_demat():
     return jsonify(body), status
 
 
+def vendor_pan(vendor_id):
+    """The signed-in customer's own PAN from their record ("" when it cannot be read): what a bank account is tied to the customer by."""
+    conn = cursor = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("SELECT pan FROM vendor WHERE vendor_id = %s", (vendor_id,))
+        row = cursor.fetchone()
+        return str((row or {}).get("pan") or "").strip().upper()
+    except Exception as err:  # noqa: BLE001 - no PAN means nothing is filled in and the holder PAN is not compared
+        log.warning("VENDOR_PAN_UNREADABLE vendor=%s: %s", vendor_id, err)
+        return ""
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if conn is not None:
+            conn.close()
+
+
+def check_bank_account(kind, values, pan=None):
+    """(message, status) when the bank account being sent is not a live account of this holder, else None. Checked when the account number,
+    IFSC and holder name are all sent (a part of the details cannot be judged on its own: LAS holds the rest) and the bank verification
+    is configured; fails closed when it is down."""
+    if kind != "bank" or not all(values.get(key) for key in ("bank_account_no", "ifsc_code", "account_holder_name")):
+        return None
+    if not verification.configured("BANK"):
+        return None
+    body, status = verification.verify_for_form("BANK", values["bank_account_no"], pan=pan, ifsc=values["ifsc_code"], holder_name=values["account_holder_name"])
+    if status != 200:
+        return body.get("message") or body.get("error") or verification.UNAVAILABLE_MESSAGE, status
+    if not body.get("verified"):
+        return body.get("message") or "This bank account could not be verified.", 422
+    return None
+
+
+@bp.post("/vendors/me/readiness/verify-bank")
+@auth.vendor_required(auth.STAGE_ACTIVE)
+def verify_bank():
+    """The Verify beside the account number of the Update Your Bank Details dialog. With just the account number, its holder name, bank,
+    branch and IFSC come back in "fill" when the bank's record carries the signed-in customer's own PAN (read here, not taken from the
+    browser); with the IFSC and holder name as well, they are matched against the record. 200 {verified, message, fill?}, 400 for a bad
+    number, 503 when the service is down. The service's raw response is never returned, and the number is not logged."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be JSON"}), 400
+    body, status = verification.verify_for_form(
+        "BANK", data.get("value"), pan=vendor_pan(g.vendor["vendor_id"]), ifsc=data.get("ifsc"), holder_name=data.get("holder_name"), lookup=True)
+    return jsonify(body), status
+
+
 @bp.post("/vendors/me/details-requests")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 @agreement_hold.write_guard
@@ -168,6 +219,9 @@ def submit_details_request():
         kind, values = validate(request.get_json(silent=True))
     except Invalid as err:
         return jsonify({"error": str(err)}), 400
+    refused = check_bank_account(kind, values, vendor_pan(vendor_id) if kind == "bank" else None)
+    if refused:
+        return jsonify({"error": refused[0]}), refused[1]
     try:
         response = customer_journey._las_post(POST_PATH, json={"portalId": vendor_id, "kind": kind, "values": values})
     except LasUnavailable as err:

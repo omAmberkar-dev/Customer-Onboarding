@@ -9,7 +9,7 @@ from portal.core import auth
 from portal.core.db import error_response, get_connection
 from portal.services import agreement_hold, update_requests
 from portal.api.las import change_requests_review
-from portal.integrations import las_mail, shared_services
+from portal.integrations import las_mail, shared_services, verification
 from portal.services import vendors
 from portal.integrations.shared_services import _now_ist_text
 from portal.services.vendors import FRONTEND_BASE_URL, MAKER_EMAIL, REVIEW_DAYS, SUPPORT_EMAIL, clear_hidden_msme_fields
@@ -97,6 +97,13 @@ def create_update_request():
         return jsonify({"error": "These details can't be changed: " + ", ".join(locked)}), 400
     if not changed:
         return jsonify({"error": "No changes to submit."}), 400
+
+    # What was changed and can be verified (an Aadhaar, Udyam or bank account number, ...) must verify now, as it must on the form; what
+    # was left alone is not checked again. Fails closed when the verification service is down.
+    refused = verification.enforce_on_submit({**vendor, **requested}, only=verification.services_changed(changed))
+    if refused:
+        message, status = refused
+        return jsonify({"error": message}), status
 
     old_values = {f: vendor.get(f) for f in changed}
     new_values = {f: requested[f] for f in changed}

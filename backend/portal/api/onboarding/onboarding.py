@@ -530,15 +530,15 @@ def submit_my_application():
 
 
 @bp.get("/vendors/verify")
-@auth.vendor_required(auth.STAGE_DRAFT, auth.STAGE_RETURNED)
+@auth.vendor_required(auth.STAGE_DRAFT, auth.STAGE_RETURNED, auth.STAGE_ACTIVE)
 def verification_services():
-    """{"services": [...]}: what the onboarding form can verify right now. An optional service (Udyam) is listed only once its
+    """{"services": [...]}: what the onboarding form, and an active customer's Edit details, can verify right now. An optional service (Udyam) is listed only once its
     URL is in verification_endpoints.json, so the form neither shows its Verify button nor waits on it before then."""
     return jsonify({"services": [s.lower() for s in verification.available_services()]}), 200
 
 
 @bp.post("/vendors/verify/<service>")
-@auth.vendor_required(auth.STAGE_DRAFT, auth.STAGE_RETURNED)
+@auth.vendor_required(auth.STAGE_DRAFT, auth.STAGE_RETURNED, auth.STAGE_ACTIVE)
 @agreement_hold.write_guard
 def verify_identity(service):
     """Verify a PAN, GSTIN, Aadhaar number, Udyam number, bank account number or Demat ID for the onboarding form

@@ -218,3 +218,73 @@ def test_submit_refuses_a_udyam_registered_to_another_pan(endpoints):
     endpoints({"PAN": "https://tpi.test/pan", "UDYAM": UDYAM_URL}, udyam_answer())
     values = {"msme_status": "Registered", "udyam_number": UDYAM, "pan": "ABCDE1234F"}
     assert verification.enforce_on_submit(values) == (verification.UDYAM_PAN_MISMATCH_MESSAGE, 422)
+
+
+# ---- a change request verifies only what the customer changed --------------------------------------------------------------
+
+def test_services_changed_maps_fields_to_services():
+    assert verification.services_changed(["city", "bank_name"]) == set()
+    assert verification.services_changed(["aadhaar_no", "ifsc_code", "msme_status", "pan"]) == {"AADHAAR", "BANK", "UDYAM", "PAN"}
+
+
+def test_nothing_changed_that_is_verified_means_no_call(endpoints):
+    calls = endpoints({"PAN": "https://tpi.test/pan", "BANK": BANK_URL}, bank_answer(account_status="CLOSED"))
+    values = {**FILLED, "pan": "ABCDE1234F", "gstin": "27ABCDE1234F1Z5"}
+    assert verification.enforce_on_submit(values, only=set()) is None and calls == []
+
+
+def test_only_the_changed_service_is_checked(endpoints):
+    calls = endpoints({"PAN": "https://tpi.test/pan", "BANK": BANK_URL}, bank_answer(account_status="CLOSED"))
+    values = {**FILLED, "pan": "ABCDE1234F"}
+    assert verification.enforce_on_submit(values, only={"BANK"}) == ("This bank account is not active.", 422)
+    assert [url for url, _ in calls] == [BANK_URL]
+
+
+# ---- a lookup: the account number alone fills in the details, for the customer's own account only -----------------------------
+
+OWN_PAN = "AAKCT1234Q"
+
+
+def test_a_lookup_fills_in_the_details_of_the_customers_own_account(endpoints):
+    calls = endpoints({"BANK": BANK_URL}, bank_answer())
+    body, status = verification.verify_for_form("BANK", ACCOUNT, pan=OWN_PAN, lookup=True)
+    assert status == 200 and body["verified"] is True
+    assert body["fill"] == {"ifsc_code": "HDFC0000123", "account_holder_name": "Tarang Capital Holdings Pvt Ltd", "bank_name": "HDFC Bank Ltd",
+                            "branch_name": "Nariman Point, Mumbai"}
+    assert calls == [(BANK_URL, {"account_number": ACCOUNT})]
+    assert OWN_PAN not in json.dumps(body), "the holder's PAN is never given back"
+
+
+@pytest.mark.parametrize("pan", ["ABCDE1234F", "", None])
+def test_another_customers_account_fills_in_nothing(endpoints, pan):
+    endpoints({"BANK": BANK_URL}, bank_answer())
+    body, _ = verification.verify_for_form("BANK", ACCOUNT, pan=pan, lookup=True)
+    assert (body["verified"], body["message"]) == (False, verification.BANK_NOT_YOURS_MESSAGE) and "fill" not in body
+    assert "Tarang" not in json.dumps(body) and "HDFC" not in json.dumps(body)
+
+
+def test_a_record_without_a_pan_fills_in_nothing(endpoints):
+    endpoints({"BANK": BANK_URL}, bank_answer(holder_pan=None))
+    body, _ = verification.verify_for_form("BANK", ACCOUNT, pan=OWN_PAN, lookup=True)
+    assert body["verified"] is False and "fill" not in body
+
+
+def test_a_lookup_still_refuses_a_dead_account(endpoints):
+    endpoints({"BANK": BANK_URL}, bank_answer(account_status="CLOSED"))
+    body, _ = verification.verify_for_form("BANK", ACCOUNT, pan=OWN_PAN, lookup=True)
+    assert (body["verified"], body["message"]) == (False, "This bank account is not active.")
+
+
+def test_with_the_ifsc_and_holder_name_typed_the_account_is_matched_not_looked_up(endpoints):
+    endpoints({"BANK": BANK_URL}, bank_answer())
+    body, _ = verification.verify_for_form("BANK", ACCOUNT, pan=OWN_PAN, lookup=True, **CTX)
+    assert body["verified"] is True and "fill" not in body
+    body, _ = verification.verify_for_form("BANK", ACCOUNT, pan=OWN_PAN, lookup=True, **{**CTX, "ifsc": "SBIN0001234"})
+    assert (body["verified"], body["message"]) == (False, verification.BANK_IFSC_MISMATCH_MESSAGE)
+
+
+def test_without_lookup_the_form_still_needs_the_ifsc_and_holder_name(endpoints):
+    # The onboarding form's own Verify never fills in: it is not given the customer's PAN by the server.
+    endpoints({"BANK": BANK_URL}, bank_answer())
+    body, _ = verification.verify_for_form("BANK", ACCOUNT, pan=OWN_PAN)
+    assert (body["verified"], body["message"]) == (False, verification.BANK_INCOMPLETE_MESSAGE)

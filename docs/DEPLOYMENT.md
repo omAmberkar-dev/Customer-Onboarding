@@ -1,4 +1,4 @@
-# Customer Central — deployment (Azure App Service)
+# Customer Self Service Portal — deployment (Azure App Service)
 
 Two independent apps, deployed separately:
 

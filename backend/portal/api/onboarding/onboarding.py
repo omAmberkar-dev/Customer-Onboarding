@@ -252,7 +252,7 @@ def signup_vendor():
         if sent is None:
             sent = shared_services._send_email(
                 email,
-                "Your Customer Central account is ready",
+                "Your Customer Self Service Portal account is ready",
                 SIGNUP_CREDENTIALS_TEMPLATE,
                 {
                     "vendor_name": "Customer",  # required by the older template; the dedicated one ignores it

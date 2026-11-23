@@ -1,4 +1,4 @@
-# Customer Central — Phase 1 (finance screens): implementation and critical review
+# Customer Self Service Portal — Phase 1 (finance screens): implementation and critical review
 
 Date: 2026-11-02. Scope: Phase 1 of the master brief. Nothing is committed in either repository.
 

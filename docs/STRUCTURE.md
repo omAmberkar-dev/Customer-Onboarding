@@ -1,9 +1,9 @@
 # Project structure
 
-Customer Onboarding is two apps in one repository, started together from the root (`npm run dev`):
+The Customer Self Service Portal is two apps in one repository, started together from the root (`npm run dev`):
 
 ```
-Customer Onboarding/
+Customer Self Service Portal/
 ├── backend/                 Flask API (Python)  - the portal's server
 ├── frontend/                React app (Vite)    - what the customer sees
 ├── docs/                    Integration and deployment notes (this file included)

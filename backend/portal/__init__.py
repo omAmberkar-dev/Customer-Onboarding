@@ -1,4 +1,4 @@
-"""Customer Central portal backend (Flask): the application factory.
+"""Customer Self Service Portal backend (Flask): the application factory.
 
     portal/
       config.py        settings from the environment, checked at start-up

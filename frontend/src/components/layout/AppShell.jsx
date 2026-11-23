@@ -207,9 +207,9 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
             onTouchEnd={onDrawerTouchEnd}
           >
             <div className="shell-sidebar__panel">
-              <Link to={homePath} className="shell-brand" aria-label="Customer Central Home">
+              <Link to={homePath} className="shell-brand" aria-label="Customer Self Service Portal Home">
                 <BrandMark />
-                <span className="shell-brand__text"><strong>Customer Central</strong><small>Customer Self-Service</small></span>
+                <span className="shell-brand__text"><strong>Customer Self Service</strong><small>Portal</small></span>
               </Link>
               <p className="shell-sidebar__heading">Workspace</p>
               <nav className="shell-nav" aria-label="Portal navigation">
@@ -238,7 +238,7 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
                 </button>
               )}
               {/* Before the customer is active there is no rail, so the brand sits in the top bar. */}
-              {!showSidebar && <AppLogo compact to={homePath} subtitle="Customer onboarding & self-service" />}
+              {!showSidebar && <AppLogo compact to={homePath} subtitle="Your loans, in one place" />}
               {breadcrumb && <Breadcrumbs page={breadcrumb} homePath={homePath} linkHome={isActive} />}
             </div>
             <div className="shell-topbar__right">

@@ -20,9 +20,9 @@ const pwa = VitePWA({
   },
   includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
   manifest: {
-    name: 'Customer Onboarding',
-    short_name: 'Onboarding',
-    description: 'Customer onboarding and vendor account requests',
+    name: 'Customer Self Service Portal',
+    short_name: 'Self Service',
+    description: 'Your loans, drawdowns, refunds and account in one place',
     start_url: '/',
     scope: '/',
     display: 'standalone',

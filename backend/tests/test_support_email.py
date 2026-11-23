@@ -80,7 +80,7 @@ def test_sent_over_tls_to_the_recipients_with_the_customer_as_reply_to(smtp):
     assert (server.host, server.port, server.logged_in) == ("smtp.test", 465, ("mailer@bank.test", "app-password"))
     [msg] = server.messages
     assert msg["To"] == "first@bank.test" and msg["Cc"] == "second@bank.test"
-    assert msg["From"] == "Customer Central <mailer@bank.test>"
+    assert msg["From"] == "Customer Self Service Portal <mailer@bank.test>"
     assert msg["Reply-To"] == "Aditya Birla Capital Limited <n@x.test>"
     assert [part.get_content_type() for part in msg.iter_parts()] == ["text/plain", "text/html"]
 

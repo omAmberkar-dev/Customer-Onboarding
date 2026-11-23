@@ -1,5 +1,5 @@
 {
-  "name": "customer-onboarding",
+  "name": "customer-self-service-portal",
   "private": true,
   "scripts": {
     "setup": "node setup.mjs",

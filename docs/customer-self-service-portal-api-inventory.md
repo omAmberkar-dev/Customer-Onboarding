@@ -1,4 +1,4 @@
-# Customer Central — API inventory and source-of-truth map
+# Customer Self Service Portal — API inventory and source-of-truth map
 
 Status: Gate 1 (baseline) and Gate 2 (discovery) only. Nothing is implemented from this document yet.
 Inspected 2026-10-28 from the code, not from names: every row below was traced to its handler.
@@ -7,7 +7,7 @@ Two repositories are involved:
 
 | Repo | Path | What it is |
 |---|---|---|
-| Customer Central (this repo) | `Desktop/Customer-Onboarding` | The customer-facing portal. React 19 + Vite + Tailwind 4 (`frontend`), Flask 3 + MySQL (`backend`). Customer sign-in, bearer token. |
+| Customer Self Service Portal (this repo) | `Desktop/Customer-Onboarding` | The customer-facing portal. React 19 + Vite + Tailwind 4 (`frontend`), Flask 3 + MySQL (`backend`). Customer sign-in, bearer token. |
 | LAS Central | `Desktop/NEW LAS-APPLICATION/Loans-Against-Securities` | The back-office app (maker, checker, operations, auditor, admin). Node 24 HTTP server, React 19 SPA. **Keeps no database: every read goes to SAP** (`server/workspace/sap-workspace.mjs`). |
 
 The customer portal described in the brief is this repo; LAS Central is staff-only and is used here only through its APIs.

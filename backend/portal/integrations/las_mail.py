@@ -38,7 +38,7 @@ def _one_line(value):
 
 
 def brand():
-    return _one_line(os.getenv("SMTP_FROM_NAME")) or "Customer Central"
+    return _one_line(os.getenv("SMTP_FROM_NAME")) or "Customer Self Service Portal"
 
 
 def _date(at):

@@ -256,7 +256,7 @@ export default function HomePage() {
         <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_400px]">
           <section className="relative overflow-hidden rounded-[10px] border border-[#dce5ef] bg-gradient-to-br from-[#eef5fc] to-[#e8efff] px-5 py-4">
             {/* The greeting is the page heading's title (AppShell); the welcome stays here. */}
-            <h2 className="break-words text-base font-extrabold text-navy-950">Welcome to Your Customer Central Portal</h2>
+            <h2 className="break-words text-base font-extrabold text-navy-950">Welcome to Your Customer Self Service Portal</h2>
             <p className="mt-1 max-w-xl text-[13px] leading-5 text-slate-700">Follow Your Loans, Invoices and Requests, All in One Place.</p>
             <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800"><BadgeCheck size={15} aria-hidden="true" /> Your account is active.</p>
             <FileCheck2 size={80} strokeWidth={1.2} className="pointer-events-none absolute -bottom-3 right-6 hidden text-brand-600/15 sm:block" aria-hidden="true" />

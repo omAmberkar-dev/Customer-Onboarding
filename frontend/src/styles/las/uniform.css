@@ -10,7 +10,7 @@
  *   4  Errors, warnings   always red text, one accessible red
  *   5  Total rows         #FFFFCC, the whole row, every table
  *   6  Detail views       compact label / value groups, no fixed heights
- *   7  Typography         the one family (Inter); figures in tabular numerals, not a mono face
+ *   7  Typography         the one family (Host Grotesk); figures in tabular numerals, not a mono face
  */
 
 :root {
@@ -539,7 +539,7 @@ tfoot .table-total-label {
 }
 
 /* ── 7 Typography ─────────────────────────────────────────────────────────
-   One family everywhere (--font-sans, Inter: the application's own); SAP numbers keep
+   One family everywhere (--font-sans, Host Grotesk: the application's own); SAP numbers keep
    aligned figures through tabular numerals rather than a second, monospaced face. */
 .toast-number,
 .cq-sapno,

@@ -86,6 +86,37 @@ describe('Loan tracker', () => {
     expect(phase('Servicing & Closure').getAttribute('aria-current')).toBe('step')
   })
 
+  it('shows the two security pledge milestones in the Sanction phase after the Sanction Memo, with LAS’s actual dates, and never pledged before LAS says so', async () => {
+    const pledge = (over) => ({ state: 'initiated', initiatedOn: '2026-10-07', pledgedOn: '', lines: [{ isin: 'INE002A01018', quantity: 500, status: 'Initiated' }], ...over })
+    const withPledge = (p) => api.getMyLoans.mockResolvedValue({ ...LAS_JOURNEY, sanctions: LAS_JOURNEY.sanctions.map((x) => (x.id === '1000-11' ? { ...x, pledge: p } : x)) })
+    const order = (el) => ['Sanction Memo Issued', 'Security Pledge Initiated', 'Security Pledged', 'Facility Active'].map((t) => el.textContent.indexOf(t))
+    const stepOf = (label) => within(phase('Sanction')).getByText(new RegExp(`^${label}`)).closest('li')
+    const choose = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Request 11 · Sanction 100411' })) }) }
+
+    // Initiated in LAS: Initiated is done with its date; Pledged is not done.
+    withPledge(pledge())
+    await renderLoans()
+    await choose()
+    const o = order(phase('Sanction'))
+    expect(o.every((i) => i >= 0)).toBe(true)
+    expect(o).toEqual([...o].sort((a, b) => a - b)) // the order of the journey, after the memo
+    expect(within(stepOf('Security Pledge Initiated')).getByText(/Done/)).toBeTruthy()
+    expect(within(stepOf('Security Pledge Initiated')).getByText(/7 Oct 2026/)).toBeTruthy()
+    expect(within(stepOf('Security Pledged')).queryByText(/Done/)).toBeNull()
+    expect(within(stepOf('Security Pledged')).getByText('Waiting for the Pledge to Be Completed.')).toBeTruthy()
+    cleanup()
+
+    // Pledged in LAS: both done, the pledge date and the ISIN shown.
+    withPledge(pledge({ state: 'pledged', pledgedOn: '2026-10-09', lines: [{ isin: 'INE002A01018', quantity: 500, status: 'Pledged' }] }))
+    await renderLoans()
+    await choose()
+    expect(within(stepOf('Security Pledged')).getByText(/Done/)).toBeTruthy()
+    expect(within(stepOf('Security Pledged')).getByText(/9 Oct 2026/)).toBeTruthy()
+    expect(within(stepOf('Security Pledged')).getByText(/INE002A01018/)).toBeTruthy()
+    // The other phases are as they were: the journey is still in Servicing.
+    expect(phase('Servicing & Closure').getAttribute('aria-current')).toBe('step')
+  }, 40000) // two full renders of the page: slow when the whole suite runs at once
+
   it('a customer with no application yet: the application is the next step, no register', async () => {
     api.getMyLoans.mockResolvedValue({ ...LAS_JOURNEY, sanctions: [], drawdowns: [] })
     await renderLoans()

@@ -146,6 +146,15 @@ export function workflowForms(workspace) {
     const portalPartner = !existing && portal?.initial?.partner ? String(portal.initial.partner) : "";
     const { master, serializeLines, collateralProblem } = collateralKit();
     const editing = !!existing;
+    /* The portal's fixed Customer and Company code: the partner's own record and mapped company code, when the portal supplies both. */
+    const portalFixed = !existing && portalPartner && portal?.initial?.companyCode
+      ? {
+          companyCode: String(portal.initial.companyCode),
+          companyName: portal.initial.companyName || "",
+          partnerName: portal.initial.partnerName || "",
+          customerType: portal.initial.customerType || "",
+        }
+      : null;
     /* The saved application as the form holds values: lines, figures and fees as typed. An
        amount never saved opens empty, not 0 (human, 2026-11-03): SAP reads a blank amount as 0,
        and the Sanction Amount (at least ₹1) and a fee (above 0) cannot have been saved as 0, so
@@ -182,7 +191,28 @@ export function workflowForms(workspace) {
             submit: false,
           }),
         ]
-      : null;
+      : portalFixed
+        ? [
+            // The portal's customer applies as themselves, under the company code LAS maps them to (2026-11-23): both shown as text, never a
+            // dropdown, and still sent (LAS forces the same two values again on save).
+            nf("companyCode", "Company code", {
+              tip: "The SAP company code your application is booked in. It is fixed and cannot be changed.",
+              compute: () => portalFixed.companyCode,
+              format: () => (portalFixed.companyName ? `${portalFixed.companyCode} – ${portalFixed.companyName}` : portalFixed.companyCode),
+            }),
+            nf("partner", "Customer", {
+              tip: "Your SAP customer record. It is fixed and cannot be changed.",
+              size: "lg",
+              compute: () => portalPartner,
+              format: () => [unpadded(portalPartner), portalFixed.partnerName].filter(Boolean).join(" – "),
+              check: () => (portalFixed.customerType ? undefined : "SAP does not record this partner as an individual or an organization."),
+            }),
+            nf("customerType", "Customer type", {
+              tip: "From the business partner's category in SAP. It cannot be edited.",
+              compute: () => portalFixed.customerType,
+            }),
+          ]
+        : null;
     return form(
       editing ? (resubmit ? "Edit & resubmit application" : `Edit application ${unpadded(existing.sapSrNo) || existing.id}`) : "New loan application",
       editing ? (resubmit ? "proposalResubmit" : "proposalEdit") : "proposalCreate",

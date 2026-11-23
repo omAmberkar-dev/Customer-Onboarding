@@ -25,7 +25,7 @@ import { workflowForms } from './src/forms/workflowForms.js'
 import { nf } from './src/forms/fields.js'
 import { CALC_METHODS, FREQUENCIES, INTEREST_CATEGORIES, MONTH_END, REPAYMENT_TYPES, repaymentTypeName } from './src/pages/loans/drawdownCodes.js'
 import { date } from './src/utils/format.js'
-import { getBusinessPartners } from './src/api/endpoints.js'
+import { getBusinessPartners, getCompanyCodes } from './src/api/endpoints.js'
 import { getLasDrawdownContext, resubmitDrawdown, submitDrawdown, submitLasSanction } from '../api/vendorApi'
 import { OPEN_PROFILE_EVENT } from '../utils/events'
 
@@ -266,10 +266,16 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
       try {
         if (kind === 'sanction') {
           // The Customer list LAS gives holds only this customer: LAS's portal option picks and fixes it.
-          const partners = await getBusinessPartners()
-          const partner = partners?.records?.[0]?.partner
+          const [partners, codes] = await Promise.all([getBusinessPartners(), getCompanyCodes()])
+          const record = partners?.records?.[0]
+          const partner = record?.partner
           if (!partner) throw new Error('Your customer record is not in SAP yet. Please try again once your onboarding is approved.')
-          workflowForms(workspaceFor(null, form)).portalProposal({ initial: { partner } })
+          // LAS lists only the company code this customer is mapped to; no code means the form cannot be filled, never a free choice.
+          const company = codes?.records?.[0]
+          if (!company?.code) throw new Error('Your company code is not set up yet. Please try again shortly or contact your relationship manager.')
+          workflowForms(workspaceFor(null, form)).portalProposal({
+            initial: { partner, partnerName: record.name || '', customerType: record.customerType || '', companyCode: company.code, companyName: company.name || '' },
+          })
         } else {
           const data = await getLasDrawdownContext()
           const forms = workflowForms(workspaceFor(data, form))

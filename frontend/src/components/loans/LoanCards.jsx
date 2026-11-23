@@ -3,6 +3,7 @@ import { Download, Eye } from 'lucide-react'
 import StatusBadge from '../common/StatusBadge'
 import Loader from '../common/Loader'
 import { CollateralTable } from './Collateral'
+import FeesCharges from './FeesCharges'
 import { downloadLoanDocument } from '../../api/vendorApi'
 import { DOCUMENTS, formatLoanDate, formatMoney, formatRate, statusTone } from '../../utils/loans'
 
@@ -70,6 +71,7 @@ export function SanctionCard({ sanction: s, onView }) {
       doc={s.hasDocument ? DOCUMENTS.sanction(s) : null}
       onView={onView}
     >
+      <FeesCharges fees={s.fees} available={s.feesAvailable !== false} />
       <CollateralTable items={s.collateral} label="Collateral" />
     </LoanCard>
   )
@@ -92,7 +94,9 @@ export function DrawdownCard({ drawdown: d, onView }) {
       ]}
       doc={d.hasDocument ? DOCUMENTS.drawdown(d) : null}
       onView={onView}
-    />
+    >
+      <FeesCharges fees={d.fees} available={d.feesAvailable !== false} />
+    </LoanCard>
   )
 }
 

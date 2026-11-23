@@ -15,6 +15,7 @@ import { CollateralHealth } from '../components/loans/Collateral'
 import { DrawdownCard, InvoiceCard, SanctionCard } from '../components/loans/LoanCards'
 import { getMyLoans } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
+import useAutoRefresh from '../hooks/useAutoRefresh'
 import useLiveRefresh from '../hooks/useLiveRefresh'
 import useFocusTarget from '../hooks/useFocusTarget'
 import { STAGES, homeForStage } from '../utils/stages'
@@ -103,6 +104,9 @@ export default function MyLoansPage() {
   useEffect(() => { load() }, [load])
   // LAS's maker or checker acted for this customer (a sanction, drawdown or invoice moved): show it without a manual refresh.
   useLiveRefresh(() => { getMyLoans().then(setJourney).catch(() => {}) })
+  // The security pledge moves in TPI with no message to the customer (initiated, then pledged), so the tracker asks again every 30 s while the tab is
+  // in view, and straight away when the customer comes back to it, without a spinner over what is on screen.
+  useAutoRefresh(() => getMyLoans().then(setJourney))
 
   const active = stage === STAGES.active
   // A notification opens its record: /loans?sanction=<id> rings that sanction's card, /loans?focus=collateral the collateral health.

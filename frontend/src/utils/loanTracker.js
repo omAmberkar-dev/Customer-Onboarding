@@ -43,7 +43,10 @@ export function scopeOf(journey, sanctionId) {
 
 const step = (label, state, note = '', date = '') => ({ label, state, note, date })
 
-function phaseState(steps) {
+// A step marked `optional` is shown but does not hold its phase open: the security pledge steps of a sanction with nothing to track (no pledge
+// in TPI for an older sanction) or whose status cannot be read now, so the Sanction phase and the phases after it are never disturbed by them.
+function phaseState(all) {
+  const steps = all.some((s) => !s.optional) ? all.filter((s) => !s.optional) : all
   if (steps.every((s) => s.state === 'done')) return 'done'
   if (steps.some((s) => s.state === 'stopped')) return 'stopped'
   if (steps.some((s) => s.state === 'current' || s.state === 'unknown') || steps.some((s) => s.state === 'done')) return 'current'
@@ -51,6 +54,42 @@ function phaseState(steps) {
 }
 
 export const PHASE_IDS = ['origination', 'sanction', 'disbursement', 'servicing']
+
+// The two security pledge milestones of the Sanction phase (2026-11-23), after the Sanction Memo: Security Pledge Initiated and Security Pledged. Each
+// sanction carries a `pledge` block that LAS worked out from TPI's records with its own pledging logic (LAS customer-pledge.mjs: not_started,
+// initiated, pledged, attention, unknown, with the actual dates). Nothing here is guessed: Security Pledged is done only when LAS says every
+// sanction in view is pledged, and a pledge that is only initiated, needs attention or cannot be read is never shown as done.
+//
+// They are informational (`optional`): they show where the pledge stands but never decide which phase is current. LAS approves a sanction only
+// once TPI shows its collateral pledged, so an approved sanction is past its pledge, and a status that lingers in TPI (an addition, a line not
+// yet matched) must not pull "You are here" back from Disbursement or Servicing, nor change any other phase.
+function pledgeSteps(sanctions) {
+  const live = sanctions.filter((s) => s.status !== 'not_approved')
+  const initiated = 'Security Pledge Initiated'
+  const pledgedLabel = 'Security Pledged'
+  if (!live.length) return [step(initiated, 'upcoming'), step(pledgedLabel, 'upcoming')].map((x) => ({ ...x, optional: true }))
+  const blocks = live.map((s) => s.pledge || null)
+  // No block at all is an older LAS that sends no pledge status: nothing is claimed (not "can't be read").
+  const stateOf = (b) => (b ? b.state || 'unknown' : 'absent')
+  const n = live.length
+  const started = blocks.filter((b) => ['initiated', 'pledged', 'attention'].includes(stateOf(b)))
+  const pledged = blocks.filter((b) => stateOf(b) === 'pledged')
+  const attention = blocks.filter((b) => stateOf(b) === 'attention')
+  const unreadable = blocks.filter((b) => stateOf(b) === 'unknown').length
+  const isins = pledged.length === 1 && n === 1 ? [...new Set((pledged[0].lines || []).map((l) => l.isin).filter(Boolean))] : []
+
+  const first = started.length === n
+    ? step(initiated, 'done', n === 1 ? 'Your Securities Were Sent for Pledging.' : `Sent for pledging for all ${n} sanctions.`, earliest(started.map((b) => b.initiatedOn)))
+    : started.length ? step(initiated, 'current', `${started.length} of ${n} sanctions sent for pledging.`, earliest(started.map((b) => b.initiatedOn)))
+      : unreadable === n ? step(initiated, 'unknown', 'The Pledge Status Can’t Be Read Right Now.') : step(initiated, 'upcoming')
+
+  const second = pledged.length === n
+    ? step(pledgedLabel, 'done', n === 1 ? `Your Securities Are Pledged${isins.length && isins.length <= 3 ? `: ${isins.join(', ')}.` : '.'}` : `All ${n} sanctions are pledged.`, latest(pledged.map((b) => b.pledgedOn)))
+    : attention.length ? step(pledgedLabel, 'current', `Needs the Bank’s Attention: ${attention[0].message || 'The pledge is being checked.'}`)
+      : started.length ? step(pledgedLabel, 'current', pledged.length ? `${pledged.length} of ${n} sanctions pledged so far.` : 'Waiting for the Pledge to Be Completed.', latest(pledged.map((b) => b.pledgedOn)))
+        : unreadable === n ? step(pledgedLabel, 'unknown', 'The Pledge Status Can’t Be Read Right Now.') : step(pledgedLabel, 'upcoming')
+  return [first, second].map((x) => ({ ...x, optional: true }))
+}
 
 export function trackerOf(journey, { sanctionId = 'all', today = new Date() } = {}) {
   const now = isoDay(today)
@@ -91,6 +130,7 @@ export function trackerOf(journey, { sanctionId = 'all', today = new Date() } = 
       : allRefused ? step('Sanction Approval', 'stopped', 'Your Application Was Not Approved.', latest(decided.map((s) => s.decidedOn)))
         : reviewing.length ? step('Sanction Approval', 'current', 'Waiting for the Checker’s Approval.') : step('Sanction Approval', 'upcoming'),
     approved.some((s) => s.hasDocument) ? step('Sanction Memo Issued', 'done', 'Download It From Your Sanction Below.') : step('Sanction Memo Issued', 'upcoming'),
+    ...pledgeSteps(sanctions),
     facility,
   ]
 

@@ -13,7 +13,7 @@ describe('trackerOf', () => {
     const t = trackerOf(journey(), { today: TODAY })
     expect(states(t)).toEqual({
       origination: ['current', 'done,current,upcoming'],
-      sanction: ['upcoming', 'upcoming,upcoming,upcoming'],
+      sanction: ['upcoming', 'upcoming,upcoming,upcoming,upcoming,upcoming'],
       disbursement: ['upcoming', 'upcoming,upcoming,upcoming'],
       servicing: ['upcoming', 'upcoming,upcoming'],
     })
@@ -24,16 +24,17 @@ describe('trackerOf', () => {
   it('an application under review: assessment and approval are in progress', () => {
     const t = trackerOf(journey({ sanctions: [sanction()] }), { today: TODAY })
     expect(states(t).origination).toEqual(['current', 'done,done,current'])
-    expect(states(t).sanction).toEqual(['current', 'current,upcoming,upcoming'])
+    expect(states(t).sanction).toEqual(['current', 'current,upcoming,upcoming,upcoming,upcoming'])
     expect(t.phases[0].steps[1]).toMatchObject({ note: 'Sanction Request No. 11', date: '2026-10-01' })
     expect(t.current).toBe('origination')
   })
 
   it('an approved sanction: memo issued, facility active, a drawdown can be requested', () => {
     const t = trackerOf(journey({ sanctions: [approved()] }), { today: TODAY })
-    expect(states(t).sanction).toEqual(['done', 'done,done,done'])
+    // An older LAS sends no pledge status: the two pledge steps are shown, upcoming, and do not hold the phase open.
+    expect(states(t).sanction).toEqual(['done', 'done,done,upcoming,upcoming,done'])
     expect(t.phases[1].steps[0]).toMatchObject({ note: 'Sanction No. 100411', date: '2026-10-05' })
-    expect(t.phases[1].steps[2].note).toBe('Valid until 2027-10-05')
+    expect(t.phases[1].steps[4].note).toBe('Valid until 2027-10-05')
     expect(states(t).disbursement).toEqual(['current', 'current,upcoming,upcoming'])
     expect(t.current).toBe('disbursement')
     expect(t.totals).toMatchObject({ applications: 1, activeFacilities: 1, sanctionedLimit: { amount: 5000000, currency: 'INR' } })
@@ -41,7 +42,7 @@ describe('trackerOf', () => {
 
   it('a sanction approved for a later start is not yet active', () => {
     const t = trackerOf(journey({ sanctions: [approved({ startDate: '2026-11-01' })] }), { today: TODAY })
-    expect(t.phases[1].steps[2]).toMatchObject({ state: 'current', note: 'Starts 2026-11-01' })
+    expect(t.phases[1].steps[4]).toMatchObject({ state: 'current', note: 'Starts 2026-11-01' })
     expect(t.totals.activeFacilities).toBe(0)
   })
 
@@ -74,6 +75,76 @@ describe('trackerOf', () => {
     expect(t.current).toBe('servicing') // all done: the last phase
     const unknown = trackerOf(journey({ ...base, invoicesAvailable: false }), { today: TODAY })
     expect(unknown.phases[3].steps[0]).toMatchObject({ state: 'unknown', note: 'Your Invoices Can’t Be Shown Right Now.' })
+  })
+})
+
+// The two security pledge milestones of the Sanction phase (2026-11-23), from the `pledge` block LAS works out from TPI's records.
+describe('the security pledge steps', () => {
+  const pledge = (over = {}) => ({ state: 'not_started', initiatedOn: '', pledgedOn: '', lines: [], ...over })
+  const steps = (s, extra = {}) => trackerOf(journey({ sanctions: s }), { today: TODAY, ...extra }).phases[1].steps
+  const labels = (list) => list.map((x) => x.label)
+
+  it('sit between the Sanction Memo and the Facility, once each, whatever the number of sanctions', () => {
+    const list = steps([approved({ pledge: pledge() })])
+    expect(labels(list)).toEqual(['Sanction Approval', 'Sanction Memo Issued', 'Security Pledge Initiated', 'Security Pledged', 'Facility Active'])
+    expect(labels(steps([approved({ pledge: pledge() }), approved({ id: '1000-12', requestNo: '12', sanctionNo: '100412', pledge: pledge() })]))).toHaveLength(5)
+  })
+
+  it('initiated in LAS: Initiated is done with its actual date, Pledged is still current (waiting), never done', () => {
+    const [, , init, done] = steps([approved({ pledge: pledge({ state: 'initiated', initiatedOn: '2026-10-07' }) })])
+    expect(init).toMatchObject({ state: 'done', date: '2026-10-07' })
+    expect(done).toMatchObject({ state: 'current', note: 'Waiting for the Pledge to Be Completed.' })
+    expect(done.date).toBe('')
+  })
+
+  it('pledged in LAS: both done, the dates are the actual ones, and the ISIN of a single sanction is named', () => {
+    const [, , init, done] = steps([approved({ pledge: pledge({ state: 'pledged', initiatedOn: '2026-10-07', pledgedOn: '2026-10-09', lines: [{ isin: 'INE002A01018', quantity: 500, status: 'Pledged' }] }) })])
+    expect(init).toMatchObject({ state: 'done', date: '2026-10-07' })
+    expect(done).toMatchObject({ state: 'done', date: '2026-10-09', note: 'Your Securities Are Pledged: INE002A01018.' })
+  })
+
+  it('needs attention (an unexpected TPI status, or collateral changed after pledging): current with LAS’s words, never done', () => {
+    const [, , init, att] = steps([approved({ pledge: pledge({ state: 'attention', initiatedOn: '2026-10-07', message: 'Collateral changed after pledging' }) })])
+    expect(init.state).toBe('done')
+    expect(att).toMatchObject({ state: 'current', note: 'Needs the Bank’s Attention: Collateral changed after pledging' })
+  })
+
+  it('with several sanctions, Pledged is done only when every one is, and says how many are', () => {
+    const a = approved({ pledge: pledge({ state: 'pledged', initiatedOn: '2026-10-07', pledgedOn: '2026-10-09' }) })
+    const b = approved({ id: '1000-12', requestNo: '12', sanctionNo: '100412', pledge: pledge({ state: 'initiated', initiatedOn: '2026-10-08' }) })
+    const [, , init, part] = steps([a, b])
+    expect(init).toMatchObject({ state: 'done', date: '2026-10-07' })
+    expect(part).toMatchObject({ state: 'current', note: '1 of 2 sanctions pledged so far.', date: '2026-10-09' })
+    const all = steps([a, { ...b, pledge: pledge({ state: 'pledged', initiatedOn: '2026-10-08', pledgedOn: '2026-10-12' }) }])
+    expect(all[3]).toMatchObject({ state: 'done', note: 'All 2 sanctions are pledged.', date: '2026-10-12' })
+  })
+
+  it('a sanction not yet sent for pledging: both upcoming; a refused one is left out', () => {
+    const list = steps([sanction({ pledge: pledge() })])
+    expect([list[2].state, list[3].state]).toEqual(['upcoming', 'upcoming'])
+    const refused = steps([sanction({ status: 'not_approved', decidedOn: '2026-10-04', pledge: pledge({ state: 'pledged', pledgedOn: '2026-10-09' }) })])
+    expect([refused[2].state, refused[3].state]).toEqual(['upcoming', 'upcoming'])
+  })
+
+  it('TPI unreadable is "unknown", never started and never pledged; SAP’s own marker (sent as pledged by LAS) still counts', () => {
+    const [, , init, done] = steps([approved({ pledge: pledge({ state: 'unknown' }) })])
+    expect([init.state, done.state]).toEqual(['unknown', 'unknown'])
+    expect(done.note).toBe('The Pledge Status Can’t Be Read Right Now.')
+    const marker = steps([approved({ pledge: pledge({ state: 'pledged', pledgedOn: '2026-10-09' }) })])
+    expect(marker[3].state).toBe('done')
+  })
+
+  it('does not disturb the other phases: the pledge steps are informational and never change which phase is current', () => {
+    const phase = (p, over = {}) => trackerOf(journey({ sanctions: [approved({ pledge: p, ...over })] }), { today: TODAY })
+    for (const p of [undefined, pledge(), pledge({ state: 'unknown' }), pledge({ state: 'initiated', initiatedOn: '2026-10-07' }), pledge({ state: 'attention', message: 'x' }),
+      pledge({ state: 'pledged', initiatedOn: '2026-10-07', pledgedOn: '2026-10-09' })]) {
+      const t = phase(p)
+      expect([t.phases[1].state, t.current]).toEqual(['done', 'disbursement'])
+    }
+    // The steps themselves still show the truth: an initiated pledge is current under a done phase, not hidden or promoted.
+    expect(phase(pledge({ state: 'initiated', initiatedOn: '2026-10-07' })).phases[1].steps[3].state).toBe('current')
+    // And with the sanction still under review, the phase is the review's, exactly as before.
+    expect(trackerOf(journey({ sanctions: [sanction({ pledge: pledge({ state: 'initiated', initiatedOn: '2026-10-07' }) })] }), { today: TODAY }).phases[1].state).toBe('current')
   })
 })
 

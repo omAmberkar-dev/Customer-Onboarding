@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  font-family: "Inter Variable", Inter, "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Host Grotesk Variable", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   color: #243e58;
   background: #f4f8fc;
   font-synthesis: none;
@@ -71,6 +71,9 @@ button:not(:disabled), a, select:not(:disabled), input[type="checkbox"]:not(:dis
 ::selection { background: #d3e7fa; color: #243e58; }
 
 @theme {
+  /* Host Grotesk is the portal's only typeface (main.jsx loads it); Tailwind's font-sans and font-mono use it too. */
+  --font-sans: "Host Grotesk Variable", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "Host Grotesk Variable", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
   /* DSA Central's palette (DSA-APP-schema src/app-shell.css --dsa-*; human, 2026-11-19): deep navy headings, slate-navy
      text, its brighter blue, and its blue-grey secondary tones in place of Tailwind's slate, so every text-slate-*,
      border-slate-* and bg-slate-* across the portal lands on DSA's palette. */

@@ -323,7 +323,8 @@
   justify-content: space-evenly;
   padding-inline: 0.55rem 0.25rem;
   color: #0f56c7;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: "Host Grotesk Variable", "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   font-size: 1.05rem;
   font-weight: 850;
   letter-spacing: 0.05em;

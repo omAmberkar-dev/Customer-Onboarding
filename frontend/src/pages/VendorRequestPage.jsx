@@ -35,6 +35,8 @@ import '../components/vendor-request/vendorRequest.css'
 
 const GST_MANAGED_FIELDS = ['vendorLegalName', 'registeredAddress1', 'registeredState', 'registeredPostalCode']
 const normalise = (value) => String(value ?? '').trim()
+// How each verified number is named in "Verify your ... to continue".
+const VERIFY_LABELS = { PAN: 'PAN', GSTIN: 'GSTIN', AADHAAR: 'Aadhaar Number', UDYAM: 'Udyam Registration Number', BANK: 'Bank Account Number' }
 const documentLabel = (key) => documentTypes.find((type) => type.key === key)?.label || key
 
 // The vendor's onboarding application. A new vendor fills it in after signing up (progress is saved to their account
@@ -303,9 +305,15 @@ export default function VendorRequestPage() {
     const valid = await trigger(currentFields, { shouldFocus: true })
     if (!valid) return
 
+    // A bank account number that is entered (the bank details themselves are optional) must be verified before the review step.
+    if (step === 3 && identity.pendingOn(3).length) {
+      setSubmitError(`Verify your ${identity.pendingOn(3).map((service) => VERIFY_LABELS[service]).join(', ')} to continue.`)
+      return
+    }
+
     if (step === 1) {
-      if (identity.blocked) {
-        setSubmitError(`Verify your ${identity.pending.map((service) => ({ PAN: 'PAN', GSTIN: 'GSTIN', AADHAAR: 'Aadhaar Number', UDYAM: 'Udyam Registration Number' })[service]).join(', ')} to continue.`)
+      if (identity.pendingOn(1).length) {
+        setSubmitError(`Verify your ${identity.pendingOn(1).map((service) => VERIFY_LABELS[service]).join(', ')} to continue.`)
         return
       }
       // An Individual's date of birth, when given (optional since 2026-11-17), must be the one on the Aadhaar record (LAS,
@@ -390,7 +398,7 @@ export default function VendorRequestPage() {
   const submitRequest = handleSubmit(async (data) => {
     if (!declarationsComplete || unresolvedCount > 0) return
     if (identity.blocked) {
-      setSubmitError('Go Back to the Customer Information Step and Verify the PAN, GSTIN, Aadhaar Number and Udyam Number You Entered.')
+      setSubmitError(`Go Back and Verify the ${identity.pending.map((service) => VERIFY_LABELS[service]).join(', ')} You Entered.`)
       return
     }
     if (missingDocuments.length) {
@@ -437,7 +445,7 @@ export default function VendorRequestPage() {
     if (step === 3) {
       return (
         <div className="flex flex-col gap-2">
-          <BankDetails {...props} />
+          <BankDetails {...props} identity={identity} />
           <SupportingDocuments
             documents={documents}
             onPick={pickDocuments}
@@ -541,7 +549,7 @@ export default function VendorRequestPage() {
                       type="button"
                       className="vr-btn"
                       onClick={nextStep}
-                      disabled={saving || uploading || checkingDuplicates || checkingPan || panTaken || (step === 1 && (identity.blocked || demat.loading))}
+                      disabled={saving || uploading || checkingDuplicates || checkingPan || panTaken || (step === 1 && (identity.pendingOn(1).length > 0 || demat.loading)) || (step === 3 && identity.pendingOn(3).length > 0)}
                     >
                       {saving || checkingDuplicates || checkingPan ? <><Loader /> {saving ? 'Saving...' : 'Checking...'}</> : <>{step === 3 ? 'Review Request' : 'Continue'} <ArrowRight size={16} /></>}
                     </Button>

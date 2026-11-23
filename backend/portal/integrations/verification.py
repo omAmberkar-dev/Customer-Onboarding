@@ -1,4 +1,4 @@
-"""PAN, GSTIN, Aadhaar and Udyam verification through the third-party verification API (FS TPI).
+"""PAN, GSTIN, Aadhaar, Udyam and bank-account verification through the third-party verification API (FS TPI).
 
 The endpoint URLs live in verification_endpoints.json (service name -> URL), which is read on every request, so
 they can be changed while the server is running. Set VERIFICATION_ENDPOINTS_FILE to use a different file.
@@ -23,6 +23,8 @@ GSTIN_RE = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
 AADHAAR_RE = re.compile(r"^[2-9][0-9]{11}$")
 # A Udyam Registration Number: UDYAM-<state, 2 letters>-<district, 2 digits>-<7 digits>, e.g. UDYAM-MH-26-0012345.
 UDYAM_RE = re.compile(r"^UDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}$")
+# A bank account number: 6 to 17 digits (the form's own rule, vendorRequestSchema.js and vendors.py).
+BANK_RE = re.compile(r"^[0-9]{6,17}$")
 
 # service -> (name of the field in the request body, normaliser, shape check, label)
 SERVICES = {
@@ -32,10 +34,19 @@ SERVICES = {
     # Udyam (2026-11-19): FS TPI is sent {"udyam_number": "UDYAM-XX-00-0000000"} and answers as for a PAN:
     # {"verified": bool, "message": str, "data": {...}}. Spaces are dropped, so "udyam-mh-26-0012345 " is the same number.
     "UDYAM": ("udyam_number", lambda v: re.sub(r"\s", "", str(v or "")).upper(), UDYAM_RE, "Udyam Registration Number"),
+    # Bank account (2026-11-23): FS TPI /api/v1/verify/bank-account is sent {"account_number": "..."}.
+    "BANK": ("account_number", lambda v: re.sub(r"\D", "", str(v or "")), BANK_RE, "Bank account number"),
 }
-# Services that are checked only once their URL is in verification_endpoints.json. FS TPI has no Udyam endpoint yet
-# (2026-11-19): until its URL is added, the Udyam number is neither verified nor required to be, and nothing is blocked.
-OPTIONAL_SERVICES = ("UDYAM",)
+# Udyam and bank-account answers carry the matching record(s) in "records" (not "data"). service -> (the field naming the number in
+# a record, the field holding its status, which must read ACTIVE, and what to say when it does not)
+RECORD_FIELDS = {
+    "UDYAM": ("udyam_number", "registration_status", "This Udyam registration is not active."),
+    "BANK": ("account_number", "account_status", "This bank account is not active."),
+}
+# Services that are checked only once their URL is in verification_endpoints.json: until a URL is added the number is neither
+# verified nor required to be, and nothing is blocked (Udyam 2026-11-19; the bank account 2026-11-23). Neither field is mandatory
+# on the form (the bank account is only needed at drawdown): they are verified only when filled in.
+OPTIONAL_SERVICES = ("UDYAM", "BANK")
 NOT_CONFIGURED_MESSAGE = "{label} verification is not available yet. You can continue without it."
 
 UNAVAILABLE_MESSAGE = "Verification is unavailable right now. Please try again shortly."
@@ -99,7 +110,24 @@ def call(service, value):
         raise VerificationUnavailable(f"{service} verification returned an unexpected response ({response.status_code})")
 
     data = body.get("data") if isinstance(body.get("data"), dict) else {}
+    if service in RECORD_FIELDS and isinstance(body.get("records"), list):
+        return _from_records(service, normalise(service, value), body)
     return {"verified": body["verified"], "message": str(body.get("message") or ""), "data": data}
+
+
+def _from_records(service, value, body):
+    """A records-style answer (Udyam, bank account) as {"verified", "message", "data"}: verified only when FS TPI says so AND one of
+    its records is for the number asked AND that record is ACTIVE. `data` is that record; it never leaves the server."""
+    number_key, status_key, inactive = RECORD_FIELDS[service]
+    message = str(body.get("message") or "")
+    if not body["verified"] or body.get("found") is False:
+        return {"verified": False, "message": message, "data": {}}
+    record = next((r for r in body["records"] if isinstance(r, dict) and normalise(service, r.get(number_key)) == value), None)
+    if record is None:
+        return {"verified": False, "message": f"No active record found for this {SERVICES[service][3]}.", "data": {}}
+    if str(record.get(status_key) or "").strip().upper() != "ACTIVE":
+        return {"verified": False, "message": inactive, "data": {}}
+    return {"verified": True, "message": message, "data": record}
 
 
 def _name_key(value):
@@ -129,6 +157,59 @@ def check_pan_belongs_to_gstin(pan, gstin, gstin_data, pan_data=None):
         if gst_name and pan_name and gst_name != pan_name:
             return NAME_MISMATCH_MESSAGE
     return None
+
+
+BANK_NAME_MISMATCH_MESSAGE = "The account holder name does not match the bank's record for this account."
+BANK_INCOMPLETE_MESSAGE = "Enter the IFSC code and the account holder name, then verify the account."
+BANK_IFSC_MISMATCH_MESSAGE = "The IFSC does not match this bank account."
+BANK_PAN_MISMATCH_MESSAGE = "The PAN of this bank account does not match the customer's PAN."
+UDYAM_PAN_MISMATCH_MESSAGE = "The PAN on this Udyam registration does not match the customer's PAN."
+
+_NAME_WORDS = {"PVT": "PRIVATE", "LTD": "LIMITED", "CO": "COMPANY", "CORP": "CORPORATION"}
+_NAME_NOISE = {"M", "S", "MS", "THE", "AND", "OF"}
+
+
+def _name_words(value):
+    words = re.findall(r"[A-Z0-9]+", str(value or "").upper().replace("&", " AND ").replace("M/S", " "))
+    return [_NAME_WORDS.get(w, w) for w in words if w not in _NAME_NOISE]
+
+
+def names_agree(entered, recorded):
+    """Whether two names are the same holder as banks and customers write them: capitals and punctuation ignored, PVT / PRIVATE and
+    LTD / LIMITED alike, M/S dropped; then equal, one inside the other, or at least half of the words shared. A blank name on
+    either side has nothing to compare, so it agrees."""
+    a, b = _name_words(entered), _name_words(recorded)
+    if not a or not b:
+        return True
+    ka, kb = "".join(a), "".join(b)
+    if ka == kb or ka in kb or kb in ka:
+        return True
+    return len(set(a) & set(b)) * 2 >= min(len(set(a)), len(set(b)))
+
+
+def check_bank_matches(record, ifsc=None, holder_name=None, pan=None):
+    """The message for the first thing about the entered bank details that disagrees with the bank's record, else None. The record
+    (holder name, PAN, IFSC) is never quoted: anyone can type an account number, so what the record holds stays on the server."""
+    # Nothing to match against means anyone could verify any account number, so both are needed (the bank details stay optional on the
+    # form: this only applies once an account number is entered).
+    if not str(ifsc or "").strip() or not str(holder_name or "").strip():
+        return BANK_INCOMPLETE_MESSAGE
+    record = record or {}
+    entered_ifsc, recorded_ifsc = str(ifsc or "").strip().upper(), str(record.get("ifsc") or "").strip().upper()
+    if entered_ifsc and recorded_ifsc and entered_ifsc != recorded_ifsc:
+        return BANK_IFSC_MISMATCH_MESSAGE
+    entered_pan, recorded_pan = str(pan or "").strip().upper(), str(record.get("holder_pan") or "").strip().upper()
+    if entered_pan and recorded_pan and entered_pan != recorded_pan:
+        return BANK_PAN_MISMATCH_MESSAGE
+    if not names_agree(holder_name, record.get("account_holder_name")):
+        return BANK_NAME_MISMATCH_MESSAGE
+    return None
+
+
+def check_udyam_matches(record, pan=None):
+    """The message when the PAN on the Udyam registration is not the customer's PAN (both known), else None."""
+    entered, recorded = str(pan or "").strip().upper(), str((record or {}).get("pan") or "").strip().upper()
+    return UDYAM_PAN_MISMATCH_MESSAGE if entered and recorded and entered != recorded else None
 
 
 def _result(verified, message, status=200, **extra):
@@ -161,13 +242,14 @@ def birth_date_matches(entered, aadhaar_data):
     return recorded == entered
 
 
-def verify_for_form(service, value, pan=None, gstin=None, date_of_birth=None):
+def verify_for_form(service, value, pan=None, gstin=None, date_of_birth=None, ifsc=None, holder_name=None):
     """What the form's Verify button needs. Returns (body, http_status); the body never carries raw API data.
 
     `pan` / `gstin` are the other tax identifiers currently in the form, used to check that the PAN belongs to
     the GSTIN. For a GSTIN, "fill" holds the only values the form may auto-fill. For an Aadhaar number,
     `date_of_birth` (the form's) is compared with the record's: "birth_date_match" is True, False or None (nothing to
-    compare); the recorded date itself never leaves the server.
+    compare); the recorded date itself never leaves the server. A bank account is also checked against the `ifsc`, `holder_name` and
+    `pan` entered with it, a Udyam number against `pan`: a record that is someone else's is "not verified", and says only that.
     """
     label = SERVICES[service][3]
     value = normalise(service, value)
@@ -187,6 +269,12 @@ def verify_for_form(service, value, pan=None, gstin=None, date_of_birth=None):
             return _verified_gstin(value, outcome["data"])
         if service == "AADHAAR":
             return _result(True, f"{label} verified.", birth_date_match=birth_date_matches(date_of_birth, outcome["data"]))
+        if service == "BANK":
+            error = check_bank_matches(outcome["data"], ifsc, holder_name, normalise("PAN", pan))
+            return _result(False, error) if error else _result(True, f"{label} verified.")
+        if service == "UDYAM":
+            error = check_udyam_matches(outcome["data"], normalise("PAN", pan))
+            return _result(False, error) if error else _result(True, f"{label} verified.")
         if service == "PAN":
             other = normalise("GSTIN", gstin)
             if other and is_well_formed("GSTIN", other):
@@ -230,8 +318,8 @@ def _verified_gstin(gstin, data):
 
 
 def enforce_on_submit(values):
-    """Server-side guarantee for submit: every PAN / GSTIN / Aadhaar (and a registered MSME's Udyam number, once its URL is
-    configured) that is filled in must verify right now.
+    """Server-side guarantee for submit: every PAN / GSTIN / Aadhaar (and a registered MSME's Udyam number and the bank account
+    number, once their URLs are configured) that is filled in must verify right now.
 
     `values` uses the vendor column names (pan, gstin, aadhaar_no, vendor_type, date_of_birth). An Individual's date of birth must
     also match the Aadhaar record (when the record gives one). Returns (message, http_status) or None.
@@ -245,6 +333,11 @@ def enforce_on_submit(values):
     udyam = normalise("UDYAM", values.get("udyam_number"))
     if udyam and str(values.get("msme_status") or "").strip() == "Registered" and configured("UDYAM"):
         checks.append(("UDYAM", udyam))
+    # A bank account number, once FS TPI's bank-account URL is configured, and only when one is entered (the bank details are not
+    # mandatory on the form): it must be a live account of this customer.
+    bank = normalise("BANK", values.get("bank_account_no"))
+    if bank and configured("BANK"):
+        checks.append(("BANK", bank))
     try:
         gstin_data = pan_data = None
         for service, value in checks:
@@ -264,6 +357,14 @@ def enforce_on_submit(values):
                 # An Individual's date of birth must be the one on the Aadhaar record (LAS, 2026-11-02).
                 if birth_date_matches(values.get("date_of_birth"), outcome["data"]) is False:
                     return f"{BIRTH_MISMATCH_MESSAGE}.", 422
+            elif service == "BANK":
+                error = check_bank_matches(outcome["data"], values.get("ifsc_code"), values.get("account_holder_name"), pan)
+                if error:
+                    return error, 422
+            elif service == "UDYAM":
+                error = check_udyam_matches(outcome["data"], pan)
+                if error:
+                    return error, 422
         if pan and gstin:
             error = check_pan_belongs_to_gstin(pan, gstin, gstin_data or {}, pan_data)
             if error:

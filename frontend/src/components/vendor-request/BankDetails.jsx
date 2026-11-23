@@ -2,9 +2,16 @@ import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import Input from '../common/Input'
 import FormSection from './FormSection'
+import { VERIFIED_CHIP, VerifyButton } from './VerifyControls'
 
-export default function BankDetails({ register, errors }) {
+// The bank details are not mandatory when the customer applies (they are asked for again when a drawdown is requested), so nothing here
+// is required. An account number that is entered is verified with FS TPI, against the holder name, IFSC and PAN entered with it.
+export default function BankDetails({ register, errors, watch, identity }) {
   const [showAccountNumber, setShowAccountNumber] = useState(false)
+  const accountDigits = String(watch?.('accountNumber') ?? '').replace(/\D/g, '')
+  const verifiable = Boolean(identity?.available?.('BANK'))
+  const failure = identity?.failure?.('BANK')
+  const needsVerify = verifiable && accountDigits && identity.pending.includes('BANK') ? 'Verify the Bank Account Number to continue.' : undefined
 
   return (
     <FormSection title="Bank Details">
@@ -40,8 +47,12 @@ export default function BankDetails({ register, errors }) {
           type={showAccountNumber ? 'text' : 'password'}
           inputMode="numeric"
           register={register}
-          error={errors.accountNumber}
+          error={errors.accountNumber || (failure ? { message: failure } : undefined)}
+          alert={needsVerify}
           autoComplete="new-password"
+          action={verifiable ? (identity.isVerified('BANK') ? VERIFIED_CHIP : (
+            <VerifyButton onClick={() => identity.verify('BANK')} busy={identity.isBusy('BANK')} disabled={!/^\d{6,17}$/.test(accountDigits)} label="Verify Bank Account Number" />
+          )) : undefined}
           endAdornment={(
             <button
               type="button"

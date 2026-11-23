@@ -14,14 +14,21 @@ const SHAPES = {
   AADHAAR: { label: 'Aadhaar Number', normalise: aadhaarDigits, pattern: /^[2-9]\d{11}$/ },
   // A registered MSME's Udyam number, verified with FS TPI (2026-11-19): UDYAM-<state>-<district>-<7 digits>, spaces dropped.
   UDYAM: { label: 'Udyam Registration Number', normalise: (value) => String(value ?? '').replace(/\s/g, '').toUpperCase(), pattern: /^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/, example: 'UDYAM-MH-26-0012345' },
+  // The bank account number (2026-11-23), verified with FS TPI. Optional on the form (it is only needed for a drawdown): checked only when filled in.
+  BANK: { label: 'Bank Account Number', normalise: (value) => String(value ?? '').replace(/\D/g, ''), pattern: /^\d{6,17}$/ },
 }
-const FORM_FIELD = { PAN: 'pan', GSTIN: 'gstin', AADHAAR: 'aadhaar', UDYAM: 'udyamNumber' }
+const FORM_FIELD = { PAN: 'pan', GSTIN: 'gstin', AADHAAR: 'aadhaar', UDYAM: 'udyamNumber', BANK: 'accountNumber' }
+// A bank account is verified against the holder name, IFSC and PAN entered with it, so changing any of them drops the verification too.
+const bankKey = (form) => [SHAPES.BANK.normalise(form.accountNumber), String(form.ifsc ?? '').trim().toUpperCase(), String(form.accountHolderName ?? '').trim().toUpperCase(), String(form.pan ?? '').trim().toUpperCase()].join('|')
+const keyOf = (service, form) => (service === 'BANK' ? (SHAPES.BANK.normalise(form.accountNumber) ? bankKey(form) : '') : SHAPES[service].normalise(form[FORM_FIELD[service]]))
+// Which services are asked for on which step of the form: the bank account is on the bank step, the rest on the customer information step.
+const STEP_SERVICES = { 1: ['PAN', 'GSTIN', 'AADHAAR', 'UDYAM'], 3: ['BANK'] }
 // Verified only once the server says it can be (GET /vendors/verify): FS TPI has no Udyam endpoint until its URL is configured,
 // and until then the Udyam number is neither verified nor waited on.
-const OPTIONAL = ['UDYAM']
+const OPTIONAL = ['UDYAM', 'BANK']
 const SERVICES = Object.keys(SHAPES)
 
-const EMPTY = { PAN: '', GSTIN: '', AADHAAR: '', UDYAM: '' }
+const EMPTY = { PAN: '', GSTIN: '', AADHAAR: '', UDYAM: '', BANK: '' }
 
 // Tracks which PAN / GSTIN / Aadhaar values have passed verification. A value counts as verified only while the field
 // still holds exactly that value, so editing a verified field drops it back to unverified. `values` is the form's
@@ -36,7 +43,7 @@ export default function useIdentityVerification(values, trusted = null, restore 
     if (!trusted) return EMPTY
     return Object.fromEntries(SERVICES.map((service) => {
       const value = SHAPES[service].normalise(trusted[FORM_FIELD[service]])
-      return [service, SHAPES[service].pattern.test(value) ? value : '']
+      return [service, SHAPES[service].pattern.test(value) ? keyOf(service, trusted) : '']
     }))
   })
   const [busy, setBusy] = useState({})
@@ -60,7 +67,7 @@ export default function useIdentityVerification(values, trusted = null, restore 
   const latest = useRef(values)
   latest.current = values
 
-  const current = (service) => SHAPES[service].normalise(values[FORM_FIELD[service]])
+  const current = (service) => keyOf(service, values)
   const isVerified = (service) => Boolean(verified[service]) && verified[service] === current(service)
   const failure = (service) => (failures[service]?.value === current(service) ? failures[service].message : '')
 
@@ -68,6 +75,8 @@ export default function useIdentityVerification(values, trusted = null, restore 
   // number once filled in by a registered MSME, and only while FS TPI's Udyam verification is configured.
   const applies = (service) => service !== 'UDYAM' || udyamApplies(values.msmeStatus)
   const pending = enabled ? SERVICES.filter((service) => available(service) && applies(service) && (service === 'PAN' || current(service)) && !isVerified(service)) : []
+  // The same, for the services asked on one step: moving on from the bank step waits only on the bank account, not on the customer information.
+  const pendingOn = (step) => pending.filter((service) => (STEP_SERVICES[step] || []).includes(service))
 
   // Runs one value through the backend. With `silent` nothing is shown on failure (used to re-check saved values).
   // Resolves to the response ({ verified, message, fill?, pan_verified? }), or null if it was not verified.
@@ -75,8 +84,9 @@ export default function useIdentityVerification(values, trusted = null, restore 
     const { label, normalise, pattern } = SHAPES[service]
     const form = latest.current
     const value = normalise(form[FORM_FIELD[service]])
+    const key = keyOf(service, form)
     const fail = (message) => {
-      if (!silent) setFailures((all) => ({ ...all, [service]: { value, message } }))
+      if (!silent) setFailures((all) => ({ ...all, [service]: { value: key, message } }))
       return null
     }
     if (!value) return fail(`Enter a ${label} first.`)
@@ -90,9 +100,11 @@ export default function useIdentityVerification(values, trusted = null, restore 
         pan: SHAPES.PAN.normalise(form.pan),
         gstin: SHAPES.GSTIN.normalise(form.gstin),
         ...(dob ? { date_of_birth: dob } : {}),
+        // The bank's record must be this customer's: the holder name and IFSC entered are checked against it by the server.
+        ...(service === 'BANK' ? { ifsc: String(form.ifsc ?? '').trim().toUpperCase(), account_holder_name: String(form.accountHolderName ?? '').trim() } : {}),
       })
       // The field was edited while this was in flight: the answer belongs to a value that is no longer there.
-      if (normalise(latest.current[FORM_FIELD[service]]) !== value) return null
+      if (keyOf(service, latest.current) !== key) return null
       if (!result.verified) return fail(result.message || `This ${label} could not be verified.`)
       if (service === 'AADHAAR') setBirth({ aadhaar: value, dob, match: typeof result.birth_date_match === 'boolean' ? result.birth_date_match : null })
       // A verified GSTIN fills in the PAN written inside it. When that PAN could not be verified automatically, the reason
@@ -105,7 +117,7 @@ export default function useIdentityVerification(values, trusted = null, restore 
       }))
       setVerified((all) => ({
         ...all,
-        [service]: value,
+        [service]: key,
         ...(service === 'GSTIN' && result.pan_verified && result.fill?.pan ? { PAN: result.fill.pan } : {}),
       }))
       return result
@@ -119,14 +131,14 @@ export default function useIdentityVerification(values, trusted = null, restore 
   // Verified means "this value was verified by pressing Verify", nothing more: the moment a field changes, its
   // verification is dropped, so typing the same value back in (or reopening a saved application) needs a fresh Verify.
   // The one exception is the PAN a verified GSTIN fills in, which arrives already verified.
-  const previous = useRef({ PAN: current('PAN'), GSTIN: current('GSTIN'), AADHAAR: current('AADHAAR'), UDYAM: current('UDYAM') })
-  const now = { PAN: current('PAN'), GSTIN: current('GSTIN'), AADHAAR: current('AADHAAR'), UDYAM: current('UDYAM') }
+  const previous = useRef({ PAN: current('PAN'), GSTIN: current('GSTIN'), AADHAAR: current('AADHAAR'), UDYAM: current('UDYAM'), BANK: current('BANK') })
+  const now = { PAN: current('PAN'), GSTIN: current('GSTIN'), AADHAAR: current('AADHAAR'), UDYAM: current('UDYAM'), BANK: current('BANK') }
   useEffect(() => {
     const changed = SERVICES.filter((service) => previous.current[service] !== now[service] && verified[service] !== now[service])
     previous.current = now
     if (changed.length) setVerified((all) => ({ ...all, ...Object.fromEntries(changed.map((service) => [service, ''])) }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [now.PAN, now.GSTIN, now.AADHAAR, now.UDYAM])
+  }, [now.PAN, now.GSTIN, now.AADHAAR, now.UDYAM, now.BANK])
 
   const verifiedNow = useRef(verified)
   verifiedNow.current = verified
@@ -163,5 +175,15 @@ export default function useIdentityVerification(values, trusted = null, restore 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [udyamAvailable])
 
-  return { enabled, available: (service) => enabled && available(service), isVerified, isBusy: (service) => Boolean(busy[service]), failure, pending, blocked: pending.length > 0, verify, birthDateCheck }
+  // A saved bank account number is re-checked silently in the same way, once the server says the bank account can be verified. The PAN
+  // it is checked against may still be filling in from a verified GSTIN, so a mismatch found here shows nothing and is judged on Verify / submit.
+  const bankAvailable = optional.includes('BANK')
+  useEffect(() => {
+    if (!restore || !enabled || !bankAvailable) return
+    const number = SHAPES.BANK.normalise(latest.current.accountNumber)
+    if (number && SHAPES.BANK.pattern.test(number) && verifiedNow.current.BANK !== current('BANK')) verify('BANK', { silent: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bankAvailable])
+
+  return { enabled, available: (service) => enabled && available(service), isVerified, isBusy: (service) => Boolean(busy[service]), failure, pending, pendingOn, blocked: pending.length > 0, verify, birthDateCheck }
 }

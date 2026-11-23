@@ -541,11 +541,13 @@ def verification_services():
 @auth.vendor_required(auth.STAGE_DRAFT, auth.STAGE_RETURNED)
 @agreement_hold.write_guard
 def verify_identity(service):
-    """Verify a PAN, GSTIN, Aadhaar number, Udyam number or Demat ID for the onboarding form (pan, gstin, aadhaar, udyam, demat).
+    """Verify a PAN, GSTIN, Aadhaar number, Udyam number, bank account number or Demat ID for the onboarding form
+    (pan, gstin, aadhaar, udyam, bank, demat).
 
     Body: {"value": "...", "pan": "...", "gstin": "...", "date_of_birth": "..."}; pan / gstin are the other tax ids in the form,
     used to check the PAN belongs to the GSTIN; an Aadhaar check is told whether date_of_birth matches its record
-    (birth_date_match), never the recorded date. The raw verification response is never returned.
+    (birth_date_match), never the recorded date; a bank account is told the form's ifsc, account_holder_name and pan, a Udyam
+    number the form's pan, so a record that is someone else's does not verify. The raw verification response is never returned.
     """
     service = service.upper()
     if service != "DEMAT" and service not in verification.SERVICES:
@@ -557,6 +559,8 @@ def verify_identity(service):
         body, status = demat.verify_for_form(data.get("value"))
     else:
         extra = {"date_of_birth": data.get("date_of_birth")} if service == "AADHAAR" and data.get("date_of_birth") else {}
+        if service == "BANK":
+            extra = {"ifsc": data.get("ifsc"), "holder_name": data.get("account_holder_name")}
         body, status = verification.verify_for_form(service, data.get("value"), pan=data.get("pan"), gstin=data.get("gstin"), **extra)
     return jsonify(body), status
 

@@ -288,3 +288,95 @@ describe('the Demat ID Verify in the dialog', () => {
     expect(submit().disabled).toBe(false)
   })
 })
+
+
+describe('the bank account number is looked up with FS TPI and fills in the rest', () => {
+  const ALL_BANK = ['bank_account_no', 'account_holder_name', 'bank_name', 'branch_name', 'ifsc_code'].map((key) => ({ key, label: key }))
+  const FILL = { ifsc_code: 'HDFC0000123', account_holder_name: 'Tarang Capital Holdings Pvt Ltd', bank_name: 'HDFC Bank Ltd', branch_name: 'Nariman Point, Mumbai' }
+  const open = async (list = ALL_BANK) => {
+    api.getReadiness.mockResolvedValue(missing('bank', list))
+    api.verifyBankAccount.mockResolvedValue({ verified: true, message: 'Bank account verified.', fill: FILL })
+    await show('bank')
+    await click(screen.getByRole('button', { name: 'Update Your Bank Details' }))
+  }
+  const verifyButton = () => within(dialog()).getByRole('button', { name: 'Verify bank account number' })
+  const submit = () => within(dialog()).getByRole('button', { name: 'Submit' })
+
+  it('asks for the account number first, with its Verify beside it', async () => {
+    await open()
+    const labels = [...dialog().querySelectorAll('label')].map((l) => l.textContent.replace('*', '').trim())
+    expect(labels[0]).toBe('Account No')
+    expect(verifyButton()).toBeTruthy()
+  })
+
+  it('fills in the holder, bank, branch and IFSC from the account number alone, then sends them', async () => {
+    api.submitDetailsRequest.mockResolvedValue({ request: REQUESTED })
+    await open()
+    expect(submit().disabled).toBe(true)
+    await type('Account No', '50200012345678')
+    await click(verifyButton())
+    expect(api.verifyBankAccount).toHaveBeenCalledWith('50200012345678', { ifsc: '', holderName: '' })
+    expect(field('Account Holder').value).toBe('Tarang Capital Holdings Pvt Ltd')
+    expect(field('Bank').value).toBe('HDFC Bank Ltd')
+    expect(field('Branch').value).toBe('Nariman Point, Mumbai')
+    expect(field('IFSC').value).toBe('HDFC0000123')
+    expect(within(dialog()).getByText('Verified')).toBeTruthy()
+    expect(submit().disabled).toBe(false)
+    await send()
+    expect(api.submitDetailsRequest).toHaveBeenCalledWith({ kind: 'bank', values: {
+      bank_account_no: '50200012345678', account_holder_name: 'Tarang Capital Holdings Pvt Ltd', bank_name: 'HDFC Bank Ltd', branch_name: 'Nariman Point, Mumbai', ifsc_code: 'HDFC0000123' } })
+  })
+
+  it('fills in nothing for an account that is not the customer\u2019s, says why, and verifies by matching once the IFSC and holder name are typed', async () => {
+    await open()
+    api.verifyBankAccount.mockResolvedValueOnce({ verified: false, message: 'This account could not be matched to your PAN, so its details cannot be filled in.' })
+    await type('Account No', '50200012345678')
+    await click(verifyButton())
+    expect(within(dialog()).getByText(/could not be matched to your PAN/)).toBeTruthy()
+    expect(field('Account Holder').value).toBe('')
+    expect(submit().disabled).toBe(true)
+    api.verifyBankAccount.mockResolvedValueOnce({ verified: true, message: 'Bank account verified.' })
+    await type('Account Holder', 'Tarang Capital')
+    await type('IFSC', 'HDFC0000123')
+    await click(verifyButton())
+    expect(api.verifyBankAccount).toHaveBeenLastCalledWith('50200012345678', { ifsc: 'HDFC0000123', holderName: 'Tarang Capital' })
+    expect(within(dialog()).getByText('Verified')).toBeTruthy()
+  })
+
+  it('asks for a fresh check when the account number or a filled-in detail is edited afterwards', async () => {
+    await open()
+    await type('Account No', '50200012345678')
+    await click(verifyButton())
+    expect(submit().disabled).toBe(false)
+    await type('IFSC', 'HDFC0000124')
+    expect(submit().disabled).toBe(true)
+    await type('IFSC', 'HDFC0000123')
+    await type('Account No', '50200012345679')
+    expect(submit().disabled).toBe(true)
+    expect(within(dialog()).queryByText('Verified')).toBeNull()
+  })
+
+  it('only helps fill when LAS already holds the holder name: Verify is there, but Submit is not held for it', async () => {
+    await open([ALL_BANK[0], ALL_BANK[4]])
+    expect(submit().disabled).toBe(false)
+    await type('Account No', '50200012345678')
+    await click(verifyButton())
+    expect(field('IFSC').value).toBe('HDFC0000123')
+    expect(within(dialog()).queryByLabelText('Account Holder')).toBeNull()
+  })
+
+  it('says so when the service cannot be reached, and does not hold the details back (as with the Demat ID)', async () => {
+    await open()
+    api.verifyBankAccount.mockRejectedValueOnce(Object.assign(new Error('Verification is unavailable right now. Please try again shortly.'), { unavailable: true }))
+    await type('Account No', '50200012345678')
+    await click(verifyButton())
+    expect(within(dialog()).getByText(/could not be checked right now/)).toBeTruthy()
+    expect(submit().disabled).toBe(false)
+  })
+
+  it('never asks which services the onboarding form can verify: the button is always there, like the Demat ID\u2019s', async () => {
+    await open()
+    expect(api.getVerificationServices).not.toHaveBeenCalled()
+    expect(verifyButton()).toBeTruthy()
+  })
+})

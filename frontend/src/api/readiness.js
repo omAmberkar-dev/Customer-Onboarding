@@ -13,10 +13,18 @@ const VERIFY_DOWN = 'Verification is unavailable right now. Please try again sho
 // The Demat ID's Verify in the Update Your Demat Details dialog: the onboarding form's lookup (verifyIdentity('DEMAT', ...)) on the route an
 // ACTIVE customer may call. Resolves { verified, message, fill?: { dp_id, bo_id, depository } }; a bad ID (400) or a service that is down (503, or
 // no answer) rejects with the plain message, and `unavailable` true on the error when the service could not be reached.
-export async function verifyDematId(value) {
+export const verifyDematId = (value) => postVerification('/vendors/me/readiness/verify-demat', { value })
+
+// The bank account number's Verify in the Update Your Bank Details dialog. With only the number, resolves { verified, message, fill?: { ifsc_code,
+// account_holder_name, bank_name, branch_name } }: the account's own details, when it is the customer's; with the IFSC and holder name as well it
+// matches them against the bank's record. Failures reject as verifyDematId's do.
+export const verifyBankAccount = (value, { ifsc = '', holderName = '' } = {}) =>
+  postVerification('/vendors/me/readiness/verify-bank', { value, ifsc: String(ifsc ?? '').trim(), holder_name: String(holderName ?? '').trim() })
+
+async function postVerification(path, payload) {
   let response
   try {
-    response = await authFetch('/vendors/me/readiness/verify-demat', jsonRequest('POST', { value }))
+    response = await authFetch(path, jsonRequest('POST', payload))
   } catch {
     throw Object.assign(new Error(VERIFY_DOWN), { unavailable: true })
   }

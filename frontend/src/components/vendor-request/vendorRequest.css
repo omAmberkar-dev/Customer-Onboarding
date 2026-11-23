@@ -311,15 +311,17 @@
   font-weight: 650;
   white-space: nowrap;
 }
+/* The Verify button and Verified chip are also used outside the request form (Edit details, the Demat / Bank dialog), where the
+   form's --vr-* tokens are not defined: each falls back to the portal's own. */
 .vr-verify-btn {
   border: 1px solid var(--border-strong);
   background: var(--surface);
-  color: var(--vr-blue);
+  color: var(--vr-blue, var(--primary));
   transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 .vr-verify-btn:hover:not(:disabled) {
-  border-color: var(--vr-blue);
-  background: var(--vr-blue);
+  border-color: var(--vr-blue, var(--primary));
+  background: var(--vr-blue, var(--primary));
   color: #fff;
 }
 .vr-verify-btn:disabled {
@@ -327,8 +329,8 @@
   opacity: 0.5;
 }
 .vr-verified {
-  background: var(--vr-green-soft);
-  color: var(--vr-green-ink);
+  background: var(--vr-green-soft, #e8f6ee);
+  color: var(--vr-green-ink, #146c43);
 }
 
 /* Notes inside a card: the locked note (amber), the bank note (blue). */

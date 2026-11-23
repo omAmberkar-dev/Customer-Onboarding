@@ -112,3 +112,73 @@ describe('the MSME status decides between the CIN and the Udyam number, for ever
     expect(api.createUpdateRequest).toHaveBeenCalledWith(84, expect.objectContaining({ city: 'Mumbai', cin: CIN, udyam_number: 'UDYAM-MH-01-0000042' }))
   })
 })
+
+
+describe('verifying the details that were changed (FS TPI)', () => {
+  const SERVICES = ['PAN', 'GSTIN', 'AADHAAR', 'UDYAM', 'BANK']
+  const AADHAAR = '2345 6789 0123'
+  const verifyButton = (dialog, name) => within(dialog).queryByRole('button', { name })
+  const setup = async (profile = PROFILE) => {
+    api.getUpdateEligibility.mockResolvedValue({ allowed: true, reason: null })
+    api.getVerificationServices.mockResolvedValue(SERVICES)
+    api.verifyIdentity.mockResolvedValue({ verified: true, message: 'verified' })
+    api.createUpdateRequest.mockResolvedValue({ request_id: 41 })
+    return openEditor(profile)
+  }
+
+  it('shows no Verify button, and asks for nothing, for details that were not changed', async () => {
+    const { dialog } = await setup()
+    expect(within(dialog).queryAllByRole('button', { name: /^Verify/ })).toHaveLength(0)
+    fireEvent.change(within(dialog).getByLabelText(/^City/), { target: { value: 'Mumbai' } })
+    expect(within(dialog).queryAllByRole('button', { name: /^Verify/ })).toHaveLength(0)
+    await act(async () => { fireEvent.submit(dialog) })
+    expect(api.verifyIdentity).not.toHaveBeenCalled()
+    expect(api.createUpdateRequest).toHaveBeenCalled()
+  })
+
+  it('holds a changed Aadhaar number until it is verified, then sends', async () => {
+    const { dialog, onSent } = await setup()
+    fireEvent.change(within(dialog).getByLabelText(/^Aadhaar number/), { target: { value: AADHAAR } })
+    await act(async () => { fireEvent.submit(dialog) })
+    expect(api.createUpdateRequest).not.toHaveBeenCalled()
+    expect(within(dialog).getAllByRole('alert').map((a) => a.textContent.trim())).toContain('Verify the Aadhaar number before sending.')
+    await act(async () => { fireEvent.click(verifyButton(dialog, 'Verify Aadhaar number')) })
+    expect(api.verifyIdentity).toHaveBeenCalledWith('AADHAAR', '234567890123', expect.objectContaining({ pan: 'ABCDE1234F' }))
+    expect(within(dialog).getByText('Verified')).toBeTruthy()
+    await act(async () => { fireEvent.submit(dialog) })
+    expect(onSent).toHaveBeenCalled()
+  })
+
+  it('verifies a changed bank account against the IFSC, holder name and PAN on file, and shows why it was refused', async () => {
+    const { dialog } = await setup()
+    api.verifyIdentity.mockResolvedValue({ verified: false, message: 'The IFSC does not match this bank account.' })
+    fireEvent.change(within(dialog).getByLabelText(/^Account number/), { target: { value: '50200012345678' } })
+    await act(async () => { fireEvent.click(verifyButton(dialog, 'Verify Account number')) })
+    expect(api.verifyIdentity).toHaveBeenCalledWith('BANK', '50200012345678', expect.objectContaining({ pan: 'ABCDE1234F', ifsc: 'HDFC0000001', account_holder_name: 'Osprey Ltd' }))
+    expect(within(dialog).getByText('The IFSC does not match this bank account.')).toBeTruthy()
+    await act(async () => { fireEvent.submit(dialog) })
+    expect(api.createUpdateRequest).not.toHaveBeenCalled()
+  })
+
+  it('drops a verification when the number is edited again', async () => {
+    const { dialog } = await setup()
+    const field = within(dialog).getByLabelText(/^Aadhaar number/)
+    fireEvent.change(field, { target: { value: AADHAAR } })
+    await act(async () => { fireEvent.click(verifyButton(dialog, 'Verify Aadhaar number')) })
+    expect(within(dialog).getByText('Verified')).toBeTruthy()
+    fireEvent.change(field, { target: { value: '2345 6789 0124' } })
+    expect(within(dialog).queryByText('Verified')).toBeNull()
+    expect(verifyButton(dialog, 'Verify Aadhaar number')).toBeTruthy()
+  })
+
+  it('does not ask for a bank or Udyam check the server cannot make yet', async () => {
+    api.getUpdateEligibility.mockResolvedValue({ allowed: true, reason: null })
+    api.getVerificationServices.mockResolvedValue(['PAN', 'GSTIN', 'AADHAAR'])
+    api.createUpdateRequest.mockResolvedValue({ request_id: 41 })
+    const { dialog, onSent } = await openEditor()
+    fireEvent.change(within(dialog).getByLabelText(/^Account number/), { target: { value: '50200012345678' } })
+    expect(within(dialog).queryByRole('button', { name: /^Verify/ })).toBeNull()
+    await act(async () => { fireEvent.submit(dialog) })
+    expect(onSent).toHaveBeenCalled()
+  })
+})

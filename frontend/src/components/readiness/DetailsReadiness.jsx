@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { AlertCircle, AlertTriangle, Clock } from 'lucide-react'
+import { AlertCircle, AlertTriangle, BadgeCheck, Clock, Info } from 'lucide-react'
 import Button from '../common/Button'
 import Input from '../common/Input'
 import Loader from '../common/Loader'
@@ -8,8 +8,9 @@ import SelectMenu from '../common/SelectMenu'
 import { Drawer } from '../finance/FinanceUi'
 import { VERIFIED_CHIP, VerifyButton } from '../vendor-request/VerifyControls'
 import '../vendor-request/vendorRequest.css'
-import { submitDetailsRequest, verifyDematId } from '../../api/vendorApi'
+import { submitDetailsRequest, verifyBankAccount, verifyDematId } from '../../api/vendorApi'
 import useDematVerification from '../../hooks/useDematVerification'
+import useBankVerification from '../../hooks/useBankVerification'
 import { KIND_TEXT, SENT_TO_LAS, checkDetails, fieldsToAsk, noticeId } from '../../utils/readiness'
 
 const DEMAT_NAMES = { dematId: 'demat_id', dpId: 'dp_id', boId: 'bo_id', depository: 'depository' }
@@ -25,10 +26,18 @@ export function UpdateDetailsDialog({ kind, missing, onClose, onSent }) {
   })
   // The Demat ID is checked with the demat service, as on the onboarding form: a found account fills the DP ID, BO ID and depository.
   const verification = useDematVerification({ watch, setValue, clearErrors, lookup: verifyDematId, names: DEMAT_NAMES })
+  // The bank account number is looked up with FS TPI: the Verify beside it fills in the holder, bank, branch and IFSC when the account is the
+  // customer's own (the server tells by their PAN), so none of it needs typing. When all of the account number, IFSC and holder name are asked
+  // for, the details go only once the account is verified (the server checks it again); when LAS already holds some of them, Verify only helps fill.
+  const asked = fields.map((f) => f.key)
+  const bank = useBankVerification({ asked, watch, setValue, clearErrors, lookup: verifyBankAccount })
+  const showsBankVerify = kind === 'bank' && asked.includes('bank_account_no')
+  // As with the Demat ID, a service that cannot be reached does not hold the details back (the server decides when they are sent).
+  const waitsOnBank = showsBankVerify && ['ifsc_code', 'account_holder_name'].every((key) => asked.includes(key)) && !bank.verified && !bank.unavailable
   const asksDematId = fields.some((f) => f.key === 'demat_id')
   // Sent only once the Demat ID is verified. When the service itself cannot be reached the check cannot be made, and (as on the onboarding
   // form, where verifying is optional) the details can still go to LAS, whose maker checks them.
-  const waitingToVerify = asksDematId && !verification.verified && !verification.unavailable
+  const waitingToVerify = (asksDematId && !verification.verified && !verification.unavailable) || waitsOnBank
   const [busy, setBusy] = useState(false)
   const [refusal, setRefusal] = useState('')
 
@@ -53,37 +62,46 @@ export function UpdateDetailsDialog({ kind, missing, onClose, onSent }) {
   })
 
   return (
-    <Drawer title={text.button} titleId={`details-request-${kind}-title`} onClose={() => { if (!busy) onClose() }}>
+    <Drawer wide title={text.button} titleId={`details-request-${kind}-title`} onClose={() => { if (!busy) onClose() }}>
       <form onSubmit={send} noValidate aria-label={text.button}>
-        <p className="mb-3 text-xs text-slate-600">
-          Enter the {text.name} details LAS does not have yet. They are sent to LAS, and you can go on as soon as LAS has updated your record.
+        <p className="mb-4 flex items-start gap-2 rounded-lg border border-[#b7d4f5] bg-[#f0f6fd] px-3 py-2.5 text-xs leading-5 text-[#3d5068]">
+          <Info size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
+          <span>Enter the {text.name} details LAS does not have yet. They are sent to LAS, and you can go on as soon as LAS has updated your record.{showsBankVerify && ' Enter your account number and press Verify: your account holder, bank, branch and IFSC fill in on their own.'}</span>
         </p>
-        <fieldset disabled={busy} className="grid gap-3 border-0 p-0">
+        <fieldset disabled={busy} className="grid gap-x-3 gap-y-3.5 border-0 p-0 sm:grid-cols-2">
           {fields.map((f) => (f.key === 'demat_id' ? (
-            <Input key={f.key} label={f.label} name={f.key} register={register} maxLength={f.maxLength} autoComplete="off"
+            <Input key={f.key} label={f.label} name={f.key} register={register} maxLength={f.maxLength} autoComplete="off" className="sm:col-span-2"
               error={errors[f.key] || (verification.failed ? { message: verification.message } : undefined)}
               action={verification.verified ? VERIFIED_CHIP : (
                 <VerifyButton onClick={verification.verify} busy={verification.loading} disabled={!String(watch(f.key) || '').trim()} label="Verify Demat ID" />
+              )} />
+          ) : f.key === 'bank_account_no' && showsBankVerify ? (
+            <Input key={f.key} label={f.label} name={f.key} register={register} maxLength={f.maxLength} autoComplete="off" inputMode="numeric" className="sm:col-span-2"
+              error={errors[f.key] || (bank.failure ? { message: bank.failure } : undefined)}
+              action={bank.verified ? VERIFIED_CHIP : (
+                <VerifyButton onClick={bank.verify} busy={bank.loading} disabled={!String(watch(f.key) || '').trim()} label="Verify bank account number" />
               )} />
           ) : f.options ? (
             <SelectMenu key={f.key} label={f.label} name={f.key} register={register} watch={watch} setValue={setValue} error={errors[f.key]}
               options={f.options} placeholder={`Select ${f.label}`} />
           ) : (
             <Input key={f.key} label={f.label} name={f.key} register={register} error={errors[f.key]} maxLength={f.maxLength}
-              inputMode={f.numeric ? 'numeric' : undefined} autoComplete="off" />
+              inputMode={f.numeric ? 'numeric' : undefined} autoComplete="off" className={['account_holder_name', 'bank_account_no'].includes(f.key) ? 'sm:col-span-2' : ''} />
           )))}
         </fieldset>
-        {asksDematId && verification.verified && <p role="status" className="mt-3 text-xs font-semibold text-emerald-700">{verification.message}</p>}
+        {asksDematId && verification.verified && <p role="status" className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><BadgeCheck size={14} aria-hidden="true" /> {verification.message}</p>}
         {asksDematId && verification.unavailable && <p role="status" className="mt-2 text-xs text-amber-800">The Demat ID could not be checked right now. You can still send it, and LAS will check it.</p>}
-        {waitingToVerify && <p className="mt-3 text-xs text-slate-600">Verify your Demat ID to send your details.</p>}
+        {showsBankVerify && bank.verified && <p role="status" className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><BadgeCheck size={14} aria-hidden="true" /> Bank account number verified. Check the details filled in above.</p>}
+        {showsBankVerify && bank.unavailable && <p role="status" className="mt-2 text-xs text-amber-800">The bank account could not be checked right now. You can press Verify again in a moment, or send the details and the check is made when they are sent.</p>}
+        {waitingToVerify && <p className="mt-3 text-xs text-slate-600">{waitsOnBank ? 'Verify your bank account number to send your details.' : 'Verify your Demat ID to send your details.'}</p>}
         {refusal && (
           <p role="alert" className="mt-3 flex items-start gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
             <AlertCircle size={14} className="mt-px shrink-0" aria-hidden="true" /> {refusal}
           </p>
         )}
         <div className="mt-4 flex justify-end gap-2 border-t border-[#edf0f4] pt-3">
-          <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button type="submit" disabled={busy || waitingToVerify} aria-busy={busy}>{busy ? <><Loader /> Sending…</> : 'Submit'}</Button>
+          <Button type="button" variant="secondary" className="min-h-10!" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button type="submit" className="min-h-10!" disabled={busy || waitingToVerify} aria-busy={busy}>{busy ? <><Loader /> Sending…</> : 'Submit'}</Button>
         </div>
       </form>
     </Drawer>

@@ -27,11 +27,12 @@ export const DETAIL_FIELDS = {
     { key: 'bo_id', label: 'BO ID', clean: dematText, rule: DEMAT_RULES.boId, maxLength: 20 },
     { key: 'depository', label: 'Depository', clean: dematText, options: DEPOSITORIES },
   ],
+  // The account number first: its Verify fills in the rest (the holder, bank, branch and IFSC) from the bank's record.
   bank: [
+    { key: 'bank_account_no', label: 'Account No', clean: digits, rule: [/^\d{6,17}$/, ACCOUNT_MESSAGE], maxLength: 20, numeric: true },
     { key: 'account_holder_name', label: 'Account Holder', clean: plain, maxLength: NAME_MAX },
     { key: 'bank_name', label: 'Bank', clean: plain, maxLength: NAME_MAX },
     { key: 'branch_name', label: 'Branch', clean: plain, maxLength: NAME_MAX },
-    { key: 'bank_account_no', label: 'Account No', clean: digits, rule: [/^\d{6,17}$/, ACCOUNT_MESSAGE], maxLength: 20, numeric: true },
     { key: 'ifsc_code', label: 'IFSC', clean: (v) => digits(v).toUpperCase(), rule: [/^[A-Z]{4}0[A-Z0-9]{6}$/, IFSC_MESSAGE], maxLength: 15 },
   ],
 }

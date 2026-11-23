@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, Lock, Send, X } from 'lucide-react'
+import { AlertCircle, Lock, Send, ShieldAlert, X } from 'lucide-react'
 import { createUpdateRequest, getUpdateEligibility } from '../../api/vendorApi'
 import Button from '../common/Button'
 import Loader from '../common/Loader'
@@ -10,15 +10,20 @@ import { aadhaarDigits, maskAadhaarInput } from '../../utils/formatters'
 import { CIN_PATTERN, cinApplies, udyamApplies } from '../../data/vendorTypes'
 import { LOCKED_KEYS, displayProfileValue, isRegisteredMsme, requiredKeys, sameValue, sections, toDraft, toUpdatePayload } from './profileFields'
 import useDialogFocus from '../../hooks/useDialogFocus'
+import useIdentityVerification from '../../hooks/useIdentityVerification'
+import { VERIFIED_CHIP, VerifyButton } from '../vendor-request/VerifyControls'
+import '../vendor-request/vendorRequest.css'
+import { FIELD_SERVICE, servicesToCheck, verificationValues, verifyMessage } from './profileVerification'
 
-const fieldBox = 'mt-1 h-8 min-h-8 w-full rounded-md px-2.5 py-1 text-[13px] leading-5'
+// 40px tall everywhere (the read-only copy too, so both halves stay level), as the rest of the portal's forms.
+const fieldBox = 'h-10 min-h-10 w-full rounded-lg px-3 py-1 text-[13px] leading-5'
 const wideKeys = new Set(['vendor_legal_name', 'street', 'account_holder_name'])
-const labelClass = 'flex h-4 items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-slate-500'
+const labelClass = 'flex h-4 items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.04em] text-slate-500'
 
 function SectionHeading({ icon: Icon, title }) {
   return (
-    <h3 className="flex items-center gap-2 border-b border-[#dce5ef] bg-[#f7fafd] px-4 py-2 text-[13px] font-bold text-navy-900">
-      <Icon size={15} className="text-brand-600" /> {title}
+    <h3 className="flex items-center gap-2.5 border-b border-[#dce5ef] bg-[#f7fafd] px-4 py-2.5 text-[13px] font-extrabold text-navy-950">
+      <span className="grid size-6 place-items-center rounded-md bg-[#e8f1fc] text-brand-600"><Icon size={14} aria-hidden="true" /></span> {title}
     </h3>
   )
 }
@@ -67,6 +72,12 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
     [draft, profile],
   )
 
+  // The details that can be verified (PAN, GSTIN, Aadhaar, Udyam, bank account) are checked with FS TPI when changed: each gets a
+  // Verify button, and the request is sent once they pass (the server checks them again). A blank or an untouched value is never checked.
+  const identity = useIdentityVerification(verificationValues(draft))
+  const toCheck = servicesToCheck(draft, changedKeys).filter((service) => identity.available(service))
+  const unverified = toCheck.filter((service) => !identity.isVerified(service))
+
   // City and District follow the PIN code. A PIN that is already on record is locked, so this only matters
   // for a profile that never had one.
   usePincodeAutofill({
@@ -106,6 +117,12 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
     return problems
   }
 
+  // A verified GSTIN fills in the PAN written inside it, for a customer whose PAN was never captured.
+  const verify = async (service) => {
+    const result = await identity.verify(service)
+    if (service === 'GSTIN' && result?.fill?.pan && !String(draft.pan ?? '').trim() && !String(profile.pan ?? '').trim()) setValue('pan', result.fill.pan)
+  }
+
   const submit = async (event) => {
     event.preventDefault()
     if (changedKeys.size === 0) {
@@ -116,6 +133,10 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
     if (Object.keys(problems).length > 0) {
       setFieldErrors(problems)
       setError(Object.values(problems)[0])
+      return
+    }
+    if (unverified.length > 0) {
+      setError(verifyMessage(unverified))
       return
     }
     setSaving(true)
@@ -140,10 +161,10 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
       <form ref={dialogRef} tabIndex={-1} onSubmit={submit} className="flex h-[90dvh] max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl outline-none" role="dialog" aria-modal="true" aria-label="Edit Details">
         <header className="flex shrink-0 items-start justify-between gap-3 border-b-2 border-[#3f8fe0] bg-[#e8f1fc] px-4 py-3.5">
           <div>
-            <h2 className="text-[17px] font-bold text-[#243e58]">Edit Details</h2>
-            <p className="mt-1 text-xs text-[#5b708c]">Update the Details on the Right. Your Changes Are Sent for Approval, and Your Current Details Stay Active Until Then.</p>
+            <h2 className="text-[17px] font-extrabold text-navy-950">Edit Details</h2>
+            <p className="mt-1 max-w-3xl text-xs leading-5 text-[#5b708c]">Update the Details on the Right. Your Changes Are Sent for Approval, and Your Current Details Stay Active Until Then. A PAN, Aadhaar, Udyam or Bank Account Number You Change Is Verified First.</p>
           </div>
-          <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="grid size-8 shrink-0 place-items-center rounded-full bg-white/80 text-[#5b708c] transition hover:bg-white hover:text-[#243e58]"><X size={18} /></button>
+          <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="grid size-10 shrink-0 place-items-center rounded-full bg-white/80 text-[#5b708c] transition hover:bg-white hover:text-[#243e58] sm:size-8"><X size={18} /></button>
         </header>
 
         {lockReason && (
@@ -179,7 +200,7 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
                       return (
                         <div key={key} className={wideKeys.has(key) ? 'col-span-2' : ''} data-changed={changed || undefined}>
                           <p className={labelClass}>{label}</p>
-                          <p title={displayProfileValue(key, profile[key])} className="mt-1 flex h-8 items-center truncate rounded-md border border-[#dce5ef] bg-[#f6f8fb] px-2.5 text-[13px] font-semibold leading-5 text-navy-900">
+                          <p title={displayProfileValue(key, profile[key])} className="mt-1 flex h-10 items-center truncate rounded-lg border border-[#dce5ef] bg-[#f6f8fb] px-3 text-[13px] font-semibold leading-5 text-navy-900">
                             <span className="truncate">{displayProfileValue(key, profile[key]) || '—'}</span>
                           </p>
                         </div>
@@ -195,47 +216,63 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
                       const locked = LOCKED_KEYS.has(key) && String(profile[key] ?? '').trim() !== ''
                       const required = requiredKeys.has(key) || (key === 'udyam_number' && udyamApplies(draft.msme_status)) || (key === 'cin' && cinApplies(draft.msme_status))
                       const highlight = changed ? ' border-[#1769e8]! bg-[#e8f1fc]! ring-2 ring-[#1769e8]/15' : ''
+                      const service = FIELD_SERVICE[key]
+                      const check = !locked && service && toCheck.includes(service)
+                      const checked = check && identity.isVerified(service)
+                      const why = check ? identity.failure(service) : ''
+                      let control
+                      if (locked) {
+                        control = <input id={`edit-${key}`} className={`app-field app-field--locked ${fieldBox}`} value={String(profile[key])} readOnly disabled aria-readonly="true" title="This Detail Can't be changed" />
+                      } else if (key === 'contact_no') {
+                        control = (
+                          <PhoneField
+                            id={`edit-${key}`}
+                            codeId={`edit-${key}-code`}
+                            code={phoneCode}
+                            onCodeChange={(code) => setPhone(code, phoneNumber.slice(0, phoneRuleFor(code).max))}
+                            inputProps={{ value: phoneNumber, onChange: (event) => setPhone(phoneCode, event.target.value) }}
+                            onNumberReplace={(digits) => setPhone(phoneCode, digits)}
+                            invalid={Boolean(fieldErrors[key])}
+                            required={required}
+                            controlClassName={`${fieldBox}${highlight}`}
+                          />
+                        )
+                      } else if (key === 'aadhaar_no') {
+                        control = (
+                          <input
+                            id={`edit-${key}`}
+                            className={`app-field tabular-nums tracking-wider ${fieldBox}${highlight}`}
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="off"
+                            placeholder="XXXX XXXX XXXX"
+                            maxLength={14}
+                            aria-invalid={Boolean(fieldErrors[key] || why)}
+                            value={draft[key]}
+                            onChange={(event) => setValue(key, maskAadhaarInput(event.target))}
+                          />
+                        )
+                      } else if (type === 'select') {
+                        control = (
+                          <select id={`edit-${key}`} className={`app-field ${fieldBox}${highlight}`} value={draft[key]} onChange={(event) => setValue(key, event.target.value)} required={required}>
+                            <option value="">Select an Option</option>
+                            {(draft[key] && !options.includes(draft[key]) ? [draft[key], ...options] : options).map((option) => <option key={option} value={option}>{option}</option>)}
+                          </select>
+                        )
+                      } else {
+                        control = <input id={`edit-${key}`} type={type} className={`app-field ${fieldBox}${highlight}`} value={draft[key]} onChange={(event) => setValue(key, event.target.value)} required={required} aria-invalid={Boolean(why)} />
+                      }
                       return (
                         <div key={key} className={wideKeys.has(key) ? 'col-span-2' : ''}>
                           <label htmlFor={`edit-${key}`} className={labelClass}>
                             <span>{label}{required && <span className="ml-1 text-red-600" aria-hidden="true">*</span>}</span>
                             {changed && <span className="rounded-full bg-[#1769e8] px-1.5 text-[9px] font-bold normal-case leading-4 tracking-normal text-white">Changed</span>}
                           </label>
-                          {locked ? (
-                            <input id={`edit-${key}`} className={`app-field app-field--locked ${fieldBox}`} value={String(profile[key])} readOnly disabled aria-readonly="true" title="This Detail Can't be changed" />
-                          ) : key === 'contact_no' ? (
-                            <PhoneField
-                              id={`edit-${key}`}
-                              codeId={`edit-${key}-code`}
-                              code={phoneCode}
-                              onCodeChange={(code) => setPhone(code, phoneNumber.slice(0, phoneRuleFor(code).max))}
-                              inputProps={{ value: phoneNumber, onChange: (event) => setPhone(phoneCode, event.target.value) }}
-                              onNumberReplace={(digits) => setPhone(phoneCode, digits)}
-                              invalid={Boolean(fieldErrors[key])}
-                              required={required}
-                              controlClassName={`${fieldBox}${highlight}`}
-                            />
-                          ) : key === 'aadhaar_no' ? (
-                            <input
-                              id={`edit-${key}`}
-                              className={`app-field tabular-nums tracking-wider ${fieldBox}${highlight}`}
-                              type="text"
-                              inputMode="numeric"
-                              autoComplete="off"
-                              placeholder="XXXX XXXX XXXX"
-                              maxLength={14}
-                              aria-invalid={Boolean(fieldErrors[key])}
-                              value={draft[key]}
-                              onChange={(event) => setValue(key, maskAadhaarInput(event.target))}
-                            />
-                          ) : type === 'select' ? (
-                            <select id={`edit-${key}`} className={`app-field ${fieldBox}${highlight}`} value={draft[key]} onChange={(event) => setValue(key, event.target.value)} required={required}>
-                              <option value="">Select an Option</option>
-                              {(draft[key] && !options.includes(draft[key]) ? [draft[key], ...options] : options).map((option) => <option key={option} value={option}>{option}</option>)}
-                            </select>
-                          ) : (
-                            <input id={`edit-${key}`} type={type} className={`app-field ${fieldBox}${highlight}`} value={draft[key]} onChange={(event) => setValue(key, event.target.value)} required={required} />
-                          )}
+                          <div className="mt-1 flex items-center gap-2" style={{ '--vr-control-h': '40px' }}>
+                            <div className="min-w-0 flex-1">{control}</div>
+                            {check && (checked ? VERIFIED_CHIP : <VerifyButton onClick={() => verify(service)} busy={identity.isBusy(service)} disabled={locked} label={`Verify ${label}`} />)}
+                          </div>
+                          {why && <p role="alert" className="mt-1 flex items-start gap-1 text-[12px] font-medium leading-4 text-red-600"><AlertCircle size={13} className="mt-px shrink-0" aria-hidden="true" /> {why}</p>}
                         </div>
                       )
                     })}
@@ -251,13 +288,15 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
           <div className="min-w-0 text-xs">
             {error ? (
               <p role="alert" className="flex items-center gap-1.5 font-semibold text-red-700"><AlertCircle size={14} /> {error}</p>
+            ) : unverified.length > 0 ? (
+              <p role="status" className="flex items-center gap-1.5 font-semibold text-amber-800"><ShieldAlert size={14} aria-hidden="true" /> {verifyMessage(unverified)}</p>
             ) : (
               <p className="text-[#5b708c]">{changedKeys.size === 0 ? 'No changes yet.' : `${changedKeys.size} detail${changedKeys.size === 1 ? '' : 's'} changed.`}</p>
             )}
           </div>
           <div className="flex gap-2">
-            <Button className="min-h-8! px-4! py-1.5!" type="button" variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button>
-            <Button className="min-h-8! px-4! py-1.5!" type="submit" disabled={saving || changedKeys.size === 0 || Boolean(lockReason)} title={lockReason || undefined}>
+            <Button className="min-h-10! px-5! py-1.5!" type="button" variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button>
+            <Button className="min-h-10! px-5! py-1.5!" type="submit" disabled={saving || changedKeys.size === 0 || Boolean(lockReason)} title={lockReason || undefined}>
               {saving ? <><Loader /> Sending...</> : <><Send size={16} /> Send request</>}
             </Button>
           </div>

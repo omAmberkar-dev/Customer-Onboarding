@@ -145,14 +145,47 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
     return () => window.removeEventListener(OPEN_PROFILE_EVENT, open)
   }, [canViewProfile])
 
-  // The phone drawer closes on Escape and whenever the page changes.
+  // The phone drawer: a modal panel. While open it takes focus (its first link), keeps Tab inside itself, locks the
+  // page behind it from scrolling, closes on Escape, on a tap of the scrim or a swipe left, and on a page change, and
+  // hands focus back to its menu button. Growing past the phone width closes it.
+  const menuToggleRef = useRef(null)
+  const drawerRef = useRef(null)
+  const swipeStart = useRef(null)
+  const closeMenu = () => { setMenuOpen(false); menuToggleRef.current?.focus() }
   useEffect(() => { setMenuOpen(false) }, [location.pathname])
   useEffect(() => {
     if (!menuOpen) return undefined
-    const onKey = (e) => e.key === 'Escape' && setMenuOpen(false)
+    const drawer = drawerRef.current
+    const focusable = () => [...(drawer?.querySelectorAll('a[href], button:not([disabled])') || [])]
+    focusable()[0]?.focus()
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); closeMenu(); return }
+      if (e.key !== 'Tab') return
+      const items = focusable()
+      if (!items.length) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+    }
+    const phone = window.matchMedia('(max-width: 768px)')
+    const onWiden = () => { if (!phone.matches) setMenuOpen(false) }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    phone.addEventListener('change', onWiden)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', onKey)
+      phone.removeEventListener('change', onWiden)
+    }
   }, [menuOpen])
+  const onDrawerTouchStart = (e) => { swipeStart.current = e.touches[0].clientX }
+  const onDrawerTouchEnd = (e) => {
+    const start = swipeStart.current
+    swipeStart.current = null
+    if (start !== null && start - e.changedTouches[0].clientX > 60) closeMenu()
+  }
 
   const handleSignOut = () => {
     logout()
@@ -163,7 +196,16 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
     <div className="app-shell shell-app relative overflow-x-clip">
       {showSidebar && (
         <>
-          <aside id="shell-sidebar" className={`shell-sidebar no-print${menuOpen ? ' is-open' : ''}`} aria-label="Sections">
+          <aside
+            id="shell-sidebar"
+            ref={drawerRef}
+            className={`shell-sidebar no-print${menuOpen ? ' is-open' : ''}`}
+            aria-label="Sections"
+            role={menuOpen ? 'dialog' : undefined}
+            aria-modal={menuOpen ? 'true' : undefined}
+            onTouchStart={onDrawerTouchStart}
+            onTouchEnd={onDrawerTouchEnd}
+          >
             <div className="shell-sidebar__panel">
               <Link to={homePath} className="shell-brand" aria-label="Customer Central Home">
                 <BrandMark />
@@ -182,7 +224,7 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
               </Link>
             </div>
           </aside>
-          {menuOpen && <div className="shell-scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
+          {menuOpen && <div className="shell-scrim" onClick={closeMenu} aria-hidden="true" />}
         </>
       )}
 
@@ -191,7 +233,7 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
           <header className="shell-topbar no-print">
             <div className="shell-topbar__left">
               {showSidebar && (
-                <button type="button" className="shell-icon-button shell-menu-toggle" aria-label="Toggle navigation" aria-expanded={menuOpen} aria-controls="shell-sidebar" onClick={() => setMenuOpen((v) => !v)}>
+                <button ref={menuToggleRef} type="button" className="shell-icon-button shell-menu-toggle" aria-label="Toggle navigation" aria-expanded={menuOpen} aria-controls="shell-sidebar" onClick={() => (menuOpen ? closeMenu() : setMenuOpen(true))}>
                   {menuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
                 </button>
               )}

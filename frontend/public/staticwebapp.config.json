@@ -1,7 +1,7 @@
 {
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/assets/*", "/*.{svg,png,jpg,jpeg,gif,ico,webp,woff,woff2,ttf,json,txt}"]
+    "exclude": ["/assets/*", "/*.{svg,png,jpg,jpeg,gif,ico,webp,woff,woff2,ttf,json,txt,js,webmanifest}"]
   },
   "globalHeaders": {
     "X-Content-Type-Options": "nosniff",
@@ -10,6 +10,8 @@
   },
   "routes": [
     { "route": "/assets/*", "headers": { "Cache-Control": "public, max-age=31536000, immutable" } },
-    { "route": "/index.html", "headers": { "Cache-Control": "no-cache" } }
+    { "route": "/index.html", "headers": { "Cache-Control": "no-cache" } },
+    { "route": "/sw.js", "headers": { "Cache-Control": "no-cache" } },
+    { "route": "/manifest.webmanifest", "headers": { "Cache-Control": "no-cache" } }
   ]
 }

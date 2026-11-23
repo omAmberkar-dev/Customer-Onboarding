@@ -182,3 +182,23 @@ def test_an_unreadable_table_is_unavailable_not_an_empty_list(client):
     assert rows(client) == []
     pdf = client.get("/vendors/me/refunds/RF-1A2B3C4D/pdf", headers=customer(84))
     assert pdf.status_code == 503
+
+
+def test_a_refund_requested_or_paid_is_a_notice_with_its_pdf_and_no_record(client):
+    """2026-11-23: LAS tells the Notification Center when a refund is asked for and when it is paid, each with its own PDF. Neither is an approved
+    refund, so neither is a record on the Refund screen; both open /refunds?refund=<RF id>. Any other refund push still needs its record."""
+    asked = {k: v for k, v in refund_push().items() if k != "refund"}
+    asked.update(source_key="refund-requested:1000-RF-1A2B3C4D", subject="Refund request RF-1A2B3C4D for Rs.600.00", attachment="Refund_Request_RF-1A2B3C4D.pdf")
+    asked["attachments"][0]["file_name"] = "Refund_Request_RF-1A2B3C4D.pdf"
+    assert push(client, asked).status_code == 201
+    assert push(client, asked).get_json() == {"duplicate": True}
+    paid = {**asked, "source_key": "refund-paid:1000-RF-1A2B3C4D", "subject": "Refund RF-1A2B3C4D paid: Rs.600.00"}
+    assert push(client, paid).status_code == 201  # the next step of the same refund is its own notice
+    assert refunds_of(client) == [], "no refund record: the Refund screen lists approved refunds only"
+    items = client.get("/vendors/me/notification-center", headers=customer(84)).get_json()["items"]
+    mine = [i for i in items if i["type"] == "refund"]
+    assert len(mine) == 2 and all(i["link"] == "/refunds?refund=RF-1A2B3C4D" for i in mine)
+    assert [f["fileName"] for f in mine[0]["files"]] == ["Refund_Request_RF-1A2B3C4D.pdf"]
+    # Any other key without a record is refused as before.
+    assert push(client, {**asked, "source_key": "refund:1000-RF-X"}).status_code == 400
+    assert push(client, {**asked, "source_key": "k-no-record"}).status_code == 400

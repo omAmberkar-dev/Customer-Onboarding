@@ -74,7 +74,7 @@ def _wire(settings):
 
 
 def _blueprints():
-    from portal.api.customer import account, agreements, change_requests, customer_documents, customer_finance, customer_home, customer_journey, customer_readiness, customer_refund_requests, customer_refunds, documents, drawdowns, invoice_versions, invoices, las_forms, loan_applications, notification_center, notifications_feed, profile, support_requests
+    from portal.api.customer import account, agreements, change_requests, customer_documents, customer_finance, customer_home, customer_journey, customer_loan_closure, customer_readiness, customer_refund_requests, customer_refunds, documents, drawdowns, invoice_versions, invoices, las_forms, loan_applications, notification_center, notifications_feed, profile, support_requests
     from portal.api.las import change_requests_review, document_sync, las_events, las_integration
     from portal.api.onboarding import login_captcha, onboarding, phone_verification
     return [
@@ -85,7 +85,7 @@ def _blueprints():
         las_integration.bp, las_events.bp, document_sync.bp, document_sync.las_bp, change_requests_review.bp, change_requests_review.las_bp,
         notification_center.bp, notification_center.las_bp,
         # The active customer's workspace, read from LAS.
-        customer_home.bp, support_requests.bp, customer_journey.bp, customer_documents.bp, customer_finance.bp, customer_refunds.bp, customer_refund_requests.bp, customer_readiness.bp,
+        customer_home.bp, support_requests.bp, customer_journey.bp, customer_documents.bp, customer_finance.bp, customer_refunds.bp, customer_refund_requests.bp, customer_loan_closure.bp, customer_readiness.bp,
         notifications_feed.bp, invoice_versions.bp, loan_applications.bp, drawdowns.bp, las_forms.bp,
     ]
 

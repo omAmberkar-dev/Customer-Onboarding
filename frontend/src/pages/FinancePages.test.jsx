@@ -225,7 +225,8 @@ describe('Notification bell', () => {
     const bell = screen.getByRole('button', { name: 'Notifications: 1 unread' })
     await click(bell)
     const panel = screen.getByRole('dialog', { name: 'Notifications' })
-    expect(within(panel).getByText('Needs Your Attention')).toBeTruthy()
+    // The one list of the ten newest (no separate "needs attention" section any more): the overdue item is in it.
+    expect(within(within(panel).getByRole('list', { name: 'Latest notifications' })).getByText('₹4,857.53 is overdue')).toBeTruthy()
     await click(within(panel).getByText('₹4,857.53 is overdue'))
     expect(screen.getByTestId('where').textContent).toBe('/repayments')
     expect(api.markNotificationsRead).toHaveBeenCalledWith(['overdue-2026-10-31'])

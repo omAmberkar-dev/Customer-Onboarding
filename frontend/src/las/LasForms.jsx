@@ -60,7 +60,7 @@ const SUBMIT = {
     label: 'Submit application',
     confirm: {
       title: 'Submit loan application',
-      message: 'Your loan application goes to the LAS maker for review, then to the checker for approval. You can follow it on Loans & Sanctions.',
+      message: 'Your loan application goes to the LAS maker for review, then to the checker for approval. You can follow it on Application & Sanction.',
       ok: 'Submit application',
     },
   },

@@ -17,7 +17,7 @@ export function CollateralTable({ items, label = 'Collateral', note = '' }) {
   const rows = lines(items)
   if (!rows.length) return null
   return (
-    <div className="mt-2 border-t border-[#eef0f3] pt-1.5">
+    <div className="mt-3 min-w-0 border-t border-[#eef0f3] pt-2.5">
       <p className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-500">
         {label}{note && <span className="rounded-full bg-[#e8f1fc] px-1.5 py-px text-[9.5px] normal-case tracking-normal text-brand-700">{note}</span>}
       </p>
@@ -96,7 +96,7 @@ function CollateralRequests({ items }) {
   )
 }
 
-// Collateral health near the top of Loans & Sanctions: what the pledged securities are worth against the loan.
+// Collateral health near the top of Application & Sanction: what the pledged securities are worth against the loan.
 export function CollateralHealth({ journey }) {
   const summary = collateralHealth(journey)
   const currency = summary?.currency || 'INR'

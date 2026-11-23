@@ -603,3 +603,75 @@
     animation: none;
   }
 }
+
+/* ── Notifications: one icon, a sliding panel, a phone entry (2026-11-23) ──────────────────────────────
+   The header's one notifications icon opens a panel that slides in from the right edge on a desktop (the Windows notification panel's
+   place). Below 768 px the icon and the panel are not shown: the Notification Center is an entry at the top of the left navigation
+   drawer instead (AppShell.jsx MobileNotificationEntry), hidden here on a desktop. */
+.shell-nav a.shell-nav__mobile-only {
+  display: none;
+}
+.shell-nav__badge {
+  min-width: 1.2rem;
+  margin-left: auto;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1.2rem;
+  text-align: center;
+}
+@keyframes nc-panel-in {
+  from {
+    opacity: 0.55;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.nc-panel {
+  animation: nc-panel-in 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nc-panel {
+    animation: none;
+  }
+}
+@media (max-width: 768px) {
+  .shell-bell,
+  .nc-desktop-only {
+    display: none;
+  }
+  .shell-nav a.shell-nav__mobile-only {
+    display: flex;
+  }
+}
+
+/* ── A sidebar that never covers the page (2026-11-23) ────────────────────────────────────────────────
+   From 1100 px the rail stays open in its own column, labels shown, with a small gap before the page, so nothing sits under it (the hover
+   widening over the page, which cut the page's title and cards off, stays for the narrower desktops and tablets, 769 to 1099 px). */
+@media (min-width: 1100px) {
+  :root {
+    --shell-rail: 236px;
+  }
+  .shell-app {
+    gap: 14px;
+  }
+  .shell-sidebar__panel,
+  .shell-sidebar:hover .shell-sidebar__panel,
+  .shell-sidebar:has(:focus-visible) .shell-sidebar__panel {
+    width: 100%;
+    min-width: 0;
+    box-shadow: none;
+  }
+  .shell-brand,
+  .shell-brand__text,
+  .shell-sidebar__heading,
+  .shell-nav__label {
+    opacity: 1;
+  }
+}

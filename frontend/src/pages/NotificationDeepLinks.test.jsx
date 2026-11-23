@@ -113,7 +113,7 @@ describe('Loans & Drawdown', () => {
   })
 })
 
-describe('Loans & Sanctions', () => {
+describe('Application & Sanction', () => {
   it('rings the sanction a notification names', async () => {
     await at('/loans?sanction=9990-10000249', <MyLoansPage />)
     const card = document.getElementById('loans-sanction-9990-10000249')

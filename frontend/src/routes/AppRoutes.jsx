@@ -13,6 +13,7 @@ import LoansDrawdownPage from '../pages/LoansDrawdownPage'
 import RepaymentSchedulePage from '../pages/RepaymentSchedulePage'
 import PaymentsPage from '../pages/PaymentsPage'
 import RefundsPage from '../pages/RefundsPage'
+import LoanClosurePage from '../pages/LoanClosurePage'
 import HomePage from '../pages/HomePage'
 import SupportPage from '../pages/SupportPage'
 import NotFoundPage from '../pages/NotFoundPage'
@@ -36,6 +37,8 @@ export default function AppRoutes() {
         <Route path="/payments" element={<ProtectedRoute stages={[STAGES.active]}><PaymentsPage /></ProtectedRoute>} />
         {/* Refunds the bank approved (customer_refunds.py); a refund notification opens /refunds?refund=<id>. */}
         <Route path="/refunds" element={<ProtectedRoute stages={[STAGES.active]}><RefundsPage /></ProtectedRoute>} />
+        {/* Loan Closure requests (customer_loan_closure.py); a closure notification opens /loan-closure?request=<id>. */}
+        <Route path="/loan-closure" element={<ProtectedRoute stages={[STAGES.active]}><LoanClosurePage /></ProtectedRoute>} />
         {/* Documents: the customer's KYC documents (uploaded and held by LAS, with change requests) and loan PDFs. */}
         <Route path="/documents" element={<ProtectedRoute stages={[STAGES.active]}><DocumentsPage /></ProtectedRoute>} />
         <Route path="/invoices" element={<ProtectedRoute stages={[STAGES.active]}><InvoiceDashboardPage /></ProtectedRoute>} />

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, ChevronRight, LifeBuoy, LogOut, Menu, UserCog, X } from 'lucide-react'
+import { ArrowLeft, Bell, ChevronDown, ChevronRight, LifeBuoy, LogOut, Menu, UserCog, X } from 'lucide-react'
 import AppLogo from '../common/AppLogo'
 import FourthSignalMark from '../common/FourthSignalMark'
 import useAuth from '../../hooks/useAuth'
 import VendorProfilePanel from './VendorProfilePanel'
 import AgreementBanner from './AgreementBanner'
 import NotificationBell from './NotificationBell'
-import NotificationCenterLink from './NotificationCenterLink'
+import { NOTIFICATION_UNREAD_EVENT } from '../../utils/liveEvents'
 import { NAV_ITEMS, isActivePath, pageFor } from './navigation'
 import { OPEN_PROFILE_EVENT } from '../../utils/events'
 import { STAGES, WAITING_STAGES, homeForStage } from '../../utils/stages'
@@ -102,6 +102,25 @@ function NavEntry({ item, pathname, onProfile }) {
   const body = <><span className="shell-nav__icon"><Icon aria-hidden="true" /></span><span className="shell-nav__label">{item.label}</span></>
   if (item.profile) return <button type="button" onClick={onProfile} title={item.label}>{body}</button>
   return <Link to={item.to} aria-current={active ? 'page' : undefined} title={item.label}>{body}</Link>
+}
+
+// The Notification Center in the left navigation drawer, for a phone (2026-11-23): the header's notifications icon is not shown below 768 px, so
+// the drawer opens the page instead, with the unread count the icon works out. Not shown on a desktop (shell.css .shell-nav__mobile-only).
+function MobileNotificationEntry({ pathname }) {
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    const on = (e) => setCount(Number(e.detail?.count) || 0)
+    window.addEventListener(NOTIFICATION_UNREAD_EVENT, on)
+    return () => window.removeEventListener(NOTIFICATION_UNREAD_EVENT, on)
+  }, [])
+  const here = pathname === '/notifications'
+  return (
+    <Link to="/notifications" className="shell-nav__mobile-only" aria-current={here ? 'page' : undefined} title="Notification Center" aria-label={count ? `Notification Center: ${count} unread` : 'Notification Center'}>
+      <span className="shell-nav__icon"><Bell aria-hidden="true" /></span>
+      <span className="shell-nav__label">Notification Center</span>
+      {count > 0 && <b className="shell-nav__badge" aria-hidden="true">{count > 99 ? '99+' : count}</b>}
+    </Link>
+  )
 }
 
 // The page header: the eyebrow, the title and the description, with the page's actions at the right.
@@ -213,6 +232,7 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
               </Link>
               <p className="shell-sidebar__heading">Workspace</p>
               <nav className="shell-nav" aria-label="Portal navigation">
+                {user && isActive && <MobileNotificationEntry pathname={location.pathname} />}
                 {NAV_ITEMS.filter((i) => i.group !== 'account').map((item) => <NavEntry key={item.label} item={item} pathname={location.pathname} onProfile={openProfile} />)}
                 <hr className="shell-nav__rule" />
                 {NAV_ITEMS.filter((i) => i.group === 'account').map((item) => <NavEntry key={item.label} item={item} pathname={location.pathname} onProfile={openProfile} />)}
@@ -242,8 +262,7 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
               {breadcrumb && <Breadcrumbs page={breadcrumb} homePath={homePath} linkHome={isActive} />}
             </div>
             <div className="shell-topbar__right">
-              {/* The Notification Center and the bell only exist once onboarding is complete. */}
-              {user && isActive && <NotificationCenterLink />}
+              {/* The ONE notifications icon only exists once onboarding is complete; below 768 px the Notification Center is in the left drawer. */}
               {user && isActive && <NotificationBell />}
               <AccountMenu name={name} canViewProfile={canViewProfile} onProfile={openProfile} onSignOut={handleSignOut} />
             </div>

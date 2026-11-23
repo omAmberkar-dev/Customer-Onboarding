@@ -50,7 +50,9 @@ function Section({ icon: Icon, title, items, empty, notice, children }) {
         {items.length > 0 && <span className="rounded-full bg-[#e8f1fc] px-2 py-0.5 text-[11px] font-bold text-brand-700">{items.length}</span>}
       </h2>
       {notice && <p role="status" className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{notice}</p>}
-      {items.length ? <div className="grid gap-2">{children}</div> : <p className={`${card} px-3.5 py-3 text-xs text-slate-500`}>{empty}</p>}
+      {/* One column that may shrink to its third of the row (grid-cols-1 is minmax(0, 1fr); a bare grid's automatic column grows to its widest
+          content, the Collateral table, and the card ran over the next column). The table then scrolls sideways inside its own card. */}
+      {items.length ? <div className="grid min-w-0 grid-cols-1 gap-2">{children}</div> : <p className={`${card} px-3.5 py-3 text-xs text-slate-500`}>{empty}</p>}
     </section>
   )
 }
@@ -110,7 +112,7 @@ export default function MyLoansPage() {
   useFocusTarget(target, Boolean(journey?.onboarded))
   return (
     <AppShell
-      breadcrumb="Loans & Sanctions"
+      breadcrumb="Application & Sanction"
       actions={journey?.onboarded && <Button variant="secondary" className="min-h-8! px-3! text-[12.5px]!" onClick={load} disabled={loading}>{loading ? <Loader /> : <RefreshCw size={16} />} Refresh</Button>}
     >
       <PageContainer className="pb-4">

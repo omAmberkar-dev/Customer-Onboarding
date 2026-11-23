@@ -8,7 +8,7 @@ import { clearFinanceCache } from '../utils/finance'
 import { FINANCE, NOTIFICATIONS } from '../test/financeFixture'
 
 /*
- * Loans & Sanctions with the loan tracker, through the real routes, on a journey shaped as LAS's customer journey API
+ * Application & Sanction with the loan tracker, through the real routes, on a journey shaped as LAS's customer journey API
  * answers (its customer-journey.mjs), stubbed at the API module as isolated test data.
  */
 vi.mock('../api/vendorApi', async (importOriginal) => (await import('../test/vendorApiMock')).mockVendorApi(await importOriginal(), {
@@ -142,7 +142,7 @@ describe('Your sanctions', () => {
   })
 })
 
-describe('Collateral on Loans & Sanctions', () => {
+describe('Collateral on Application & Sanction', () => {
   it('shows the collateral health strip near the top and the collateral under its sanction', async () => {
     const line = { lineNo: 1, security: 'Reliance Industries', isin: 'INE002A01018', quantity: 1000, unitValue: 2500, value: 2500000, ltvPct: 50, maxLoanAmount: 1250000, currency: 'INR', pledgeStatus: 'Pledged', dealNo: '' }
     api.getMyLoans.mockResolvedValue({ ...LAS_JOURNEY, sanctions: [LAS_JOURNEY.sanctions[0], { ...LAS_JOURNEY.sanctions[1], collateral: [line] }],
@@ -153,6 +153,13 @@ describe('Collateral on Loans & Sanctions', () => {
     expect(strip.querySelector('[data-health]').textContent).toBe('Margin call')
     expect(within(strip).getByRole('list', { name: 'Collateral Requests' })).toBeTruthy()
     expect(screen.getAllByRole('table', { name: 'Collateral' })).toHaveLength(1)
+    // The Collateral table is wide (a minimum width), so the card that holds it must stay within its own column of the Sanctions / Drawdowns / Invoices
+    // row and let the table scroll sideways inside it: a bare grid's automatic column grew to the table and the card ran over the Drawdowns column.
+    const column = screen.getByRole('table', { name: 'Collateral' }).closest('section')
+    expect(column.className).toMatch(/\bmin-w-0\b/)
+    expect(column.querySelector(':scope > div').className).toMatch(/\bgrid-cols-1\b/)
+    expect(column.querySelector(':scope > div').className).toMatch(/\bmin-w-0\b/)
+    expect(screen.getByRole('table', { name: 'Collateral' }).parentElement.className).toMatch(/\boverflow-x-auto\b/)
   })
 
   it('an older LAS without collateral keys: the page still renders and says collateral can’t be loaded', async () => {

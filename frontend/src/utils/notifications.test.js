@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fromBell, fromCenter, keepDerived, markUnifiedRead, mergeNotifications, unreadOf, workflowOf } from './notifications'
+import { bellWhen, fromBell, fromCenter, keepDerived, markUnifiedRead, mergeNotifications, unreadOf, workflowOf } from './notifications'
 
 /*
  * The one list (utils/notifications.js): the Notification Center's messages and the bell's own items in one shape, newest first, the
@@ -33,8 +33,34 @@ describe('the merged list', () => {
       [message('comm-1', '2026-11-19T05:00:00'), message('comm-3', '2026-11-19T09:00:00'), message('comm-2', '2026-11-18T23:59:00')],
       [bell('onb-1', 'onboarding', 'checker', '2026-11-19'), bell('onb-0', 'onboarding', 'submitted', '2026-11-10')],
     )
-    // A bell item is dated by the day only, taken as noon, so on 19 Nov it sits between the 09:00 push and an evening one.
-    expect(merged.map((n) => n.id)).toEqual(['onb-1', 'comm-3', 'comm-1', 'comm-2', 'onb-0'])
+    // A bell item is dated by the day only, counted from the start of that day: on 19 Nov it sits below both pushes of that day (which have a
+    // real time) and above the previous evening's.
+    expect(merged.map((n) => n.id)).toEqual(['comm-3', 'comm-1', 'onb-1', 'comm-2', 'onb-0'])
+  })
+
+  it('never lets a bell item dated in the future (a due date, a value date) sit above what has just happened', () => {
+    const now = new Date()
+    const day = (offset) => {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset)
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    }
+    const merged = mergeNotifications(
+      [message('comm-now', `${day(0)}T13:03:58`), message('comm-earlier', `${day(-1)}T14:48:00`)],
+      [bell('due-later', 'repayments', 'due', day(5)), bell('ahead-tomorrow', 'onboarding', 'checker', day(1)), bell('stage-today', 'onboarding', 'submitted', day(0))],
+    )
+    // The push at 13:03 today is first; the items dated ahead count as today (start of day), so they follow it, still above yesterday's push.
+    expect(merged[0].id).toBe('comm-now')
+    expect(merged.at(-1).id).toBe('comm-earlier')
+    expect(merged.slice(1, 4).map((n) => n.id).sort()).toEqual(['ahead-tomorrow', 'due-later', 'stage-today'])
+    // The date shown is today, never a day that has not come.
+    expect(merged.find((n) => n.id === 'due-later').when).toBe(`${day(0)}T00:00:00`)
+  })
+
+  it('counts a bell item’s day from its start, and a missing day as no time at all', () => {
+    expect(bellWhen('2026-11-19', '2026-11-23')).toBe('2026-11-19T00:00:00')
+    expect(bellWhen('2026-12-01', '2026-11-23')).toBe('2026-11-23T00:00:00')
+    expect(bellWhen('', '2026-11-23')).toBe('')
+    expect(bellWhen(undefined, '2026-11-23')).toBe('')
   })
 
   it('tells the same notification once (an agreement event is in both sources) and the centre’s copy wins', () => {

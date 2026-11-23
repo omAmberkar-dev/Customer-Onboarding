@@ -118,7 +118,7 @@ function ApplicationsTable({ items }) {
   )
 }
 
-// My loan applications on Loans & Sanctions: apply for a loan (sent straight to LAS, where it is Pending with the LAS
+// My loan applications on Application & Sanction: apply for a loan (sent straight to LAS, where it is Pending with the LAS
 // maker) and follow each application's LAS status. One can be pending with LAS at a time.
 export default function LoanApplications() {
   const [data, setData] = useState(null)

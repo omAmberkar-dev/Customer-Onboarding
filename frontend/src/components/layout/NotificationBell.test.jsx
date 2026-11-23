@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import * as api from '../../api/vendorApi'
-import NotificationBell, { LATEST } from './NotificationBell'
+import { NOTIFICATION_CENTER_CHANGED_EVENT } from '../../api/notifications'
+import NotificationBell, { LATEST, REFRESH_MS } from './NotificationBell'
 import AppShell from './AppShell'
-import { NOTIFICATION_CENTER_ARRIVED_EVENT } from '../../utils/liveEvents'
+import { NOTIFICATION_CENTER_ARRIVED_EVENT, NOTIFICATION_UNREAD_EVENT } from '../../utils/liveEvents'
 
 /*
- * The header's Notifications panel (NotificationBell.jsx) with the backend stubbed at the API module, every call of it (isolated test
+ * The header's ONE notifications icon and its sliding panel (NotificationBell.jsx) with the backend stubbed at the API module, every call of it (isolated test
  * data, never presented as live). It shows what needs the customer first, then the LATEST TEN notifications, newest at the top and
  * older below, from the one list the Notification Center page shows (utils/notifications.js): what LAS pushed, and the bell's own
  * items LAS does not push. Opening one marks it read and goes to its own record; the badge counts every unread one; a push appears
@@ -53,7 +54,7 @@ async function openBell(ui = <NotificationBell />) {
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Notifications/ })) })
   return screen.getByRole('dialog', { name: 'Notifications' })
 }
-const titles = (panel) => within(within(panel).getByRole('region', { name: /^Latest/ })).getAllByRole('listitem').map((li) => li.querySelector('b').textContent.replace(' (unread)', ''))
+const titles = (panel) => within(within(panel).getByRole('list', { name: 'Latest notifications' })).getAllByRole('listitem').map((li) => li.querySelector('b').textContent.replace(' (unread)', ''))
 
 beforeEach(() => {
   auth.stage = 'maker_review'
@@ -68,50 +69,77 @@ afterEach(() => {
 })
 
 describe('Notifications panel', () => {
-  it('asks the Notification Center for the latest ten and shows them newest first, with the rest behind View All', async () => {
+  it('asks for the latest ten and lists them newest first, with one plain link to the Notification Center', async () => {
     const panel = await openBell()
     expect(api.getNotificationCenter).toHaveBeenCalledWith({ limit: LATEST })
     const shown = titles(panel)
     expect(shown).toHaveLength(LATEST)
-    // Newest at the top (the 12th receipt, 12:00), the disbursed item (18 Nov) and the application's stage below, older than every push.
-    expect(shown[0]).toBe('Receipt 3012 approved')
-    expect(shown.slice(0, 3)).toEqual(['Receipt 3012 approved', 'Receipt 3011 approved', 'Receipt 3010 approved'])
-    expect(within(panel).getByRole('link', { name: /View All Notifications/ }).getAttribute('href')).toBe('/notifications')
+    // Newest at the top: the due-soon item is dated 20 Nov, then the receipts of 19 Nov from the 12th (12:00) down; the older bell items are cut off.
+    expect(shown.slice(0, 4)).toEqual(['₹500.00 due on 2026-11-20', 'Receipt 3012 approved', 'Receipt 3011 approved', 'Receipt 3010 approved'])
+    const link = within(panel).getByRole('link', { name: /Open Notification Center/ })
+    expect(link.getAttribute('href')).toBe('/notifications')
+    // No second "show all" mechanism: the history is the page's.
+    expect(within(panel).queryByRole('button', { name: /Show All/ })).toBeNull()
   })
 
-  it('puts what needs the customer first, apart from the ten, and leaves out what LAS pushes', async () => {
+  it('is a Windows-style panel from the right edge, the full height, with its own scroll; the page behind is untouched', async () => {
     const panel = await openBell()
-    const attention = within(panel).getByRole('region', { name: /Needs Your Attention/ })
-    expect(within(attention).getByText('₹500.00 due on 2026-11-20')).toBeTruthy()
-    expect(within(attention).getByText('Due Soon')).toBeTruthy() // the stage chip
+    expect(panel.className).toMatch(/\bnc-panel\b/)
+    expect(panel.className).toMatch(/\bright-0\b/)
+    expect(panel.className).toMatch(/\binset-y-0\b/)
+    expect(panel.className).toMatch(/w-\[24rem\]/)
+    expect(panel.className).toMatch(/max-w-full/)
+    expect(screen.getByTestId('notification-panel-list').className).toMatch(/overflow-y-auto/)
+    expect(screen.getByTestId('where').textContent).toBe('/start')
+  })
+
+  it('leaves out what LAS pushes from the bell’s own items, and never repeats one', async () => {
+    const panel = await openBell()
     const all = within(panel).getAllByRole('listitem').map((li) => li.textContent)
-    expect(all.filter((t) => t.includes('₹500.00 due')).length).toBe(1) // not repeated among the latest
+    expect(all.filter((t) => t.includes('₹500.00 due')).length).toBe(1)
     expect(all.some((t) => t.includes('raised by your relationship manager'))).toBe(false)
     expect(all.some((t) => t.includes('Payment of ₹12,000.00 confirmed'))).toBe(false)
+    expect(within(panel).getByText('Due Soon')).toBeTruthy() // the stage chip
   })
 
   it('keeps the application’s own stages for a customer who has had no push yet', async () => {
     api.getNotificationCenter.mockResolvedValue({ items: [], unread: 0, readState: true, unavailable: [] })
     const panel = await openBell()
-    expect(titles(panel)).toEqual(['₹10,00,000.00 disbursed to you', 'Your application was sent to the checker for approval'])
+    expect(titles(panel)).toEqual(['₹500.00 due on 2026-11-20', '₹10,00,000.00 disbursed to you', 'Your application was sent to the checker for approval'])
   })
 
-  it('counts every unread one on the bell, not only the ten it lists', async () => {
+  it('counts every unread one on the icon, not only the ten it lists', async () => {
     await openBell()
     // 12 unread messages in the Notification Center + the bell's own unread ones that are shown (the due-soon action).
     expect(screen.getByRole('button', { name: 'Notifications: 13 unread' })).toBeTruthy()
   })
 
-  it('opens a notification at its own record and marks it read, on the side that holds it', async () => {
+  it('tells the phone drawer the count, whenever it changes', async () => {
+    const counts = []
+    const on = (e) => counts.push(e.detail.count)
+    window.addEventListener(NOTIFICATION_UNREAD_EVENT, on)
+    try {
+      await openBell()
+      expect(counts.at(-1)).toBe(13)
+      api.getNotificationCenter.mockResolvedValue({ ...CENTER, unread: 5 })
+      await act(async () => { window.dispatchEvent(new Event(NOTIFICATION_CENTER_ARRIVED_EVENT)) })
+      expect(counts.at(-1)).toBe(6)
+    } finally {
+      window.removeEventListener(NOTIFICATION_UNREAD_EVENT, on)
+    }
+  })
+
+  it('opens a notification at its own record, marks it read on the side that holds it, and closes the panel', async () => {
     let panel = await openBell()
     await act(async () => { fireEvent.click(within(panel).getByText('Receipt 3012 approved')) })
     expect(screen.getByTestId('where').textContent).toBe('/payments?receipt=3012')
     expect(api.markNotificationCenterRead).toHaveBeenCalledWith(['comm-12'])
-    // The server now holds that read mark, as it would: the next answer has it read.
-    api.getNotificationCenter.mockResolvedValue({ ...CENTER, items: CENTER.items.map((i) => (i.id === 'comm-12' ? { ...i, read: true } : i)), unread: 11 })
     expect(api.markNotificationsRead).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).toBeNull()
-    panel = await (async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Notifications/ })) }); return screen.getByRole('dialog', { name: 'Notifications' }) })()
+    // The server now holds that read mark, as it would: the next answer has it read.
+    api.getNotificationCenter.mockResolvedValue({ ...CENTER, items: CENTER.items.map((i) => (i.id === 'comm-12' ? { ...i, read: true } : i)), unread: 11 })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Notifications/ })) })
+    panel = screen.getByRole('dialog', { name: 'Notifications' })
     await act(async () => { fireEvent.click(within(panel).getByText('₹500.00 due on 2026-11-20')) })
     expect(api.markNotificationsRead).toHaveBeenCalledWith(['due-2026-11-20'])
     expect(screen.getByTestId('where').textContent).toBe('/repayments')
@@ -122,10 +150,17 @@ describe('Notifications panel', () => {
     expect(screen.getByTestId('where').textContent).toBe('/payments?receipt=3012')
   })
 
-  it('shows a message LAS just pushed at the top at once, without opening it again or asking for the bell’s slow items', async () => {
+  it('goes to the Notification Center from its link and closes the panel', async () => {
+    const panel = await openBell()
+    await act(async () => { fireEvent.click(within(panel).getByRole('link', { name: /Open Notification Center/ })) })
+    expect(screen.getByTestId('where').textContent).toBe('/notifications')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('shows a message LAS just pushed at the top at once, without asking for the bell’s slow items', async () => {
     const panel = await openBell()
     const before = api.getMyNotifications.mock.calls.length
-    const fresh = pushed(13, { subject: 'Collateral sale initiated on Sanction 100132', type: 'collateral', link: '/loans?focus=collateral&sanction_no=100132' })
+    const fresh = pushed(13, { subject: 'Collateral sale initiated on Sanction 100132', type: 'collateral', link: '/loans?focus=collateral&sanction_no=100132', at: '2026-11-21T09:00:00' })
     api.getNotificationCenter.mockResolvedValue({ ...CENTER, items: [fresh, ...CENTER_ITEMS].slice(0, LATEST), unread: 13 })
     await act(async () => { window.dispatchEvent(new Event(NOTIFICATION_CENTER_ARRIVED_EVENT)) })
     expect(titles(panel)[0]).toBe('Collateral sale initiated on Sanction 100132')
@@ -142,19 +177,24 @@ describe('Notifications panel', () => {
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeTruthy()
   })
 
-  it('closes on Escape and gives the focus back to the bell', async () => {
+  it('closes on Escape, on its close button and on a click outside, giving the focus back to the icon', async () => {
     await openBell()
     const bell = screen.getByRole('button', { name: /^Notifications/ })
     await act(async () => { fireEvent.keyDown(document, { key: 'Escape' }) })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(bell)
+    await act(async () => { fireEvent.click(bell) })
+    await act(async () => { fireEvent.click(within(screen.getByRole('dialog', { name: 'Notifications' })).getByRole('button', { name: 'Close' })) })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await act(async () => { fireEvent.click(bell) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Close notifications' })) })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('fits a phone: across the screen under the header, hanging from the bell from sm up', async () => {
+  it('is desktop only: the icon and the panel are hidden below 768 px by the shell’s own styles', async () => {
     const panel = await openBell()
-    expect(panel.className).toMatch(/\bfixed\b/)
-    expect(panel.className).toMatch(/\binset-x-2\b/)
-    expect(panel.className).toMatch(/sm:w-\[24rem\]/)
+    expect(screen.getByRole('button', { name: /^Notifications/ }).className).toMatch(/\bshell-bell\b/)
+    expect(panel.parentElement.className).toMatch(/\bnc-desktop-only\b/)
   })
 
   it('says when there is nothing, and one source failing never hides the other', async () => {
@@ -179,8 +219,52 @@ describe('Notifications panel', () => {
   })
 })
 
+describe('The one icon: a new message from LAS', () => {
+  const fresh = pushed(13, { subject: 'Sanction SN-78 approved - Sanction Memo attached', files: [{ index: 1, fileName: 'Sanction_Memo_SN-78.pdf', size: 2048 }], at: '2026-11-21T09:00:00' })
+  const arrive = async () => {
+    api.getNotificationCenter.mockResolvedValue({ ...CENTER, items: [fresh, ...CENTER_ITEMS].slice(0, LATEST), unread: 13 })
+    await act(async () => { window.dispatchEvent(new Event(NOTIFICATION_CENTER_CHANGED_EVENT)) })
+  }
+
+  it('says nothing about what was already there at sign-in, and raises the arrival event and an alert for what is new', async () => {
+    const arrived = vi.fn()
+    window.addEventListener(NOTIFICATION_CENTER_ARRIVED_EVENT, arrived)
+    try {
+      await act(async () => { render(<MemoryRouter initialEntries={['/start']}><NotificationBell /><Where /></MemoryRouter>) })
+      expect(screen.queryByTestId('nc-alert')).toBeNull()
+      expect(arrived).not.toHaveBeenCalled()
+      await arrive()
+      const alert = screen.getByTestId('nc-alert')
+      expect(within(alert).getByText('New notification')).toBeTruthy()
+      expect(within(alert).getByText('Sanction SN-78 approved - Sanction Memo attached')).toBeTruthy()
+      expect(within(alert).getByText('Sanction_Memo_SN-78.pdf')).toBeTruthy()
+      expect(within(alert).getByRole('link', { name: 'Open in Notification Center' }).getAttribute('href')).toBe('/notifications')
+      expect(arrived).toHaveBeenCalledTimes(1)
+      // The same check again finds nothing new: no second alert event.
+      await act(async () => { window.dispatchEvent(new Event(NOTIFICATION_CENTER_CHANGED_EVENT)) })
+      expect(arrived).toHaveBeenCalledTimes(1)
+      await act(async () => { fireEvent.click(within(alert).getByRole('button', { name: 'Dismiss' })) })
+      expect(screen.queryByTestId('nc-alert')).toBeNull()
+    } finally {
+      window.removeEventListener(NOTIFICATION_CENTER_ARRIVED_EVENT, arrived)
+    }
+  })
+
+  it('checks again every REFRESH_MS while the tab is visible', async () => {
+    vi.useFakeTimers()
+    try {
+      await act(async () => { render(<MemoryRouter><NotificationBell /></MemoryRouter>) })
+      const calls = api.getNotificationCenter.mock.calls.length
+      await act(async () => { await vi.advanceTimersByTimeAsync(REFRESH_MS) })
+      expect(api.getNotificationCenter.mock.calls.length).toBeGreaterThan(calls)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('The shell', () => {
-  it('shows the bell to an active customer, and not to one still in onboarding (their application page tells them)', async () => {
+  it('shows the one icon to an active customer, and not to one still in onboarding (their application page tells them)', async () => {
     await act(async () => { render(<MemoryRouter initialEntries={['/start']}><AppShell><p>Page</p></AppShell></MemoryRouter>) })
     expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull()
     cleanup()
@@ -188,5 +272,19 @@ describe('The shell', () => {
     const panel = await openBell(<AppShell><p>Page</p></AppShell>)
     expect(panel).toBeTruthy()
     expect(within(panel).getByText('Receipt 3012 approved')).toBeTruthy()
+  })
+
+  it('has ONE notifications icon in the header (no second Notification Center icon), and the Notification Center in the phone drawer with the count', async () => {
+    auth.stage = 'active'
+    await act(async () => { render(<MemoryRouter initialEntries={['/home']}><AppShell><p>Page</p></AppShell></MemoryRouter>) })
+    const header = screen.getByRole('banner')
+    // The icon is the only notifications control in the header, and nothing in it links to the Notification Center page.
+    expect(within(header).getAllByRole('button', { name: /^Notifications/ })).toHaveLength(1)
+    expect(within(header).queryByRole('link', { name: /^Notification Center/ })).toBeNull()
+    // The drawer's entry (hidden on a desktop by shell.css) goes to the page and shows the same unread count.
+    const entry = within(screen.getByRole('navigation', { name: 'Portal navigation' })).getByRole('link', { name: 'Notification Center: 13 unread' })
+    expect(entry.getAttribute('href')).toBe('/notifications')
+    expect(entry.className).toMatch(/shell-nav__mobile-only/)
+    expect(within(screen.getByRole('navigation', { name: 'Portal navigation' })).getAllByRole('link')[0]).toBe(entry)
   })
 })

@@ -101,10 +101,14 @@ describe('Notification Center', () => {
     const cells = within(row('Your drawdown DD-501')).getAllByRole('cell').map((c) => c.textContent)
     expect(cells).toEqual(expect.arrayContaining(['1000-55', 'SN-77', 'DD-501']))
     expect(within(row('Your drawdown DD-501')).getByText('16 Nov 2026', { exact: false })).toBeTruthy()
+    // ONE icon in the header (the bell: it opens the sliding panel), and the phone drawer's own entry to this page, both with the count.
+    expect(screen.getByRole('button', { name: 'Notifications: 2 unread' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Notification Center: 2 unread' }).getAttribute('href')).toBe('/notifications')
-    // ONE list: no category tabs (Emails, Memos, Invoices, Agreements, Receipts, ...), only the unread toggle.
-    for (const tab of ['All', 'Emails', 'Memos', 'Invoices', 'Agreements', 'Receipts', 'Allocations', 'Drawdowns', 'Sanctions'])
+    // ONE screen: the old per-type tabs are not here; the nine subsections (2026-11-23) are, within it, with All.
+    for (const tab of ['Emails', 'Memos', 'Invoices', 'Agreements', 'Receipts', 'Allocations', 'Drawdowns', 'Sanctions'])
       expect(screen.queryByRole('button', { name: new RegExp(`^${tab}\\d*$`) })).toBeNull()
+    for (const tab of ['All', 'Sanction Memo', 'Disbursement Memo', 'Agreement', 'Invoice', 'Receipt', 'Refund', 'Limit Monitoring', 'Prepayment', 'Loan Closure'])
+      expect(screen.getByRole('button', { name: new RegExp(`^${tab} \\d`) })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Unread Only/ }).textContent).toBe('Unread Only2')
     // Nothing anywhere uploads, replaces or deletes a document.
     expect(screen.queryByRole('button', { name: /upload|delete|replace|remove|edit/i })).toBeNull()
@@ -164,7 +168,7 @@ describe('Notification Center', () => {
     expect(within(panel).getByText('Your sanction is approved.')).toBeTruthy()
     expect(within(panel).getByText('Sanction_Memo_SN-77.pdf')).toBeTruthy()
     expect(within(panel).queryByText('View Only')).toBeNull()
-    expect(within(panel).getByRole('link', { name: /Go to Loans & Sanctions/ }).getAttribute('href')).toBe('/loans')
+    expect(within(panel).getByRole('link', { name: /Go to Application & Sanction/ }).getAttribute('href')).toBe('/loans')
     await act(async () => { fireEvent.click(within(panel).getByRole('button', { name: 'Download Sanction Memo' })) })
     expect(api.downloadLoanDocument).toHaveBeenCalledWith('sanction', '1000-55', 'Sanction_Memo_SN-77.pdf')
     await act(async () => { fireEvent.click(within(panel).getByRole('button', { name: 'View Sanction Memo' })) })
@@ -258,7 +262,7 @@ describe('Notification Center', () => {
     expect(screen.queryByRole('button', { name: /Mark all read/ })).toBeNull()
     await open('Sanction SN-77 approved')
     expect(api.markNotificationCenterRead).not.toHaveBeenCalled()
-    expect(within(document.getElementById('nc-item-comm-1')).getByRole('link', { name: /Go to Loans & Sanctions/ })).toBeTruthy()
+    expect(within(document.getElementById('nc-item-comm-1')).getByRole('link', { name: /Go to Application & Sanction/ })).toBeTruthy()
   })
 
   it('shows empty, partly unavailable and unavailable states', async () => {
@@ -313,7 +317,7 @@ describe('Notification Center', () => {
     answer({ items: [KEPT, ...ALL.items], unread: 3, counts: { ...ALL.counts, memo: 2 } })
     await act(async () => { window.dispatchEvent(new Event(api.NOTIFICATION_CENTER_CHANGED_EVENT)) })
     const alert = screen.getByTestId('nc-alert')
-    expect(alert.textContent).toContain('New message')
+    expect(alert.textContent).toContain('New notification')
     expect(alert.textContent).toContain(KEPT.subject)
     expect(alert.textContent).toContain('Sanction_Memo_SN-78.pdf')
     expect(screen.getByRole('link', { name: 'Notification Center: 3 unread' })).toBeTruthy()
@@ -349,5 +353,115 @@ describe('SafeHtml', () => {
     for (const bad of ['javascript:alert(1)', 'JAVASCRIPT:alert(1)', 'java\tscript:alert(1)', ' javascript:x', 'data:text/html,x', 'vbscript:x', '/relative', '', null]) {
       expect(safeHref(bad)).toBeNull()
     }
+  })
+})
+
+describe('The nine subsections', () => {
+  // What notification_center.py answers for LAS's events: each item carries the `category` the backend worked out.
+  const item = (id, type, subject, category, at, extra = {}) => ({
+    id, type, subject, summary: '', at, sentTo: null, applicationRef: null, sanctionNo: '9', drawdownNo: null, attachment: null, document: null,
+    hasBody: false, files: [], link: '/loans', source: 'LAS', read: false, category, ...extra,
+  })
+  const pdf = (name) => [{ index: 1, fileName: name, size: 2048 }]
+  const EVENTS = [
+    item('comm-10', 'memo', 'Sanction 9 approved - Sanction Memo attached', 'sanction', '2026-11-20T09:00:00', { files: pdf('Sanction_Memo_9.pdf'), attachment: 'Sanction_Memo_9.pdf' }),
+    item('comm-12', 'sanction', 'Pledge successful for your loan application 55', 'sanction', '2026-11-19T09:00:00', { files: pdf('Pledge_Confirmation_55.pdf') }),
+    item('comm-11', 'memo', 'Drawdown 700001 approved - Drawdown Memo attached', 'disbursement', '2026-11-21T09:00:00', { files: pdf('Drawdown_Memo_700001.pdf'), link: '/drawdowns?request=1000-77' }),
+    item('comm-19', 'drawdown', 'Loan amount of Rs.1,00,000.00 paid for drawdown 700001', 'disbursement', '2026-11-21T12:00:00', { files: pdf('Loan_Payment_Advice_700001.pdf'), link: '/drawdowns?request=1000-77' }),
+    item('agr-5', 'agreement', 'Your loan agreement is ready to sign', 'agreement', '2026-11-18T10:00:00', { link: '/agreements', source: 'Portal' }),
+    item('comm-18', 'invoice', 'Interest invoice for October 2026', 'invoice', '2026-11-16T09:00:00', { attachment: 'Invoice.pdf', document: { kind: 'invoice', id: 'aW52LTEw' }, link: '/invoices' }),
+    item('comm-13', 'receipt', 'Receipt 30000005: payment of Rs.25,000.00 approved', 'receipt', '2026-11-22T09:00:00', { link: '/payments?receipt=30000005' }),
+    item('comm-14', 'refund', 'Refund RF-1A2B3C4D paid: Rs.600.00', 'refund', '2026-11-23T09:00:00', { files: pdf('Refund_Payment_Advice.pdf'), link: '/refunds?refund=RF-1A2B3C4D' }),
+    item('comm-15', 'collateral', 'Margin shortfall on Sanction 9', 'limit', '2026-11-18T09:00:00', { link: '/loans?focus=collateral&sanction_no=9' }),
+    item('comm-16', 'collateral', 'Repayment performed on Sanction 9', 'prepayment', '2026-11-17T09:00:00', { files: pdf('Prepayment_Advice_PP-1.pdf'), link: '/loans?focus=collateral&sanction_no=9' }),
+    item('comm-17', 'closure', 'Facility 9 closed - Loan Closure Letter attached', 'closure', '2026-11-24T09:00:00', { files: pdf('Loan_Closure_Letter_9.pdf'), link: '/loan-closure?request=CR-ABCD1234' }),
+    item('comm-20', 'email', 'Welcome to the portal', null, '2026-11-15T09:00:00', { summary: 'Your account is ready.' }),
+  ]
+  const shownTitles = () => rows().map((r) => r.querySelector('b').textContent.replace(' (unread)', ''))
+  const tab = (name) => within(screen.getByRole('group', { name: 'Subsections' })).getByRole('button', { name: new RegExp(`^${name} \\d`) })
+  const go = async (name) => { await act(async () => { fireEvent.click(tab(name)) }) }
+
+  beforeEach(() => answer({ items: EVENTS, unread: EVENTS.length }))
+
+  it('keeps all nine inside the one Notification Center, with All showing every notification, newest first', async () => {
+    await renderCenter()
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    // Every notification in a subsection (11 of the 12 sent); the plain welcome email has no document and no subsection, so it is the bell's.
+    expect(shownTitles()).toHaveLength(EVENTS.length - 1)
+    expect(shownTitles()).not.toContain('Welcome to the portal')
+    expect(shownTitles()[0]).toBe('Facility 9 closed - Loan Closure Letter attached')
+    expect(shownTitles().at(-1)).toBe('Interest invoice for October 2026')
+  })
+
+  it('keeps the Sanction Memo and the Disbursement Memo apart, each with its own events', async () => {
+    await renderCenter()
+    await go('Sanction Memo')
+    expect(shownTitles()).toEqual(['Sanction 9 approved - Sanction Memo attached', 'Pledge successful for your loan application 55'])
+    await go('Disbursement Memo')
+    expect(shownTitles()).toEqual(['Loan amount of Rs.1,00,000.00 paid for drawdown 700001', 'Drawdown 700001 approved - Drawdown Memo attached'])
+  })
+
+  it('gives Agreement and Invoice their own subsections', async () => {
+    await renderCenter()
+    await go('Agreement')
+    expect(shownTitles()).toEqual(['Your loan agreement is ready to sign'])
+    await go('Invoice')
+    expect(shownTitles()).toEqual(['Interest invoice for October 2026'])
+  })
+
+  it('files every other event in its own subsection, newest first, and never in another', async () => {
+    await renderCenter()
+    const expected = {
+      Receipt: ['Receipt 30000005: payment of Rs.25,000.00 approved'],
+      Refund: ['Refund RF-1A2B3C4D paid: Rs.600.00'],
+      'Limit Monitoring': ['Margin shortfall on Sanction 9'],
+      Prepayment: ['Repayment performed on Sanction 9'],
+      'Loan Closure': ['Facility 9 closed - Loan Closure Letter attached'],
+    }
+    for (const [name, titles] of Object.entries(expected)) {
+      await go(name)
+      expect(shownTitles()).toEqual(titles)
+    }
+    await go('All')
+    expect(shownTitles()).toHaveLength(11)
+  })
+
+  it('counts each subsection, with its own unread count; no document is counted twice', async () => {
+    await renderCenter()
+    expect(tab('Receipt').textContent).toBe('Receipt1Unread: 1')
+    expect(tab('Sanction Memo').textContent).toBe('Sanction Memo2Unread: 2')
+    expect(tab('Disbursement Memo').textContent).toBe('Disbursement Memo2Unread: 2')
+    expect(tab('Agreement').textContent).toBe('Agreement1Unread: 1')
+    expect(tab('Invoice').textContent).toBe('Invoice1Unread: 1')
+    expect(tab('All').textContent).toBe('All11Unread: 11')
+    // Every one of the 11 is in exactly one subsection: the counts add up to 11, never to more.
+    const total = ['Sanction Memo', 'Disbursement Memo', 'Agreement', 'Invoice', 'Receipt', 'Refund', 'Limit Monitoring', 'Prepayment', 'Loan Closure']
+      .reduce((n, name) => n + Number(tab(name).textContent.match(/(\d+)Unread/)[1]), 0)
+    expect(total).toBe(11)
+  })
+
+  it('shows a notification with no document without an empty attachment section, and one with a PDF with View and Download', async () => {
+    await renderCenter()
+    await go('Limit Monitoring')
+    // Nothing to attach and nothing more to show: no arrow to open, no attachment section, no View or Download.
+    expect(within(row('Margin shortfall on Sanction 9')).queryByRole('button', { name: /details of/ })).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Attachments' })).toBeNull()
+    expect(within(row('Margin shortfall on Sanction 9')).queryByRole('button', { name: /^(View|Download) / })).toBeNull()
+    await go('Refund')
+    await open('Refund RF-1A2B3C4D paid')
+    expect(within(screen.getByRole('list', { name: 'Attachments' })).getByRole('button', { name: 'View Refund_Payment_Advice.pdf' })).toBeTruthy()
+    expect(within(screen.getByRole('list', { name: 'Attachments' })).getByRole('button', { name: 'Download Refund_Payment_Advice.pdf' })).toBeTruthy()
+  })
+
+  it('opens each transaction record from its row, and says when a subsection is empty', async () => {
+    await renderCenter()
+    await go('Receipt')
+    await act(async () => { fireEvent.click(main('Receipt 30000005')) })
+    expect(api.markNotificationCenterRead).toHaveBeenCalledWith(['comm-13'])
+    cleanup()
+    answer({ items: EVENTS.filter((e) => e.category !== 'refund'), unread: 11 })
+    await renderCenter()
+    await go('Refund')
+    expect(screen.getByText('No Refund notifications yet')).toBeTruthy()
   })
 })

@@ -27,7 +27,7 @@ portal/
 ├── core/                           Plumbing every route uses: auth (tokens, stages), db, sqlite_db, safe_html
 ├── api/                            HTTP routes only. Thin: read the request, call services, shape the answer
 │   ├── customer/                   The signed-in customer's own routes (/vendors/me/...): account, profile, loans,
-│   │                               drawdowns, refunds, invoices, documents, notifications, readiness, support
+│   │                               drawdowns, refunds, loan closure, invoices, documents, notifications, readiness, support
 │   ├── las/                        What LAS calls (/las/..., X-LAS-Key): application review, document transfer,
 │   │                               change-request review, events
 │   └── onboarding/                 Sign-up, the application form and its submit, phone verification, sign-in captcha

@@ -10,12 +10,12 @@ Which ones the customer has read is kept in customer_notification_read, as for t
 
     POST /las/notifications                         (LAS, X-LAS-Key) one communication; 201, or 200 {"duplicate": true};
                                                     404 for an unknown portal_id; 503 while the table is missing (LAS retries)
-    GET  /vendors/me/notification-center            {items, unread, counts, unavailable}, newest first; ?limit=10 for the latest ten; ?type=memo|invoice|email|agreement|receipt|allocation|drawdown|sanction|collateral|refund&unread=1
+    GET  /vendors/me/notification-center            {items, unread, counts, unavailable}, newest first; ?limit=10 for the latest ten; ?type=memo|invoice|email|agreement|receipt|allocation|drawdown|sanction|collateral|refund|closure&unread=1
     GET  /vendors/me/notification-center/<id>       one of the customer's own communications with its content (body, sanitised)
     GET  /vendors/me/notification-center/<id>/files/<n>   one of its PDFs as emailed; ?download=1 to save it
     POST /vendors/me/notification-center/read       {ids: [...]} or {all: true}
 
-LAS's push (type memo | invoice | email | receipt | allocation | drawdown | sanction | collateral | refund; receipt .. collateral have no PDF, their body is plain text; a collateral notice may carry the shortfall email as sent; a refund carries the Refund Details PDF and a `refund` record, see below):
+LAS's push (type memo | invoice | email | receipt | allocation | drawdown | sanction | collateral | refund | closure; receipt .. collateral have no PDF, their body is plain text; a collateral notice may carry the shortfall email as sent; a refund carries the Refund Details PDF and a `refund` record, see below):
 {portal_id, source_key, type, subject, summary, body, sent_to, application_ref, sanction_no, drawdown_no, doc_kind,
 doc_id, attachment, sent_at, sent_by, attachments, refund}. body is the email's content (plain text or HTML, kept as sent up to MAX_BODY
 characters); HTML is sanitised (safe_html.py, a strict allowlist) every time it is returned, never trusted as stored.
@@ -30,6 +30,17 @@ receipts: [{receiptNo, receiptDate, utrNo, sanctionNo, disbursementNo, receiptAm
 customer_refund (customer_refund.sql) in the same transaction as the notification and its PDF, so the Refund screen (customer_refunds.py)
 only ever lists refunds LAS approved, once each (UNIQUE vendor_id + refund_ref, and the notification's own source_key), and the
 notification opens that refund on the screen (/refunds?refund=<ref>). A refund push without its record is refused (400).
+
+A loan closure (2026-11-23): type closure, application_ref = the customer's closure request id (CR-xxxxxxxx, or CLS-<company>-<no.> for a
+closure LAS's maker started). LAS tells the customer when the checker approves it, when the maker declines it or the checker rejects it (with the
+reason) and, once the steps after the approval are done, with the emailed Loan Closure Letter and No Dues Certificate as PDFs. The notification
+opens /loan-closure?request=<id>, and the Loan Closure screen (customer_loan_closure.py) lists those PDFs on the request; they open through the
+file route below, so nothing is kept twice. The record itself lives in LAS: the portal has no closure table.
+
+A refund asked for or paid (2026-11-23) is also a type refund notice, keyed refund-requested:<company>-<RF id> or refund-paid:<company>-<RF id>, with
+application_ref = the RF id and its PDF (the Refund Request, the Refund Payment Advice) but no `refund` record: it opens /refunds?refund=<RF id>, where
+the request is listed, and the approved refund's own record and PDF come with the key refund:. Pledge, closure-initiated and collateral-unpledged
+notices are type sanction / closure with their PDFs, kept as any other.
 
 A communication's PDFs open from the copy kept here. One pushed before files were sent (no attachments) still opens its memo
 or invoice through GET /vendors/me/loans/documents/<kind>/<id> (customer_journey.py), which asks LAS for it with the signed-in
@@ -64,7 +75,7 @@ las_bp.before_request(las_integration._require_key)
 # receipt / allocation / drawdown / sanction (2026-11-19): LAS tells the customer when their payment is recorded, decided or applied to
 # their dues, when its maker or checker raises, changes, corrects, returns or turns down their drawdown or loan application, and when a
 # collateral shortfall is notified or acted on (a sale of securities, collateral added, a repayment): type collateral.
-TYPES = ("memo", "invoice", "email", "agreement", "receipt", "allocation", "drawdown", "sanction", "collateral", "refund")
+TYPES = ("memo", "invoice", "email", "agreement", "receipt", "allocation", "drawdown", "sanction", "collateral", "refund", "closure")
 DOC_KINDS = ("sanction", "drawdown", "invoice")
 # Where a notification takes the customer: the screen and the very record (2026-11-19). LAS names the record in fields it already sends:
 # a memo's doc_kind / doc_id and a drawdown's or sanction's application_ref are the journey's own ids (customer-journey.mjs rowId, the same
@@ -93,8 +104,10 @@ def _record_link(row):
         return with_ref("/drawdowns", "request", doc_id if doc_kind == "drawdown" else ref)
     if kind == "sanction" or doc_kind == "sanction":
         return with_ref("/loans", "sanction", doc_id if doc_kind == "sanction" else ref)
-    if kind == "refund":
+    if kind == "refund" or str(row.get("source_key") or "").startswith("refund"):
         return with_ref("/refunds", "refund", ref)
+    if kind == "closure":
+        return with_ref("/loan-closure", "request", ref)
     if kind == "collateral":
         sanction = row.get("sanction_no")
         return "/loans?focus=collateral" + (f"&sanction_no={safe(sanction)}" if sanction and _REF.match(str(sanction)) else "")
@@ -185,6 +198,7 @@ def _body(value):
     return body[:MAX_BODY] or None
 
 
+PLAIN_REFUND_KEYS = ("refund-requested:", "refund-paid:")
 _REFUND_REF = re.compile(r"^[A-Za-z0-9][\w-]{0,39}$")
 _RECEIPT_FIELDS = ("receiptNo", "receiptDate", "utrNo", "sanctionNo", "disbursementNo")
 _RECEIPT_AMOUNTS = ("receiptAmount", "keptForDues", "refundAmount")
@@ -294,7 +308,9 @@ def receive():
     if raw_body and len(raw_body.strip()) > MAX_BODY:
         log.warning("NOTIFICATION_BODY_CUT portal=%s key=%s: %s characters kept of %s", portal_id, source_key, MAX_BODY, len(raw_body))
     refund = None
-    if kind == "refund":
+    # A refund that was only requested or only paid (2026-11-23: refund-requested: / refund-paid:) is a notice with its PDF and no record: the
+    # Refund screen lists approved refunds, which come with theirs; every other refund push is refused without its record, as before.
+    if kind == "refund" and not (data.get("refund") is None and source_key.startswith(PLAIN_REFUND_KEYS)):
         try:
             refund = _refund(data.get("refund"), _clip(data.get("application_ref"), 40))
         except ValueError as err:
@@ -350,6 +366,43 @@ def receive():
 
 # --- the customer's list ----------------------------------------------------------------------------------------------
 
+# The nine subsections of the Notification Center (2026-11-23), worked out here from what LAS sent, so every document lands in one place and
+# only one: sanction (Sanction Memo), disbursement (Disbursement Memo), agreement, invoice, receipt, refund, limit = Limit Monitoring (the
+# shortfall, collateral sales and additions), prepayment, closure. A notice of another kind (a plain email) has no subsection and shows only
+# under All.
+CATEGORIES = ("sanction", "disbursement", "agreement", "invoice", "receipt", "refund", "limit", "prepayment", "closure")
+
+
+def _category(kind, source_key=None, doc_kind=None):
+    # Sanction Memo and Disbursement Memo are kept apart (2026-11-23, nine subsections): a memo by the document it carries (doc_kind), else by its
+    # key; the sanction events (pledge successful, a loan application's steps) sit with the Sanction Memo, the drawdown events (loan paid, a
+    # drawdown's steps) with the Disbursement Memo. Agreement and Invoice have their own.
+    # A refund told as a plain email (before refunds had their own notice type, 2026-11-20) is still a refund: its key says so.
+    if str(source_key or "").startswith("refund"):
+        return "refund"
+    if kind == "memo":
+        drawdown = doc_kind == "drawdown" or (doc_kind is None and str(source_key or "").startswith("drawdown"))
+        return "disbursement" if drawdown else "sanction"
+    if kind == "sanction":
+        return "sanction"
+    if kind == "drawdown":
+        return "disbursement"
+    if kind == "agreement":
+        return "agreement"
+    if kind == "invoice":
+        return "invoice"
+    if kind in ("receipt", "allocation"):
+        return "receipt"
+    if kind == "refund":
+        return "refund"
+    if kind == "closure":
+        return "closure"
+    if kind == "collateral":
+        # A repayment by prepayment (portal-events.mjs collateral-repayment:) is the Prepayment subsection; the rest is Limit Monitoring.
+        return "prepayment" if str(source_key or "").startswith("collateral-repayment") else "limit"
+    return None
+
+
 def _communication(row):
     document = {"kind": row["doc_kind"], "id": row["doc_id"]} if row.get("doc_kind") and row.get("doc_id") else None
     return {
@@ -357,6 +410,7 @@ def _communication(row):
         "at": _iso(row["sent_at"]), "sentTo": row.get("sent_to"), "applicationRef": row.get("application_ref"),
         "sanctionNo": row.get("sanction_no"), "drawdownNo": row.get("drawdown_no"), "attachment": row.get("attachment"),
         "document": document, "hasBody": bool(row.get("has_body")), "files": [], "link": _record_link(row), "source": "LAS",
+        "category": _category(row["type"], row.get("source_key"), row.get("doc_kind")),
     }
 
 
@@ -387,7 +441,7 @@ def _agreement(row, stage):
         "id": f"agr-{row['event_id']}", "type": "agreement", "subject": title.format(no=row["agreement_no"]),
         "summary": f"Version {row['version']}" if row.get("version") else None, "at": _iso(row["created_at"]), "sentTo": None,
         "applicationRef": None, "sanctionNo": None, "drawdownNo": None, "attachment": None, "document": None, "hasBody": False,
-        "link": to, "source": "Portal",
+        "link": to, "source": "Portal", "category": "agreement",
     }
 
 
@@ -446,15 +500,20 @@ def my_notifications():
 
     counts = {kind: sum(1 for item in items if item["type"] == kind) for kind in TYPES}
     unread = sum(1 for item in items if not item["read"])
+    category_counts = {c: sum(1 for item in items if item["category"] == c) for c in CATEGORIES}
+    category_unread = {c: sum(1 for item in items if item["category"] == c and not item["read"]) for c in CATEGORIES}
     kind = (request.args.get("type") or "").lower()
     if kind in TYPES:
         items = [item for item in items if item["type"] == kind]
+    category = (request.args.get("category") or "").lower()
+    if category in CATEGORIES:
+        items = [item for item in items if item["category"] == category]
     if request.args.get("unread") in ("1", "true"):
         items = [item for item in items if not item["read"]]
     # The header's Notifications panel asks for the latest few (?limit=10): the newest first, `unread` still every unread one.
     if (request.args.get("limit") or "").isdigit() and 0 < int(request.args["limit"]) <= MAX_ITEMS:
         items = items[:int(request.args["limit"])]
-    return jsonify({"items": items, "unread": unread, "counts": counts, "readState": read is not None, "unavailable": unavailable}), 200
+    return jsonify({"items": items, "unread": unread, "counts": counts, "categoryCounts": category_counts, "categoryUnread": category_unread, "readState": read is not None, "unavailable": unavailable}), 200
 
 
 @bp.get("/vendors/me/notification-center/<item_id>")

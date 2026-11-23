@@ -9,11 +9,12 @@ import PageContainer from '../components/layout/PageContainer'
 import { SkeletonKpis, SkeletonList, SkeletonRegion } from '../components/common/Skeleton'
 import { KpiCard as FinanceKpi, Panel } from '../components/finance/FinanceUi'
 import { MonthlyChart, UtilisationChart } from '../components/finance/Charts'
-import { getMyActivity, getMyHome, getMyLoans } from '../api/vendorApi'
+import { getMyActivity, getMyHome, getMyLasInvoices, getMyLoans } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
 import useAutoRefresh from '../hooks/useAutoRefresh'
 import useLiveRefresh from '../hooks/useLiveRefresh'
 import { greetingName } from '../utils/customer'
+import { invoiceTiles } from '../utils/invoiceTiles'
 import { formatLoanDate, formatMoney } from '../utils/loans'
 import { instalmentsOf, useFinance } from '../utils/finance'
 import { daysFrom, drawdownTotal, inDays, upcomingItems } from '../utils/home'
@@ -224,7 +225,7 @@ function Upcoming({ home, loans }) {
 
 const QUICK_ACTIONS = [
   { icon: FilePlus2, title: 'Upload Invoice', text: 'Submit Your Invoice for Processing', to: '/invoices' },
-  { icon: Landmark, title: 'Loans & Sanctions', text: 'Your Sanctions, Drawdowns and Their Memos', to: '/loans' },
+  { icon: Landmark, title: 'Application & Sanction', text: 'Your Sanctions, Drawdowns and Their Memos', to: '/loans' },
   { icon: Replace, title: 'Request a Change', text: 'Ask to Update Your Details', profile: true },
   { icon: UserRound, title: 'View Profile', text: 'Your Account and Company Details', profile: true },
 ]
@@ -252,17 +253,22 @@ function QuickActions() {
   )
 }
 
+
 // Home: the active customer's dashboard (the reference image), every figure from the portal or from LAS.
 export default function HomePage() {
   const { profile, user } = useAuth()
   const home = useSection(getMyHome)
   const loans = useSection(getMyLoans)
+  const lasInvoices = useSection(getMyLasInvoices)
   const finance = useFinance()
   // The KPIs, charts and lists stay current on their own: every 30 s while the tab is in view and when the customer returns to it,
   // besides the push-driven refresh above (some figures change with no message sent: utilisation, a due date passing, collateral).
-  useAutoRefresh(() => Promise.all([home.quiet(), loans.quiet(), finance.quiet()]))
+  useAutoRefresh(() => Promise.all([home.quiet(), loans.quiet(), lasInvoices.quiet(), finance.quiet()]))
   const h = home.data
   const unavailable = (key) => Boolean(home.error) || Boolean(h?.unavailable?.includes(key))
+  const tiles = invoiceTiles(lasInvoices.data, Boolean(lasInvoices.error))
+  const invoicesLoading = lasInvoices.loading && !lasInvoices.data
+  const tile = (n) => (invoicesLoading ? '…' : n)
 
   return (
     <AppShell breadcrumb="Dashboard" title={`Hello, ${greetingName(profile, user)}!`}>
@@ -293,9 +299,10 @@ export default function HomePage() {
 
         {home.error && <Unavailable what="Your summary" onRetry={home.reload} />}
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <KpiCard icon={FileText} tone="bg-brand-50 text-brand-700" label="Total Invoices" value={h?.invoices?.total ?? '…'} to="/invoices" linkLabel="View all invoices" unavailable={unavailable('invoices')} />
-          <KpiCard icon={Clock3} tone="bg-amber-50 text-amber-700" label="Invoices in Review" value={h?.invoices?.in_review ?? '…'} to="/invoices" linkLabel="View invoices" unavailable={unavailable('invoices')} />
-          <KpiCard icon={FileCheck2} tone="bg-emerald-50 text-emerald-700" label="Approved Invoices" value={h?.invoices?.approved ?? '…'} to="/invoices" linkLabel="View invoices" unavailable={unavailable('invoices')} />
+          <KpiCard icon={FileText} tone="bg-brand-50 text-brand-700" label="Total Invoices" value={tile(tiles.total)} to="/invoices" linkLabel="View all invoices" unavailable={!invoicesLoading && tiles.total === null} />
+          {/* The three figures LAS's own Invoicing report shows (Total Invoices, Total Invoice Amount, Flows), counted live from the invoices LAS issued. */}
+          <KpiCard icon={Wallet} tone="bg-amber-50 text-amber-700" label="Total Invoice Amount" value={tile(tiles.amount === null ? null : formatMoney(tiles.amount, tiles.currency))} to="/invoices" linkLabel="View invoice amounts" unavailable={!invoicesLoading && tiles.amount === null} />
+          <KpiCard icon={Clock3} tone="bg-emerald-50 text-emerald-700" label="Flows" value={tile(tiles.flows)} to="/invoices" linkLabel="View invoice flows" unavailable={!invoicesLoading && tiles.flows === null} />
           <KpiCard icon={Replace} tone="bg-violet-50 text-violet-700" label="Open Change Requests" value={h?.change_requests?.open ?? '…'} to="/update-requests" linkLabel="View requests" unavailable={unavailable('change_requests')} />
         </div>
 

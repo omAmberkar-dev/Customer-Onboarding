@@ -16,14 +16,14 @@ import {
   getNotificationCenterItem, markNotificationCenterRead, markNotificationsRead,
 } from '../api/vendorApi'
 import { DOCUMENTS } from '../utils/loans'
-import { isDocument, markUnifiedRead, mergeNotifications, unreadOf, workflowLabel } from '../utils/notifications'
+import { SUBSECTIONS, isDocument, markUnifiedRead, mergeNotifications, subsectionLabel, unreadOf, workflowLabel } from '../utils/notifications'
 import { formatServerDateTime } from '../utils/serverTime'
 import { SkeletonLines, SkeletonList, SkeletonRegion } from '../components/common/Skeleton'
 
 const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 
 const SOURCES = { communications: 'Messages From LAS (Memos, Invoices, Receipts and Emails)', agreements: 'Agreement Updates' }
-const PAGES = { '/application-status': 'your application', '/repayments': 'Repayments', '/update-requests': 'Change Requests', '/loans': 'Loans & Sanctions', '/payments': 'Receipts', '/invoices': 'Invoices', '/drawdowns': 'Loans & Drawdown', '/home': 'your dashboard', '/agreements': 'Agreements', '/agreement': 'your agreement' }
+const PAGES = { '/application-status': 'your application', '/repayments': 'Repayments', '/update-requests': 'Change Requests', '/loans': 'Application & Sanction', '/payments': 'Receipts', '/invoices': 'Invoices', '/drawdowns': 'Loans & Drawdown', '/home': 'your dashboard', '/agreements': 'Agreements', '/agreement': 'your agreement', '/refunds': 'Refunds', '/loan-closure': 'Loan Closure' }
 
 // What a row is, as a small label (a Notification Center message's kind, or the bell item's workflow): a label, not a category to filter by.
 const TypeChip = ({ n }) => {
@@ -182,6 +182,8 @@ export default function NotificationCenterPage() {
   const phone = usePhoneLayout()
   const navigate = useNavigate()
   const [unreadOnly, setUnreadOnly] = useState(false)
+  // The subsection shown: 'all', or one of the six (utils/notifications.js SUBSECTIONS). All six live on this one page.
+  const [tab, setTab] = useState('all')
   const [data, setData] = useState(null) // { center, bell, centerUnread, readState, unavailable }
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -219,7 +221,10 @@ export default function NotificationCenterPage() {
   // Messages with no document (a drawdown raised, a due date, an application stage) are the bell's, not listed here.
   const all = data ? mergeNotifications(data.center.filter(isDocument), []) : []
   const unread = unreadOf(all)
-  const items = unreadOnly ? all.filter((n) => !n.read) : all
+  const inTab = tab === 'all' ? all : all.filter((n) => n.category === tab)
+  const items = unreadOnly ? inTab.filter((n) => !n.read) : inTab
+  const countOf = (key) => (key === 'all' ? all : all.filter((n) => n.category === key)).length
+  const unreadIn = (key) => unreadOf(key === 'all' ? all : all.filter((n) => n.category === key))
 
   // Marks items read here at once, then saves it (each on the side that holds it); when saving fails, says so and reloads.
   const markRead = (ids) => {
@@ -271,8 +276,15 @@ export default function NotificationCenterPage() {
       )}
     >
       <PageContainer className="pb-4">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show">
-          <button type="button" aria-pressed={unreadOnly} onClick={() => setUnreadOnly((v) => !v)} className={chip(unreadOnly)}>
+        {/* The six subsections, within this one screen: a document is in exactly one of them, and All shows every notification. */}
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Subsections">
+          {[['all', 'All'], ...SUBSECTIONS].map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={tab === key} onClick={() => { setTab(key); setOpenId(null) }} className={chip(tab === key)}>
+              {label}{data && count(tab === key, countOf(key))}
+              {data && unreadIn(key) > 0 && <span className="grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[9.5px] font-bold leading-4 text-white"><span className="sr-only">Unread: </span>{unreadIn(key)}</span>}
+            </button>
+          ))}
+          <button type="button" aria-pressed={unreadOnly} onClick={() => setUnreadOnly((v) => !v)} className={`${chip(unreadOnly)} ml-auto`}>
             Unread Only{data && count(unreadOnly, unread)}
           </button>
         </div>
@@ -295,8 +307,8 @@ export default function NotificationCenterPage() {
           ) : items.length === 0 ? (
             <div className="flex flex-col items-center gap-1.5 px-4 py-4 text-center">
               <Illustration name="empty" size={110} />
-              <p className="text-sm font-bold text-[#243e58]">{unreadOnly ? 'Nothing unread' : 'No notifications yet'}</p>
-              <p className="max-w-md text-xs text-slate-500">{unreadOnly ? 'Turn off Unread Only to see everything sent to you.' : 'Memos, invoices and receipts sent to you will appear here. Other updates are in the bell.'}</p>
+              <p className="text-sm font-bold text-[#243e58]">{unreadOnly ? 'Nothing unread' : tab === 'all' ? 'No notifications yet' : `No ${subsectionLabel(tab)} notifications yet`}</p>
+              <p className="max-w-md text-xs text-slate-500">{unreadOnly ? 'Turn off Unread Only to see everything sent to you.' : 'Memos, invoices, receipts and other updates sent to you will appear here.'}</p>
             </div>
           ) : (
             <>

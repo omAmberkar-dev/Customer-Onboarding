@@ -269,7 +269,7 @@ def test_list_is_only_the_customers_own_with_references_and_filters(client):
     mine = client.get("/vendors/me/notification-center", headers=customer(84)).get_json()
     subjects = [i["subject"] for i in mine["items"]]
     assert "Kestrel's own" not in subjects and len(subjects) == 5  # four from LAS and the agreement event
-    assert mine["counts"] == {"memo": 1, "invoice": 1, "email": 2, "agreement": 1, "receipt": 0, "allocation": 0, "drawdown": 0, "sanction": 0, "collateral": 0, "refund": 0}
+    assert mine["counts"] == {"memo": 1, "invoice": 1, "email": 2, "agreement": 1, "receipt": 0, "allocation": 0, "drawdown": 0, "sanction": 0, "collateral": 0, "refund": 0, "closure": 0}
     assert mine["unread"] == 5
     email = next(i for i in mine["items"] if i["subject"] == EMAIL["subject"])
     assert (email["applicationRef"], email["sanctionNo"], email["drawdownNo"], email["hasBody"]) == ("1000-55", "SN-77", None, True)
@@ -562,6 +562,9 @@ def test_every_kind_of_notification_opens_its_own_record(client):
         ({"type": "memo", "source_key": "sanction-approved:9990-10000249", "doc_kind": "sanction", "doc_id": "9990-10000249"}, "/loans?sanction=9990-10000249"),
         ({"type": "collateral", "source_key": "collateral-shortfall:e1:Initial:2026-11-19", "sanction_no": "100132"}, "/loans?focus=collateral&sanction_no=100132"),
         ({"type": "collateral", "source_key": "collateral-sale:100132:SR1:initiated", "sanction_no": "100132"}, "/loans?focus=collateral&sanction_no=100132"),
+        ({"type": "closure", "source_key": "closure:1000-7", "application_ref": "CR-ABCD1234"}, "/loan-closure?request=CR-ABCD1234"),
+        ({"type": "closure", "source_key": "closure:1000-8", "application_ref": "CLS-1000-8"}, "/loan-closure?request=CLS-1000-8"),
+        ({"type": "closure", "source_key": "closure:nameless"}, "/loan-closure"),
         ({"type": "email", "source_key": "email:welcome"}, "/home"),
         ({"type": "email", "source_key": "email:cr", "application_ref": "1000-55"}, "/loans?sanction=1000-55"),
         # A record LAS did not name still opens the right page, never a broken link.
@@ -607,6 +610,24 @@ def test_a_new_notification_is_at_the_top_and_unread_then_read_marks_keep_the_hi
     assert now["unread"] == after["unread"] - 1 and now["items"][0]["read"] is True
 
 
+def test_loan_closure_notices_are_kept_once_with_their_pdfs_and_only_for_their_customer(client):
+    """2026-11-23: the checker's approval, a rejection with its reason, and the closure documents as emailed (type closure)."""
+    approved = {"portal_id": 84, "type": "closure", "source_key": "closure-approved:1000-CR-ABCD1234", "application_ref": "CR-ABCD1234",
+                "subject": "Loan closure request for Facility 9 has been approved", "body": "Sanction No.: 9", "sanction_no": "9", "sent_at": "2026-11-23T05:00:00Z"}
+    rejected = {**approved, "source_key": "closure-rejected:1000-CR-ABCD1234", "subject": "Loan closure request for Facility 9 was not approved",
+                "summary": "Your loan closure request for Facility 9 was not approved. Reason: Collateral is still pledged."}
+    assert push(client, approved).status_code == 201
+    assert push(client, approved).get_json() == {"duplicate": True}
+    assert push(client, rejected).status_code == 201  # the next step on the same request is its own
+    mine = client.get("/vendors/me/notification-center", headers=customer(84)).get_json()["items"]
+    closures = [i for i in mine if i["type"] == "closure"]
+    assert len(closures) == 2 and all(i["link"] == "/loan-closure?request=CR-ABCD1234" for i in closures)
+    assert [i for i in closures if "Collateral is still pledged" in i["summary"]]
+    assert not [i for i in client.get("/vendors/me/notification-center", headers=customer(86)).get_json()["items"] if i["type"] == "closure"]
+    assert client.get(f"/vendors/me/notification-center/{closures[0]['id']}", headers=customer(86)).status_code == 404
+    assert push(client, {**approved, "type": "closures"}).status_code == 400
+
+
 def test_collateral_notices_are_kept_once_per_key_and_only_for_their_customer(client):
     notice = {"portal_id": 84, "type": "collateral", "source_key": "collateral-sale:100132:SR1:initiated", "subject": "Collateral sale initiated on Sanction 100132",
               "body": "Sanction No.: 100132\nReference: SR1\nStatus: Initiated", "sanction_no": "100132", "sent_at": "2026-11-19T05:00:00Z"}
@@ -620,3 +641,66 @@ def test_collateral_notices_are_kept_once_per_key_and_only_for_their_customer(cl
     first = next(i for i in mine if i["type"] == "collateral")
     assert client.get(f"/vendors/me/notification-center/{first['id']}", headers=customer(86)).status_code == 404
     assert client.post("/vendors/me/notification-center/read", json={"ids": [first["id"]]}, headers=customer(86)).get_json() == {"marked": 0}
+
+
+def test_every_notification_lands_in_exactly_one_of_the_nine_subsections(client):
+    """2026-11-23: sanction (Sanction Memo), disbursement (Disbursement Memo), agreement, invoice, receipt, refund, limit (Limit Monitoring),
+    prepayment, closure, worked out from what LAS sent and never mixed; a plain email has none and shows only under All. Counts and unread counts
+    are per subsection, and the Sanction and Disbursement memos are kept apart."""
+    base = {"portal_id": 84, "subject": "x", "sent_at": "2026-11-23T05:00:00Z"}
+    cases = [  # (source_key, type, extra fields, expected category)
+        ("sanction-approved:1000-55", "memo", {"doc_kind": "sanction", "doc_id": "1000-55"}, "sanction"),
+        ("pledge-successful:1000-55", "sanction", {}, "sanction"),
+        ("drawdown-approved:1000-77", "memo", {"doc_kind": "drawdown", "doc_id": "1000-77"}, "disbursement"),
+        ("drawdown-paid:1000-77", "drawdown", {}, "disbursement"),
+        ("agreement-offered:A1", "agreement", {}, "agreement"),
+        ("invoice:1", "invoice", {"doc_kind": "invoice", "doc_id": "aW52LTEw"}, "invoice"),
+        ("receipt:1000-30000005:approved:a", "receipt", {}, "receipt"),
+        ("allocation:1000-30000005:A1", "allocation", {}, "receipt"),
+        ("refund-requested:1000-RF-1", "refund", {}, "refund"),
+        ("collateral-shortfall:e1:Initial:2026-11-23", "collateral", {}, "limit"),
+        ("collateral-sale:100132:SR1:initiated", "collateral", {}, "limit"),
+        ("collateral-addition:100132:added:a", "collateral", {}, "limit"),
+        ("collateral-repayment:100132:PP-1:initiated", "collateral", {}, "prepayment"),
+        ("collateral-repayment:100132:PP-1:performed", "collateral", {}, "prepayment"),
+        ("closure-initiated:1000-7", "closure", {}, "closure"),
+        ("closure-unpledged:1000-7", "closure", {}, "closure"),
+        ("closure:1000-7", "closure", {}, "closure"),
+        ("email:welcome", "email", {}, None),
+    ]
+    for key, kind, extra, _ in cases:
+        assert push(client, {**base, "source_key": key, "type": kind, **extra}).status_code == 201, key
+    body = client.get("/vendors/me/notification-center", headers=customer(84)).get_json()
+    # The fixture's own signed agreement (agr-5) is an Agreement item too.
+    assert {c: sum(1 for _, _, _, cat in cases if cat == c) for c in notification_center.CATEGORIES} == {
+        "sanction": 2, "disbursement": 2, "agreement": 1, "invoice": 1, "receipt": 2, "refund": 1, "limit": 3, "prepayment": 2, "closure": 3}
+    assert body["categoryCounts"] == {"sanction": 2, "disbursement": 2, "agreement": 2, "invoice": 1, "receipt": 2, "refund": 1, "limit": 3, "prepayment": 2, "closure": 3}
+    assert body["categoryUnread"] == body["categoryCounts"]
+    for category, count in body["categoryCounts"].items():
+        filtered = client.get(f"/vendors/me/notification-center?category={category}", headers=customer(84)).get_json()["items"]
+        assert len(filtered) == count and all(i["category"] == category for i in filtered), category
+        assert [i["at"] for i in filtered] == sorted((i["at"] for i in filtered), reverse=True), category
+    # A sanction memo is never among the disbursement ones, and the other way round.
+    sanction = client.get("/vendors/me/notification-center?category=sanction", headers=customer(84)).get_json()["items"]
+    assert not [i for i in sanction if i["document"] and i["document"]["kind"] == "drawdown"]
+    # Another customer sees none of them, and an unknown category filters nothing out.
+    assert client.get("/vendors/me/notification-center?category=receipt", headers=customer(86)).get_json()["items"] == []
+    assert len(client.get("/vendors/me/notification-center?category=bogus", headers=customer(84)).get_json()["items"]) == len(cases) + 1  # + agr-5
+
+
+def test_an_older_refund_email_is_filed_under_refund_and_opens_the_refund_screen(client):
+    """Refunds approved before 2026-11-20 were pushed as type email keyed refund:<company>-<receipts>:<date>, with their PDF and no record."""
+    old = {"portal_id": 84, "type": "email", "source_key": "refund:9990-10000105:2026-11-18", "subject": "Refund from receipt 10000105 - Refund Details attached",
+           "sent_at": "2026-11-18T16:40:04Z", "attachment": "Refund_Details_Receipt_10000105.pdf"}
+    assert push(client, old).status_code == 201
+    items = client.get("/vendors/me/notification-center?category=refund", headers=customer(84)).get_json()["items"]
+    assert [(i["type"], i["category"], i["link"]) for i in items] == [("email", "refund", "/refunds")]
+    assert notification_center._category("email", "refund:9990-1:2026-11-18") == "refund"
+    assert notification_center._category("email", "email:welcome") is None
+
+
+def test_a_memo_with_no_document_kind_is_told_apart_by_its_key():
+    assert notification_center._category("memo", "drawdown-approved:1000-77", None) == "disbursement"
+    assert notification_center._category("memo", "sanction-approved:1000-55", None) == "sanction"
+    assert notification_center._category("memo", "x", "drawdown") == "disbursement"
+    assert notification_center._category("email", "email:x", None) is None

@@ -38,12 +38,18 @@ export function keepDerived(item) {
 
 // Both sources in one shape: { id, source, title, text, when, read, link, type, tone, kind, workflow, stage, raw }.
 export const fromCenter = (item) => ({
-  id: item.id, source: 'center', kind: 'update', type: item.type, title: item.subject, text: item.summary || '', when: item.at || '', read: Boolean(item.read),
+  id: item.id, source: 'center', kind: 'update', type: item.type, category: item.category || '', title: item.subject, text: item.summary || '', when: item.at || '', read: Boolean(item.read),
   link: item.link || '', tone: '', workflow: '', stage: '', raw: item,
 })
+// A bell item knows only the DAY it is about (its stage's date, a payment's value date, a due date), never the time. So that the one list
+// stays strictly newest first (2026-11-23): it counts from the START of that day, below anything that day with a real time (a message LAS
+// pushed at 13:03 is newer than a stage dated that day), and a day still to come (a due date, a value date) counts as today, since a
+// notification cannot be from the future. The date shown for it is that day.
+const localDay = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+export const bellWhen = (on, today = localDay()) => (on ? `${on > today ? today : on}T00:00:00` : '')
 export const fromBell = (item) => ({
   id: item.id, source: 'bell', kind: item.kind === 'action' ? 'action' : 'update', type: '', title: item.title, text: (item.detail || []).filter(Boolean).join(' · '),
-  when: item.on ? `${item.on}T12:00:00` : '', read: Boolean(item.read), link: item.to || '', tone: item.tone || 'pending', workflow: workflowOf(item), stage: item.stage || '', raw: item,
+  when: bellWhen(item.on), read: Boolean(item.read), link: item.to || '', tone: item.tone || 'pending', workflow: workflowOf(item), stage: item.stage || '', raw: item,
 })
 
 // The one list: the Notification Center's messages and the bell's items that LAS does not push, newest first (the same id once;
@@ -71,6 +77,16 @@ export function markUnifiedRead(list, ids, api) {
   return Promise.all(calls)
 }
 
+// The Notification Center's nine subsections (2026-11-23), in order, after "All". The backend works out each message's `category` from what LAS
+// sent (notification_center.py _category); a message of another kind (a plain email) has none and shows only under All.
+export const SUBSECTIONS = [
+  ['sanction', 'Sanction Memo'], ['disbursement', 'Disbursement Memo'], ['agreement', 'Agreement'], ['invoice', 'Invoice'], ['receipt', 'Receipt'],
+  ['refund', 'Refund'], ['limit', 'Limit Monitoring'], ['prepayment', 'Prepayment'], ['closure', 'Loan Closure'],
+]
+export const subsectionLabel = (key) => SUBSECTIONS.find(([k]) => k === key)?.[1] || ''
+
 // What belongs in the Notification Center page: a document. A memo, invoice or receipt, or any message that came with a PDF (kept
 // files, a document LAS can rebuild, or an attachment name). Everything else is a message for the bell only.
-export const isDocument = (item) => ['memo', 'invoice', 'receipt'].includes(item.type) || (item.files?.length || 0) > 0 || Boolean(item.document) || Boolean(item.attachment)
+// A message in one of the six subsections belongs too, with or without a document: every LAS event is listed (a prepayment initiated or a collateral
+// shortfall has no PDF and shows without an attachment section).
+export const isDocument = (item) => Boolean(item.category) || ['memo', 'invoice', 'receipt'].includes(item.type) || (item.files?.length || 0) > 0 || Boolean(item.document) || Boolean(item.attachment)

@@ -124,13 +124,13 @@ Limits held in memory per worker (approximate, documented): 5 wrong codes per ot
 
 ## 5. Portal changes
 
-Removed: `portal/api/agreements.py` old flow (vendor_agreement / agreement_otp / agreement_event reads and writes,
+Removed: `portal/api/customer/agreements.py` old flow (vendor_agreement / agreement_otp / agreement_event reads and writes,
 email code, decline, details-review change request, `/agreements/verify`), `agreement_pdf.fill_placeholders` template,
 `change_requests.restore_after_change_request_cancel`, related frontend (AgreementWelcome, DetailsReview, DeclineDialog,
 VerifyAgreementPage, AgreementUpdated).
 Re-pointed to Central: `agreement_hold` (newest signed end_date, short in-memory cache, fail-open with a log),
 customer_home / notifications agreement readers.
-New: `portal/integrations/las_central.py` (client), `portal/api/las_events.py` (HMAC inbound), `portal/services/
+New: `portal/integrations/las_central.py` (client), `portal/api/las/las_events.py` (HMAC inbound), `portal/services/
 agreement_signing.py` (OTP tokens, stamping, certificate), `scripts/fake_las_central.py` (dev stand-in for Central).
 Changed: LAS checker approve -> `approved`; new frontend stage page for `approved`; gate redirects; react-pdf viewer.
 Env: `LAS_CALLBACK_SECRET`, `LAS_CENTRAL_URL`, `LAS_CENTRAL_INTEGRATION_KEY`, `LAS_CENTRAL_TIMEOUT_SECONDS`,

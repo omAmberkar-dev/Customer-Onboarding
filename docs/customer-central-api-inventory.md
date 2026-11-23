@@ -7,7 +7,7 @@ Two repositories are involved:
 
 | Repo | Path | What it is |
 |---|---|---|
-| Customer Central (this repo) | `Desktop/Customer-Onboarding` | The customer-facing portal. React 19 + Vite + Tailwind 4 (`supplier-portal-frontend`), Flask 3 + MySQL (`supplier-portal-backend`). Customer sign-in, bearer token. |
+| Customer Central (this repo) | `Desktop/Customer-Onboarding` | The customer-facing portal. React 19 + Vite + Tailwind 4 (`frontend`), Flask 3 + MySQL (`backend`). Customer sign-in, bearer token. |
 | LAS Central | `Desktop/NEW LAS-APPLICATION/Loans-Against-Securities` | The back-office app (maker, checker, operations, auditor, admin). Node 24 HTTP server, React 19 SPA. **Keeps no database: every read goes to SAP** (`server/workspace/sap-workspace.mjs`). |
 
 The customer portal described in the brief is this repo; LAS Central is staff-only and is used here only through its APIs.
@@ -48,7 +48,7 @@ This is the hinge for every loan, repayment and collateral screen.
 
 ## 4. Existing portal APIs (this repo)
 
-All verified in `supplier-portal-backend`. "Owner" is the system of record.
+All verified in `backend`. "Owner" is the system of record.
 
 | Capability | Method + route | Owner | Status |
 |---|---|---|---|

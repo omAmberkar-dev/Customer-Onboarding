@@ -40,4 +40,8 @@ desktop.ini
 *.building
 fsnxt_dev_backup.sql
 
-supplier-portal-backend/scripts/.fake_las_central.json
+backend/scripts/.fake_las_central.json
+
+# Screenshots dropped into the repo root while working
+/image*.png
+/*.png

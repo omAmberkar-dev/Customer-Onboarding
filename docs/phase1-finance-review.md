@@ -62,7 +62,7 @@ New:
 
 Reused: `/vendors/me/loans`, `/vendors/me/home`, `/vendors/me/activity` (its invoice and change-request events feed the bell), the invoice endpoints, and `customer_journey._las`.
 
-Database: one new portal table, `customer_notification_read` (`supplier-portal-backend/customer_notification_read.sql`, **must be run once**). Without it the bell still works, but every item shows as unread. No LAS or SAP data structures changed, and no SAP posting logic was touched.
+Database: one new portal table, `customer_notification_read` (`backend/customer_notification_read.sql`, **must be run once**). Without it the bell still works, but every item shows as unread. No LAS or SAP data structures changed, and no SAP posting logic was touched.
 
 ## 5. Tests actually executed (2026-11-02)
 

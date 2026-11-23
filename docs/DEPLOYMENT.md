@@ -4,32 +4,13 @@ Two independent apps, deployed separately:
 
 | Folder | What | Azure resource | Start |
 | --- | --- | --- | --- |
-| `supplier-portal-backend/` | Flask API (Python 3.12+) | App Service, Linux, Python | `gunicorn --config gunicorn.conf.py wsgi:app` |
-| `supplier-portal-frontend/` | React + Vite single-page app | Static Web App (or any static host) | `npm ci && npm run build` → `dist/` |
+| `backend/` | Flask API (Python 3.12+) | App Service, Linux, Python | `gunicorn --config gunicorn.conf.py wsgi:app` |
+| `frontend/` | React + Vite single-page app | Static Web App (or any static host) | `npm ci && npm run build` → `dist/` |
 
 The browser talks only to the backend. The backend talks to MySQL, Azure Blob Storage, the shared services API and
 LAS Central (`/api/customer-portal/*`). The browser never calls LAS or SAP.
 
-## Backend layout
-
-```
-supplier-portal-backend/
-  app.py              development server (python app.py)
-  wsgi.py             production entry (gunicorn wsgi:app)
-  gunicorn.conf.py    production server settings (PORT, threads, timeouts)
-  requirements.txt
-  portal/
-    __init__.py       create_app(): settings, CORS, proxy headers, blueprints, error handlers, /health
-    config.py         settings from the environment; production refuses to start without the essentials
-    errors.py         one JSON error shape: {"error": "...", "code": "..."}; 500s are logged with a reference
-    core/             db (TLS, retries), auth (sessions, access rules), sqlite_db (offline dev), safe_html
-    integrations/     las_client (deployed LAS first, fallback next), shared_services, verification, support_email
-    services/         the customer record and its rules, agreements, history, rejections, demat, update requests
-    api/              HTTP routes, one blueprint per area
-  migrations/         SQL scripts to run on the portal database (once each)
-  scripts/            import_sqlite.py (build a local SQLite copy for offline development)
-  tests/              pytest
-```
+The folder layout of both apps is in [STRUCTURE.md](STRUCTURE.md).
 
 ## Backend on App Service
 
@@ -55,15 +36,15 @@ supplier-portal-backend/
    Leave `LAS_API_URL_FALLBACK` unset in Azure (it is for a developer's local LAS).
 4. **Health check** (Monitoring → Health check): path `/health`. `/health?db=1` also opens a database connection.
 5. Allow the App Service's outbound IPs on the MySQL server's firewall.
-6. Deploy the `supplier-portal-backend` folder (VS Code Azure extension, `az webapp up`, or a GitHub Action with
-   `app-location: supplier-portal-backend`).
+6. Deploy the `backend` folder (VS Code Azure extension, `az webapp up`, or a GitHub Action with
+   `app-location: backend`).
 
 The app runs one gunicorn process with 8 threads (`GUNICORN_WORKERS` / `GUNICORN_THREADS`). Keep one process: the
 login lockout, the captcha's single use and the Support rate limit are held in memory per process.
 
 ## Frontend on Azure Static Web Apps
 
-1. Create a Static Web App. Build settings: app location `supplier-portal-frontend`, output location `dist`.
+1. Create a Static Web App. Build settings: app location `frontend`, output location `dist`.
 2. Build-time settings (Vite bakes them into the bundle; never put a secret here):
 
    | Setting | Value |
@@ -77,7 +58,7 @@ login lockout, the captcha's single use and the Support rate limit are held in m
 
 ## Order of a first deployment
 
-1. Run every script in `supplier-portal-backend/migrations/` that the database does not have yet.
+1. Run every script in `backend/migrations/` that the database does not have yet.
 2. Deploy the backend; check `https://<backend>/health?db=1` answers `{"status": "ok"}`.
 3. Deploy the frontend with `VITE_API_BASE_URL` pointing at the backend.
 4. Put the frontend's address in the backend's `CORS_ORIGINS` and `PORTAL_PUBLIC_URL`; restart the backend.
@@ -98,4 +79,4 @@ fall back to a local LAS when one is running, and otherwise show "can't be loade
 ```
 npm run dev            # from the repo root: installs what is missing, runs backend (5000) and frontend (5173)
 ```
-or separately: `cd supplier-portal-backend && python app.py`, `cd supplier-portal-frontend && npm run dev`.
+or separately: `cd backend && python app.py`, `cd frontend && npm run dev`.

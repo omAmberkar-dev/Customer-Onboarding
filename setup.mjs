@@ -5,8 +5,8 @@ import { existsSync, readFileSync, writeFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 const root = import.meta.dirname
-const backend = join(root, 'supplier-portal-backend')
-const frontend = join(root, 'supplier-portal-frontend')
+const backend = join(root, 'backend')
+const frontend = join(root, 'frontend')
 const isWin = process.platform === 'win32'
 const venvPython = join(backend, '.venv', isWin ? 'Scripts/python.exe' : 'bin/python')
 
@@ -53,7 +53,7 @@ if (process.argv.includes('--run-backend')) {
   }
 
   if (!existsSync(join(backend, '.env'))) {
-    console.warn('[setup] Warning: supplier-portal-backend/.env is missing; the DB connection will likely fail.')
+    console.warn('[setup] Warning: backend/.env is missing; the DB connection will likely fail.')
   }
   console.log('[setup] Dependencies ready.')
 }

@@ -84,13 +84,10 @@ def groups_for(vendor, people):
                 groups.append(_kit(f"ki:{pan}", KEY_INDIVIDUALS, f"{role[0]} {n} KYC", f"ki:{pan}"))
     if is_individual or entity == "Sole proprietorship":
         groups.append(_kit("individual", SIGNATORY, "Identity Documents", ""))
-    else:
-        groups.append(_kit("signatory", SIGNATORY, "Authorised Signatory KYC", "signatory"))
+    # No "Authorised Signatory KYC" group for other customers (human, 2026-11-24): their key individuals each have their own KYC.
     banking = CONFIG["banking"]
     groups.append(_items_group("banking", BANKING, banking["title"], _items(banking["items"], conditions)))
-    if not is_individual:
-        investigation = CONFIG["field_investigation"]
-        groups.append(_items_group("fieldInvestigation", FIELD_INVESTIGATION, investigation["title"], _items(investigation["items"], conditions)))
+    # No "Field Investigation" group either (human, 2026-11-24): the bank's own report is not asked for here.
     return groups, bool(spec) or is_individual
 
 

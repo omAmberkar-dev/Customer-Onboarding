@@ -108,7 +108,7 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
         </FormSection>
       ))}
       {role && isOrganization(values.vendorType) && (
-        <FormSection title={role.plural} action={edit(2, role.plural)}>
+        <FormSection title={role.plural} action={edit(1, role.plural)}>
           {people.length === 0 ? <p className="text-xs text-red-600">No {role.singular.toLowerCase()} added.</p> : (
             <ul className="flex flex-col gap-2">
               {people.map((person, index) => (

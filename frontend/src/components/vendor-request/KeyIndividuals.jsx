@@ -58,7 +58,7 @@ export default function KeyIndividuals({ entityType, people, onChange, tried = f
   }
 
   return (
-    <FormSection title={role.plural} description={`Add each ${role.singular.toLowerCase()} of the ${String(entityType).toLowerCase()} and verify each PAN. Up to ${MAX_INDIVIDUALS}.`}>
+    <FormSection id="key-individuals" title={role.plural} description={`Add each ${role.singular.toLowerCase()} of the ${String(entityType).toLowerCase()} and verify each PAN. Up to ${MAX_INDIVIDUALS}.`}>
       <div className="flex flex-col gap-3">
         {people.map((person, index) => {
           const verified = isVerified(person)

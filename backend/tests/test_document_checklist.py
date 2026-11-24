@@ -29,13 +29,11 @@ def ids(result):
 
 # ---- Group order and ids -----------------------------------------------------------------------------------------------------
 
-def test_a_company_has_its_own_group_one_per_director_the_signatory_banking_and_field_investigation_in_that_order():
+def test_a_company_has_its_own_group_one_per_director_and_banking_in_that_order():
     result = dc.checklist(org("Private limited company"), people(PAN_A, PAN_B), [])
-    assert ids(result) == [("entity", "base"), (f"ki:{PAN_A}", "keyIndividuals"), (f"ki:{PAN_B}", "keyIndividuals"), ("signatory", "signatory"),
-                           ("banking", "banking"), ("fieldInvestigation", "fieldInvestigation")]
-    assert [g["title"] for g in result["groups"]] == ["Company Documents", "Director 1 KYC", "Director 2 KYC", "Authorised Signatory KYC",
-                                                      "Banking and Tax", "Field Investigation"]
-    assert [g["holder"] for g in result["groups"]] == ["", f"ki:{PAN_A}", f"ki:{PAN_B}", "signatory", "", ""]
+    assert ids(result) == [("entity", "base"), (f"ki:{PAN_A}", "keyIndividuals"), (f"ki:{PAN_B}", "keyIndividuals"), ("banking", "banking")]
+    assert [g["title"] for g in result["groups"]] == ["Company Documents", "Director 1 KYC", "Director 2 KYC", "Banking and Tax"]
+    assert [g["holder"] for g in result["groups"]] == ["", f"ki:{PAN_A}", f"ki:{PAN_B}", ""]
 
 
 def test_only_rows_with_a_pan_get_a_group():
@@ -48,13 +46,13 @@ def test_an_individual_and_a_sole_proprietor_are_their_own_signatory_with_one_ki
     assert ids(individual) == [("individual", "signatory"), ("banking", "banking")]
     assert individual["groups"][0]["holder"] == ""
     proprietor = dc.checklist(org("Sole proprietorship"), [], [])
-    assert ids(proprietor) == [("entity", "base"), ("individual", "signatory"), ("banking", "banking"), ("fieldInvestigation", "fieldInvestigation")]
+    assert ids(proprietor) == [("entity", "base"), ("individual", "signatory"), ("banking", "banking")]
 
 
-def test_an_unmapped_or_unset_entity_type_says_so_and_lists_only_the_signatory_kit():
+def test_an_unmapped_or_unset_entity_type_says_so_and_lists_only_banking():
     for entity in ("", "Other", "Cooperative"):
         result = dc.checklist(org(entity), people(PAN_A), [])
-        assert [g["kind"] for g in result["groups"]] == ["signatory", "banking", "fieldInvestigation"]
+        assert [g["kind"] for g in result["groups"]] == ["banking"]
         assert result["notes"] == [dc.NOT_MAPPED]
     assert dc.checklist(org("Partnership"), [], [])["notes"] == []
 
@@ -83,7 +81,7 @@ def test_the_registration_certificate_is_asked_of_a_partnership_only_when_it_is_
 
 
 def test_the_gst_certificate_is_asked_in_banking_only_when_gst_registered():
-    banking = lambda v: dc.checklist(v, [], [])["groups"][-2]["types"]  # noqa: E731
+    banking = lambda v: dc.checklist(v, [], [])["groups"][-1]["types"]  # noqa: E731
     assert banking(org("Trust")) == ["bank"]
     assert banking(org("Trust", gstin="27ABCDE1234F1Z5")) == ["bank", "gstin"]
 
@@ -127,30 +125,22 @@ def test_one_gst_certificate_answers_both_the_registrations_and_the_tax_list():
     assert result["groups"][0]["satisfied"] is True and [g for g in result["groups"] if g["kind"] == "banking"][0]["satisfied"] is True
 
 
-def test_a_legacy_unheld_file_fills_the_signatory_kit_but_the_companys_own_pan_stays_the_companys():
+def test_a_legacy_unheld_pan_is_the_companys_own():
     result = dc.checklist(org("Private limited company"), [], docs(("pan", ""), ("aadhaar", "")))
-    entity, signatory = result["groups"][0], [g for g in result["groups"] if g["id"] == "signatory"][0]
-    assert entity["items"][0]["present"] is True            # the PAN card is the company's
-    assert signatory["mandatoryPresent"] is False            # not also the signatory's
-    assert signatory["attributes"][0]["satisfiedBy"] == "aadhaar"  # a legacy Aadhaar fills the kit
-
-
-def test_signatory_and_unheld_are_one_slot_for_a_kit_that_is_not_the_entitys():
-    result = dc.checklist(org("Trust"), [], docs(("aadhaar", "signatory")))
-    assert [g for g in result["groups"] if g["id"] == "signatory"][0]["attributes"][0]["satisfiedBy"] == "aadhaar"
+    assert result["groups"][0]["items"][0]["present"] is True
+    assert not any(g["id"] == "signatory" for g in result["groups"])
 
 
 def test_missing_sentences_carry_the_group_title_for_per_person_kits_only():
     result = dc.checklist(org("Partnership"), people(PAN_A), [])
     assert "Partner 1 KYC: PAN card" in result["missing"] and "Partnership deed" in result["missing"]
-    assert "Authorised Signatory KYC: PAN card" in result["missing"]
+    assert not any("Authorised Signatory" in m for m in result["missing"])
 
 
-def test_the_field_investigation_report_never_holds_the_customers_submit_back():
+def test_there_is_no_field_investigation_group():
     result = dc.checklist(org("Trust"), [], [])
-    assert any(s["kind"] == "fieldInvestigation" for s in result["missingSlots"])
+    assert not any(g["kind"] == "fieldInvestigation" for g in result["groups"])
     assert all("Field investigation" not in m for m in dc.submit_missing(result))
-    assert result["satisfied"] is False
 
 
 def test_type_groups_and_labels_say_what_each_picker_offers():
@@ -166,7 +156,7 @@ def test_a_holder_must_be_a_group_that_takes_the_type():
     result = dc.checklist(org("Partnership"), people(PAN_A), [])
     assert dc.holder_error(result, "pan", "") is None and dc.holder_error(result, "partnership_deed", "") is None
     assert dc.holder_error(result, "pan", f"ki:{PAN_A}") is None
-    assert dc.holder_error(result, "pan", "signatory") is None
+    assert dc.holder_error(result, "pan", "signatory") == "Invalid document holder"  # no signatory group any more
     assert dc.holder_error(result, "partnership_deed", f"ki:{PAN_A}") == "Invalid document holder"  # a partner's file cannot be a firm document
     assert dc.holder_error(result, "pan", f"ki:{PAN_B}") == "Invalid document holder"               # no such person
     assert dc.holder_error(result, "pan", "ki:bad") == "Invalid document holder"

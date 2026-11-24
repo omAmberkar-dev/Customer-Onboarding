@@ -169,8 +169,8 @@ def test_a_file_with_no_holder_is_the_customers_own_and_older_clients_behave_as_
 
 def test_a_valid_holder_is_accepted_and_kept_with_the_file(up, partnership):
     assert post(up, {"pan": [(PAN, "p.pdf")]}, "?holder=ki:ABCPD1234E").status_code == 201
-    assert post(up, {"aadhaar": [(PAN_V2, "a.pdf")]}, "?holder=signatory").status_code == 201
-    assert uploaded(up) == {("pan", "ki:ABCPD1234E"), ("aadhaar", "signatory")}
+    assert post(up, {"aadhaar": [(PAN_V2, "a.pdf")]}, "?holder=ki:ABCPD1234E").status_code == 201
+    assert uploaded(up) == {("pan", "ki:ABCPD1234E"), ("aadhaar", "ki:ABCPD1234E")}
 
 
 @pytest.mark.parametrize("holder", ["ki:BCDEF2345G", "ki:notapan", "someone", "ki:ABCPD1234E" + "X" * 20])
@@ -192,17 +192,16 @@ def test_a_replacement_is_the_same_type_and_the_same_holder(up, partnership):
     assert len(held(up.store)) == 2                                   # a different holder does not replace
     post(up, {"pan": [(PAN + b"3", "firm2.pdf")]})
     assert len(held(up.store)) == 2                                   # the same holder does
-    post(up, {"aadhaar": [(PAN, "a1.pdf")]}, "?holder=signatory")
-    post(up, {"aadhaar": [(PAN_V2 + b"x", "a2.pdf")]})                # "" and signatory are one slot: a corrected upload replaces the earlier one
-    assert [h for t, h in uploaded(up) if t == "aadhaar"] == [""]
-    assert len([1 for t, h in uploaded(up) if t == "aadhaar"]) == 1
+    post(up, {"aadhaar": [(PAN, "a1.pdf")]}, "?holder=ki:ABCPD1234E")
+    post(up, {"aadhaar": [(PAN_V2 + b"x", "a2.pdf")]}, "?holder=ki:ABCPD1234E")   # the same type and holder: a corrected upload replaces the earlier one
+    assert [h for t, h in uploaded(up) if t == "aadhaar"] == ["ki:ABCPD1234E"]
 
 
 def test_the_listing_carries_the_checklist_with_its_groups_and_missing_slots(up, partnership):
     post(up, {"pan": [(PAN, "p.pdf")]}, "?holder=ki:ABCPD1234E")
     body = up.client.get("/vendors/me/documents", headers=up.headers).get_json()
     checklist = body["checklist"]
-    assert [g["id"] for g in checklist["groups"]] == ["entity", "ki:ABCPD1234E", "signatory", "banking", "fieldInvestigation"]
+    assert [g["id"] for g in checklist["groups"]] == ["entity", "ki:ABCPD1234E", "banking"]
     assert checklist["role"] == {"singular": "Partner", "plural": "Partners"}
     assert any(s["groupId"] == "entity" and s["type"] == "partnership_deed" for s in checklist["missingSlots"])
     assert not any(s["groupId"] == "ki:ABCPD1234E" and s["type"] == "pan" for s in checklist["missingSlots"])

@@ -400,15 +400,14 @@ def _key_individuals_in(data, entity):
 
 def _store_key_individuals(vendor_id, entity, entity_provided, data, present, cursor=None):
     """Keep the legal entity type and the request's key individuals (whole list; verified only from an attestation or the same PAN already
-    verified). A customer whose entity type has none keeps no rows."""
+    verified). Switching to a type with none (or to an Individual) in a draft does NOT erase the rows: they are kept, unused, so switching
+    back does not lose the people or their PAN verification (a switch is often a slip). Only the submit clears them."""
     if not (entity_provided or present):
         return  # nothing about the people in this request: nothing is read or written (the form's autosave stays as light as before)
     key_individuals.save_entity(vendor_id, entity, cursor=cursor)
     if key_individuals.has_key_individuals(entity):
         if present:
             key_individuals.save(vendor_id, entity, data["keyIndividuals"], cursor=cursor)
-    else:
-        key_individuals.replace(vendor_id, [], cursor=cursor)
 
 
 @bp.put("/vendors/me/draft")

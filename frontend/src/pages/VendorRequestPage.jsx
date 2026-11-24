@@ -142,7 +142,7 @@ export default function VendorRequestPage() {
   const requiredDocuments = storageConfigured ? mandatoryDocumentKeys(values.vendorType) : []
   const missingDocuments = requiredDocuments.filter((key) => !existingDocuments[key]?.length)
   const [documentsTried, setDocumentsTried] = useState(false)
-  // The partners, directors, co-parceners or trustees (an Organization whose legal entity type has them): complete before moving past the address.
+  // The partners, directors, co-parceners or trustees (an Organization whose legal entity type has them): complete before moving past step 1.
   const peopleApply = values.vendorType === 'Organization' && Boolean(roleOf(values.legalEntityType))
   const peopleMissing = peopleApply ? missingForPeople(values.legalEntityType, values.keyIndividuals || []) : []
   const [peopleTried, setPeopleTried] = useState(false)
@@ -330,6 +330,11 @@ export default function VendorRequestPage() {
     }
 
     if (step === 1) {
+      if (peopleMissing.length) {
+        setPeopleTried(true)
+        setTimeout(() => document.getElementById('key-individuals')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }), 0)
+        return
+      }
       if (identity.pendingOn(1).length) {
         setSubmitError(`Verify your ${identity.pendingOn(1).map((service) => VERIFY_LABELS[service]).join(', ')} to continue.`)
         return
@@ -373,10 +378,6 @@ export default function VendorRequestPage() {
       } finally {
         setCheckingDuplicates(false)
       }
-    }
-    if (step === 2 && peopleMissing.length) {
-      setPeopleTried(true)
-      return
     }
     if (step === 3 && missingDocuments.length) {
       setDocumentsTried(true)
@@ -425,7 +426,7 @@ export default function VendorRequestPage() {
     }
     if (peopleMissing.length) {
       setPeopleTried(true)
-      setStep(2)
+      setStep(1)
       toTop()
       return
     }
@@ -466,13 +467,6 @@ export default function VendorRequestPage() {
             identity={identity}
           />
           <DematDetails {...props} disabled={!contactReady} demat={demat} />
-        </div>
-      )
-    }
-    if (step === 2) {
-      return (
-        <div className="flex flex-col gap-2">
-          <AddressDetails {...props} />
           {peopleApply && (
             <KeyIndividuals
               entityType={values.legalEntityType}
@@ -484,6 +478,7 @@ export default function VendorRequestPage() {
         </div>
       )
     }
+    if (step === 2) return <AddressDetails {...props} />
     if (step === 3) {
       return (
         <div className="flex flex-col gap-2">

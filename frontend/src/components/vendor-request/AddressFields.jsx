@@ -38,7 +38,7 @@ export default function AddressFields({ prefix, register, errors, watch, setValu
         register={register}
         error={errors[postalName]}
         inputMode="numeric"
-        alert={['notfound', 'error'].includes(pincodeStatus) ? pincodeStatusHint[pincodeStatus] : undefined}
+        alert={pincodeStatus === 'error' ? pincodeStatusHint[pincodeStatus] : undefined}
         locked={lockedFields.includes(postalName)}
         required
       />

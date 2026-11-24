@@ -15,10 +15,10 @@ const SECTION_ICONS = {
   'Confirm Declarations': ShieldCheck,
 }
 
-export default function FormSection({ title, description, action, icon, children }) {
+export default function FormSection({ id, title, description, action, icon, children }) {
   const Icon = icon || SECTION_ICONS[title] || ClipboardList
   return (
-    <section className="vr-section" aria-label={title}>
+    <section id={id} className="vr-section" aria-label={title}>
       <header className="vr-section-head">
         <span className="vr-section-icon" aria-hidden="true"><Icon size={20} /></span>
         <div className="min-w-0">

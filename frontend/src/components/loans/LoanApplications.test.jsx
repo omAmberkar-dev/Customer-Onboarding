@@ -48,7 +48,6 @@ const confirmButton = () => { const all = screen.getAllByRole('button', { name: 
 // Everything LAS's form asks for except the purpose (unless `purpose` is given): one Equity security (23C) from the
 // collateral master, priced by FSDB, so LAS values it and sets the sanction amount.
 const fillValidForm = async ({ purpose = 'Bridge finance' } = {}) => {
-  await pick(/Company code/, '1000 – Portal Company')
   await pick('Collateral type, line 1', 'Equity')
   await pick('Security, line 1', 'Reliance Industries')
   await act(async () => { fireEvent.change(field('Quantity, line 1'), { target: { value: '200' } }) })
@@ -58,7 +57,8 @@ const fillValidForm = async ({ purpose = 'Bridge finance' } = {}) => {
 // The sanction's lookups as LAS's own endpoints answer them (the portal's stand-in reads them through getLasLookup).
 const LOOKUPS = {
   'sap/business-partners': { records: [{ partner: '1000123', name: 'Neekhat A', customerType: 'Organization' }] },
-  'sap/company-codes': { records: [{ code: '1000', name: 'Portal Company' }] },
+  // SAP's whole company code list, as LAS gives it: the lending company code (9990) is not first.
+  'sap/company-codes': { records: [{ code: '0001', name: 'SAP SE' }, { code: '1000', name: 'Template' }, { code: '9990', name: 'Lending Company' }] },
   'sap/sanction-collateral-types': { records: [{ code: '23C' }, { code: '23B' }] },
   // A master record is keyed by its SAP entity set and security class, as a collateral line submits them.
   'sap/collateral-master': { records: [{ id: 'ZFS_LAS_WEB_T002/200300', entitySet: 'ZFS_LAS_WEB_T002', securityClass: '200300', isin: 'INE002A01018', longName: 'Reliance Industries', productType: '23C', lendable: true, ltvPercent: 50 }] },
@@ -153,12 +153,15 @@ describe('My loan applications', () => {
     await act(async () => { fireEvent.click(applyButton()) })
     expect(within(dialog()).getByRole('heading', { name: 'New loan application' })).toBeTruthy()
     // The customer is fixed to this customer by LAS's portal option, and the penal interest is LAS's, not typed.
-    expect(within(dialog()).getByText('1000123 – Neekhat A')).toBeTruthy()
+    expect(field(/^Customer$/).value).toBe('1000123 – Neekhat A')
     expect(field(/Penal interest/).value).toBe('18%')
+    // The company code is the one LAS lends in, shown as text (never the first of SAP's list, and not a dropdown).
+    expect(field(/Company code/).value).toBe('9990 – Lending Company')
+    expect(within(dialog()).queryByRole('combobox', { name: /Company code/ })).toBeNull()
     // LAS's form stops at the first thing wrong, named by its field.
     await act(async () => { fireEvent.click(submitButton()) })
     expect(api.submitLasSanction).not.toHaveBeenCalled()
-    expect(within(dialog()).getAllByRole('alert').map((a) => a.textContent).join(' ')).toContain('Company code: Select one.')
+    expect(within(dialog()).getAllByRole('alert').length).toBeGreaterThan(0)
 
     await fillValidForm({ purpose: '' })
     await act(async () => { fireEvent.click(submitButton()) })
@@ -169,7 +172,8 @@ describe('My loan applications', () => {
     await act(async () => { fireEvent.click(submitButton()) })
     // LAS asks before it is sent to its maker.
     await act(async () => { fireEvent.click(confirmButton()) })
-    expect(api.submitLasSanction).toHaveBeenCalledWith(expect.objectContaining({ purpose: 'Bridge finance' }))
+    expect(api.submitLasSanction).toHaveBeenCalledWith(expect.objectContaining({ purpose: 'Bridge finance', companyCode: '9990' }))
+    expect(api.submitLasSanction.mock.calls[0][0].companyCode).not.toBe('0001')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByText('Sent to LAS. Application 1000-60 is Pending with the LAS maker.')).toBeTruthy()
     expect(api.getMyLoanApplications).toHaveBeenCalledTimes(2)

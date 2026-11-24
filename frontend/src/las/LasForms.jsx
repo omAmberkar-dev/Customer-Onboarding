@@ -29,6 +29,10 @@ import { getBusinessPartners, getCompanyCodes } from './src/api/endpoints.js'
 import { getLasDrawdownContext, resubmitDrawdown, submitDrawdown, submitLasSanction } from '../api/vendorApi'
 import { OPEN_PROFILE_EVENT } from '../utils/events'
 
+// The company code LAS lends in: the same value as LAS's DEFAULT_COMPANY_CODE (Loans-Against-Securities src/utils/companyCode.js).
+// A new loan application is always booked in it (SAP has no security deal or facility setup in any other company code).
+const LENDING_COMPANY_CODE = '9990'
+
 // The `details.code` of LAS's 409 when the customer's Demat (before a sanction) or Bank (before a drawdown) details are missing.
 const DETAILS_MISSING = 'CUSTOMER_DETAILS_MISSING'
 
@@ -270,9 +274,11 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
           const record = partners?.records?.[0]
           const partner = record?.partner
           if (!partner) throw new Error('Your customer record is not in SAP yet. Please try again once your onboarding is approved.')
-          // LAS lists only the company code this customer is mapped to; no code means the form cannot be filled, never a free choice.
-          const company = codes?.records?.[0]
-          if (!company?.code) throw new Error('Your company code is not set up yet. Please try again shortly or contact your relationship manager.')
+          // LAS's list is all of SAP's company codes (0001, 0003, 1000, ... 9990), not one mapped to this customer, so the first record is
+          // never right. The application is booked in the lending company code, picked from the list by that code; if the list lacks it
+          // the form cannot be filled, and no other record stands in.
+          const company = codes?.records?.find((c) => String(c.code).trim() === LENDING_COMPANY_CODE)
+          if (!company) throw new Error('Your company code is not set up yet. Please try again shortly or contact your relationship manager.')
           workflowForms(workspaceFor(null, form)).portalProposal({
             initial: { partner, partnerName: record.name || '', customerType: record.customerType || '', companyCode: company.code, companyName: company.name || '' },
           })

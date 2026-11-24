@@ -22,13 +22,14 @@ bundle path: the server certificate is then verified; DB_SSL_VERIFY_IDENTITY=fal
 import logging
 import os
 import time
+from pathlib import Path
 
 import mysql.connector
 from dotenv import load_dotenv
 from flask import jsonify
 from mysql.connector import Error as MySQLError
 
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)  # backend/.env, whatever the working directory
 
 log = logging.getLogger(__name__)
 

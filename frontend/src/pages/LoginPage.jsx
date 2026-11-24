@@ -125,12 +125,12 @@ export default function LoginPage() {
         <AppLogo light />
 
         <div className="vendor-login__welcome-body">
-          <div className="vendor-login__art"><Illustration name="onboarding" size={200} /></div>
-          <span className="vendor-login__kicker">Customer Self-Onboarding</span>
+          {/* <div className="vendor-login__art"><Illustration name="onboarding" size={200} /></div>*/}
+          <span className="vendor-login__kicker">Customer Central</span>
           <h1>Become a Customer.<br />Start Here.</h1>
           <p>
-            Send us the information we need to create your customer account. The guided application is
-            simple, secure, and you can save your progress along the way.
+            Send Us the Information We Need to Create Your Customer Account. The Guided Application Is
+            Simple, Secure, and You Can Save Your Progress Along the Way.
           </p>
 
           <ol className="vendor-login__steps">
@@ -145,7 +145,7 @@ export default function LoginPage() {
 
         <div className="vendor-login__privacy">
           <ShieldCheck size={18} />
-          <span><strong>Your Information Stays Protected.</strong> Details are securely shared with our onboarding team.</span>
+          <span><strong>Your Information Stays Protected.</strong> Details Are Securely Shared With Our Onboarding Team.</span>
         </div>
       </section>
 
@@ -164,7 +164,7 @@ export default function LoginPage() {
             </div>
 
             <button type="button" className="vendor-login__primary" onClick={() => setSignupOpen(true)}>
-              Start customer application <ArrowRight size={18} />
+              Start Customer Application <ArrowRight size={18} />
             </button>
           </div>
 
@@ -178,7 +178,7 @@ export default function LoginPage() {
 
             <div className="vendor-login__field">
               <label htmlFor="login-email">Email Address</label>
-              <input id="login-email" type="email" autoComplete="email" placeholder="You@company.com"
+              <input id="login-email" type="email" autoComplete="email" placeholder="you@company.com"
                 value={email} onChange={(event) => { setEmail(event.target.value); setRejected(null) }} aria-invalid={Boolean(error)} required />
             </div>
 
@@ -200,7 +200,7 @@ export default function LoginPage() {
               <div className="vendor-login__captcha-row">
                 <div className="vendor-login__captcha">
                   {captcha?.image && !captchaLoading ? (
-                    <img className="vendor-login__captcha-image" src={captcha.image} alt="Security code: type the characters shown" width={180} height={56} draggable={false} />
+                    <img className="vendor-login__captcha-image" src={captcha.image} alt="Security Code: Type the Characters Shown" width={180} height={56} draggable={false} />
                   ) : (
                     <span className="vendor-login__captcha-code" role="status">{captchaLoading ? 'Loading…' : 'Unavailable'}</span>
                   )}
@@ -235,16 +235,16 @@ export default function LoginPage() {
 
             {rejected && (
               <div className="vendor-login__error" role="alert">
-                <p className="flex items-center gap-1.5 font-bold"><AlertCircle size={14} /> Your application was not approved</p>
+                <p className="flex items-center gap-1.5 font-bold"><AlertCircle size={14} /> Your Application Was Not Approved</p>
                 <p className="mt-1.5 font-medium">This Application Is Closed, and the Reason Was Sent to Your Email. You Can Apply Again With a New Application.</p>
                 <button type="button" onClick={() => setSignupOpen(true)} className="mt-2 font-bold underline underline-offset-2">
-                  Start a new application
+                  Start a New Application
                 </button>
               </div>
             )}
 
             <button type="submit" className="vendor-login__secondary" disabled={submitting}>
-              {submitting ? <><Loader /> Logging in…</> : <>Login <ArrowRight size={17} /></>}
+              {submitting ? <><Loader /> Logging In…</> : <>Login <ArrowRight size={17} /></>}
             </button>
           </div>
         </form>

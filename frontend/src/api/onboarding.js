@@ -3,6 +3,7 @@ import { joinPhone, splitPhone } from '../data/countryCodes'
 import { aadhaarDigits, formatAadhaar } from '../utils/formatters'
 import { dematText } from '../utils/demat'
 import { customerTypeOf, isIndividual } from '../data/vendorTypes'
+import { peopleFromApi, peopleToApi, roleOf } from '../utils/keyIndividuals'
 import { API_BASE_URL, authFetch, jsonRequest } from './client'
 
 export async function signupVendor({ email, phone, verificationId, phoneVerificationId }) {
@@ -50,6 +51,10 @@ function toVendorPayload(data) {
     vendor_legal_name: data.vendorLegalName,
     contact_no: joinPhone(data.vendorPhoneCode, data.vendorPhone),
     vendor_type: data.vendorType,
+    // Only an Organization has a legal entity type; an Individual's is cleared.
+    legal_entity_type: (!isIndividual(data.vendorType) && data.legalEntityType) || '',
+    // The partners, directors, co-parceners or trustees of an Organization whose legal entity type has them (the whole list, every save).
+    keyIndividuals: !isIndividual(data.vendorType) && roleOf(data.legalEntityType) ? peopleToApi(data.keyIndividuals) : [],
     // An Individual gives a date of birth, anyone else a year of establishment (LAS's form): only the one that applies is kept.
     date_of_birth: (isIndividual(data.vendorType) && data.dateOfBirth) || null,
     year_established: (!isIndividual(data.vendorType) && data.yearEstablished) || null,
@@ -89,6 +94,8 @@ export function toFormValues(vendor) {
     vendorPhone: number,
     vendorLegalName: text(vendor.vendor_legal_name),
     vendorType: customerTypeOf(vendor.vendor_type),
+    legalEntityType: text(vendor.legal_entity_type),
+    keyIndividuals: peopleFromApi(vendor.keyIndividuals),
     dateOfBirth: text(vendor.date_of_birth).slice(0, 10),
     yearEstablished: text(vendor.year_established),
     currency: text(vendor.currency) || 'INR',

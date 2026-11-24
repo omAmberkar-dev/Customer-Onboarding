@@ -6,7 +6,7 @@ import { vendorRequestSchema } from '../schemas/vendorRequestSchema'
 // onboarding form applies them.
 const ORGANIZATION = {
   vendorLegalName: 'Osprey Security Solutions Private Limited', vendorPhoneCode: '+91', vendorPhone: '9876543210', vendorEmail: 'a@b.test',
-  vendorType: 'Organization', dateOfBirth: '', yearEstablished: '2014', currency: 'INR', registrationNumber: 'R-1', msmeStatus: 'Not registered',
+  vendorType: 'Organization', legalEntityType: 'Private limited company', dateOfBirth: '', yearEstablished: '2014', currency: 'INR', registrationNumber: 'R-1', msmeStatus: 'Not registered',
   assignedRm: '', udyamNumber: '', registeredAddress1: '12 Marine Drive', registeredDistrict: 'Mumbai', registeredCity: 'Mumbai',
   registeredState: 'Maharashtra', registeredPostalCode: '400020', pan: 'AABCO1234F', gstin: '27AABCO1234F1Z5', aadhaar: '',
   cin: 'U74999MH2014PTC123456', dematId: '', dpId: '', boId: '', depository: '', accountHolderName: 'Osprey', bankName: 'HDFC Bank',
@@ -123,5 +123,13 @@ describe('the onboarding form schema', () => {
     expect(errorsOf(pair('1234567', '7654321'))).toEqual({ confirmAccountNumber: 'The account numbers do not match' })
     // No account number: nothing to confirm, so a stray confirmation is ignored.
     expect(errorsOf(pair('', '1234567'))).toEqual({})
+  })
+})
+
+describe('legal entity type', () => {
+  it('is required of an Organization only', () => {
+    expect(errorsOf({ ...ORGANIZATION, legalEntityType: '' }).legalEntityType).toBe('Legal entity type is required')
+    expect(errorsOf(ORGANIZATION).legalEntityType).toBeUndefined()
+    expect(errorsOf({ ...INDIVIDUAL, legalEntityType: '' }).legalEntityType).toBeUndefined()
   })
 })

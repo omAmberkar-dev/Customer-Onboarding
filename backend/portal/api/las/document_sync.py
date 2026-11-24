@@ -441,7 +441,8 @@ def my_changes():
 def stage_change():
     vendor_id = g.vendor["vendor_id"]
     doc_type = str(request.form.get("doc_type") or "").strip()
-    if doc_type not in deps["document_types"]:
+    # Only the types SAP holds (LAS_TYPES): the onboarding checklist has more (a passport, a partnership deed...), which are not an active customer's to change here.
+    if doc_type not in deps["document_types"] or doc_type not in LAS_TYPES:
         return jsonify({"error": "Choose a document type."}), 400
     label = _label(doc_type)
     item = request.files.get("file")

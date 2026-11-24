@@ -12,13 +12,15 @@ import ContactDetails from '../components/vendor-request/ContactDetails'
 import VendorInformation from '../components/vendor-request/VendorInformation'
 import DematDetails from '../components/vendor-request/DematDetails'
 import AddressDetails from '../components/vendor-request/AddressDetails'
+import KeyIndividuals from '../components/vendor-request/KeyIndividuals'
+import { missingForPeople, roleOf } from '../utils/keyIndividuals'
 import BankDetails from '../components/vendor-request/BankDetails'
 import ReviewRequest from '../components/vendor-request/ReviewRequest'
 import ReturnedBanner from '../components/vendor-request/ReturnedBanner'
 import SupportingDocuments from '../components/vendor-request/SupportingDocuments'
 import DocumentPreview from '../components/vendor-request/DocumentPreview'
 import { documentPreviewItems, fileKey } from '../utils/documentPreview'
-import { documentTypes } from '../data/documentTypes'
+import { documentTypes, splitSlot, typeMeta } from '../data/documentTypes'
 import useVendorRequest from '../hooks/useVendorRequest'
 import useAuth from '../hooks/useAuth'
 import useIdentityVerification from '../hooks/useIdentityVerification'
@@ -120,8 +122,19 @@ export default function VendorRequestPage() {
       if (!result) return
       setExistingDocuments(result.documents || {})
       setStorageConfigured(result.storageConfigured !== false)
+      setChecklist(result.checklist || null)
     }).catch(() => {})
   }, [])
+  // The document checklist (groups by legal entity type) follows the type chosen on step 1, saved or not.
+  const [checklist, setChecklist] = useState(null)
+  const refreshChecklist = useCallback((entity) => {
+    Promise.resolve(getMyDocumentsWithStatus(entity)).then((result) => { if (result) setChecklist(result.checklist || null) }).catch(() => {})
+  }, [])
+  // Also when the documents step opens: the people added on step 2 were saved on Continue, and each one gets a KYC section of their own.
+  useEffect(() => {
+    if (values.vendorType === 'Organization' && values.legalEntityType) refreshChecklist(values.legalEntityType)
+    else setChecklist(null)
+  }, [values.vendorType, values.legalEntityType, step, refreshChecklist])
 
   // The mandatory documents (LAS, 2026-11-11 and 2026-11-15): the PAN card, and the Aadhaar card unless an Organization. Only an
   // uploaded file counts. Once the customer tried to go on without them, the slots and the alert say which are missing, until
@@ -129,6 +142,10 @@ export default function VendorRequestPage() {
   const requiredDocuments = storageConfigured ? mandatoryDocumentKeys(values.vendorType) : []
   const missingDocuments = requiredDocuments.filter((key) => !existingDocuments[key]?.length)
   const [documentsTried, setDocumentsTried] = useState(false)
+  // The partners, directors, co-parceners or trustees (an Organization whose legal entity type has them): complete before moving past the address.
+  const peopleApply = values.vendorType === 'Organization' && Boolean(roleOf(values.legalEntityType))
+  const peopleMissing = peopleApply ? missingForPeople(values.legalEntityType, values.keyIndividuals || []) : []
+  const [peopleTried, setPeopleTried] = useState(false)
   const documentsProblem = missingDocuments.length ? mandatoryDocumentsMessage(missingDocuments.map(documentLabel)) : ''
 
   // --- Returned application: where each flagged item stands --------------------------------------------------
@@ -223,7 +240,7 @@ export default function VendorRequestPage() {
   const uploadFiles = (type, files) => {
     const keys = files.map((file) => fileKey(type, file))
     setUploadState((current) => ({ ...current, ...Object.fromEntries(keys.map((key) => [key, { status: 'uploading' }])) }))
-    const multiple = (documentTypes.find((item) => item.key === type)?.max || 1) > 1
+    const multiple = typeMeta(splitSlot(type).type).max > 1
     const run = async () => {
       try {
         await uploadVendorDocuments(profile.vendor_id, { [type]: files }, { append: multiple })
@@ -240,11 +257,12 @@ export default function VendorRequestPage() {
       if (!fresh) {
         // The file is stored but the list could not be read: show it from what we know rather than losing the row.
         fresh = { ...existingDocuments }
-        const known = files.map((file) => ({ type, original_name: file.name, size: file.size }))
+        const known = files.map((file) => ({ type: splitSlot(type).type, holder: splitSlot(type).holder, original_name: file.name, size: file.size }))
         fresh[type] = multiple ? [...(existingDocuments[type] || []), ...known] : known
       }
       if (mine >= appliedSeq.current) { appliedSeq.current = mine; setExistingDocuments(fresh) } // a late older answer never overwrites a newer one
       setUploadedTypes((current) => (current.includes(type) ? current : [...current, type]))
+      refreshChecklist(values.vendorType === 'Organization' ? values.legalEntityType : '')
       dropPending(type, files)
     }
     uploadChain.current[type] = (uploadChain.current[type] || Promise.resolve()).then(run)
@@ -252,7 +270,7 @@ export default function VendorRequestPage() {
 
   // A file the vendor picked (already checked for type and size by the slot): kept in the row and uploaded now.
   const pickDocuments = (type, incoming) => {
-    const multiple = (documentTypes.find((item) => item.key === type)?.max || 1) > 1
+    const multiple = typeMeta(splitSlot(type).type).max > 1
     if (!multiple) setUploadState((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${type}:`))))
     setDocuments((current) => ({ ...current, [type]: multiple ? [...(current[type] || []), ...incoming] : incoming }))
     uploadFiles(type, incoming)
@@ -356,6 +374,10 @@ export default function VendorRequestPage() {
         setCheckingDuplicates(false)
       }
     }
+    if (step === 2 && peopleMissing.length) {
+      setPeopleTried(true)
+      return
+    }
     if (step === 3 && missingDocuments.length) {
       setDocumentsTried(true)
       setTimeout(() => document.querySelector('[data-missing]')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }), 0)
@@ -401,6 +423,12 @@ export default function VendorRequestPage() {
       setSubmitError(`Go Back and Verify the ${identity.pending.map((service) => VERIFY_LABELS[service]).join(', ')} You Entered.`)
       return
     }
+    if (peopleMissing.length) {
+      setPeopleTried(true)
+      setStep(2)
+      toTop()
+      return
+    }
     if (missingDocuments.length) {
       setDocumentsTried(true)
       setStep(3)
@@ -441,7 +469,21 @@ export default function VendorRequestPage() {
         </div>
       )
     }
-    if (step === 2) return <AddressDetails {...props} />
+    if (step === 2) {
+      return (
+        <div className="flex flex-col gap-2">
+          <AddressDetails {...props} />
+          {peopleApply && (
+            <KeyIndividuals
+              entityType={values.legalEntityType}
+              people={values.keyIndividuals || []}
+              onChange={(next) => setValue('keyIndividuals', next, { shouldDirty: true })}
+              tried={peopleTried}
+            />
+          )}
+        </div>
+      )
+    }
     if (step === 3) {
       return (
         <div className="flex flex-col gap-2">
@@ -464,6 +506,7 @@ export default function VendorRequestPage() {
             onConfirm={confirmDocument}
             onUnconfirm={unconfirmDocument}
             required={requiredDocuments}
+            checklist={values.vendorType === 'Organization' && values.legalEntityType ? checklist : null}
             missing={documentsTried ? missingDocuments : []}
           />
         </div>

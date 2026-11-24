@@ -5,7 +5,7 @@ import { CIN_PATTERN, cinApplies, dateOfBirthProblem, isIndividual, isOrganizati
 
 const required = (label) => z.string().trim().min(1, `${label} is required`)
 export const vendorRequestSchema = z.object({
-  vendorLegalName: required('Customer legal name'), vendorPhoneCode: required('Country code'), vendorPhone: required('Phone number'),vendorEmail: required('Email address').email('Enter a valid email address'), vendorType: required('Customer type'), dateOfBirth: z.string().optional(), yearEstablished: z.string().optional(), currency: required('Currency'), msmeStatus: required('MSME status'), assignedRm: z.string().optional(), udyamNumber: z.string().optional(),
+  vendorLegalName: required('Customer legal name'), vendorPhoneCode: required('Country code'), vendorPhone: required('Phone number'),vendorEmail: required('Email address').email('Enter a valid email address'), vendorType: required('Customer type'), legalEntityType: z.string().optional(), keyIndividuals: z.array(z.any()).optional(), dateOfBirth: z.string().optional(), yearEstablished: z.string().optional(), currency: required('Currency'), msmeStatus: required('MSME status'), assignedRm: z.string().optional(), udyamNumber: z.string().optional(),
   registeredAddress1: required('Address'), registeredDistrict: required('District'), registeredCity: required('City'), registeredState: required('State'), registeredPostalCode: required('Postal code'),
   pan: required('PAN'), gstin: z.string().optional(), aadhaar: z.string().optional(), cin: z.string().optional(),
   dematId: z.string().optional(), dpId: z.string().optional(), boId: z.string().optional(), depository: z.string().optional(),
@@ -23,6 +23,7 @@ export const vendorRequestSchema = z.object({
   if (isOrganization(data.vendorType)) {
     if (!data.gstin?.trim()) add('gstin', 'GSTIN is required')
     if (!data.yearEstablished?.trim()) add('yearEstablished', 'Year of establishment is required')
+    if (!data.legalEntityType?.trim()) add('legalEntityType', 'Legal entity type is required')
   }
   const year = data.yearEstablished?.trim()
   if (!isIndividual(data.vendorType) && year && !(/^\d{4}$/.test(year) && +year >= 1800 && +year <= new Date().getFullYear())) add('yearEstablished', 'Enter a valid year')

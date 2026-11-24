@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { AlertCircle, Eye, FileText, UploadCloud, X } from 'lucide-react'
 import StatusBadge from '../common/StatusBadge'
 import Loader from '../common/Loader'
 import FormSection from './FormSection'
 import FlagNote from '../common/FlagNote'
-import { DOCUMENT_ACCEPT, documentProblem, documentTypes } from '../../data/documentTypes'
+import { DOCUMENT_ACCEPT, documentProblem, documentTypes, slotKey, typeMeta } from '../../data/documentTypes'
 import { documentPreviewItems, fileKey, isImageName, newDocumentId, uploadedDocumentId } from '../../utils/documentPreview'
 import { usePreviewFile } from './usePreviewFile'
 
@@ -264,19 +264,39 @@ function InlinePreview({ item }) {
   )
 }
 
-export default function SupportingDocuments({ documents, onPick, onRemovePicked, onRetry, uploadState = {}, uploading = false, existing = {}, onDeleteExisting, flags = {}, onConfirm, onUnconfirm, required = [], missing = [] }) {
+// The sections the list is laid out in. Without a checklist (an Individual, or no legal entity type chosen yet) it is the one flat list of
+// the six types. With one, a section per group (the entity's own documents, the authorised signatory's KYC, banking and tax, ...), each
+// row a slot: the document type for that group's holder. `required` marks what the group needs; the bank's own field investigation
+// report is never the customer's to give.
+function buildSections(checklist, required) {
+  if (!checklist?.groups?.length) {
+    return [{ id: 'all', title: '', note: '', rows: documentTypes.map((type) => ({ key: type.key, type, required: required.includes(type.key) })) }]
+  }
+  return checklist.groups.map((group) => {
+    const slot = (type, label, isRequired) => ({ key: slotKey(type, group.holder), type: { ...typeMeta(type), key: slotKey(type, group.holder), label: label || typeMeta(type).label }, required: isRequired })
+    let rows
+    if (group.mode === 'coverage') rows = group.types.map((type) => slot(type, '', type === group.mandatory))
+    else rows = (group.items || []).map((item) => slot(item.type, item.label, group.mode === 'all' && group.kind !== 'fieldInvestigation'))
+    const note = group.mode === 'anyOf' ? group.note || `Any ${group.need} of these` : group.mode === 'coverage' ? 'PAN card, plus an ID proof, an address proof and a signature (one document can cover more than one)' : group.note || ''
+    return { id: group.id, title: group.title, note, satisfied: group.satisfied, rows }
+  })
+}
+
+export default function SupportingDocuments({ documents, onPick, onRemovePicked, onRetry, uploadState = {}, uploading = false, existing = {}, onDeleteExisting, flags = {}, onConfirm, onUnconfirm, required = [], missing = [], checklist = null }) {
+  const sections = useMemo(() => buildSections(checklist, required), [checklist, required])
+  const allRows = sections.flatMap((section) => section.rows)
   const [activeKey, setActiveKey] = useState(documentTypes[0].key)
   const [previewId, setPreviewId] = useState(null)
   const items = useMemo(() => documentPreviewItems(documents, existing), [documents, existing])
-  const active = documentTypes.find((type) => type.key === activeKey) || documentTypes[0]
+  const active = (allRows.find((row) => row.key === activeKey) || allRows[0]).type
   const activeItems = items.filter((item) => item.type === active.key)
   const shown = activeItems.find((item) => item.id === previewId) || activeItems[0] || null
-  const rows = documentTypes.map((type) => {
+  const rowOf = ({ type, required: isRequired }) => {
     const picked = documents[type.key] || []
     const uploaded = existing[type.key] || []
     const first = items.find((item) => item.type === type.key)
-    return { type, first, status: typeStatus({ picked, uploaded, uploadState, key: type.key, required: required.includes(type.key), missing: missing.includes(type.key) }) }
-  })
+    return { type, first, required: isRequired, status: typeStatus({ picked, uploaded, uploadState, key: type.key, required: isRequired, missing: missing.includes(type.key) }) }
+  }
   const choose = (key) => { setActiveKey(key); setPreviewId(null) }
 
   return (
@@ -288,30 +308,43 @@ export default function SupportingDocuments({ documents, onPick, onRemovePicked,
             <div className="vr-doctable-head" role="row">
               <span role="columnheader">Type</span><span role="columnheader">File</span><span role="columnheader">Status</span>
             </div>
-            {rows.map(({ type, first, status }) => (
-              <div
-                key={type.key}
-                role="row"
-                tabIndex={0}
-                aria-selected={type.key === active.key}
-                data-flagged={flags[type.key]?.status === 'open' || missing.includes(type.key) || undefined}
-                className={`vr-docrow ${type.key === active.key ? 'active' : ''}`}
-                onClick={() => choose(type.key)}
-                onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(type.key) } }}
-              >
-                <span role="cell" className="vr-docrow-type" title={type.label}>
-                  {type.label}{required.includes(type.key) && <b aria-label="Mandatory"> *</b>}
-                </span>
-                <span role="cell" className="vr-docrow-file" title={first?.name}>{first?.name || '—'}</span>
-                <span role="cell"><StatusBadge tone={status.tone}>{status.label}</StatusBadge></span>
-              </div>
+            {sections.map((section) => (
+              <Fragment key={section.id}>
+                {section.title && (
+                  <div className="vr-docgroup" role="row">
+                    <span role="cell" className="vr-docgroup-title">{section.title}</span>
+                    {section.note && <span role="cell" className="vr-docgroup-note">{section.note}</span>}
+                  </div>
+                )}
+                {section.rows.map(rowOf).map(({ type, first, status, required: isRequired }) => (
+                  <div
+                    key={`${section.id}:${type.key}`}
+                    role="row"
+                    tabIndex={0}
+                    aria-selected={type.key === active.key}
+                    data-flagged={flags[type.key]?.status === 'open' || missing.includes(type.key) || undefined}
+                    className={`vr-docrow ${type.key === active.key ? 'active' : ''}`}
+                    onClick={() => choose(type.key)}
+                    onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(type.key) } }}
+                  >
+                    <span role="cell" className="vr-docrow-type" title={type.label}>
+                      {type.label}{isRequired && <b aria-label="Mandatory"> *</b>}
+                    </span>
+                    <span role="cell" className="vr-docrow-file" title={first?.name}>{first?.name || '—'}</span>
+                    <span role="cell"><StatusBadge tone={status.tone}>{status.label}</StatusBadge></span>
+                  </div>
+                ))}
+              </Fragment>
             ))}
           </div>
 
           <div className="vr-docpanel">
             <label htmlFor="doc-type-select" className="vr-docpanel-label">Document Type</label>
             <select id="doc-type-select" className="app-field" value={active.key} onChange={(event) => choose(event.target.value)}>
-              {documentTypes.map((type) => <option key={type.key} value={type.key}>{type.label}</option>)}
+              {sections.map((section) => {
+                const options = section.rows.map((row) => <option key={`${section.id}:${row.key}`} value={row.key}>{row.type.label}</option>)
+                return section.title ? <optgroup key={section.id} label={section.title}>{options}</optgroup> : options
+              })}
             </select>
             <DocumentSlot
               key={active.key}
@@ -328,7 +361,7 @@ export default function SupportingDocuments({ documents, onPick, onRemovePicked,
               flag={flags[active.key]}
               onConfirm={() => onConfirm?.(active.key)}
               onUnconfirm={() => onUnconfirm?.(active.key)}
-              required={required.includes(active.key)}
+              required={Boolean(allRows.find((row) => row.key === active.key)?.required)}
               missing={missing.includes(active.key)}
             />
           </div>

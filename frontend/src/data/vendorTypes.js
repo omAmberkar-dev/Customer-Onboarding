@@ -1,6 +1,8 @@
 // Customer types (2026-10-28). A customer onboarded earlier may still hold an older type ("Private limited company");
 // customerTypeOf maps it onto these two the way LAS does when it creates the SAP customer: only a proprietor is a person.
 export const VENDOR_TYPES = ['Individual', 'Organization']
+// What kind of Organization it is (as LAS's form); it decides the key individuals and the documents asked for.
+export const LEGAL_ENTITY_TYPES = ['Sole proprietorship', 'Partnership', 'LLP', 'Private limited company', 'Public limited company', 'HUF', 'Trust', 'Other']
 
 export const customerTypeOf = (vendorType) => {
   const type = String(vendorType ?? '').trim()

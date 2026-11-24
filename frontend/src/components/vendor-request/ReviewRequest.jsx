@@ -4,7 +4,8 @@ import Button from '../common/Button'
 import Checkbox from '../common/Checkbox'
 import Loader from '../common/Loader'
 import { joinPhone } from '../../data/countryCodes'
-import { documentTypes } from '../../data/documentTypes'
+import { documentTypes, splitSlot, typeMeta } from '../../data/documentTypes'
+import { isVerified, roleOf } from '../../utils/keyIndividuals'
 import { newDocumentId, uploadedDocumentId } from '../../utils/documentPreview'
 import { displayValue, maskAadhaar, maskAccountNumber } from '../../utils/formatters'
 import TermsPolicyModal from './TermsPolicyModal'
@@ -19,7 +20,8 @@ const appliesToVendor = (key, values) =>
   (key !== 'udyamNumber' || udyamApplies(values.msmeStatus)) &&
   (key !== 'cin' || cinApplies(values.msmeStatus)) &&
   (key !== 'dateOfBirth' || isIndividual(values.vendorType)) &&
-  (key !== 'yearEstablished' || isOrganization(values.vendorType))
+  (key !== 'yearEstablished' || isOrganization(values.vendorType)) &&
+  (key !== 'legalEntityType' || isOrganization(values.vendorType))
 const shownDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : iso)
 
 const sections = [
@@ -28,7 +30,7 @@ const sections = [
     step: 1,
     fields: [
       ['GSTIN', 'gstin'], ['Legal Name', 'vendorLegalName'], ['PAN / Tax ID', 'pan'], ['Aadhaar Number', 'aadhaar', 'aadhaar'],
-      ['Phone Number', 'vendorPhone'], ['Email Address', 'vendorEmail'], ['Customer Type', 'vendorType'],
+      ['Phone Number', 'vendorPhone'], ['Email Address', 'vendorEmail'], ['Customer Type', 'vendorType'], ['Legal Entity Type', 'legalEntityType'],
       ['Date of Birth', 'dateOfBirth'], ['Year of Establishment', 'yearEstablished'],
       ['Currency', 'currency'],
       ['MSME Status', 'msmeStatus'], ['CIN', 'cin'], ['Relationship Manager', 'assignedRm'], ['Udyam No.', 'udyamNumber'],
@@ -64,6 +66,11 @@ const sections = [
 // declarations with Back and the submit button.
 export default function ReviewRequest({ values, documents = {}, existingDocuments = {}, onPreview, register, setValue, errors, onEdit, onBack, submitting, declarationsComplete, isResubmission = false, unresolvedCount = 0, requiredDocuments = [] }) {
   const [termsOpen, setTermsOpen] = useState(false)
+  const role = roleOf(values.legalEntityType)
+  const people = values.keyIndividuals || []
+  // Files held for someone, or of a type outside the six slots: "<type>@<holder>" keys.
+  const baseKeys = documentTypes.map((item) => item.key)
+  const heldSlots = [...new Set([...Object.keys(existingDocuments), ...Object.keys(documents)])].filter((key) => !baseKeys.includes(key) && (existingDocuments[key]?.length || documents[key]?.length))
   // A value sent back for correction and still not dealt with is marked here too.
   const { flags } = useFlags()
 
@@ -100,6 +107,24 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
           </dl>
         </FormSection>
       ))}
+      {role && isOrganization(values.vendorType) && (
+        <FormSection title={role.plural} action={edit(2, role.plural)}>
+          {people.length === 0 ? <p className="text-xs text-red-600">No {role.singular.toLowerCase()} added.</p> : (
+            <ul className="flex flex-col gap-2">
+              {people.map((person, index) => (
+                <li key={index} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                  <p className="font-bold text-navy-900">{role.singular} {index + 1}: {displayValue(person.name)}</p>
+                  <p className="text-slate-600">
+                    PAN {displayValue(person.pan)} {isVerified(person) ? '(verified)' : '(not verified)'} · Mobile {person.mobile ? `+91 ${person.mobile}` : '—'}
+                    {person.aadhaar ? ` · Aadhaar ${maskAadhaar(person.aadhaar)}` : ''}
+                  </p>
+                  <p className="text-slate-600">{[person.address.addressLine1, person.address.addressLine2, person.address.addressLine3, person.address.district, person.address.city, person.address.state, person.address.pinCode].filter(Boolean).join(', ') || '—'}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </FormSection>
+      )}
       <FormSection title="Supporting Documents" action={edit(3, 'Supporting Documents')}>
         <dl className="vr-review-docs">
           {documentTypes.map(({ key, label, max }) => (
@@ -130,6 +155,17 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
             </div>
           ))}
         </dl>
+        {heldSlots.length > 0 && (
+          <ul className="mt-2 flex flex-col gap-1">
+            {heldSlots.map((key) => [...(existingDocuments[key] || []).map((file) => file.original_name), ...(documents[key] || []).map((file) => file.name)].map((name) => (
+              <li key={`${key}:${name}`} className="flex min-w-0 items-center gap-2 rounded-md bg-slate-50 px-2 py-1 text-xs">
+                <FileText size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
+                <span className="shrink-0 font-semibold text-slate-700">{slotLabel(key, people)}:</span>
+                <span className="min-w-0 flex-1 basis-0 truncate" title={name}>{name}</span>
+              </li>
+            )))}
+          </ul>
+        )}
       </FormSection>
 
       <FormSection title="Confirm Declarations">
@@ -161,4 +197,16 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
       <TermsPolicyModal open={termsOpen} onClose={() => setTermsOpen(false)} onAccept={acceptTerms} />
     </div>
   )
+}
+
+// "Passport (Partner 2)" / "Partnership deed" / "PAN card (Authorised signatory)" for a held slot.
+function slotLabel(key, people) {
+  const { type, holder } = splitSlot(key)
+  const label = typeMeta(type).label
+  if (holder === 'signatory') return `${label} (Authorised signatory)`
+  if (holder.startsWith('ki:')) {
+    const index = people.findIndex((person) => String(person.pan).toUpperCase() === holder.slice(3))
+    return index >= 0 ? `${label} (${people[index].name || `Person ${index + 1}`})` : label
+  }
+  return label
 }

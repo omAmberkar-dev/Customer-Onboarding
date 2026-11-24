@@ -13,7 +13,7 @@ from mysql.connector import Error as MySQLError
 from portal.core import auth
 from portal.core.db import error_response, get_connection
 from portal.integrations import verification
-from portal.services import agreement_hold, application_history, demat, rejections
+from portal.services import agreement_hold, application_history, demat, key_individuals, rejections
 from portal.api.customer import agreements
 from portal.api.customer import change_requests
 from portal.api.customer import documents as document_routes
@@ -89,6 +89,27 @@ def _birth_date_fields():
     return _birth_date_columns
 
 
+def _legal_entity_in(data, vendor_id, vendor_type, draft):
+    """The legal entity type the customer will have: (entity, provided, error). An Organization's is one of key_individuals.LEGAL_ENTITY_TYPES (any
+    accepted spelling), kept as listed; an Individual has none. When the request does not carry it the one kept stays. It is required on submit
+    only while vendors.REQUIRE_LEGAL_ENTITY_TYPE is on. It is not a vendor column: it is kept with the key individuals (key_individuals.save_entity)."""
+    try:
+        kept = key_individuals.load_entity(vendor_id)
+    except key_individuals.KeyIndividualsUnavailable:
+        log.warning("The legal entity type of vendor %s could not be read; treated as not set", vendor_id)
+        kept = ""
+    provided = "legal_entity_type" in data
+    given = str(data.get("legal_entity_type") or "").strip() if provided else kept
+    entity = key_individuals.entity_type_of(given)
+    if given and not entity:
+        return kept, provided, "legal_entity_type is not a recognised value"
+    if vendors.is_individual(vendor_type):
+        entity = ""
+    if not draft and vendors.is_organization(vendor_type) and not entity and vendors.REQUIRE_LEGAL_ENTITY_TYPE:
+        return entity, provided, "Choose the legal entity type"
+    return entity, provided, ""
+
+
 # While the vendor table has no demat columns (demat_account.sql not run), the demat values the customer sends are kept as
 # audit_log rows instead (user, 2026-11-16: "pass them through the API; SAP has the fields"), and read back from there for the
 # customer's form and for LAS (las_integration). Once the columns exist they are used and these rows are no longer written.
@@ -156,6 +177,24 @@ EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 PHONE_PATTERN = re.compile(r"^\+?[0-9][0-9 \-]{6,18}$")
 
 
+def _key_individuals_view(vendor_id, vendor):
+    """What the form needs of the key individuals: the people as saved (masked Aadhaar, panVerified), their role wording ({singular, plural}, or
+    None when this customer has none), and what is still missing as sentences (the same list the submit guard reads)."""
+    try:
+        entity = "" if vendors.is_individual(vendor.get("vendor_type")) else key_individuals.load_entity(vendor_id)
+        role = key_individuals.role_of(entity)
+        rows = key_individuals.load(vendor_id) if role else []
+    except key_individuals.KeyIndividualsUnavailable:
+        log.exception("Could not read the key individuals of vendor %s", vendor_id)
+        return {"legal_entity_type": "", "keyIndividuals": [], "keyIndividualRole": None, "keyIndividualRequirements": []}
+    return {
+        "legal_entity_type": entity,
+        "keyIndividuals": key_individuals.to_api(rows),
+        "keyIndividualRole": {"singular": role[0], "plural": role[1]} if role else None,
+        "keyIndividualRequirements": key_individuals.requirements(entity, rows, vendor.get("source")),
+    }
+
+
 def _vendor_with_progress(vendor_id):
     """The vendor's own record plus what the portal needs to show: lifecycle stage and any open return."""
     conn = cursor = None
@@ -178,6 +217,7 @@ def _vendor_with_progress(vendor_id):
     # Demat values kept in audit_log while the vendor table has no demat columns, so the form shows what was entered.
     for field, value in demat_fallback(vendor_id).items():
         vendor.setdefault(field, value)
+    vendor.update(_key_individuals_view(vendor_id, vendor))
     vendor["stage"] = auth.stage_for(vendor.get("status"), vendor.get("submission_round"))
     vendor["rejection"] = (
         rejections.get_open_rejection(vendor_id) if vendor["stage"] in (auth.STAGE_RETURNED, auth.STAGE_REJECTED) else None
@@ -306,9 +346,6 @@ def _onboarding_values(data):
         values["date_of_birth"] = iso_date(values["date_of_birth"])
     if isinstance(values.get("cin"), str):
         values["cin"] = values["cin"].upper()
-    for field in demat.FIELDS:
-        if isinstance(values.get(field), str):
-            values[field] = demat.normalise(values[field])
     return values
 
 
@@ -347,6 +384,33 @@ def _load_vendor_row(vendor_id):
         conn.close()
 
 
+KEY_INDIVIDUALS_UNAVAILABLE = "Key individuals can't be saved right now. Please try again later."
+
+
+def _key_individuals_in(data, entity):
+    """The key individuals the request carries, checked: (present, rows, error). `present` is False when the key is absent: the stored rows
+    are then kept (an older client or a background sync cannot erase them). An entity type with none forces the list to empty."""
+    if "keyIndividuals" not in data:
+        return False, None, None
+    if not key_individuals.has_key_individuals(entity):
+        return True, [], None
+    rows, error = key_individuals.validate(entity, data["keyIndividuals"])
+    return True, rows, error
+
+
+def _store_key_individuals(vendor_id, entity, entity_provided, data, present, cursor=None):
+    """Keep the legal entity type and the request's key individuals (whole list; verified only from an attestation or the same PAN already
+    verified). A customer whose entity type has none keeps no rows."""
+    if not (entity_provided or present):
+        return  # nothing about the people in this request: nothing is read or written (the form's autosave stays as light as before)
+    key_individuals.save_entity(vendor_id, entity, cursor=cursor)
+    if key_individuals.has_key_individuals(entity):
+        if present:
+            key_individuals.save(vendor_id, entity, data["keyIndividuals"], cursor=cursor)
+    else:
+        key_individuals.replace(vendor_id, [], cursor=cursor)
+
+
 @bp.put("/vendors/me/draft")
 @auth.vendor_required(auth.STAGE_DRAFT, auth.STAGE_RETURNED)
 @agreement_hold.write_guard
@@ -361,6 +425,11 @@ def save_my_draft():
     # Drafts may be incomplete, so only the values actually provided are validated.
     provided = {field: value for field, value in values.items() if value is not None}
     validation_error = vendors._validate_vendor_values(provided, draft=True)
+    before_row = _load_vendor_row(vendor_id)
+    entity, entity_provided, entity_error = _legal_entity_in(data, vendor_id, values.get("vendor_type", before_row.get("vendor_type")), draft=True)
+    validation_error = validation_error or entity_error
+    ki_present, _, ki_error = _key_individuals_in(data, entity)
+    validation_error = validation_error or ki_error
     # Without the demat columns the demat values are not in `values`: they are checked here and kept in audit_log.
     demat_values = {} if _demat_fields() else _demat_payload(data)
     if not validation_error and demat_values:
@@ -371,9 +440,13 @@ def save_my_draft():
     # The PAN is checked again when the vendor continues past the first step and when the application is submitted.
 
     try:
-        _save_onboarding(vendor_id, _load_vendor_row(vendor_id), values)
+        _save_onboarding(vendor_id, before_row, values)
         _save_demat_fallback(vendor_id, demat_values)
+        _store_key_individuals(vendor_id, entity, entity_provided, data, ki_present)
         return jsonify(_vendor_with_progress(vendor_id)), 200
+    except key_individuals.KeyIndividualsUnavailable:
+        log.exception("Saving the key individuals of vendor %s failed", vendor_id)
+        return jsonify({"error": KEY_INDIVIDUALS_UNAVAILABLE}), 503
     except MySQLError as err:
         return error_response(err)
 
@@ -416,6 +489,7 @@ def submit_my_application():
         values.update(clear_hidden_msme_fields({}, values.get("msme_status", before.get("msme_status"))))
         final = {**{field: before.get(field) for field in ONBOARDING_FIELDS}, **values}
         final["email"] = before["email"]
+
         # The date of birth as saved (date_of_birth.sql) or, while the column is missing, as the form sends it: checked either way.
         if _birth_date_fields():
             final["date_of_birth"] = values["date_of_birth"] if "date_of_birth" in values else (iso_date(before.get("date_of_birth")) or None)
@@ -432,8 +506,22 @@ def submit_my_application():
         demat_final = {} if _demat_fields() else {**demat_fallback(vendor_id), **demat_sent}
         if not validation_error and demat_final:
             validation_error = demat.validation_error(demat_final)
+        # The legal entity type and the key individuals (partners, directors, co-parceners, trustees): what the submit sends, else what is kept.
+        entity, entity_provided, entity_error = _legal_entity_in(details, vendor_id, final.get("vendor_type"), draft=False)
+        validation_error = validation_error or entity_error
+        ki_source = details if "keyIndividuals" in details else data
+        ki_present, ki_rows, ki_error = _key_individuals_in(ki_source, entity)
+        validation_error = validation_error or ki_error
         if validation_error:
             return jsonify({"error": validation_error}), 400
+        people = None
+        if key_individuals.has_key_individuals(entity):
+            stored_people = key_individuals.load(vendor_id)
+            people = key_individuals.merge_with_stored(ki_rows, stored_people) if ki_present else stored_people
+            missing_people = key_individuals.requirements(entity, people, before.get("source"))
+            if missing_people:
+                return jsonify({"error": "Complete the " + key_individuals.role_of(entity)[1].lower() + ": " + "; ".join(missing_people) + ".",
+                                "field": "keyIndividuals", "missing": missing_people}), 400
         duplicate_error = vendors._find_duplicate_identity({"pan": final.get("pan")}, exclude_vendor_id=vendor_id)
         if duplicate_error:
             return jsonify({"error": duplicate_error}), 409
@@ -491,6 +579,12 @@ def submit_my_application():
                 return jsonify({"error": "Your application was already submitted. Refresh to see where it stands."}), 409
             _save_onboarding(vendor_id, before, values, cursor=cursor)
             _save_demat_fallback(vendor_id, demat_sent, cursor=cursor)
+            if entity_provided:
+                key_individuals.save_entity(vendor_id, entity, cursor=cursor)
+            if people is not None and ki_present:
+                key_individuals.replace(vendor_id, people, cursor=cursor)
+            elif entity_provided and not key_individuals.has_key_individuals(entity):
+                key_individuals.replace(vendor_id, [], cursor=cursor)
             # A flagged field the vendor checked and kept as it was (the rejection may have been about a document,
             # or the value was right) still counts as dealt with.
             confirmed = data.get("confirmed_fields")
@@ -511,6 +605,9 @@ def submit_my_application():
         finally:
             conn.close()
         vendor = _vendor_with_progress(vendor_id)
+    except key_individuals.KeyIndividualsUnavailable:
+        log.exception("Saving the key individuals of vendor %s failed", vendor_id)
+        return jsonify({"error": KEY_INDIVIDUALS_UNAVAILABLE}), 503
     except MySQLError as err:
         return error_response(err)
 
@@ -561,7 +658,17 @@ def verify_identity(service):
         extra = {"date_of_birth": data.get("date_of_birth")} if service == "AADHAAR" and data.get("date_of_birth") else {}
         if service == "BANK":
             extra = {"ifsc": data.get("ifsc"), "holder_name": data.get("account_holder_name")}
+        # A key individual's PAN (the form names the input with `field_key`, one per person row): the answer carries a signed attestation
+        # the form sends back with the person's row (the server then marks the PAN verified itself), and the registered name / mobile to
+        # prefill. Nothing else of the provider's record leaves the server.
+        person = service == "PAN" and str(data.get("field_key") or "").strip() != ""
+        if person:
+            extra = {"with_prefill": True}
         body, status = verification.verify_for_form(service, data.get("value"), pan=data.get("pan"), gstin=data.get("gstin"), **extra)
+        if person and body.get("verified"):
+            body["attestation"] = key_individuals.issue_attestation(
+                key_individuals.CHECK_PAN, verification.normalise("PAN", data.get("value")), "verified", str(data.get("field_key"))[:40])
+        body.pop("_data", None)
     return jsonify(body), status
 
 

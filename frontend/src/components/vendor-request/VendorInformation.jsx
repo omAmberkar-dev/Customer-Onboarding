@@ -12,7 +12,7 @@ import { PIN_PATTERN } from '../../hooks/usePincodeAutofill'
 import { useFlag } from '../../context/flags-context'
 import { PAN_TAKEN_MESSAGE } from '../../utils/constants'
 import { indianStates } from '../../data/mockData'
-import { VENDOR_TYPES, cinApplies, isIndividual, isOrganization, latestBirthDate, udyamApplies } from '../../data/vendorTypes'
+import { LEGAL_ENTITY_TYPES, VENDOR_TYPES, cinApplies, isIndividual, isOrganization, latestBirthDate, udyamApplies } from '../../data/vendorTypes'
 
 const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
@@ -268,6 +268,19 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           options={VENDOR_TYPES}
           required
         />
+        {organization && (
+          <SelectMenu
+            className="vr-field"
+            label="Legal Entity Type"
+            name="legalEntityType"
+            register={register}
+            watch={watch}
+            setValue={setValue}
+            error={errors.legalEntityType}
+            options={LEGAL_ENTITY_TYPES}
+            required
+          />
+        )}
         {/* An Individual may give a date of birth (optional since 2026-11-17), checked against the Aadhaar record when given; an Organization its year of establishment. */}
         {individual && (
           <Input

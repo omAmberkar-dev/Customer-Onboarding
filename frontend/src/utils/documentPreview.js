@@ -1,4 +1,4 @@
-import { documentTypes } from '../data/documentTypes'
+import { documentTypes, splitSlot, typeMeta } from '../data/documentTypes'
 
 // Ids that name one document row for the preview: a file picked in this session ("new:<type>:<index>") or an uploaded one ("up:<blob>").
 export const newDocumentId = (type, index) => `new:${type}:${index}`
@@ -9,7 +9,11 @@ export const uploadedDocumentId = (file) => `up:${file.blob_name || file.origina
 // several files lists the uploaded ones and then these. `saved` is false for files not uploaded.
 export function documentPreviewItems(documents = {}, existing = {}) {
   const items = []
-  for (const { key, label, max } of documentTypes) {
+  // The six form slots first, then the slots held for someone ("<type>@<holder>") or of a type outside them.
+  const base = documentTypes.map((item) => item.key)
+  const keys = [...base, ...[...new Set([...Object.keys(documents), ...Object.keys(existing)])].filter((key) => !base.includes(key))]
+  for (const key of keys) {
+    const { label, max } = typeMeta(splitSlot(key).type)
     const picked = documents[key] || []
     if (max > 1) {
       for (const file of existing[key] || []) {

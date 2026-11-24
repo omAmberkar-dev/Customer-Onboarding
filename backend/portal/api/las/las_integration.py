@@ -37,7 +37,7 @@ from mysql.connector import Error as MySQLError
 
 from portal.services import application_history
 from portal.core import auth
-from portal.services import demat, vendors
+from portal.services import demat, key_individuals, vendors
 from portal.services.vendors import REQUIRED_FIELDS
 from portal.core.db import error_response, get_connection
 
@@ -168,7 +168,18 @@ def get_application(vendor_id):
         history = application_history.las_history(vendor_id, row["submission_round"])
     except MySQLError as err:  # the application itself still shows; the history says why it is missing
         history = {"error": str(err)}
-    return jsonify({**_summary(row), "details": details, "documents": documents, "history": history}), 200
+    body = {**_summary(row), "details": details, "documents": documents, "history": history}
+    # The legal entity type and the key individuals (LAS accepted them 2026-11-24; both optional). Only an Organization whose type has key individuals
+    # carries them; a read failure leaves them out rather than failing the application.
+    try:
+        entity = "" if vendors.is_individual(row.get("vendor_type")) else key_individuals.load_entity(vendor_id)
+        if entity:
+            details["legal_entity_type"] = entity
+        if key_individuals.has_key_individuals(entity):
+            body["key_individuals"] = key_individuals.to_las(key_individuals.load(vendor_id))
+    except Exception:  # noqa: BLE001
+        log.exception("Could not read the key individuals of application %s for LAS", vendor_id)
+    return jsonify(body), 200
 
 
 @bp.get("/return-reasons")

@@ -1,21 +1,32 @@
 // Onboarding documents (the portal's own) and the KYC / document transfer records LAS holds.
 import { authFetch, jsonRequest } from './client'
+import { slotKey, splitSlot } from '../data/documentTypes'
 
+// `documents` is { [slotKey]: File[] } (a slot key is the type, or "<type>@<holder>": data/documentTypes.js). One request per holder.
 export async function uploadVendorDocuments(vendorId, documents, { append = false } = {}) {
-  const formData = new FormData()
-  Object.entries(documents).forEach(([type, files]) => files.forEach((file) => formData.append(type, file)))
-
-  const response = await authFetch(`/vendors/${vendorId}/documents${append ? '?append=1' : ''}`, { method: 'POST', body: formData })
-  const body = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(body?.error || 'Unable to upload the supporting documents.')
-  return body
+  const byHolder = {}
+  Object.entries(documents).forEach(([key, files]) => {
+    const { type, holder } = splitSlot(key)
+    ;((byHolder[holder] ||= {})[type] ||= []).push(...files)
+  })
+  let result = null
+  for (const [holder, group] of Object.entries(byHolder)) {
+    const formData = new FormData()
+    Object.entries(group).forEach(([type, files]) => files.forEach((file) => formData.append(type, file)))
+    if (holder) formData.append('holder', holder)
+    const response = await authFetch(`/vendors/${vendorId}/documents${append ? '?append=1' : ''}`, { method: 'POST', body: formData })
+    const body = await response.json().catch(() => null)
+    if (!response.ok) throw new Error(body?.error || 'Unable to upload the supporting documents.')
+    result = body
+  }
+  return result
 }
 
-// The uploaded documents grouped by type: { pan: [{ original_name, size, blob_name }], ... }.
+// The uploaded documents grouped by slot: { pan: [{ original_name, size, blob_name }], 'pan@signatory': [...], ... }.
 function groupDocuments(body) {
   const grouped = {}
   for (const document of body?.documents || []) {
-    if (document.type) (grouped[document.type] ||= []).push(document)
+    if (document.type) (grouped[slotKey(document.type, document.holder)] ||= []).push(document)
   }
   return grouped
 }
@@ -30,11 +41,12 @@ export async function getMyDocuments() {
 
 // The same list for the onboarding form, with whether document storage is configured at all: without it nothing can be
 // uploaded, so the form does not hold the request back for its mandatory documents (the backend skips that check too).
-export async function getMyDocumentsWithStatus() {
-  const response = await authFetch('/vendors/me/documents')
+export async function getMyDocumentsWithStatus(legalEntityType = '') {
+  const query = legalEntityType ? `?${new URLSearchParams({ legal_entity_type: legalEntityType })}` : ''
+  const response = await authFetch(`/vendors/me/documents${query}`)
   const body = await response.json().catch(() => null)
   if (!response.ok) throw new Error(body?.error || 'Unable to load your documents.')
-  return { documents: groupDocuments(body), storageConfigured: body?.storage_configured !== false }
+  return { documents: groupDocuments(body), storageConfigured: body?.storage_configured !== false, checklist: body?.checklist || null }
 }
 
 // The bytes of one uploaded document for the preview. Fetched with the token and shown through a blob: URL, so no token is put in a URL.
@@ -54,7 +66,7 @@ export async function fetchMyDocumentBlob(blobName) {
 
 // Removes one uploaded document (`blobName` is the file's identifier from the listing); resolves to the documents that are left.
 export async function deleteMyDocument(docType, blobName) {
-  const response = await authFetch('/vendors/me/documents', jsonRequest('DELETE', { doc_type: docType, blob_name: blobName }))
+  const response = await authFetch('/vendors/me/documents', jsonRequest('DELETE', { doc_type: splitSlot(docType).type, blob_name: blobName }))
   const body = await response.json().catch(() => null)
   if (!response.ok) throw new Error(body?.error || 'Unable to remove the document. Please try again.')
   return groupDocuments(body)

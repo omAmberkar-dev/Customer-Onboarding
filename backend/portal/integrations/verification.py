@@ -261,7 +261,16 @@ def birth_date_matches(entered, aadhaar_data):
     return recorded == entered
 
 
-def verify_for_form(service, value, pan=None, gstin=None, date_of_birth=None, ifsc=None, holder_name=None, lookup=False):
+def person_prefill(data):
+    """The registered name (and the mobile, when the provider has one) of a verified PAN, for a key individual's card: {"name", "mobile"} with
+    only what the record gives. Nothing else of the record is returned."""
+    record = data if isinstance(data, dict) else {}
+    pick = lambda *keys: next((str(record[k]).strip() for k in keys if str(record.get(k) or "").strip()), "")  # noqa: E731
+    prefill = {"name": pick("name", "full_name", "registered_name"), "mobile": pick("mobile", "mobile_number", "phone")}
+    return {key: value for key, value in prefill.items() if value}
+
+
+def verify_for_form(service, value, pan=None, gstin=None, date_of_birth=None, ifsc=None, holder_name=None, lookup=False, with_prefill=False):
     """What the form's Verify button needs. Returns (body, http_status); the body never carries raw API data.
 
     With `lookup` (a bank account number sent without its IFSC and holder name, from a screen that knows the customer's own PAN) the
@@ -300,6 +309,8 @@ def verify_for_form(service, value, pan=None, gstin=None, date_of_birth=None, if
         if service == "UDYAM":
             error = check_udyam_matches(outcome["data"], normalise("PAN", pan))
             return _result(False, error) if error else _result(True, f"{label} verified.")
+        if service == "PAN" and with_prefill:
+            return _result(True, f"{label} verified.", prefill=person_prefill(outcome["data"]))
         if service == "PAN":
             other = normalise("GSTIN", gstin)
             if other and is_well_formed("GSTIN", other):

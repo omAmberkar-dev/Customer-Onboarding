@@ -19,7 +19,7 @@ vi.mock('../api/vendorApi', async (importOriginal) => {
 // Isolated test data in the shape of GET /vendors/me: a customer with every required detail saved.
 const SAVED = {
   vendor_id: 84, email: 'neekhat@example.test', contact_no: '+919876543210',
-  vendor_legal_name: 'Osprey Security Solutions Private Limited', vendor_type: 'Organization', year_established: '2014', currency: 'INR',
+  vendor_legal_name: 'Osprey Security Solutions Private Limited', vendor_type: 'Organization', legal_entity_type: 'Sole proprietorship', year_established: '2014', currency: 'INR',
   registration_number: 'U74999MH2014PTC123456', msme_status: 'Not registered', udyam_number: null, assigned_rm: null,
   gstin: '27AABCO1234F1Z5', pan: 'AABCO1234F', aadhaar_no: null, cin: 'U74999MH2014PTC123456',
   demat_id: null, dp_id: null, bo_id: null, depository: null,
@@ -53,7 +53,7 @@ const HISTORY = [
 // (onboarding._onboarding_values), so a saved registration number is kept, not cleared.
 const FORM_VALUES = {
   vendorEmail: 'neekhat@example.test', vendorPhoneCode: '+91', vendorPhone: '9876543210',
-  vendorLegalName: 'Osprey Security Solutions Private Limited', vendorType: 'Organization', dateOfBirth: '', yearEstablished: '2014', currency: 'INR',
+  vendorLegalName: 'Osprey Security Solutions Private Limited', vendorType: 'Organization', legalEntityType: 'Sole proprietorship', keyIndividuals: [], dateOfBirth: '', yearEstablished: '2014', currency: 'INR',
   msmeStatus: 'Not registered', udyamNumber: '', assignedRm: '',
   gstin: '27AABCO1234F1Z5', pan: 'AABCO1234F', aadhaar: '', cin: 'U74999MH2014PTC123456',
   dematId: '', dpId: '', boId: '', depository: '',

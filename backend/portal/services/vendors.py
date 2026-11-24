@@ -121,6 +121,13 @@ ASSIGNED_RMS = {"Priya Nair", "Arjun Verma", "Kavita Rao"}
 # Customer types (2026-10-28). A customer onboarded earlier may still hold an older type ("Private limited company"); it is only
 # checked when it is changed, so that record is not blocked by itself.
 VENDOR_TYPES = {"Individual", "Organization"}
+# THE ONE SWITCH for the key individuals exemption (key individuals feature guide, A3 / B3 / C6): a customer that arrived from LAS (its source is
+# not self_service), where partners / directors / co-parceners / trustees are not collected yet, is not asked for them. Set it to False, here
+# and nowhere else, once LAS collects them; every such customer then needs at least one verified key individual like any other.
+EXEMPT_LAS_ARRIVALS = True
+# THE ONE SWITCH that makes the legal entity type required of an Organization on submit. Off until the form asks for it (the form's field ships with
+# the key individuals step); with it off a customer without one simply has no key individuals step and the unmapped checklist.
+REQUIRE_LEGAL_ENTITY_TYPE = False
 
 
 def cin_applies(msme_status, vendor_type=None):

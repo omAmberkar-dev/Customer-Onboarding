@@ -20,7 +20,7 @@ from mysql.connector import Error as MySQLError
 
 from portal.core import auth
 from portal.core.db import error_response, get_connection
-from portal.services import agreement_hold, rejections
+from portal.services import agreement_hold, document_checklist, key_individuals, rejections
 from portal.services.document_store import ContentSettings, DbContainer, StorageError
 from portal.api.customer import agreements
 from portal.integrations.shared_services import _now_ist_text
@@ -32,16 +32,12 @@ bp = Blueprint("documents", __name__)
 # Supporting documents uploaded with an onboarding request, kept in the onboarding_document table (document_store.py), each under a unique
 # name, vendor_<id>/<type>_<random>.<ext>, with the original file name, type, upload time and SHA-256 kept beside it.
 # Each type maps to how many files it accepts. Keep this in step with the portal's "Upload supporting documents".
-DOCUMENT_TYPES = {
-    "pan": ("PAN card", 1),
-    "aadhaar": ("Aadhaar card", 1),
-    "gstin": ("GST registration certificate", 1),
-    "bank": ("Bank account proof", 1),
-    "cin": ("CIN / certificate of incorporation", 1),
-    "other": ("Other supporting document", 3),
-}
+# The ids (and labels) come from document_requirements.json, shared exactly with LAS (the six first ones unchanged: pan, aadhaar, gstin, bank, cin,
+# other); each takes one file, "other" three.
+DOCUMENT_TYPES = {doc_id: (spec["label"], int(spec.get("max_files", 1))) for doc_id, spec in document_checklist.CONFIG["types"].items()}
 DOCUMENT_MAX_BYTES = 5 * 1024 * 1024
-DOCUMENT_MAX_PER_VENDOR = 16
+# One identity kit per key individual (up to 20) and the signatory's, besides the entity's own and the banking documents.
+DOCUMENT_MAX_PER_VENDOR = 150
 # A file must actually start the way its extension says, so a renamed .exe is not accepted as a PDF.
 DOCUMENT_SIGNATURES = {
     ".pdf": b"%PDF",
@@ -79,7 +75,7 @@ def upload_vendor_documents(vendor_id):
     try:
         conn = get_connection()
         cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT vendor_id, status FROM vendor WHERE vendor_id = %s", (vendor_id,))
+        cursor.execute("SELECT * FROM vendor WHERE vendor_id = %s", (vendor_id,))
         vendor = cursor.fetchone()
     except MySQLError as err:
         return error_response(err)
@@ -95,6 +91,20 @@ def upload_vendor_documents(vendor_id):
     unknown = [key for key in request.files if key not in DOCUMENT_TYPES]
     if unknown:
         return jsonify({"error": "Unknown document type: " + ", ".join(unknown)}), 400
+    # Who the file is about: "" (the customer itself; also when omitted, so older clients behave as before), "signatory" or "ki:<PAN>". It must be a
+    # holder of the customer's checklist whose group takes the type: a director's file cannot be filed under the company.
+    holder = str(request.form.get("holder") or request.args.get("holder") or "").strip()
+    if len(holder) > 20 or (holder and not document_checklist.HOLDER_RE.match(holder)):
+        return jsonify({"error": "Invalid document holder"}), 400
+    if holder:
+        try:
+            result = checklist_for(vendor, vendor_id, [])
+        except (StorageError, key_individuals.KeyIndividualsUnavailable):
+            log.exception("Reading the checklist of vendor %s failed", vendor_id)
+            return jsonify({"error": "Unable to save the documents. Please try again."}), 502
+        for doc_type in {key for key in request.files if request.files.getlist(key)}:
+            if document_checklist.holder_error(result, doc_type, holder):
+                return jsonify({"error": "Invalid document holder"}), 400
 
     # Check every file before saving any, so a bad one never leaves a half-uploaded set behind.
     staged = []
@@ -136,11 +146,16 @@ def upload_vendor_documents(vendor_id):
         if append:
             for doc_type, (label, max_files) in DOCUMENT_TYPES.items():
                 incoming = sum(1 for item in staged if item[0] == doc_type)
-                present = sum(1 for blob in existing_blobs if blob.name.startswith(f"{prefix}{doc_type}_"))
+                present = sum(1 for blob in existing_blobs if (blob.metadata or {}).get("doc_type") == doc_type and _slot(blob.metadata or {}) == _slot({"holder": holder}))
                 if incoming and present + incoming > max_files:
                     return jsonify({"error": f"{label}: attach at most {max_files} file(s)."}), 400
-        replaced_prefixes = set() if append else {f"{prefix}{doc_type}_" for doc_type, *_ in staged}
-        replaced_blobs = [blob.name for blob in existing_blobs if replaced_prefixes and blob.name.startswith(tuple(replaced_prefixes))]
+        # A replacement is the same type AND the same holder ("" and "signatory" are one slot): a director's PAN card never replaces another's.
+        replaced_types = set() if append else {doc_type for doc_type, *_ in staged}
+        replaced_blobs = [
+            blob.name for blob in existing_blobs
+            if (getattr(blob, "metadata", None) or {}).get("doc_type") in replaced_types
+            and _slot(blob.metadata or {}) == _slot({"holder": holder})
+        ]
         # Signed agreements share the folder but are not uploads (see agreements.AGREEMENT_DOC_TYPE): they do not count against the cap.
         agreement_prefix = f"{prefix}{agreements.AGREEMENT_DOC_TYPE}_"
         kept_blobs = [blob for blob in existing_blobs if not blob.name.startswith(agreement_prefix)]
@@ -169,6 +184,7 @@ def upload_vendor_documents(vendor_id):
                     "original_name": quote(original_name[:255], safe=""),
                     "uploaded_at": uploaded_at,
                     "sha256": hashlib.sha256(content).hexdigest(),
+                    "holder": holder,
                 },
             )
             uploaded_blobs.append(blob_name)
@@ -178,6 +194,7 @@ def upload_vendor_documents(vendor_id):
                 "blob_name": blob_name,
                 "size": len(content),
                 "uploaded_at": uploaded_at,
+                "holder": holder,
             })
     except StorageError:
         log.exception("Uploading supporting documents for vendor %s failed", vendor_id)
@@ -200,6 +217,33 @@ def upload_vendor_documents(vendor_id):
     return jsonify({"documents": saved}), 201
 
 
+def _slot(metadata):
+    """The slot a file's holder is: "" and "signatory" are one (a legacy un-held file fills the signatory's kit, a corrected upload replaces it)."""
+    holder = str((metadata or {}).get("holder") or "")
+    return "" if holder == "signatory" else holder
+
+
+def _vendor_row(vendor_id):
+    """The customer's own row (its type, legal entity type, GSTIN and registration number decide what is asked), {} when it cannot be read."""
+    conn = get_connection()
+    try:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("SELECT * FROM vendor WHERE vendor_id = %s", (vendor_id,))
+        return cursor.fetchone() or {}
+    finally:
+        conn.close()
+
+
+def checklist_for(vendor, vendor_id, documents=None, entity=None):
+    """The customer's document checklist (document_checklist.checklist): its groups by holder, what is missing and what each group's picker offers."""
+    # The legal entity type is not a vendor column: it is kept with the key individuals (audit_log, key_individuals.py).
+    chosen = key_individuals.entity_type_of(entity) if entity else ""
+    vendor = {**(vendor or {}), "legal_entity_type": chosen or key_individuals.load_entity(vendor_id)}
+    people = key_individuals.load(vendor_id)
+    on_file = documents if documents is not None else (_documents_for(vendor_id) or [])
+    return document_checklist.checklist(vendor, people, on_file)
+
+
 def _documents_on_file(container, vendor_id):
     """The vendor's supporting documents in the container (agreements are not listed here). `blob_name` identifies one file."""
     documents = []
@@ -213,6 +257,7 @@ def _documents_on_file(container, vendor_id):
             "size": blob.size,
             "uploaded_at": metadata.get("uploaded_at"),
             "blob_name": blob.name,
+            "holder": str(metadata.get("holder") or ""),
             "held": getattr(blob, "held", True),
         })
     return documents
@@ -231,7 +276,15 @@ def list_my_documents():
     except StorageError:
         log.exception("Listing documents for vendor %s failed", vendor_id)
         return jsonify({"error": "Unable to load your documents right now."}), 502
-    return jsonify({"documents": documents, "storage_configured": True}), 200
+    body = {"documents": documents, "storage_configured": True}
+    # The checklist: the groups (the entity's own, each key individual's, the signatory's, banking) and what is missing in each. Best effort: the
+    # list of files itself never waits on it.
+    try:
+        # ?legal_entity_type= lets the form ask about a type it has chosen but not saved yet (autosave lags a moment behind the dropdown).
+        body["checklist"] = checklist_for(_vendor_row(vendor_id), vendor_id, documents, entity=request.args.get("legal_entity_type"))
+    except Exception:  # noqa: BLE001
+        log.exception("Building the document checklist for vendor %s failed", vendor_id)
+    return jsonify(body), 200
 
 
 @bp.get("/vendors/me/documents/content")
@@ -323,10 +376,13 @@ def documents_for_las(vendor_id):
         entry = {
             "id": Path(item["blob_name"]).stem,
             "type": DOCUMENT_TYPES[item["type"]][0],
-            "doc_type": LAS_TYPES.get(item["type"]),
+            # SAP's code where SAP has one (D01-D06, as before); else the shared type id (passport, partnership_deed, ...) which LAS files under D06.
+            "doc_type": LAS_TYPES.get(item["type"]) or item["type"],
             "original_name": item["original_name"],
             "size": item["size"],
         }
+        if item.get("holder"):
+            entry["holder"] = item["holder"]  # "signatory" or "ki:<PAN>"; absent for the customer's own documents
         if item["held"]:
             content = container.get_blob_client(item["blob_name"]).download_blob().readall()
             entry["size"] = len(content)

@@ -651,27 +651,55 @@
   }
 }
 
-/* ── A sidebar that never covers the page (2026-11-23) ────────────────────────────────────────────────
-   From 1100 px the rail stays open in its own column, labels shown, with a small gap before the page, so nothing sits under it (the hover
-   widening over the page, which cut the page's title and cards off, stays for the narrower desktops and tablets, 769 to 1099 px). */
-@media (min-width: 1100px) {
-  :root {
-    --shell-rail: 236px;
+/* ── A sidebar that never covers the page, and folds itself away (2026-11-23, 2026-11-24) ────────────────────────
+   From 1100 px the rail can stay open in its own column, labels shown, with a small gap before the page, so nothing sits under it. It opens by
+   itself from 1400 px and folds to the icon rail below that; the toggle at its foot overrides it (remembered). A folded rail widens over the
+   page on hover or focus, as it does on the narrower desktops and tablets (769 to 1099 px), where it is always folded. */
+.shell-rail-toggle {
+  display: none;
+}
+@media (min-width: 769px) {
+  .shell-rail-toggle {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    min-height: 40px;
+    margin-top: 6px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--shell-head);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
   }
-  .shell-app {
+  .shell-rail-toggle:hover {
+    background: var(--shell-line-soft);
+  }
+  .shell-rail-toggle svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (min-width: 1100px) {
+  .shell-app[data-rail="open"] {
+    --shell-rail: 236px;
     gap: 14px;
   }
-  .shell-sidebar__panel,
-  .shell-sidebar:hover .shell-sidebar__panel,
-  .shell-sidebar:has(:focus-visible) .shell-sidebar__panel {
+  .shell-app[data-rail="open"] .shell-sidebar__panel,
+  .shell-app[data-rail="open"] .shell-sidebar:hover .shell-sidebar__panel,
+  .shell-app[data-rail="open"] .shell-sidebar:has(:focus-visible) .shell-sidebar__panel {
     width: 100%;
     min-width: 0;
     box-shadow: none;
   }
-  .shell-brand,
-  .shell-brand__text,
-  .shell-sidebar__heading,
-  .shell-nav__label {
+  .shell-app[data-rail="open"] :is(.shell-brand, .shell-brand__text, .shell-sidebar__heading, .shell-nav__label) {
     opacity: 1;
   }
 }

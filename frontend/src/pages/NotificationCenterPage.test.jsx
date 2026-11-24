@@ -228,8 +228,8 @@ describe('Notification Center', () => {
     expect(rows()).toHaveLength(3)
   })
 
-  it('puts the newest at the top whatever order the backend answered in, and a new one arrives there by itself', async () => {
-    answer({ items: [AGREEMENT, MEMO, INVOICE, EMAIL] })
+  it('shows the messages in the order the backend answered (newest first), and a new one arrives at the top by itself', async () => {
+    answer({ items: [EMAIL, INVOICE, MEMO, AGREEMENT] })
     await renderCenter()
     expect(rows().map((r) => [EMAIL, INVOICE, MEMO].findIndex((i) => r.textContent.includes(i.subject)))).toEqual([0, 1, 2])
     const NEW = { ...EMAIL, id: 'comm-9', type: 'receipt', subject: 'Receipt 30000005: payment of Rs.25,000.00 approved', at: '2026-11-19T09:00:00', read: false, link: '/payments?receipt=30000005', hasBody: true }
@@ -376,6 +376,7 @@ describe('The nine subsections', () => {
     hasBody: false, files: [], link: '/loans', source: 'LAS', read: false, category, ...extra,
   })
   const pdf = (name) => [{ index: 1, fileName: name, size: 2048 }]
+  // As the backend answers: newest first (notification_center.py orders the list; the page shows it as it is).
   const EVENTS = [
     item('comm-10', 'memo', 'Sanction 9 approved - Sanction Memo attached', 'sanction', '2026-11-20T09:00:00', { files: pdf('Sanction_Memo_9.pdf'), attachment: 'Sanction_Memo_9.pdf' }),
     item('comm-12', 'sanction', 'Pledge successful for your loan application 55', 'sanction', '2026-11-19T09:00:00', { files: pdf('Pledge_Confirmation_55.pdf') }),
@@ -389,7 +390,7 @@ describe('The nine subsections', () => {
     item('comm-16', 'collateral', 'Repayment performed on Sanction 9', 'prepayment', '2026-11-17T09:00:00', { files: pdf('Prepayment_Advice_PP-1.pdf'), link: '/loans?focus=collateral&sanction_no=9' }),
     item('comm-17', 'closure', 'Facility 9 closed - Loan Closure Letter attached', 'closure', '2026-11-24T09:00:00', { files: pdf('Loan_Closure_Letter_9.pdf'), link: '/loan-closure?request=CR-ABCD1234' }),
     item('comm-20', 'email', 'Welcome to the portal', null, '2026-11-15T09:00:00', { summary: 'Your account is ready.' }),
-  ]
+  ].sort((x, y) => y.at.localeCompare(x.at))
   const shownTitles = () => rows().map((r) => r.querySelector('b').textContent.replace(' (unread)', ''))
   const tab = (name) => within(screen.getByRole('group', { name: 'Subsections' })).getByRole('button', { name: new RegExp(`^${name} \\d`) })
   const go = async (name) => { await act(async () => { fireEvent.click(tab(name)) }) }
@@ -489,6 +490,19 @@ describe('The nine subsections', () => {
     await act(async () => { fireEvent.click(within(row('Limit alert: facility 9990-9')).getByRole('button', { name: /Read the notice/ })) })
     expect(screen.getByRole('dialog')).toBeTruthy()
     expect(within(row('Margin shortfall on Sanction 9')).queryByRole('button', { name: /^View notice/ })).toBeNull()
+  })
+
+  it('shows a whole-page email (the shortfall and limit alert emails are full HTML pages) as itself in a frame, never as raw markup', async () => {
+    answer({ items: [LIMIT_ALERT(), ...EVENTS], unread: EVENTS.length + 1 })
+    api.getNotificationCenterItem.mockResolvedValue({ body: '<!doctype html><html><head><style>td{color:red}</style></head><body><p>Facility details</p></body></html>', bodyFormat: 'document' })
+    await renderCenter('/notifications?tab=limit&notice=comm-30')
+    const dialog = screen.getByRole('dialog')
+    const frame = within(dialog).getByTitle('Limit alert: facility 9990-9')
+    expect(frame.tagName).toBe('IFRAME')
+    // Locked down: no scripts, and the markup is in the frame, not in the page's own text.
+    expect(frame.getAttribute('sandbox')).not.toContain('allow-scripts')
+    expect(dialog.textContent).not.toContain('<html')
+    expect(dialog.textContent).not.toContain('<style>')
   })
 
   it('opens the notice a link names (the bell’s), on the Limit Monitoring tab', async () => {

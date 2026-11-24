@@ -69,17 +69,16 @@ describe('which bell items are kept', () => {
 })
 
 describe('the merged list', () => {
-  it('is one list, newest first, whatever order each source answered in', () => {
+  it('keeps the order each source gave: the messages as the server ordered them, then the bell’s own items (nothing is sorted)', () => {
     const merged = mergeNotifications(
       [message('comm-1', '2026-11-19T05:00:00'), message('comm-3', '2026-11-19T09:00:00'), message('comm-2', '2026-11-18T23:59:00')],
       [bell('onb-1', 'onboarding', 'checker', '2026-11-19'), bell('onb-0', 'onboarding', 'submitted', '2026-11-10')],
     )
-    // A bell item is dated by the day only, counted from the start of that day: on 19 Nov it sits below both pushes of that day (which have a
-    // real time) and above the previous evening's.
-    expect(merged.map((n) => n.id)).toEqual(['comm-3', 'comm-1', 'onb-1', 'comm-2', 'onb-0'])
+    // As given, even where the times say otherwise: the server orders each source, the browser does not re-order it.
+    expect(merged.map((n) => n.id)).toEqual(['comm-1', 'comm-3', 'comm-2', 'onb-1', 'onb-0'])
   })
 
-  it('never lets a bell item dated in the future (a due date, a value date) sit above what has just happened', () => {
+  it('shows a bell item dated in the future (a due date, a value date) as today, never as a day that has not come, in the order given', () => {
     const now = new Date()
     const day = (offset) => {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset)
@@ -89,10 +88,7 @@ describe('the merged list', () => {
       [message('comm-now', `${day(0)}T13:03:58`), message('comm-earlier', `${day(-1)}T14:48:00`)],
       [bell('due-later', 'repayments', 'due', day(5)), bell('ahead-tomorrow', 'onboarding', 'checker', day(1)), bell('stage-today', 'onboarding', 'submitted', day(0))],
     )
-    // The push at 13:03 today is first; the items dated ahead count as today (start of day), so they follow it, still above yesterday's push.
-    expect(merged[0].id).toBe('comm-now')
-    expect(merged.at(-1).id).toBe('comm-earlier')
-    expect(merged.slice(1, 4).map((n) => n.id).sort()).toEqual(['ahead-tomorrow', 'due-later', 'stage-today'])
+    expect(merged.map((n) => n.id)).toEqual(['comm-now', 'comm-earlier', 'due-later', 'ahead-tomorrow', 'stage-today'])
     // The date shown is today, never a day that has not come.
     expect(merged.find((n) => n.id === 'due-later').when).toBe(`${day(0)}T00:00:00`)
   })

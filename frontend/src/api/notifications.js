@@ -22,8 +22,9 @@ export const getNotificationCenter = ({ type, unread, limit } = {}) => {
   const suffix = query.toString() ? `?${query}` : ''
   return agreementCall(`/vendors/me/notification-center${suffix}`, undefined, 'Your notifications can’t be loaded right now. Please try again.')
 }
-// One of the customer's own communications with its content: { ...item, body, bodyFormat: 'html' | 'text' | null }. The
-// backend has sanitised an HTML body (allowlist); the page still renders it through SafeHtml.
+// One of the customer's own communications with its content: { ...item, body, bodyFormat: 'document' | 'html' | 'text' | null }. The
+// backend has sanitised an HTML fragment (allowlist; the page still renders it through SafeHtml); a whole HTML page ('document') is
+// kept as sent and shown in a sandboxed frame (components/common/EmailFrame.jsx).
 export const getNotificationCenterItem = (id) =>
   agreementCall(`/vendors/me/notification-center/${encodeURIComponent(id)}`, undefined, 'This message can’t be loaded right now. Please try again.')
 // One PDF LAS emailed with a communication, the very copy the customer was sent (item.files[n].index).

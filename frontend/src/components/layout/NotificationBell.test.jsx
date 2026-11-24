@@ -69,12 +69,12 @@ afterEach(() => {
 })
 
 describe('Notifications panel', () => {
-  it('asks for the latest ten and lists them newest first, with one plain link to the Notification Center', async () => {
+  it('asks for the latest ten and lists them in the server’s order, what needs the customer first, with one plain link to the Notification Center', async () => {
     const panel = await openBell()
     expect(api.getNotificationCenter).toHaveBeenCalledWith({ limit: LATEST })
     const shown = titles(panel)
     expect(shown).toHaveLength(LATEST)
-    // Newest at the top: the due-soon item is dated 20 Nov, then the receipts of 19 Nov from the 12th (12:00) down; the older bell items are cut off.
+    // Nothing is sorted here: what needs the customer (the due-soon action) first, then the pushed messages in the order the server gave them (newest first).
     expect(shown.slice(0, 4)).toEqual(['₹500.00 due on 2026-11-20', 'Receipt 3012 approved', 'Receipt 3011 approved', 'Receipt 3010 approved'])
     const link = within(panel).getByRole('link', { name: /Open Notification Center/ })
     expect(link.getAttribute('href')).toBe('/notifications')
@@ -105,7 +105,8 @@ describe('Notifications panel', () => {
   it('keeps the application’s own stages for a customer who has had no push yet', async () => {
     api.getNotificationCenter.mockResolvedValue({ items: [], unread: 0, readState: true, unavailable: [] })
     const panel = await openBell()
-    expect(titles(panel)).toEqual(['₹500.00 due on 2026-11-20', '₹10,00,000.00 disbursed to you', 'Your application was sent to the checker for approval'])
+    // The bell's own items in the order the server gave them (the action first), not re-ordered by date.
+    expect(titles(panel)).toEqual(['₹500.00 due on 2026-11-20', 'Your application was sent to the checker for approval', '₹10,00,000.00 disbursed to you'])
   })
 
   it('counts every unread one on the icon, not only the ten it lists', async () => {
@@ -176,13 +177,14 @@ describe('Notifications panel', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('shows a message LAS just pushed at the top at once, without asking for the bell’s slow items', async () => {
+  it('shows a message LAS just pushed at the top of the messages at once, without asking for the bell’s slow items', async () => {
     const panel = await openBell()
     const before = api.getMyNotifications.mock.calls.length
     const fresh = pushed(13, { subject: 'Collateral sale initiated on Sanction 100132', type: 'collateral', link: '/loans?focus=collateral&sanction_no=100132', at: '2026-11-21T09:00:00' })
     api.getNotificationCenter.mockResolvedValue({ ...CENTER, items: [fresh, ...CENTER_ITEMS].slice(0, LATEST), unread: 13 })
     await act(async () => { window.dispatchEvent(new Event(NOTIFICATION_CENTER_ARRIVED_EVENT)) })
-    expect(titles(panel)[0]).toBe('Collateral sale initiated on Sanction 100132')
+    // First of the messages: only what needs the customer (the due-soon action) stands above it.
+    expect(titles(panel).slice(0, 2)).toEqual(['₹500.00 due on 2026-11-20', 'Collateral sale initiated on Sanction 100132'])
     expect(titles(panel)).toHaveLength(LATEST)
     expect(api.getMyNotifications.mock.calls.length).toBe(before) // the records are not re-read for every push
     expect(screen.getByRole('button', { name: 'Notifications: 14 unread' })).toBeTruthy()

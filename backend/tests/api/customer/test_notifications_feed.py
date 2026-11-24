@@ -425,6 +425,8 @@ def client(tmp_path, monkeypatch):
 
     monkeypatch.setattr(customer_finance, "_finance", finance)
     monkeypatch.setattr(notifications_feed, "_journey", journey)
+    # LAS's refund and loan-closure request lists: reachable, and the customer has none (the tests below give them some).
+    monkeypatch.setattr(notifications_feed, "_requests", lambda module, vendor_id: [])
     return portal.app.test_client(), path, calls
 
 
@@ -459,6 +461,23 @@ def test_an_active_customer_sees_every_workflow_and_only_their_own(client):
     assert "INV-OTHER" not in raw and "cr-9" not in raw and "internal note" not in raw and "Checker Name" not in raw
     assert ("journey", 84) in calls and "finance" in calls
     assert "_at" not in raw and "_pinned" not in raw
+
+
+def test_the_bell_shows_refund_and_loan_closure_requests_from_las_for_an_active_customer(client, monkeypatch):
+    app, _, _ = client
+    today = date.today()
+    sent = (today - timedelta(days=1)).isoformat() + "T10:30:00"
+    refunds = [{"id": "RF-AAA11111", "status": "Pending", "amount": 4500, "requestedAt": sent, "lines": [{"receiptId": "1000/10000117", "srNo": "10000117", "amount": 4500}],
+                "history": [{"at": sent, "action": "Sent for approval"}]}]
+    closures = [{"id": "CR-1A2B3C4D", "status": "maker", "sanctionNo": "100411", "amount": 5000000, "requestedAt": sent,
+                 "history": [{"at": sent, "action": "Request submitted"}]}]
+    monkeypatch.setattr(notifications_feed, "_requests", lambda module, vendor_id: refunds if module.__name__.endswith("customer_refund_requests") else closures)
+    items = {i["id"]: i for i in bell(app, 84)["items"]}
+    assert items["refund-RF-AAA11111-checker"]["title"] == "Your Refund Request RF-AAA11111 has been sent to the checker for approval"
+    assert items["refund-RF-AAA11111-checker"]["to"] == "/refunds" and items["refund-RF-AAA11111-checker"]["workflow"] == "refunds"
+    assert items["closure-CR-1A2B3C4D-submitted"]["to"] == "/loan-closure?request=CR-1A2B3C4D"
+    # Only for an active customer: one still in onboarding has no LAS to ask.
+    assert not [i for i in bell(app, 85)["items"] if i["workflow"] in ("refunds", "closures")]
 
 
 def test_a_customer_in_onboarding_sees_their_stages_and_las_is_not_asked(client):
@@ -511,6 +530,12 @@ def test_a_source_that_fails_is_named_and_the_rest_still_show(client, monkeypatc
     body = bell(app, 84)
     assert body["unavailable"] == ["loan_stages", "loans"]
     assert {i["workflow"] for i in body["items"]} == {"invoices", "change_requests"}
+    # LAS's refund and loan-closure lists failing are named too, and never hide the rest.
+    monkeypatch.setattr(notifications_feed, "_requests", lambda module, vendor_id: None)
+    body = bell(app, 84)
+    assert body["unavailable"] == ["loan_stages", "loans", "refund_requests", "closure_requests"]
+    assert {i["workflow"] for i in body["items"]} == {"invoices", "change_requests"}
+    monkeypatch.setattr(notifications_feed, "_requests", lambda module, vendor_id: [])
     # The journey alone failing: the finance answer's sanction news stands in for its stages.
     monkeypatch.setattr(customer_finance, "_finance", lambda: ({**FINANCE, "facilities": [{"sanctionNo": "9", "sanctionedAmount": 1,
                                                                                             "sanctionDate": date.today().isoformat()}]}, 200))

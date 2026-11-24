@@ -7,6 +7,7 @@ import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/common/Button'
 import Loader from '../components/common/Loader'
 import SafeHtml from '../components/common/SafeHtml'
+import EmailFrame from '../components/common/EmailFrame'
 import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
 import DocumentButtons from '../components/loans/DocumentButtons'
 import { Drawer } from '../components/finance/FinanceUi'
@@ -54,6 +55,8 @@ function Content({ item, detail }) {
   if (item.hasBody) {
     if (!detail || detail.loading) return <SkeletonRegion label="Loading the message…"><SkeletonLines lines={4} /></SkeletonRegion>
     if (detail.error) return <p role="alert" className="text-xs font-semibold text-red-700">{detail.error}</p>
+    // A whole HTML page as LAS sent it (its own styles, its tables): shown as itself in a locked-down frame, never as markup in the page.
+    if (detail.bodyFormat === 'document') return <EmailFrame html={detail.body} title={item.subject || 'Message'} />
     if (detail.bodyFormat === 'html') return <SafeHtml html={detail.body} className="text-[12.5px] leading-5 text-navy-900" />
     if (detail.body) return <p className="whitespace-pre-line break-words text-[12.5px] leading-5 text-navy-900">{detail.body}</p>
   }

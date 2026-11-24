@@ -128,8 +128,9 @@ export default function NotificationBell() {
   }, [open, closePanel])
 
   const merged = mergeNotifications(state.center, state.bell)
-  // The ten newest, newest first (the merge sorts by when each happened), whatever kind they are.
-  const latest = merged.slice(0, LATEST)
+  // What needs the customer first (a payment due or overdue, a correction asked for), then the rest; nothing is sorted: each group keeps the
+  // order the server gave it (the pushed messages newest first, then the bell's own items). So the ten shown never leave out what needs them.
+  const latest = [...merged.filter((n) => n.kind === 'action'), ...merged.filter((n) => n.kind !== 'action')].slice(0, LATEST)
   // Every unread message the Notification Center holds (not only the ten fetched) and every unread bell item that is shown.
   const unread = state.centerUnread + unreadOf(merged.filter((n) => n.source === 'bell'))
   // The left navigation drawer on a phone shows the same count (AppShell.jsx).

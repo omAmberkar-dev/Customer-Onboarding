@@ -118,7 +118,7 @@ def audits(client):
 def test_options_are_read_from_las_for_the_signed_in_customer_only(client, las_api):
     r = client.get("/vendors/me/refund-options?portalId=86", headers=customer(84))
     assert r.status_code == 200
-    assert r.get_json() == {"receipts": [RECEIPT], "asOf": OPTIONS["asOf"], "unavailable": False}
+    assert r.get_json() == {"receipts": [RECEIPT], "asOf": OPTIONS["asOf"], "notAvailable": [], "unavailable": False}
     [call] = las_api.calls
     assert call["url"] == "http://las.test/api/customer-portal/refund-options" and call["params"] == {"portalId": 84}
     assert call["headers"] == {"X-Portal-Key": JOURNEY_KEY}
@@ -143,7 +143,7 @@ def test_reads_when_las_is_unreachable_say_so_and_never_pass_for_empty(client, l
     r = client.get("/vendors/me/refund-requests", headers=customer(84))
     assert (r.status_code, r.get_json()) == (200, {"requests": [], "unavailable": True})
     r = client.get("/vendors/me/refund-options", headers=customer(84))
-    assert (r.status_code, r.get_json()) == (200, {"receipts": [], "asOf": None, "unavailable": True})
+    assert (r.status_code, r.get_json()) == (200, {"receipts": [], "asOf": None, "notAvailable": [], "unavailable": True})
 
 
 def test_reads_when_las_is_not_set_up_say_unavailable(client, las_api, monkeypatch):

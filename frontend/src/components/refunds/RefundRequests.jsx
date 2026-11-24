@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertCircle, Plus } from 'lucide-react'
+import { AlertCircle, Info, Plus } from 'lucide-react'
 import Button from '../common/Button'
 import Loader from '../common/Loader'
 import StatusBadge from '../common/StatusBadge'
@@ -24,7 +24,82 @@ const REQUEST_STATUS = {
 }
 const statusOf = (r) => REQUEST_STATUS[r.status] || { pill: r.status || '—', tone: 'neutral', stage: '' }
 
-// The Request a Refund dialog: the customer's receipts with what each can refund; pick receipts, adjust amounts, send to LAS.
+const symbolOf = (currency) => (!currency || currency === 'INR' ? '₹' : currency)
+const LABEL = 'text-[10.5px] font-bold uppercase tracking-[0.04em] text-slate-500'
+
+// One labelled fact of a receipt (a label over its value); nothing when the receipt has none.
+const Fact = ({ label, value }) => (value ? <div className="min-w-0"><dt className={LABEL}>{label}</dt><dd className="mt-0.5 break-words text-[12.5px] font-semibold tabular-nums text-navy-900">{value}</dd></div> : null)
+
+// Your recent receipts that cannot be refunded, each with LAS's reason (so an empty list is never a mystery).
+function NotAvailableList({ rows }) {
+  if (!rows.length) return null
+  return (
+    <section className="mt-4" aria-label="Receipts that cannot be refunded">
+      <h3 className={`flex items-center gap-1.5 ${LABEL}`}>Not Available for a Refund<span className="rounded-full bg-[#eef2f7] px-1.5 text-[11px] font-semibold leading-5 text-[#5b708c]">{rows.length}</span></h3>
+      <ul className="mt-1.5 grid gap-1.5">
+        {rows.map((r) => (
+          <li key={r.receiptId || r.srNo} className="flex items-start gap-2.5 rounded-lg border border-[#edf2f7] bg-[#f8fafc] px-3 py-2 text-[12.5px]">
+            <Info size={15} className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="flex flex-wrap items-baseline gap-x-2">
+                <b className="text-navy-900">Receipt {r.srNo || r.receiptId}</b>
+                {r.date && <span className="text-slate-500">Received {formatDate(r.date)}</span>}
+                {r.amount != null && <span className="font-semibold tabular-nums text-slate-600">{formatMoney(r.amount, 'INR')}</span>}
+              </p>
+              <p className="mt-0.5 text-slate-500">{r.reason}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+// One receipt the customer may ask a refund for: its facts as labelled columns, what can be refunded, and, once picked, the amount to refund.
+function ReceiptOption({ r, on, busy, err, value, onToggle, onAmount }) {
+  const no = r.srNo || r.receiptId
+  const open = Boolean(r.open)
+  const sym = symbolOf(r.currency)
+  const frame = open ? 'border-[#edf2f7] bg-[#f6f8fb]' : on ? 'border-brand-600 bg-white shadow-[0_0_0_1px_#1769e8]' : 'border-[#dce5ef] bg-white hover:border-[#b7d4f5]'
+  return (
+    <li className={`overflow-hidden rounded-xl border transition ${frame}`}>
+      <label className={`flex items-start gap-3 px-3.5 pt-3 ${open ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+        <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand-600" checked={on} disabled={open || busy} onChange={onToggle} aria-label={`Select receipt ${no}`} />
+        <span className="min-w-0 flex-1">
+          <b className={`block text-[13.5px] ${open ? 'text-slate-500' : 'text-navy-900'}`}>Receipt {no}</b>
+          {r.date && <span className="mt-0.5 block text-[12px] text-slate-500">Received {formatDate(r.date)}</span>}
+        </span>
+        <span className="shrink-0 text-right">
+          <span className={`block ${LABEL}`}>Can Be Refunded</span>
+          <b className={`mt-0.5 block text-[15px] tabular-nums ${open ? 'text-slate-500' : 'text-emerald-700'}`}>{formatMoney(r.excess, r.currency)}</b>
+        </span>
+      </label>
+      <dl className="mx-3.5 mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-[#edf2f7] pb-3 pt-3 sm:grid-cols-3">
+        <Fact label="UTR" value={r.utrNo} />
+        <Fact label="Sanction No." value={r.sanctionNo} />
+        <Fact label="Drawdown No." value={r.disbursementNo} />
+        <Fact label="Receipt Amount" value={formatMoney(r.amount, r.currency)} />
+        <Fact label="Dues Payable" value={formatMoney(r.dues, r.currency)} />
+      </dl>
+      {open && <div className="border-t border-[#edf2f7] px-3.5 py-2"><StatusBadge tone="review" size="xs">Request In Progress</StatusBadge></div>}
+      {on && !open && (
+        <div className="border-t border-[#cfe0f5] bg-[#f1f7fe] px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+            <span className="text-[12.5px] font-semibold text-navy-900">Refund Amount <span className="font-normal text-slate-500">(up to {formatMoney(r.excess, r.currency)})</span></span>
+            <span className={`flex w-44 items-center rounded-lg border bg-white focus-within:ring-2 focus-within:ring-brand-600/25 ${err ? 'border-red-400' : 'border-[#c5d5e5] focus-within:border-brand-600'}`}>
+              <span className="pl-2.5 text-[13px] font-semibold text-slate-500" aria-hidden="true">{sym}</span>
+              <input className="w-full min-w-0 bg-transparent px-2 py-1.5 text-right text-[13px] font-semibold tabular-nums text-navy-900 outline-none" inputMode="decimal" value={value} disabled={busy}
+                aria-invalid={Boolean(err)} aria-label={`Refund amount for receipt ${no}`} onChange={(e) => onAmount(e.target.value)} />
+            </span>
+          </div>
+          {err && <p role="alert" className="mt-1.5 text-right text-[11.5px] font-medium text-red-600">{err}</p>}
+        </div>
+      )}
+    </li>
+  )
+}
+
+// The Request a Refund dialog:the customer's receipts with what each can refund; pick receipts, adjust amounts, send to LAS.
 export function RequestRefundDialog({ onClose, onSent }) {
   const [load, setLoad] = useState({ loading: true, error: '', data: null })
   const [picked, setPicked] = useState({}) // receiptId -> amount text
@@ -43,6 +118,7 @@ export function RequestRefundDialog({ onClose, onSent }) {
 
   const receipts = useMemo(() => (Array.isArray(load.data?.receipts) ? load.data.receipts.filter((r) => Number(r.excess) > 0) : []), [load.data])
   const byId = useMemo(() => new Map(receipts.map((r) => [r.receiptId, r])), [receipts])
+  const notAvailable = useMemo(() => (Array.isArray(load.data?.notAvailable) ? load.data.notAvailable : []), [load.data])
 
   const problem = (receiptId) => {
     const r = byId.get(receiptId)
@@ -86,47 +162,31 @@ export function RequestRefundDialog({ onClose, onSent }) {
   } else if (load.data?.unavailable) {
     body = <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{LAS_DOWN}</p>
   } else if (!receipts.length) {
-    body = <EmptyState compact art="search" detail="You Have No Receipts With an Excess Amount to Refund Right Now." />
+    body = <><EmptyState compact art="search" detail="You Have No Receipts With an Excess Amount to Refund Right Now." /><NotAvailableList rows={notAvailable} /></>
   } else {
     body = (
       <>
-        <p className="mb-2 text-xs text-slate-600">Choose the receipts to refund. You can ask for less than the full excess on a receipt.</p>
-        <ul className="grid gap-2" aria-label="Your receipts">
-          {receipts.map((r) => {
-            const open = Boolean(r.open)
-            const on = r.receiptId in picked
-            const err = on && tried ? problem(r.receiptId) : ''
-            return (
-              <li key={r.receiptId} className={`rounded-lg border px-3 py-2 ${open ? 'border-[#edf2f7] bg-[#f6f8fb] text-slate-500' : on ? 'border-brand-600 bg-[#f3f8fe]' : 'border-[#dce5ef] bg-white'}`}>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                  <label className="flex min-w-0 flex-1 items-start gap-2.5">
-                    <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand-600" checked={on} disabled={open || busy} onChange={() => toggle(r)} aria-label={`Select receipt ${r.srNo || r.receiptId}`} />
-                    <span className="min-w-0 text-[12.5px]">
-                      <b className="block text-navy-900">Receipt {r.srNo || r.receiptId}</b>
-                      <span className="block text-[11px] text-slate-500">{[r.date && `received ${formatDate(r.date)}`, r.utrNo && `UTR ${r.utrNo}`, r.sanctionNo && `Sanction ${r.sanctionNo}`, r.disbursementNo && `Drawdown ${r.disbursementNo}`, `receipt ${formatMoney(r.amount, r.currency)}`, `dues ${formatMoney(r.dues, r.currency)}`].filter(Boolean).join(' · ')}</span>
-                    </span>
-                  </label>
-                  <span className="text-right text-[11px] text-slate-600">Can Be Refunded<b className="block text-[13px] text-emerald-700">{formatMoney(r.excess, r.currency)}</b></span>
-                  {open ? (
-                    <StatusBadge tone="review" size="xs">Request In Progress</StatusBadge>
-                  ) : on && (
-                    <input className="app-field w-32 text-right tabular-nums" inputMode="decimal" value={picked[r.receiptId]} disabled={busy} aria-invalid={Boolean(err)} aria-label={`Refund amount for receipt ${r.srNo || r.receiptId}`}
-                      onChange={(e) => setPicked((p) => ({ ...p, [r.receiptId]: e.target.value }))} />
-                  )}
-                </div>
-                {err && <p role="alert" className="mt-1 text-[11.5px] font-medium text-red-600">{err}</p>}
-              </li>
-            )
-          })}
+        <p className="mb-3 text-[12.5px] text-slate-600">Choose the receipts to refund. You can ask for less than the full excess on a receipt.</p>
+        <ul className="grid gap-3" aria-label="Your receipts">
+          {receipts.map((r) => (
+            <ReceiptOption key={r.receiptId} r={r} on={r.receiptId in picked} busy={busy} value={picked[r.receiptId] ?? ''}
+              err={r.receiptId in picked && tried ? problem(r.receiptId) : ''} onToggle={() => toggle(r)}
+              onAmount={(v) => setPicked((p) => ({ ...p, [r.receiptId]: v }))} />
+          ))}
         </ul>
-        <label className="mt-3 block text-[12px] font-semibold text-navy-900">Note (Optional)
-          <textarea className="app-field mt-1 min-h-16 w-full resize-y font-normal" maxLength={MAX_NOTE} value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
+        <NotAvailableList rows={notAvailable} />
+        <label className="mt-4 block text-[12.5px] font-semibold text-navy-900">Note (Optional)
+          <textarea className="app-field mt-1 h-16 min-h-0! w-full resize-y text-[12.5px] font-normal" maxLength={MAX_NOTE} value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
         </label>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#edf0f4] pt-3">
-          <p className="text-[13px] text-slate-600">Total Refund Requested <b className="ml-1 text-navy-900 tabular-nums">{formatMoney(total, currency)}</b></p>
+        {refusal && <p role="alert" className="mt-3 flex items-start gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"><AlertCircle size={14} className="mt-px shrink-0" aria-hidden="true" /> {refusal}</p>}
+        {/* The total and the button stay in view while the list scrolls. */}
+        <div className="sticky bottom-0 -mx-4 -mb-4 mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[#edf0f4] bg-white px-4 py-3">
+          <div>
+            <p className="text-[13px] text-slate-600">Total Refund Requested <b className="ml-1 text-[15px] tabular-nums text-navy-900">{formatMoney(total, currency)}</b></p>
+            <span className="text-[11.5px] text-slate-500">{ids.length === 0 ? 'No receipt selected' : `${ids.length} of ${receipts.length} receipt${receipts.length === 1 ? '' : 's'} selected`}</span>
+          </div>
           <Button onClick={submit} disabled={busy || !ids.length} aria-busy={busy}>{busy ? <><Loader /> Sending…</> : 'Submit Request'}</Button>
         </div>
-        {refusal && <p role="alert" className="mt-2 flex items-start gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"><AlertCircle size={14} className="mt-px shrink-0" aria-hidden="true" /> {refusal}</p>}
       </>
     )
   }

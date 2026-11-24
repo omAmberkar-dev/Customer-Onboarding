@@ -150,6 +150,25 @@ describe('Notifications panel', () => {
     expect(screen.getByTestId('where').textContent).toBe('/payments?receipt=3012')
   })
 
+  it('opens a Limit Monitoring notice in the Notification Center’s Limit Monitoring section, ready to read (it has no screen of its own)', async () => {
+    const alert = pushed(13, {
+      type: 'email', subject: 'Limit alert: facility 9990-100442', category: 'limit', hasBody: true, summary: 'The outstanding is above the updated maximum loan amount.',
+      link: '/loans?focus=collateral&sanction_no=100442', at: '2026-11-19T13:00:00',
+    })
+    const empty = pushed(14, { type: 'collateral', subject: 'Margin shortfall on Sanction 9', category: 'limit', link: '/loans?focus=collateral&sanction_no=9', at: '2026-11-19T14:00:00' })
+    api.getNotificationCenter.mockResolvedValue({ ...CENTER, items: [empty, alert, ...CENTER.items.slice(0, LATEST - 2)], unread: 14 })
+    const panel = await openBell()
+    // Its chip names the section, not "Email".
+    expect(within(panel).getAllByText('Limit Monitoring').length).toBe(2)
+    await act(async () => { fireEvent.click(within(panel).getByText('Limit alert: facility 9990-100442')) })
+    expect(screen.getByTestId('where').textContent).toBe('/notifications?tab=limit&notice=comm-13')
+    expect(api.markNotificationCenterRead).toHaveBeenCalledWith(['comm-13'])
+    // One with nothing to read goes to its record, as any other does.
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Notifications/ })) })
+    await act(async () => { fireEvent.click(within(screen.getByRole('dialog', { name: 'Notifications' })).getByText('Margin shortfall on Sanction 9')) })
+    expect(screen.getByTestId('where').textContent).toBe('/loans?focus=collateral&sanction_no=9')
+  })
+
   it('goes to the Notification Center from its link and closes the panel', async () => {
     const panel = await openBell()
     await act(async () => { fireEvent.click(within(panel).getByRole('link', { name: /Open Notification Center/ })) })

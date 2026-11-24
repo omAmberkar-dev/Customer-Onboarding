@@ -12,29 +12,53 @@ import { parseServerTime } from './serverTime'
 // A bell item's workflow, from the page it opens when the backend did not say (an item from before workflows were sent).
 export const WORKFLOWS = [
   ['onboarding', 'Application'], ['agreement', 'Agreement'], ['loans', 'Loans'], ['drawdowns', 'Drawdowns'], ['invoices', 'Invoices'],
-  ['payments', 'Payments'], ['repayments', 'Repayments'], ['change_requests', 'Change Requests'], ['other', 'Other'],
+  ['payments', 'Payments'], ['repayments', 'Repayments'], ['refunds', 'Refunds'], ['closures', 'Loan Closure'], ['refunds', 'Refunds'], ['closures', 'Loan Closure'], ['change_requests', 'Change Requests'], ['other', 'Other'],
 ]
 const WORKFLOW_BY_PAGE = {
   '/application-status': 'onboarding', '/request-vendor': 'onboarding', '/agreement': 'agreement', '/agreements': 'agreement', '/loans': 'loans',
   '/drawdowns': 'drawdowns', '/cashflow': 'drawdowns', '/invoices': 'invoices', '/payments': 'payments', '/repayments': 'repayments',
-  '/update-requests': 'change_requests',
+  '/refunds': 'refunds', '/loan-closure': 'closures', '/update-requests': 'change_requests',
 }
 export const workflowOf = (item) => (WORKFLOWS.some(([key]) => key === item.workflow) ? item.workflow : WORKFLOW_BY_PAGE[String(item.to || '').split('?')[0]] || 'other')
 export const workflowLabel = (key) => WORKFLOWS.find(([k]) => k === key)?.[1] || 'Other'
 
 // The bell's (workflow, stage) pairs LAS now pushes a notification for, so the bell's own item for them is left out:
-//   loans / drawdowns   raised, with the checker, approved (the memo), not approved, returned: all pushed
+//   loans / drawdowns   approved (the memo) and not approved: pushed. The Maker's steps (raised, sent to the checker, corrected and sent
+//                       again, returned) are pushed only when the Maker acted in LAS itself: an application or a drawdown the customer sent
+//                       from the portal is never pushed, so those steps are left out only where LAS pushed that very step (pushedSteps below)
 //   payments            recorded (verifying), confirmed, not accepted, and each allocation: pushed
 //   invoices            issued by LAS (pushed with the invoice); the customer's own uploaded invoices are no longer shown
 const COVERED = {
-  loans: ['maker', 'checker', 'approved', 'rejected'],
-  drawdowns: ['maker', 'checker', 'approved', 'rejected'],
+  loans: ['approved', 'rejected'],
+  drawdowns: ['approved', 'rejected'],
   payments: ['verifying', 'confirmed', 'rejected', 'allocated'],
 }
-export function keepDerived(item) {
+// LAS's pushed sanction / drawdown step (the message's `step`) -> the bell's journey steps it already tells (customer-journey.mjs).
+// LAS's "raised" notice says the request is raised AND with the checker, so it covers both.
+// `sent`: the Maker's send of a sanction to the Checker (LAS proposalAdvance); `forwarded`: of a refund request (refund-forwarded:).
+const PUSHED_COVERS = { raised: ['raised', 'with_checker'], sent: ['with_checker'], resubmitted: ['resubmitted'], returned: ['returned_to_maker'], rejected: ['not_approved'], forwarded: ['checker'] }
+const PUSHED_WORKFLOW = { sanction: 'loans', drawdown: 'drawdowns', refund: 'refunds' }
+// "workflow:application:step" of every step LAS has pushed for an application of this customer.
+export function pushedSteps(center) {
+  const out = new Set()
+  for (const m of center || []) {
+    const workflow = PUSHED_WORKFLOW[m.type]
+    if (!workflow || !m.applicationRef) continue
+    for (const step of PUSHED_COVERS[m.step] || []) out.add(`${workflow}:${m.applicationRef}:${step}`)
+  }
+  return out
+}
+export function keepDerived(item, pushed = new Set()) {
   if (item.kind === 'action') return true
   const workflow = workflowOf(item)
   if (workflow === 'invoices') return false
+  if ((workflow === 'loans' || workflow === 'drawdowns') && (item.stage === 'maker' || item.stage === 'checker')) {
+    // An item that does not say which application and step it is (an older backend) stays left out, as it always was.
+    if (!item.ref || !item.step) return false
+    return !pushed.has(`${workflow}:${item.ref}:${item.step}`)
+  }
+  // A refund request sent to the Checker: left out only once LAS has pushed that send for this very request.
+  if (workflow === 'refunds' && item.ref && item.step) return !pushed.has(`refunds:${item.ref}:${item.step}`)
   return !(COVERED[workflow] || []).includes(item.stage)
 }
 
@@ -58,7 +82,9 @@ export const fromBell = (item) => ({
 // agreement events are in both). `needsYou` are the bell's actions, which also stay pinned at the top of the bell.
 export function mergeNotifications(center, bell) {
   const seen = new Set()
-  const merged = [...(center || []).map(fromCenter), ...(bell || []).filter(keepDerived).map(fromBell)].filter((n) => (seen.has(n.id) ? false : (seen.add(n.id), true)))
+  const pushed = pushedSteps(center)
+  const pushed = pushedSteps(center)
+  const merged = [...(center || []).map(fromCenter), ...(bell || []).filter((i) => (i) => keepDerived(i, pushed)(i, pushed)).map(fromBell)].filter((n) => (seen.has(n.id) ? false : (seen.add(n.id), true)))
   // Newest first by the real moment, never by the text of the timestamp: the two sources write times differently (a space or
   // a T, with or without a zone), which text order would get wrong. An item with no readable time goes last.
   const moment = (n) => parseServerTime(n.when)?.getTime() ?? -Infinity
@@ -82,6 +108,10 @@ export function markUnifiedRead(list, ids, api) {
   }
   return Promise.all(calls)
 }
+
+// A Limit Monitoring notice with something to read (the email as LAS sent it, or its summary). It has no screen of its own, so it is read in
+// the Notification Center's Limit Monitoring section; one with nothing to show goes to its record link like any other.
+export const isReadableNotice = (n) => n?.category === 'limit' && Boolean(n.raw?.hasBody || n.text)
 
 // The Notification Center's nine subsections (2026-11-23), in order, after "All". The backend works out each message's `category` from what LAS
 // sent (notification_center.py _category); a message of another kind (a plain email) has none and shows only under All.

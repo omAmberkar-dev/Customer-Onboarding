@@ -12,6 +12,8 @@ export const NOTIFICATION_TYPES = {
   drawdown: { label: 'Drawdown', icon: Banknote, tone: 'bg-[#e8f1fc] text-brand-700' },
   sanction: { label: 'Sanction', icon: FileCheck2, tone: 'bg-violet-50 text-violet-700' },
   collateral: { label: 'Collateral', icon: ShieldAlert, tone: 'bg-red-50 text-red-700' },
+  // Not a kind LAS sends: the Limit Monitoring subsection's own label (a shortfall notice and the limit alert email both wear it).
+  limit: { label: 'Limit Monitoring', icon: ShieldAlert, tone: 'bg-red-50 text-red-700' },
   refund: { label: 'Refund', icon: Undo2, tone: 'bg-emerald-50 text-emerald-700' },
   closure: { label: 'Loan Closure', icon: Handshake, tone: 'bg-violet-50 text-violet-700' },
 }

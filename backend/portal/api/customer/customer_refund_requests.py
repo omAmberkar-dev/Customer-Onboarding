@@ -143,9 +143,21 @@ def refund_options():
         body = _read(OPTIONS_PATH, "receipts", vendor_id)
     except LasUnavailable as err:
         log.warning("REFUND_OPTIONS_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
-        return jsonify({"receipts": [], "asOf": None, "unavailable": True}), 200
+        return jsonify({"receipts": [], "asOf": None, "notAvailable": [], "unavailable": True}), 200
     receipts = [r for r in body["receipts"] if isinstance(r, dict)]
-    return jsonify({"receipts": receipts, "asOf": body.get("asOf"), "unavailable": False}), 200
+    return jsonify({"receipts": receipts, "asOf": body.get("asOf"), "notAvailable": _not_available(body.get("notAvailable")), "unavailable": False}), 200
+
+
+def _not_available(rows):
+    """The receipts LAS did not offer, each with its reason: only the fields the customer reads (an older LAS sends none)."""
+    if not isinstance(rows, list):
+        return []
+    out = []
+    for row in rows[:20]:
+        if isinstance(row, dict) and isinstance(row.get("reason"), str) and row["reason"].strip():
+            out.append({"receiptId": row.get("receiptId"), "srNo": row.get("srNo"), "date": row.get("date"),
+                        "amount": row.get("amount"), "reason": row["reason"].strip()[:300]})
+    return out
 
 
 @bp.get("/vendors/me/refund-requests")

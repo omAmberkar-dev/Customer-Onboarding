@@ -7,7 +7,7 @@ import { NOTIFICATION_CENTER_CHANGED_EVENT, getMyNotifications, getNotificationC
 import { formatLoanDate } from '../../utils/loans'
 import { formatServerDateTime } from '../../utils/serverTime'
 import { NOTIFICATION_CENTER_ARRIVED_EVENT, NOTIFICATION_UNREAD_EVENT } from '../../utils/liveEvents'
-import { mergeNotifications, markUnifiedRead, unreadOf, workflowLabel } from '../../utils/notifications'
+import { isReadableNotice, mergeNotifications, markUnifiedRead, unreadOf, workflowLabel } from '../../utils/notifications'
 import { typeMeta } from './notificationTypes'
 import useLiveRefresh from '../../hooks/useLiveRefresh'
 
@@ -147,11 +147,13 @@ export default function NotificationBell() {
   const follow = (item) => {
     closePanel(false)
     if (!item.read && state.readState) markRead([item.id])
-    if (item.link) navigate(item.link)
+    // A Limit Monitoring notice has no screen of its own: it opens in the Notification Center's Limit Monitoring section, ready to read.
+    if (item.source === 'center' && isReadableNotice(item)) navigate(`/notifications?tab=limit&notice=${encodeURIComponent(item.id)}`)
+    else if (item.link) navigate(item.link)
   }
 
   const row = (n) => {
-    const meta = n.source === 'center' ? typeMeta(n.type) : null
+    const meta = n.source === 'center' ? typeMeta(n.category === 'limit' ? 'limit' : n.type) : null
     const Icon = meta ? meta.icon : (ICONS[n.tone] || Clock)
     const [chipText, chipTone] = meta ? [meta.label, meta.tone] : (STAGE_CHIPS[n.stage] || [])
     return (

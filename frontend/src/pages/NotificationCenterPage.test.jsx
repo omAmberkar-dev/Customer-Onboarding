@@ -60,10 +60,10 @@ function answer(overrides = {}) {
   })
 }
 
-async function renderCenter() {
+async function renderCenter(path = '/notifications') {
   // The session lives in sessionStorage (context/AuthContext.jsx, 2026-11-16).
   sessionStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 84, token: 't' }))
-  await act(async () => { render(<MemoryRouter initialEntries={['/notifications']}><AppRoutes /></MemoryRouter>) })
+  await act(async () => { render(<MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>) })
 }
 const list = () => screen.getByRole('region', { name: 'Notifications' })
 const rows = () => within(list()).getAllByTestId('nc-item')
@@ -74,6 +74,8 @@ const header = (subject) => within(row(subject)).getByRole('button', { name: /de
 const open = async (subject) => { await act(async () => { fireEvent.click(header(subject)) }) }
 
 beforeEach(() => {
+  // The "Open" link and the details arrow are hidden by default (2026-11-24) and come back with this build flag; the tests that drive them switch it on.
+  vi.stubEnv('VITE_NC_ROW_LINKS', 'true')
   // jsdom has no object URLs; the PDF viewer revokes the one it showed.
   URL.revokeObjectURL = vi.fn()
   delete window.__pwned
@@ -81,7 +83,18 @@ beforeEach(() => {
   api.getNotificationCenterItem.mockResolvedValue({ ...EMAIL, body: HOSTILE_BODY, bodyFormat: 'html' })
   api.markNotificationCenterRead.mockResolvedValue({ marked: 1 })
 })
-afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); vi.unstubAllEnvs() })
+
+describe('Notification Center, as shipped (the Open link and the details arrow hidden)', () => {
+  it('shows neither the Open link nor the arrow, and a row’s title is still its way to the record', async () => {
+    vi.stubEnv('VITE_NC_ROW_LINKS', 'false')
+    await renderCenter()
+    expect(rows().length).toBeGreaterThan(0)
+    expect(screen.queryAllByRole('button', { name: /details of/ })).toHaveLength(0)
+    expect(screen.queryAllByRole('button', { name: /^Open / })).toHaveLength(0)
+    expect(main('Sanction SN-77 approved').getAttribute('aria-label')).toContain('Sanction SN-77 approved')
+  })
+})
 
 describe('Notification Center', () => {
   it('lists every type, newest first, with its pill, references, date and unread mark, and the header icon’s count', async () => {
@@ -451,6 +464,43 @@ describe('The nine subsections', () => {
     await open('Refund RF-1A2B3C4D paid')
     expect(within(screen.getByRole('list', { name: 'Attachments' })).getByRole('button', { name: 'View Refund_Payment_Advice.pdf' })).toBeTruthy()
     expect(within(screen.getByRole('list', { name: 'Attachments' })).getByRole('button', { name: 'Download Refund_Payment_Advice.pdf' })).toBeTruthy()
+  })
+
+  // LAS's Limit Monitoring alert is an email by type; the backend files it under Limit Monitoring (notification_center.py _category).
+  const LIMIT_ALERT = () => item('comm-30', 'email', 'Limit alert: facility 9990-9', 'limit', '2026-11-24T09:00:00', {
+    hasBody: true, summary: 'The outstanding is above the updated maximum loan amount.', link: '/loans?focus=collateral&sanction_no=9',
+  })
+  const LIMIT_BODY = { body: '<p>The outstanding balance on your facility is above the updated maximum loan amount.</p>', bodyFormat: 'html' }
+
+  it('reads a Limit Monitoring notice in place, from its title or its eye, with a way on to the sanction’s collateral', async () => {
+    answer({ items: [LIMIT_ALERT(), ...EVENTS], unread: EVENTS.length + 1 })
+    api.getNotificationCenterItem.mockResolvedValue(LIMIT_BODY)
+    await renderCenter()
+    await go('Limit Monitoring')
+    expect(within(row('Limit alert: facility 9990-9')).getByText('Limit Monitoring')).toBeTruthy() // the chip, not "Email"
+    await act(async () => { fireEvent.click(within(row('Limit alert: facility 9990-9')).getByRole('button', { name: /^View notice/ })) })
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(/outstanding balance on your facility is above/)).toBeTruthy()
+    expect(within(dialog).getByRole('link', { name: /Go to Application & Sanction/ }).getAttribute('href')).toBe('/loans?focus=collateral&sanction_no=9')
+    expect(api.markNotificationCenterRead).toHaveBeenCalledWith(['comm-30'])
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Close' })) })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    // The title does the same; a notice with nothing to read has no eye and goes to its record.
+    await act(async () => { fireEvent.click(within(row('Limit alert: facility 9990-9')).getByRole('button', { name: /Read the notice/ })) })
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(within(row('Margin shortfall on Sanction 9')).queryByRole('button', { name: /^View notice/ })).toBeNull()
+  })
+
+  it('opens the notice a link names (the bell’s), on the Limit Monitoring tab', async () => {
+    answer({ items: [LIMIT_ALERT(), ...EVENTS], unread: EVENTS.length + 1 })
+    api.getNotificationCenterItem.mockResolvedValue(LIMIT_BODY)
+    await renderCenter('/notifications?tab=limit&notice=comm-30')
+    expect(tab('Limit Monitoring').getAttribute('aria-pressed')).toBe('true')
+    expect(within(screen.getByRole('dialog')).getByText(/outstanding balance on your facility is above/)).toBeTruthy()
+    expect(api.getNotificationCenterItem).toHaveBeenCalledWith('comm-30')
+    // It opened once: closing it leaves it closed.
+    await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' })) })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('opens each transaction record from its row, and says when a subsection is empty', async () => {

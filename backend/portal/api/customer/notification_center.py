@@ -85,6 +85,8 @@ DOC_KINDS = ("sanction", "drawdown", "invoice")
 # it is the customer's own (their own data is all they can load), so a link to another customer's record opens nothing.
 _RECEIPT_KEY = re.compile(r"^(?:receipt|allocation):[A-Za-z0-9]+-(\d{1,12}):")
 _REF = re.compile(r"^[\w-]{1,200}$")
+# The source key of LAS's Limit Monitoring alert (an email: the outstanding is above the updated maximum loan amount).
+LIMIT_ALERT_KEY = "limit-alert:"
 
 
 def _record_link(row):
@@ -108,7 +110,8 @@ def _record_link(row):
         return with_ref("/refunds", "refund", ref)
     if kind == "closure":
         return with_ref("/loan-closure", "request", ref)
-    if kind == "collateral":
+    # A Limit Monitoring alert (LAS limit-monitor.mjs, an email keyed limit-alert:) opens the same collateral view as a shortfall notice.
+    if kind == "collateral" or str(row.get("source_key") or "").startswith(LIMIT_ALERT_KEY):
         sanction = row.get("sanction_no")
         return "/loans?focus=collateral" + (f"&sanction_no={safe(sanction)}" if sanction and _REF.match(str(sanction)) else "")
     # Any other email: its application, when it names one, else the dashboard.
@@ -198,7 +201,7 @@ def _body(value):
     return body[:MAX_BODY] or None
 
 
-PLAIN_REFUND_KEYS = ("refund-requested:", "refund-paid:")
+PLAIN_REFUND_KEYS = ("refund-requested:", "refund-paid:", "refund-forwarded:")
 _REFUND_REF = re.compile(r"^[A-Za-z0-9][\w-]{0,39}$")
 _RECEIPT_FIELDS = ("receiptNo", "receiptDate", "utrNo", "sanctionNo", "disbursementNo")
 _RECEIPT_AMOUNTS = ("receiptAmount", "keptForDues", "refundAmount")
@@ -380,6 +383,9 @@ def _category(kind, source_key=None, doc_kind=None):
     # A refund told as a plain email (before refunds had their own notice type, 2026-11-20) is still a refund: its key says so.
     if str(source_key or "").startswith("refund"):
         return "refund"
+    # The Limit Monitoring alert is an email by type; its key puts it where the shortfall notices already are (2026-11-24).
+    if str(source_key or "").startswith(LIMIT_ALERT_KEY):
+        return "limit"
     if kind == "memo":
         drawdown = doc_kind == "drawdown" or (doc_kind is None and str(source_key or "").startswith("drawdown"))
         return "disbursement" if drawdown else "sanction"
@@ -403,6 +409,21 @@ def _category(kind, source_key=None, doc_kind=None):
     return None
 
 
+_STEP_KEY = re.compile(r"^(?:sanction|drawdown):[^:]*:([a-z_]+):")
+
+
+def _step_of(row):
+    """The workflow step a pushed sanction / drawdown notice tells (LAS portal-events.mjs: raised, updated, resubmitted, rejected,
+    returned), read from its source key; None for any other notice. The bell leaves out its own item for a step LAS has pushed."""
+    # The Maker's send of a refund request to the Checker (LAS portal-refunds.mjs): refund-forwarded:<company>-<request id>.
+    if row.get("type") == "refund":
+        return "forwarded" if str(row.get("source_key") or "").startswith("refund-forwarded:") else None
+    if row.get("type") not in ("sanction", "drawdown"):
+        return None
+    found = _STEP_KEY.match(str(row.get("source_key") or ""))
+    return found.group(1) if found else None
+
+
 def _communication(row):
     document = {"kind": row["doc_kind"], "id": row["doc_id"]} if row.get("doc_kind") and row.get("doc_id") else None
     return {
@@ -411,6 +432,7 @@ def _communication(row):
         "sanctionNo": row.get("sanction_no"), "drawdownNo": row.get("drawdown_no"), "attachment": row.get("attachment"),
         "document": document, "hasBody": bool(row.get("has_body")), "files": [], "link": _record_link(row), "source": "LAS",
         "category": _category(row["type"], row.get("source_key"), row.get("doc_kind")),
+        "step": _step_of(row),
     }
 
 

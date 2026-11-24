@@ -288,3 +288,24 @@ input::-ms-clear {
 .app-shell main td.tabular-nums.text-right {
   white-space: nowrap;
 }
+
+/* The Notification Center list (2026-11-24; pages/NotificationCenterPage.jsx). Its title cell is a row-header <th>, so the global th /
+   th button / th svg rules (made for sortable column headings) would shrink it, bottom-align it and run it together with its summary
+   line; and the rule above would wrap dates and reference numbers onto several lines. Here: one font size in every cell, everything
+   centred on the row, the summary on its own line under the title, dates and numbers kept whole, and room between the rows. */
+.app-shell main .nc-table tbody :is(th, td) {
+  padding-block: 0.875rem;
+  font-size: 12.5px;
+  line-height: 1.25rem;
+  vertical-align: middle;
+}
+.app-shell main .nc-table tbody td {
+  white-space: nowrap;
+}
+.app-shell main .nc-table tbody th button {
+  display: block;
+  width: 100%;
+}
+.app-shell main .nc-table tbody th svg {
+  opacity: 1;
+}

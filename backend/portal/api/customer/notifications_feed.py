@@ -35,7 +35,14 @@ and the rest still show):
                     returned to the relationship manager, approved / not approved, disbursed, settled; payments being
                     verified, confirmed or not accepted, the repayment due within DUE_SOON_DAYS and an overdue amount,
                     from LAS's finance answer (customer_finance); each day the bank applied part of a confirmed payment to
-                    the dues is an item of its own ("<amount> of your payment applied to your dues": allocated)
+                    the dues is an item of its own ("<amount> of your payment applied to your dues": allocated). The Maker's send to
+                    the Checker reads "Your Sanction Request <no.> has been submitted for approval by LAS Maker" / "Your Drawdown
+                    Request <no.> has been submitted for approval", each item naming its application (`ref`) and step (`step`) so the
+                    screens leave it out only where LAS itself pushed that step (an application or drawdown sent from the portal is
+                    never pushed by LAS)
+    refunds         (from LAS's refund requests) sent to the Checker, not approved; LAS pushes the request, the approval and a decline
+    closures        (from LAS's loan-closure requests) the customer's request submitted to the Maker; LAS pushes the Maker's initiate
+                    and the Checker's decision
 
 Updates show for RECENT_DAYS; an action, and the stage an application is in now, show while they last; at most
 MAX_ITEMS, what needs the customer first. Margin calls and document requests have no source yet (LAS keeps no live
@@ -53,6 +60,8 @@ from portal.core import auth
 from portal.api.customer import customer_finance
 from portal.api.customer import customer_home
 from portal.api.customer import customer_journey
+from portal.api.customer import customer_loan_closure
+from portal.api.customer import customer_refund_requests
 from portal.core.db import get_connection
 from portal.services import central_agreements
 
@@ -482,8 +491,76 @@ def journey_items(journey, today):
                 if not spec or not _recent(on, today):
                     continue
                 chip, tone = spec
-                items.append(_item(f"{kind}-{x['id']}-{step['key']}", workflow, chip, tone, f"{name} {_lower_first(step.get('label') or '')}",
-                                   on, to, detail, at=f"{on}~{seq:02d}"))
+                title, extra = f"{name} {_lower_first(step.get('label') or '')}", []
+                if step["key"] == "with_checker":
+                    # The Maker's send for approval, in the customer's words with the number they can quote (2026-11-24).
+                    title, extra = _submitted_for_approval(kind, x)
+                item = _item(f"{kind}-{x['id']}-{step['key']}", workflow, chip, tone, title, on, to, [*detail, *extra], at=f"{on}~{seq:02d}")
+                # Which application and step this is, so the screens can leave it out when LAS has pushed that very step.
+                item["ref"], item["step"] = str(x["id"]), step["key"]
+                items.append(item)
+    return items
+
+
+def _submitted_for_approval(kind, x):
+    """(title, extra detail lines) for the Maker's send of a sanction request or a drawdown request to the Checker."""
+    no = x.get("requestNo")
+    extra = [no and f"Application ID {no}", x.get("sanctionNo") and f"Sanction No. {x['sanctionNo']}"]
+    if kind == "sanction":
+        return f"Your Sanction Request {no} has been submitted for approval by LAS Maker", extra
+    return f"Your Drawdown Request {no} has been submitted for approval", extra
+
+
+# --- refund and loan-closure requests (LAS) ---------------------------------------------------------------------------
+
+def refund_items(requests, today):
+    """The steps of the customer's refund requests LAS does not push (2026-11-24): the Maker sending one to the Checker, and the
+    Checker not approving it. LAS pushes the request being initiated, an approval (the refund) and a decline itself."""
+    items = []
+    for r in requests or []:
+        rid = r.get("id")
+        if not rid:
+            continue
+        receipts = ", ".join(str(line.get("srNo") or line.get("receiptId")) for line in r.get("lines") or [] if line.get("srNo") or line.get("receiptId"))
+        base = [r.get("amount") is not None and _money(r["amount"]), receipts and f"Receipt {receipts}", f"Refund reference {rid}"]
+        when = {}
+        for h in r.get("history") or []:
+            if h.get("action") and h.get("at"):
+                when[h["action"]] = h["at"]
+        if when.get("Sent for approval"):
+            on = _day(when["Sent for approval"])
+            if _recent(on, today):
+                item = _item(f"refund-{rid}-checker", "refunds", "checker", "pending", f"Your Refund Request {rid} has been sent to the checker for approval",
+                             on, "/refunds", base, at=_at(when["Sent for approval"]))
+                item["ref"], item["step"] = str(rid), "checker"  # left out once LAS pushes this very step (utils/notifications.js)
+                items.append(item)
+        if r.get("status") == "Rejected":
+            at = when.get("Rejected") or r.get("requestedAt")
+            on = _day(at)
+            if _recent(on, today):
+                reason = _remark(r.get("remark")) if r.get("remark") else None
+                items.append(_item(f"refund-{rid}-rejected", "refunds", "rejected", "rejected", f"Your Refund Request {rid} was not approved",
+                                   on, "/refunds", [*base, reason and f"Reason: {reason}"], at=_at(at)))
+    return items
+
+
+def closure_items(requests, today):
+    """A loan-closure request the customer submitted: told at once, since LAS tells the customer only once its Maker initiates the
+    closure (and again when the Checker decides)."""
+    items = []
+    for r in requests or []:
+        rid = r.get("id")
+        if not rid:
+            continue
+        at = next((h["at"] for h in r.get("history") or [] if h.get("action") == "Request submitted" and h.get("at")), r.get("requestedAt"))
+        on = _day(at)
+        if not _recent(on, today):
+            continue
+        sanction = r.get("sanctionNo")
+        detail = [sanction and f"Sanction No. {sanction}", r.get("amount") is not None and f"Sanctioned {_money(r['amount'])}", f"Request reference {rid}"]
+        items.append(_item(f"closure-{rid}-submitted", "closures", "maker", "pending",
+                           f"Your Loan Closure Request{f' for Sanction {sanction}' if sanction else ''} has been submitted to LAS Maker for approval",
+                           on, f"/loan-closure?request={rid}", detail, at=_at(at)))
     return items
 
 
@@ -607,17 +684,33 @@ def _read_ids(vendor_id):
             conn.close()
 
 
+def _requests(module, vendor_id):
+    """The customer's requests as LAS lists them (refunds, loan closures), or None when LAS cannot be asked; the reason is logged."""
+    try:
+        return module._read(module.REQUESTS_PATH, "requests", vendor_id)["requests"]
+    except customer_journey.LasUnavailable as err:
+        log.warning("NOTIFICATION_REQUESTS_UNAVAILABLE vendor=%s %s: %s", vendor_id, module.__name__.rsplit(".", 1)[-1], err)
+        return None
+
+
 def _items():
     vendor_id, stage = g.vendor["vendor_id"], g.vendor["stage"]
     if stage != auth.STAGE_ACTIVE:
         return _feed(vendor_id, stage, None)
-    # LAS only knows an active customer; its two reads (SAP behind each) run side by side.
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        return _feed(vendor_id, stage, pool.submit(_journey, vendor_id))
+    # LAS only knows an active customer; its reads (SAP behind them) run side by side.
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        las = {"refund_requests": pool.submit(_requests, customer_refund_requests, vendor_id),
+               "closure_requests": pool.submit(_requests, customer_loan_closure, vendor_id)}
+        return _feed(vendor_id, stage, pool.submit(_journey, vendor_id), las)
 
 
-def _feed(vendor_id, stage, journey):
-    """The items and the sources that could not be read; `journey` is the pending LAS journey read (active customers)."""
+# The LAS request lists the bell reads, by the name `unavailable` gives them, with how each makes its items.
+LAS_REQUESTS = {"refund_requests": refund_items, "closure_requests": closure_items}
+
+
+def _feed(vendor_id, stage, journey, las=None):
+    """The items and the sources that could not be read; `journey` is the pending LAS journey read (active customers), `las` the
+    pending reads of LAS's refund and loan-closure requests ({name: future})."""
     today = date.today()
     items, unavailable = [], []
     active = journey is not None
@@ -664,6 +757,16 @@ def _feed(vendor_id, stage, journey):
             items += finance_items(finance, today, with_stages=journey_body is not None)
         else:
             unavailable.append("loans")
+        for name, pending in (las or {}).items():
+            try:
+                rows = pending.result()
+            except Exception as err:  # noqa: BLE001 - a request list that cannot be read never hides the rest of the bell
+                log.warning("NOTIFICATION_REQUESTS_UNAVAILABLE vendor=%s %s: %s", vendor_id, name, err)
+                rows = None
+            if rows is None:
+                unavailable.append(name)
+            else:
+                items += LAS_REQUESTS[name](rows, today)
     # What needs the customer first, then the rest; newest first within each; at most MAX_ITEMS.
     unique = {}
     for item in items:

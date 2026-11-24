@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { bellWhen, fromBell, fromCenter, keepDerived, markUnifiedRead, mergeNotifications, unreadOf, workflowOf } from './notifications'
+import { bellWhen, fromBell, fromCenter, keepDerived, markUnifiedRead, mergeNotifications, pushedSteps, unreadOf, workflowOf } from './notifications'
 
 /*
  * The one list (utils/notifications.js): the Notification Center's messages and the bell's own items in one shape, newest first, the
@@ -17,6 +17,47 @@ describe('which bell items are kept', () => {
     for (const [workflow, stage] of kept) expect(keepDerived(bell('x', workflow, stage, '2026-11-19')), `${workflow}/${stage}`).toBe(true)
     // An action is never left out, even in a workflow LAS pushes (a correction asked for, a payment overdue).
     expect(keepDerived(bell('x', 'payments', 'verifying', '2026-11-19', { kind: 'action' }))).toBe(true)
+  })
+
+  it('keeps a Maker step LAS did not push and leaves out one it did (an application sent from the portal is never pushed)', () => {
+    const step = (key, stage, extra = {}) => bell(`sanction-1000-12-${key}`, 'loans', stage, '2026-11-19', { ref: '1000-12', step: key, ...extra })
+    const raised = step('raised', 'maker')
+    const withChecker = step('with_checker', 'checker')
+    // Nothing pushed for the application: the Maker's steps show in the bell.
+    expect(keepDerived(raised, pushedSteps([]))).toBe(true)
+    expect(keepDerived(withChecker, pushedSteps([]))).toBe(true)
+    // LAS pushed "raised" (it says raised AND with the checker), so both are told already; a later step, another application and a drawdown are not.
+    const pushed = pushedSteps([{ type: 'sanction', applicationRef: '1000-12', step: 'raised' }])
+    expect(keepDerived(raised, pushed)).toBe(false)
+    expect(keepDerived(withChecker, pushed)).toBe(false)
+    expect(keepDerived(step('resubmitted', 'checker'), pushed)).toBe(true)
+    expect(keepDerived(step('raised', 'maker', { ref: '1000-13' }), pushed)).toBe(true)
+    expect(keepDerived(bell('d', 'drawdowns', 'maker', '2026-11-19', { ref: '1000-12', step: 'raised' }), pushed)).toBe(true)
+    // A notice of another kind, or one that names no step, covers nothing; approved and not approved stay covered by LAS's memo and push.
+    expect(pushedSteps([{ type: 'receipt', applicationRef: '1000-12', step: 'raised' }, { type: 'sanction', applicationRef: '1000-12' }]).size).toBe(0)
+    expect(keepDerived(step('approved', 'approved'), pushedSteps([]))).toBe(false)
+  })
+
+  it('leaves out a "sent to the checker" item once LAS pushes that send (a sanction: sent; a refund request: forwarded), and not before', () => {
+    const sanction = bell('sanction-1000-12-with_checker', 'loans', 'checker', '2026-11-19', { ref: '1000-12', step: 'with_checker' })
+    const refund = bell('refund-RF-1-checker', 'refunds', 'checker', '2026-11-19', { ref: 'RF-1', step: 'checker' })
+    expect(keepDerived(sanction, pushedSteps([]))).toBe(true)
+    expect(keepDerived(refund, pushedSteps([]))).toBe(true)
+    expect(keepDerived(sanction, pushedSteps([{ type: 'sanction', applicationRef: '1000-12', step: 'sent' }]))).toBe(false)
+    expect(keepDerived(refund, pushedSteps([{ type: 'refund', applicationRef: 'RF-1', step: 'forwarded' }]))).toBe(false)
+    // Another request's push covers nothing here, and the sanction's "raised" step stays (a send tells only the send).
+    expect(keepDerived(refund, pushedSteps([{ type: 'refund', applicationRef: 'RF-2', step: 'forwarded' }]))).toBe(true)
+    expect(keepDerived(bell('sanction-1000-12-raised', 'loans', 'maker', '2026-11-19', { ref: '1000-12', step: 'raised' }), pushedSteps([{ type: 'sanction', applicationRef: '1000-12', step: 'sent' }]))).toBe(true)
+  })
+
+  it('lists the new refund and loan-closure items under their own workflows, and the merge applies what LAS pushed', () => {
+    expect(workflowOf({ to: '/refunds' })).toBe('refunds')
+    expect(workflowOf({ to: '/loan-closure?request=CR-1' })).toBe('closures')
+    expect(keepDerived(bell('refund-RF-1-checker', 'refunds', 'checker', '2026-11-19'))).toBe(true)
+    expect(keepDerived(bell('closure-CR-1-submitted', 'closures', 'maker', '2026-11-19'))).toBe(true)
+    const derived = [bell('sanction-1000-12-raised', 'loans', 'maker', '2026-11-19', { ref: '1000-12', step: 'raised' }), bell('sanction-1000-12-with_checker', 'loans', 'checker', '2026-11-19', { ref: '1000-12', step: 'with_checker' })]
+    expect(mergeNotifications([], derived).map((n) => n.id)).toEqual(['sanction-1000-12-raised', 'sanction-1000-12-with_checker'])
+    expect(mergeNotifications([message('comm-9', '2026-11-19T10:00:00', { type: 'sanction', applicationRef: '1000-12', step: 'raised' })], derived).map((n) => n.id)).toEqual(['comm-9'])
   })
 
   it('reads an old item’s workflow from the page it opens', () => {

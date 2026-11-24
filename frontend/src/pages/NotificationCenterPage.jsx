@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertCircle, ArrowRight, CheckCheck, ChevronDown, Download, Eye, Paperclip, RefreshCw } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import { Illustration } from '../components/common/Illustration'
@@ -9,6 +9,7 @@ import Loader from '../components/common/Loader'
 import SafeHtml from '../components/common/SafeHtml'
 import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
 import DocumentButtons from '../components/loans/DocumentButtons'
+import { Drawer } from '../components/finance/FinanceUi'
 import usePhoneLayout from '../hooks/usePhoneLayout'
 import { typeMeta } from '../components/layout/notificationTypes'
 import {
@@ -16,21 +17,25 @@ import {
   getNotificationCenterItem, markNotificationCenterRead, markNotificationsRead,
 } from '../api/vendorApi'
 import { DOCUMENTS } from '../utils/loans'
-import { SUBSECTIONS, isDocument, markUnifiedRead, mergeNotifications, subsectionLabel, unreadOf, workflowLabel } from '../utils/notifications'
+import { SUBSECTIONS, isDocument, isReadableNotice, markUnifiedRead, mergeNotifications, subsectionLabel, unreadOf, workflowLabel } from '../utils/notifications'
 import { formatServerDateTime } from '../utils/serverTime'
 import { SkeletonLines, SkeletonList, SkeletonRegion } from '../components/common/Skeleton'
 
 const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 
-const SOURCES = { communications: 'Messages From LAS (Memos, Invoices, Receipts and Emails)', agreements: 'Agreement Updates' }
+const SOURCES = { communications: 'Messages From LAS (Memos, Invoices, Receipts and Emails)', agreements: 'Agreement Updates', refund_requests: 'Your Refund Requests', closure_requests: 'Your Loan Closure Requests' }
 const PAGES = { '/application-status': 'your application', '/repayments': 'Repayments', '/update-requests': 'Change Requests', '/loans': 'Application & Sanction', '/payments': 'Receipts', '/invoices': 'Invoices', '/drawdowns': 'Loans & Drawdown', '/home': 'your dashboard', '/agreements': 'Agreements', '/agreement': 'your agreement', '/refunds': 'Refunds', '/loan-closure': 'Loan Closure' }
+
+// The "Open" link and the details arrow at the end of each row are hidden for now (2026-11-24). A row's title still opens its record, and a
+// document's View and Download buttons stay. Build with VITE_NC_ROW_LINKS=true to bring both back, on the table and on the phone cards.
+const showRowLinks = () => import.meta.env.VITE_NC_ROW_LINKS === 'true'
 
 // What a row is, as a small label (a Notification Center message's kind, or the bell item's workflow): a label, not a category to filter by.
 const TypeChip = ({ n }) => {
-  if (n.source === 'bell') return <span className="inline-flex shrink-0 items-center rounded bg-slate-100 px-1.5 text-[10px] font-bold leading-4 text-slate-700">{workflowLabel(n.workflow)}</span>
-  const t = typeMeta(n.type)
+  if (n.source === 'bell') return <span className="inline-flex shrink-0 items-center rounded bg-slate-100 px-1.5 text-[11px] font-bold leading-5 text-slate-700">{workflowLabel(n.workflow)}</span>
+  const t = typeMeta(n.category === 'limit' ? 'limit' : n.type)
   const Icon = t.icon
-  return <span className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 text-[10px] font-bold leading-4 ${t.tone}`}><Icon size={11} aria-hidden="true" />{t.label}</span>
+  return <span className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 text-[11px] font-bold leading-5 ${t.tone}`}><Icon size={12} aria-hidden="true" />{t.label}</span>
 }
 
 // What the document viewer needs for an item's PDF: a Sanction or Drawdown Memo, or an invoice LAS sent.
@@ -129,6 +134,16 @@ function Expanded({ item, detail, onView }) {
   )
 }
 
+// Reads a Limit Monitoring notice (it has no PDF to view): the eye, as a document's View button is.
+function ViewNoticeButton({ n, onView, size = 'sm' }) {
+  return (
+    <button type="button" onClick={() => onView(n)} aria-label={`View notice: ${n.title}`} title="View notice"
+      className={`inline-grid place-items-center rounded-lg text-slate-500 hover:bg-[#e8f1fc] hover:text-brand-700 ${size === 'lg' ? 'size-10' : 'size-8'}`}>
+      <Eye size={size === 'lg' ? 16 : 15} aria-hidden="true" />
+    </button>
+  )
+}
+
 // The page a link goes to, in words: its path without the record it names.
 const pageOf = (link) => PAGES[String(link || '').split('?')[0]] || 'the page'
 
@@ -139,7 +154,8 @@ const pageOf = (link) => PAGES[String(link || '').split('?')[0]] || 'the page'
 // read and takes the customer to its own record (item.link: the receipt, the drawdown, the invoice, the sanction's collateral); the
 // arrow at the row's end shows its content and PDFs in place instead. A new one arrives at the top by itself (the header icon).
 // One document or notice as a card on a phone: the same name, actions and details as its table row.
-function NotificationCard({ n, index, open, detail, onFollow, onToggle, onView }) {
+function NotificationCard({ n, index, open, detail, onFollow, onToggle, onView, onNotice }) {
+  const rowLinks = showRowLinks()
   const item = n.raw
   const hasMore = item.hasBody || item.files?.length > 0 || item.document || item.attachment || item.summary
   const refs = [['Application', item.applicationRef], ['Sanction', item.sanctionNo], ['Drawdown', item.drawdownNo]].filter(([, value]) => value)
@@ -153,7 +169,7 @@ function NotificationCard({ n, index, open, detail, onFollow, onToggle, onView }
           </span>
           <time dateTime={n.when || undefined} className="shrink-0 text-[11px] text-slate-600">{formatServerDateTime(n.when)}</time>
         </div>
-        <button type="button" onClick={() => onFollow(n)} aria-label={`${n.title}${n.read ? '' : ' (unread)'}${n.link ? `. Open ${pageOf(n.link)}` : ''}`} className="mt-1.5 block min-h-10 w-full text-left focus-visible:outline-none">
+        <button type="button" onClick={() => onFollow(n)} aria-label={`${n.title}${n.read ? '' : ' (unread)'}${isReadableNotice(n) ? '. Read the notice' : n.link ? `. Open ${pageOf(n.link)}` : ''}`} className="mt-1.5 block min-h-10 w-full text-left focus-visible:outline-none">
           <b className={`block break-words text-[13px] leading-5 text-navy-900 ${n.read ? 'font-semibold' : 'font-extrabold'}`}>{n.title}{!n.read && <span className="sr-only"> (unread)</span>}{(item.document || item.attachment || item.files?.length > 0) && <Paperclip size={12} className="ml-1 inline text-slate-400" aria-label="Has an Attachment" />}</b>
           {!open && n.text && <small className="mt-0.5 line-clamp-2 block text-[11.5px] font-normal text-slate-500">{n.text}</small>}
         </button>
@@ -164,8 +180,9 @@ function NotificationCard({ n, index, open, detail, onFollow, onToggle, onView }
         )}
         <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#edf2f7] pt-2">
           <DocumentButtons doc={keptFilesOf(item)[0] || documentOf(item)} onView={onView} />
-          {n.link && <button type="button" onClick={() => onFollow(n)} className="inline-flex min-h-10 items-center gap-1 rounded-lg px-3 text-[12px] font-semibold text-brand-700 hover:bg-[#e8f1fc]">Open <ArrowRight size={13} aria-hidden="true" /><span className="sr-only"> {pageOf(n.link)}</span></button>}
-          {hasMore && (
+          {isReadableNotice(n) && !(keptFilesOf(item)[0] || documentOf(item)) && <ViewNoticeButton n={n} onView={onNotice} size="lg" />}
+          {rowLinks && n.link && <button type="button" onClick={() => onFollow(n)} className="inline-flex min-h-10 items-center gap-1 rounded-lg px-3 text-[12px] font-semibold text-brand-700 hover:bg-[#e8f1fc]">Open <ArrowRight size={13} aria-hidden="true" /><span className="sr-only"> {pageOf(n.link)}</span></button>}
+          {rowLinks && hasMore && (
             <button type="button" onClick={() => onToggle(n)} aria-expanded={open} aria-controls={open ? `nc-item-${n.id}` : undefined} aria-label={`${open ? 'Hide' : 'Show'} details of ${n.title}`}
               className="inline-grid size-10 place-items-center rounded-lg text-slate-500 hover:bg-[#e8f1fc] hover:text-brand-700">
               <ChevronDown size={16} className={`transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
@@ -179,11 +196,17 @@ function NotificationCard({ n, index, open, detail, onFollow, onToggle, onView }
 }
 
 export default function NotificationCenterPage() {
+  const rowLinks = showRowLinks()
   const phone = usePhoneLayout()
   const navigate = useNavigate()
   const [unreadOnly, setUnreadOnly] = useState(false)
-  // The subsection shown: 'all', or one of the six (utils/notifications.js SUBSECTIONS). All six live on this one page.
-  const [tab, setTab] = useState('all')
+  // A link can name the subsection and a notice to read (/notifications?tab=limit&notice=comm-9: the bell's Limit Monitoring items).
+  const [params] = useSearchParams()
+  const noticeParam = params.get('notice') || ''
+  // The subsection shown: 'all', or one of the nine (utils/notifications.js SUBSECTIONS). All of them live on this one page.
+  const [tab, setTab] = useState(() => (SUBSECTIONS.some(([key]) => key === params.get('tab')) ? params.get('tab') : 'all'))
+  const [noticeId, setNoticeId] = useState(null) // the Limit Monitoring notice open for reading
+  const [autoOpened, setAutoOpened] = useState('')
   const [data, setData] = useState(null) // { center, bell, centerUnread, readState, unavailable }
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -253,15 +276,36 @@ export default function NotificationCenterPage() {
     if (!n.read && data?.readState) markRead([n.id])
     if (n.source === 'center' && item.hasBody && (!details[n.id] || details[n.id].error)) loadDetail(item)
   }
-  // The row: marks it read and goes to its own record.
+  // A Limit Monitoring notice, read in place: the notice as LAS sent it (the email's own content), with a way on to the sanction's collateral.
+  const viewNotice = (n) => {
+    setNoticeId(n.id)
+    if (!n.read && data?.readState) markRead([n.id])
+    if (n.raw.hasBody && (!details[n.id] || details[n.id].error)) loadDetail(n.raw)
+  }
+  const closeNotice = useCallback(() => setNoticeId(null), [])
+  const notice = noticeId ? all.find((n) => n.id === noticeId) : null
+  // A link naming a notice (the bell's) opens it once, when the list is loaded.
+  const wantedNotice = noticeParam && data ? all.find((n) => n.id === noticeParam) : null
+  const latest = useRef({})
+  latest.current = { wantedNotice, viewNotice }
+  const wantedId = wantedNotice?.id || ''
+  useEffect(() => {
+    if (!wantedId || autoOpened === wantedId) return
+    setAutoOpened(wantedId)
+    latest.current.viewNotice(latest.current.wantedNotice)
+  }, [wantedId, autoOpened])
+  // The row: marks it read and goes to its own record (a Limit Monitoring notice has none: it opens to be read).
   const follow = (n) => {
+    if (isReadableNotice(n)) { viewNotice(n); return }
     if (!n.read && data?.readState) markRead([n.id])
     if (n.link) navigate(n.link)
     else if (n.source === 'center') toggle(n)
   }
 
-  const chip = (active) => `inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs transition ${active ? 'border-[#1769e8] bg-[#1769e8] font-bold text-white' : 'border-[#c5d5e5] bg-white font-medium text-[#5b708c] hover:border-[#1769e8] hover:text-[#1769e8]'}`
-  const count = (active, n) => <span className={active ? 'text-white/85' : 'text-[#8a94a6]'}>{n}</span>
+  // A subsection in the left sidebar (md and up: one row each, a bar on the left edge marks the open one), or in a scrolling strip above the
+  // list on a phone. The open one is tinted blue with blue text; its count sits on the right in a pill, as the reference screen's sidebar does.
+  const chip = (active) => `flex min-h-10 w-auto shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border-l-0 px-3 py-2 text-left text-[13px] transition md:w-full md:shrink md:whitespace-normal md:border-l-[3px] ${active ? 'border-[#1769e8] bg-[#e8f1fc] font-bold text-[#1769e8]' : 'border-transparent font-medium text-[#5b708c] hover:bg-[#f3f7fc] hover:text-[#1769e8]'}`
+  const count = (active, n) => <span className={`ml-auto grid min-w-6 place-items-center rounded-full px-1.5 text-[11px] font-semibold leading-5 ${active ? 'bg-white text-[#1769e8]' : 'bg-[#eef2f7] text-[#5b708c]'}`}>{n}</span>
 
   return (
     <AppShell
@@ -276,106 +320,132 @@ export default function NotificationCenterPage() {
       )}
     >
       <PageContainer className="pb-4">
-        {/* The six subsections, within this one screen: a document is in exactly one of them, and All shows every notification. */}
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Subsections">
-          {[['all', 'All'], ...SUBSECTIONS].map(([key, label]) => (
-            <button key={key} type="button" aria-pressed={tab === key} onClick={() => { setTab(key); setOpenId(null) }} className={chip(tab === key)}>
-              {label}{data && count(tab === key, countOf(key))}
-              {data && unreadIn(key) > 0 && <span className="grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[9.5px] font-bold leading-4 text-white"><span className="sr-only">Unread: </span>{unreadIn(key)}</span>}
-            </button>
-          ))}
-          <button type="button" aria-pressed={unreadOnly} onClick={() => setUnreadOnly((v) => !v)} className={`${chip(unreadOnly)} ml-auto`}>
-            Unread Only{data && count(unreadOnly, unread)}
-          </button>
-        </div>
-
-        {data?.unavailable.length > 0 && (
-          <p role="status" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            {data.unavailable.map((s) => SOURCES[s] || s).join(' and ')} can’t be loaded right now, so some items may be missing.
-          </p>
-        )}
-        {markError && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">{markError}</p>}
-
-        <section className={`${card} mt-2 overflow-hidden`} aria-label="Notifications">
-          {loading && !data ? (
-            <SkeletonRegion label="Loading your notifications…"><SkeletonList rows={5} bare /></SkeletonRegion>
-          ) : error && !data ? (
-            <div className="px-4 py-5 text-center">
-              <p role="alert" className="flex items-center justify-center gap-1.5 text-sm font-semibold text-red-700"><AlertCircle size={16} /> {error}</p>
-              <Button variant="secondary" className="mt-3 min-h-8! text-[12.5px]!" onClick={load}><RefreshCw size={15} /> Try again</Button>
+        {/* The sections of this one screen: a left sidebar from tablet width up (md), a scrolling strip above the list on a phone. The list takes
+            the rest of the width. A document is in exactly one subsection, and All shows every notification. */}
+        <div className="grid gap-3 md:grid-cols-[14.5rem_minmax(0,1fr)] md:items-start lg:grid-cols-[16rem_minmax(0,1fr)]">
+          <div role="group" aria-label="Subsections" className={`${card} flex gap-1 overflow-x-auto p-1.5 md:flex-col md:overflow-visible md:p-2`}>
+            {[['all', 'All'], ...SUBSECTIONS].map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={tab === key} onClick={() => { setTab(key); setOpenId(null) }} className={chip(tab === key)}>
+                {label}{data && count(tab === key, countOf(key))}
+                {data && unreadIn(key) > 0 && <span className="grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[9.5px] font-bold leading-4 text-white"><span className="sr-only">Unread: </span>{unreadIn(key)}</span>}
+              </button>
+            ))}
+            {/* A filter on the open section, not a section: set apart under the list. */}
+            <div className="flex shrink-0 md:mt-1 md:border-t md:border-[#edf2f7] md:pt-2">
+              <button type="button" aria-pressed={unreadOnly} onClick={() => setUnreadOnly((v) => !v)} className={chip(unreadOnly)}>
+                Unread Only{data && count(unreadOnly, unread)}
+              </button>
             </div>
-          ) : items.length === 0 ? (
-            <div className="flex flex-col items-center gap-1.5 px-4 py-4 text-center">
-              <Illustration name="empty" size={110} />
-              <p className="text-sm font-bold text-[#243e58]">{unreadOnly ? 'Nothing unread' : tab === 'all' ? 'No notifications yet' : `No ${subsectionLabel(tab)} notifications yet`}</p>
-              <p className="max-w-md text-xs text-slate-500">{unreadOnly ? 'Turn off Unread Only to see everything sent to you.' : 'Memos, invoices, receipts and other updates sent to you will appear here.'}</p>
-            </div>
-          ) : (
-            <>
-              {error && <p role="alert" className="border-b border-red-100 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700">{error}</p>}
-              {phone ? (
-                <div role="list" aria-label="Documents" className="grid gap-2 p-3">
-                  {items.map((n, index) => <NotificationCard key={n.id} n={n} index={index} open={openId === n.id} detail={details[n.id]} onFollow={follow} onToggle={toggle} onView={setViewing} />)}
+          </div>
+
+          <div className="grid min-w-0 content-start gap-2">
+            {data?.unavailable.length > 0 && (
+              <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                {data.unavailable.map((s) => SOURCES[s] || s).join(' and ')} can’t be loaded right now, so some items may be missing.
+              </p>
+            )}
+            {markError && <p role="alert" className="text-xs font-semibold text-red-700">{markError}</p>}
+
+            <section className={`${card} overflow-hidden`} aria-label="Notifications">
+              {loading && !data ? (
+                <SkeletonRegion label="Loading your notifications…"><SkeletonList rows={5} bare /></SkeletonRegion>
+              ) : error && !data ? (
+                <div className="px-4 py-5 text-center">
+                  <p role="alert" className="flex items-center justify-center gap-1.5 text-sm font-semibold text-red-700"><AlertCircle size={16} /> {error}</p>
+                  <Button variant="secondary" className="mt-3 min-h-8! text-[12.5px]!" onClick={load}><RefreshCw size={15} /> Try again</Button>
+                </div>
+              ) : items.length === 0 ? (
+                <div className="flex flex-col items-center gap-1.5 px-4 py-4 text-center">
+                  <Illustration name="empty" size={110} />
+                  <p className="text-sm font-bold text-[#243e58]">{unreadOnly ? 'Nothing unread' : tab === 'all' ? 'No notifications yet' : `No ${subsectionLabel(tab)} notifications yet`}</p>
+                  <p className="max-w-md text-xs text-slate-500">{unreadOnly ? 'Turn off Unread Only to see everything sent to you.' : 'Memos, invoices, receipts and other updates sent to you will appear here.'}</p>
                 </div>
               ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[56rem] border-collapse text-left text-[12.5px]" aria-label="Documents">
-                  <thead>
-                    <tr className="border-b border-[#edf2f7] bg-[#f7fafd] text-[10.5px] font-bold uppercase tracking-[0.03em] text-slate-500">
-                      <th scope="col" className="w-6 py-1.5 pl-4"><span className="sr-only">Unread</span></th>
-                      <th scope="col" className="px-2.5 py-1.5">Type</th>
-                      <th scope="col" className="px-2.5 py-1.5">Document</th>
-                      <th scope="col" className="px-2.5 py-1.5">Application</th>
-                      <th scope="col" className="px-2.5 py-1.5">Sanction</th>
-                      <th scope="col" className="px-2.5 py-1.5">Drawdown</th>
-                      <th scope="col" className="px-2.5 py-1.5">Date</th>
-                      <th scope="col" className="px-2.5 py-1.5 text-right"><span className="sr-only">Actions</span></th>
-                    </tr>
-                  </thead>
-                  {items.map((n) => {
-                    const item = n.raw
-                    const open = openId === n.id
-                    const hasMore = item.hasBody || item.files?.length > 0 || item.document || item.attachment || item.summary
-                    const cell = 'px-2.5 py-2 align-top whitespace-nowrap text-navy-900'
-                    return (
-                      <tbody key={n.id} data-testid="nc-item" className={`border-b border-[#eef3f8] last:border-0 ${n.read ? '' : 'bg-[#f7fafd]'}`}>
-                        <tr className="hover:bg-[#eef5fc]">
-                          <td className="py-2 pl-4 align-top"><i className={`mt-1.5 block size-2 rounded-full ${n.read ? 'bg-transparent' : 'bg-brand-600'}`} aria-hidden="true" /></td>
-                          <td className={cell}><TypeChip n={n} /></td>
-                          <th scope="row" className="min-w-64 max-w-md px-2.5 py-2 text-left align-top font-normal">
-                            <button type="button" onClick={() => follow(n)} aria-label={`${n.title}${n.read ? '' : ' (unread)'}${n.link ? `. Open ${pageOf(n.link)}` : ''}`} className="block w-full text-left focus-visible:outline-none">
-                              <b className={`block break-words leading-5 text-navy-900 ${n.read ? 'font-semibold' : 'font-extrabold'}`}>{n.title}{!n.read && <span className="sr-only"> (unread)</span>}{(item.document || item.attachment || item.files?.length > 0) && <Paperclip size={12} className="ml-1 inline text-slate-400" aria-label="Has an Attachment" />}</b>
-                              {!open && n.text && <small className="block truncate text-[11px] font-normal text-slate-500">{n.text}</small>}
-                            </button>
-                          </th>
-                          <td className={cell}>{item.applicationRef || '—'}</td>
-                          <td className={cell}>{item.sanctionNo || '—'}</td>
-                          <td className={cell}>{item.drawdownNo || '—'}</td>
-                          <td className={`${cell} text-[11.5px] text-slate-600`}><time dateTime={n.when || undefined}>{formatServerDateTime(n.when)}</time></td>
-                          <td className="whitespace-nowrap px-2.5 py-1.5 text-right align-top">
-                            <DocumentButtons doc={keptFilesOf(item)[0] || documentOf(item)} onView={setViewing} />
-                            {n.link && <button type="button" onClick={() => follow(n)} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[12px] font-semibold text-brand-700 hover:bg-[#e8f1fc]">Open <ArrowRight size={13} aria-hidden="true" /><span className="sr-only"> {pageOf(n.link)}</span></button>}
-                            {hasMore && (
-                              <button type="button" onClick={() => toggle(n)} aria-expanded={open} aria-controls={open ? `nc-item-${n.id}` : undefined} aria-label={`${open ? 'Hide' : 'Show'} details of ${n.title}`}
-                                className="inline-grid size-8 place-items-center rounded-lg align-middle text-slate-500 hover:bg-[#e8f1fc] hover:text-brand-700">
-                                <ChevronDown size={15} className={`transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-                              </button>
-                            )}
-                          </td>
+                <>
+                  {error && <p role="alert" className="border-b border-red-100 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700">{error}</p>}
+                  {phone ? (
+                    <div role="list" aria-label="Documents" className="grid gap-2 p-3">
+                      {items.map((n, index) => <NotificationCard key={n.id} n={n} index={index} open={openId === n.id} detail={details[n.id]} onFollow={follow} onToggle={toggle} onView={setViewing} onNotice={viewNotice} />)}
+                    </div>
+                  ) : (
+                  <div className="overflow-x-auto">
+                    <table className="nc-table w-full border-collapse text-left text-[12.5px]" aria-label="Documents">
+                      <thead>
+                        <tr className="border-b border-[#edf2f7] bg-[#f7fafd] text-[10.5px] font-bold uppercase tracking-[0.03em] text-slate-500">
+                          <th scope="col" className="w-6 py-2.5 pl-4"><span className="sr-only">Unread</span></th>
+                          <th scope="col" className="px-3 py-2.5">Type</th>
+                          <th scope="col" className="px-3 py-2.5">Document</th>
+                          <th scope="col" className="px-3 py-2.5">Application</th>
+                          <th scope="col" className="px-3 py-2.5">Sanction</th>
+                          <th scope="col" className="px-3 py-2.5">Drawdown</th>
+                          <th scope="col" className="px-3 py-2.5">Date</th>
+                          <th scope="col" className="px-3 py-2.5 text-right"><span className="sr-only">Actions</span></th>
                         </tr>
-                        {open && <tr><td colSpan={8} className="p-0"><Expanded item={item} detail={details[n.id]} onView={setViewing} /></td></tr>}
-                      </tbody>
-                    )
-                  })}
-                </table>
-              </div>
+                      </thead>
+                      {items.map((n) => {
+                        const item = n.raw
+                        const open = openId === n.id
+                        const hasMore = item.hasBody || item.files?.length > 0 || item.document || item.attachment || item.summary
+                        // Every cell is 12.5px (styles/index.css .nc-table): the title, the numbers and the date read at one size.
+                        const cell = 'px-3 text-navy-900'
+                        return (
+                          <tbody key={n.id} data-testid="nc-item" className={`border-b border-[#eef3f8] last:border-0 ${n.read ? '' : 'bg-[#f7fafd]'}`}>
+                            <tr className="hover:bg-[#eef5fc]">
+                              <td className="pl-4"><i className={`block size-2 rounded-full ${n.read ? 'bg-transparent' : 'bg-brand-600'}`} aria-hidden="true" /></td>
+                              <td className={cell}><TypeChip n={n} /></td>
+                              <th scope="row" className="min-w-64 max-w-md px-3 text-left font-normal">
+                                <button type="button" onClick={() => follow(n)} aria-label={`${n.title}${n.read ? '' : ' (unread)'}${isReadableNotice(n) ? '. Read the notice' : n.link ? `. Open ${pageOf(n.link)}` : ''}`} className="block w-full text-left focus-visible:outline-none">
+                                  <b className={`block break-words leading-5 text-navy-900 ${n.read ? 'font-semibold' : 'font-extrabold'}`}>{n.title}{!n.read && <span className="sr-only"> (unread)</span>}{(item.document || item.attachment || item.files?.length > 0) && <Paperclip size={12} className="ml-1 inline text-slate-400" aria-label="Has an Attachment" />}</b>
+                                  {!open && n.text && <small className="mt-0.5 block truncate text-[12.5px] font-normal text-slate-500">{n.text}</small>}
+                                </button>
+                              </th>
+                              <td className={cell}>{item.applicationRef || '—'}</td>
+                              <td className={cell}>{item.sanctionNo || '—'}</td>
+                              <td className={cell}>{item.drawdownNo || '—'}</td>
+                              <td className={`${cell} text-slate-600`}><time dateTime={n.when || undefined}>{formatServerDateTime(n.when)}</time></td>
+                              <td className="px-3 text-right">
+                                <DocumentButtons doc={keptFilesOf(item)[0] || documentOf(item)} onView={setViewing} />
+                                {isReadableNotice(n) && !(keptFilesOf(item)[0] || documentOf(item)) && <ViewNoticeButton n={n} onView={viewNotice} />}
+                                {rowLinks && n.link && <button type="button" onClick={() => follow(n)} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[12px] font-semibold text-brand-700 hover:bg-[#e8f1fc]">Open <ArrowRight size={13} aria-hidden="true" /><span className="sr-only"> {pageOf(n.link)}</span></button>}
+                                {rowLinks && hasMore && (
+                                  <button type="button" onClick={() => toggle(n)} aria-expanded={open} aria-controls={open ? `nc-item-${n.id}` : undefined} aria-label={`${open ? 'Hide' : 'Show'} details of ${n.title}`}
+                                    className="inline-grid size-8 place-items-center rounded-lg align-middle text-slate-500 hover:bg-[#e8f1fc] hover:text-brand-700">
+                                    <ChevronDown size={15} className={`transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                            {open && <tr><td colSpan={8} className="p-0"><Expanded item={item} detail={details[n.id]} onView={setViewing} /></td></tr>}
+                          </tbody>
+                        )
+                      })}
+                    </table>
+                  </div>
+                  )}
+                </>
               )}
-            </>
-          )}
-        </section>
-        {data && !data.readState && <p className="mt-1.5 px-1 text-[11px] text-slate-500">Read Marks Can’t Be Saved Right Now, So Items May Show as Unread Again.</p>}
+            </section>
+            {data && !data.readState && <p className="px-1 text-[11px] text-slate-500">Read Marks Can’t Be Saved Right Now, So Items May Show as Unread Again.</p>}
+          </div>
+        </div>
       </PageContainer>
       <LoanDocumentDialog document={viewing} onClose={closeViewer} />
+      {notice && (
+        <Drawer title={notice.title} titleId="nc-notice-title" wide onClose={closeNotice} status={<TypeChip n={notice} />}>
+          <p className="text-xs text-slate-500">
+            <time dateTime={notice.when || undefined}>{formatServerDateTime(notice.when)}</time>
+            {notice.raw.sanctionNo && <> · Sanction <b className="font-semibold text-navy-900">{notice.raw.sanctionNo}</b></>}
+          </p>
+          <div className="mt-3 max-h-[60svh] overflow-y-auto"><Content item={notice.raw} detail={details[notice.id]} /></div>
+          {notice.link && (
+            <div className="mt-3 flex justify-end border-t border-[#edf0f4] pt-3">
+              <Link to={notice.link} onClick={closeNotice} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-700 hover:underline">
+                Go to {pageOf(notice.link)} <ArrowRight size={13} aria-hidden="true" />
+              </Link>
+            </div>
+          )}
+        </Drawer>
+      )}
     </AppShell>
   )
 }

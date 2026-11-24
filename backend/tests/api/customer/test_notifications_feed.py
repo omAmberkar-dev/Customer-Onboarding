@@ -81,6 +81,65 @@ def test_each_las_stage_is_an_item_with_its_chip_and_page():
     assert notifications_feed.journey_items({"onboarded": False}, TODAY) == []
 
 
+def test_the_makers_send_to_the_checker_is_worded_for_the_customer_and_names_its_application():
+    items = by_id(notifications_feed.journey_items(JOURNEY, TODAY))
+    sanction = items["sanction-1000-12-with_checker"]
+    assert sanction["title"] == "Your Sanction Request 12 has been submitted for approval by LAS Maker"
+    assert [d for d in sanction["detail"] if d] == ["₹50,00,000.00", "Application ID 12"]
+    assert (sanction["ref"], sanction["step"], sanction["stage"]) == ("1000-12", "with_checker", "checker")
+    drawdown = items["drawdown-1000-501-with_checker"]
+    assert drawdown["title"] == "Your Drawdown Request 501 has been submitted for approval"
+    assert "Application ID 501" in drawdown["detail"]
+    # Every other step keeps LAS's own words, and says which application and step it is, so the screens can tell what LAS pushed.
+    assert items["sanction-1000-12-raised"]["title"] == "Loan application 12 raised by your relationship manager"
+    assert (items["sanction-1000-12-raised"]["ref"], items["sanction-1000-12-raised"]["step"]) == ("1000-12", "raised")
+
+
+REFUNDS = [
+    # With the Checker since 31 Oct (the Maker sent it on): told, since LAS pushes only the request and the final answer.
+    {"id": "RF-AAA11111", "status": "Pending", "source": "customer", "amount": 4500, "requestedAt": "2026-10-30T09:00:00",
+     "lines": [{"receiptId": "1000/10000117", "srNo": "10000117", "amount": 4500}], "remark": "",
+     "history": [{"at": "2026-10-30T09:00:00", "action": "Requested by customer"}, {"at": "2026-10-31T10:30:00", "action": "Sent for approval"}]},
+    # The Checker did not approve it.
+    {"id": "RF-BBB22222", "status": "Rejected", "source": "maker", "amount": 300, "requestedAt": "2026-10-28T09:00:00",
+     "lines": [{"receiptId": "1000/10000113", "srNo": "10000113", "amount": 300}], "remark": "Documents are missing",
+     "history": [{"at": "2026-10-28T09:00:00", "action": "Requested"}, {"at": "2026-10-29T11:00:00", "action": "Sent for approval"}, {"at": "2026-11-01T12:00:00", "action": "Rejected"}]},
+    # Just requested: LAS pushes that (and an approval, and a decline), so the bell adds nothing of its own.
+    {"id": "RF-CCC33333", "status": "Requested", "amount": 100, "requestedAt": "2026-11-01T09:00:00", "lines": [], "history": [{"at": "2026-11-01T09:00:00", "action": "Requested by customer"}]},
+    # Approved long ago: its step to the Checker is older than the bell keeps.
+    {"id": "RF-DDD44444", "status": "Approved", "amount": 100, "requestedAt": "2026-08-20T09:00:00", "lines": [], "history": [{"at": "2026-08-21T09:00:00", "action": "Sent for approval"}]},
+    {"status": "Pending", "history": []},
+]
+
+
+def test_a_refund_sent_to_the_checker_and_one_not_approved_are_items_with_their_reference():
+    items = by_id(notifications_feed.refund_items(REFUNDS, TODAY))
+    assert set(items) == {"refund-RF-AAA11111-checker", "refund-RF-BBB22222-checker", "refund-RF-BBB22222-rejected"}
+    sent = items["refund-RF-AAA11111-checker"]
+    assert (sent["title"], sent["stage"], sent["tone"], sent["workflow"], sent["to"], sent["on"]) == (
+        "Your Refund Request RF-AAA11111 has been sent to the checker for approval", "checker", "pending", "refunds", "/refunds", "2026-10-31")
+    assert [d for d in sent["detail"] if d] == ["₹4,500.00", "Receipt 10000117", "Refund reference RF-AAA11111"]
+    no = items["refund-RF-BBB22222-rejected"]
+    assert (no["title"], no["stage"], no["tone"], no["on"]) == ("Your Refund Request RF-BBB22222 was not approved", "rejected", "rejected", "2026-11-01")
+    assert "Reason: Documents are missing" in no["detail"]
+    assert notifications_feed.refund_items(None, TODAY) == []
+
+
+def test_a_loan_closure_request_the_customer_submitted_is_told_at_once_with_its_sanction():
+    requests = [
+        {"id": "CR-1A2B3C4D", "status": "maker", "sanctionNo": "100411", "amount": 5000000, "requestedAt": "2026-11-01T09:00:00",
+         "history": [{"at": "2026-11-01T09:00:00", "action": "Request submitted"}]},
+        {"id": "CR-OLD00000", "status": "maker", "sanctionNo": "100300", "requestedAt": "2026-08-01T09:00:00", "history": []},
+        {"status": "maker"},
+    ]
+    items = notifications_feed.closure_items(requests, TODAY)
+    assert [i["id"] for i in items] == ["closure-CR-1A2B3C4D-submitted"]
+    only = items[0]
+    assert only["title"] == "Your Loan Closure Request for Sanction 100411 has been submitted to LAS Maker for approval"
+    assert (only["workflow"], only["stage"], only["to"], only["on"]) == ("closures", "maker", "/loan-closure?request=CR-1A2B3C4D", "2026-11-01")
+    assert [d for d in only["detail"] if d] == ["Sanction No. 100411", "Sanctioned ₹50,00,000.00", "Request reference CR-1A2B3C4D"]
+
+
 def test_finance_gives_payments_and_dues_and_the_stages_only_without_the_journey():
     items = by_id(notifications_feed.finance_items(FINANCE, TODAY))
     assert set(items) == {"payment-7001", "payment-7002-verifying", "payment-7003-rejected", "overdue-2026-10-31", "due-2026-11-05"}

@@ -720,6 +720,27 @@ def test_an_older_refund_email_is_filed_under_refund_and_opens_the_refund_screen
     assert notification_center._category("email", "email:welcome") is None
 
 
+def test_a_limit_monitoring_alert_is_in_the_limit_tab_and_opens_its_sanctions_collateral(client):
+    """LAS's Limit Monitoring alert is an email keyed limit-alert:<id> with its sanction; the shortfall notice is type collateral. Both are the
+    Limit Monitoring subsection, both open the sanction's collateral view; a plain email is in no subsection."""
+    alert = {"portal_id": 84, "type": "email", "source_key": "limit-alert:LMA-1", "subject": "Limit alert: facility 9990-100442",
+             "summary": "Limit alert for facility 9990-100442 (Sanction 100442): the outstanding is above the updated maximum loan amount.",
+             "body": "<p>The outstanding balance is above the updated maximum loan amount.</p>", "sanction_no": "100442", "sent_at": "2026-11-24T09:00:00Z"}
+    shortfall = {"portal_id": 84, "type": "collateral", "source_key": "collateral-shortfall:E1:initial:2026-11-23", "subject": "Collateral Shortfall Notice",
+                 "sanction_no": "100442", "sent_at": "2026-11-23T09:00:00Z"}
+    plain = {"portal_id": 84, "type": "email", "source_key": "email:welcome", "subject": "Welcome", "sent_at": "2026-11-22T09:00:00Z"}
+    for notice in (alert, shortfall, plain):
+        assert push(client, notice).status_code == 201
+    items = client.get("/vendors/me/notification-center?category=limit", headers=customer(84)).get_json()["items"]
+    assert [(i["subject"], i["category"], i["link"]) for i in items] == [
+        ("Limit alert: facility 9990-100442", "limit", "/loans?focus=collateral&sanction_no=100442"),
+        ("Collateral Shortfall Notice", "limit", "/loans?focus=collateral&sanction_no=100442"),
+    ]
+    assert items[0]["hasBody"] is True
+    assert notification_center._category("email", "limit-alert:x") == "limit"
+    assert notification_center._category("email", "email:welcome") is None
+
+
 def test_a_memo_with_no_document_kind_is_told_apart_by_its_key():
     assert notification_center._category("memo", "drawdown-approved:1000-77", None) == "disbursement"
     assert notification_center._category("memo", "sanction-approved:1000-55", None) == "sanction"

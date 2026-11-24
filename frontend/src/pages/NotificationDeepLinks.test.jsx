@@ -78,7 +78,7 @@ describe('Receipts', () => {
   })
 })
 
-describe('Loans & Drawdown', () => {
+describe('Drawdowns', () => {
   it('scrolls to and rings the drawdown the notification names, once', async () => {
     await at('/drawdowns?request=9990-10000257', <LoansDrawdownPage />)
     const row = document.getElementById('dd-row-9990-10000257')

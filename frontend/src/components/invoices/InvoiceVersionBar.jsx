@@ -1,20 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { History, X } from 'lucide-react'
+import { formatServerDate, formatServerDateTime } from '../../utils/serverTime'
 
 const BTN = { fontSize: '0.75rem', lineHeight: '1rem', fontWeight: 600 }
 const CHIP = { fontSize: '0.6875rem', lineHeight: '1rem', fontWeight: 700 }
 
-const stamp = (value) => {
-  const date = value ? new Date(value) : null
-  return date && !Number.isNaN(date.getTime())
-    ? date.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
-    : ''
-}
-const dayMonth = (value) => {
-  const date = value ? new Date(value) : null
-  return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ''
-}
+const stamp = (value) => (value ? formatServerDateTime(value, { day: 'numeric', month: 'short', year: 'numeric' }, { hour: 'numeric', minute: '2-digit' }) : '')
+const dayMonth = (value) => (value ? formatServerDate(value, { day: 'numeric', month: 'short' }) : '')
 const replacedByText = (version) => (version?.replaced_by_role === 'maker' ? 'your Relationship Manager' : 'you')
 
 // A simple side-by-side of the fields that changed between two versions (old | new), changed rows highlighted.
@@ -57,10 +50,7 @@ function ChangesDialog({ from, to, changes, onClose }) {
   )
 }
 
-const fullDay = (value) => {
-  const date = value ? new Date(value) : null
-  return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
-}
+const fullDay = (value) => (value ? formatServerDate(value, { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 
 // The "v2" pill in the popup header: opens a small popover with the version history (nothing is added to the popup body).
 export function VersionPill({ versions }) {

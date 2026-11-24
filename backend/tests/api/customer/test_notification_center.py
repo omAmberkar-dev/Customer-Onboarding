@@ -253,6 +253,27 @@ def test_sanitiser(dirty, clean):
     assert "<script" not in out.lower() and "javascript:" not in out.lower() and not re.search(r"\son\w+\s*=", out)
 
 
+def test_a_whole_page_is_told_from_a_fragment():
+    page = '<!DOCTYPE html><html><head><style>td{border:1px solid #ccc}</style></head><body><p>Hi</p></body></html>'
+    assert safe_html.is_document(page) and safe_html.is_document("  <html lang='en'><body>x</body></html>")
+    assert safe_html.is_document("<!-- sent by LAS -->\n<!doctype html><html></html>")
+    assert not safe_html.is_document("<p>Dear customer</p><b>x</b>")
+    assert not safe_html.is_document("Dear customer,\nyour <html> note")
+    assert not safe_html.is_document("")
+
+
+def test_item_returns_a_whole_page_as_sent_for_a_sandboxed_frame(client):
+    page = '<!doctype html><html><head><style>td{border:1px solid #ccc}</style></head><body><table><tr><td>Sanction No.</td><td>100134</td></tr></table></body></html>'
+    memo_id = push(client, {**EMAIL, "source_key": "email:page:1", "body": page}).get_json()["id"]
+    item = client.get(f"/vendors/me/notification-center/{memo_id}", headers=customer(84)).get_json()
+    assert item["bodyFormat"] == "document"
+    assert item["body"] == page  # kept as sent: its own <style> is what the frame needs
+    # A fragment is still sanitised, whatever else changes.
+    fragment_id = push(client, {**EMAIL, "source_key": "email:fragment:1"}).get_json()["id"]
+    fragment = client.get(f"/vendors/me/notification-center/{fragment_id}", headers=customer(84)).get_json()
+    assert fragment["bodyFormat"] == "html" and "<script" not in fragment["body"]
+
+
 def test_plain_text_is_told_from_html():
     assert safe_html.is_html("<p>x</p>") and safe_html.is_html("Hello<br>there") and safe_html.is_html("<!DOCTYPE html><html>")
     assert not safe_html.is_html("Dear customer,\nyour limit is < 5 crore and > 1 crore.")

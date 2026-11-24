@@ -1,4 +1,4 @@
-"""Loans & Drawdown (drawdowns.py) on a real throwaway SQLite database, with LAS stubbed (test data in the shape of LAS's
+"""Drawdowns (drawdowns.py) on a real throwaway SQLite database, with LAS stubbed (test data in the shape of LAS's
 contract, never live): the customer's drawdown options and drawdowns are read from LAS; a request is shape-checked
 against LAS's own fields and sent to LAS (POST), a returned one corrected and resubmitted as the same request (PUT).
 portalId is always the signed-in customer's; LAS's 400 / 404 / 409 / 422 words reach the customer; LAS down -> 503 on a

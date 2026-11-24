@@ -138,13 +138,13 @@ Writes (drawdown requests, payment proof, top-up/release) cannot be done through
 
 ## 8. LAS customer endpoints: now in LAS itself (update)
 
-Later on 2026-10-28 the LAS team committed its own version (LAS `8ab39e6`: `server/controllers/customer-portal.controller.mjs`, `server/integrations/customer-journey.mjs`, `server/middleware/portal-key.mjs`), with the same two routes and the same X-Portal-Key contract. Loans & Sanctions reads it live. Its drawdown statuses are requested → approved → disbursed (the deal's paid-out flow posted in SAP) → settled (every flow posted, none due after today), or not_approved. The history below is kept for the record.
+Later on 2026-10-28 the LAS team committed its own version (LAS `8ab39e6`: `server/controllers/customer-portal.controller.mjs`, `server/integrations/customer-journey.mjs`, `server/middleware/portal-key.mjs`), with the same two routes and the same X-Portal-Key contract. Sanctions reads it live. Its drawdown statuses are requested → approved → disbursed (the deal's paid-out flow posted in SAP) → settled (every flow posted, none due after today), or not_approved. The history below is kept for the record.
 
 ### Earlier: removed
 
 On 2026-10-28 read-only `GET /api/customer-portal/journey` and `/documents/<kind>/<id>` (X-Portal-Key) were added to LAS for My loans, then **reset out of the LAS repo** (LAS is clean at `4bc0426`). They will not be re-added from this side.
 
-Effect: once LAS is restarted from the reset code, the portal's `GET /vendors/me/loans` and `/vendors/me/loans/documents/*` (customer_journey.py) answer 503 "can't be loaded right now" (LAS answers 401 for the unknown route without a session). On 2026-10-28 17:30 the running LAS process (started 16:37) still held the endpoints in memory and served vendor 85's live journey (SAP partner 700000692, no sanctions yet), which confirms the mapping and the SAP reads work end to end. Loans & Sanctions shows that message; Home shows its Loans card as unavailable, with retry, and the rest of Home works. Every LAS/SAP-owned row in section 6 is **BLOCKED** until LAS provides a per-customer read, or the business accepts option A of section 7 (which is itself blocked by the partner mapping).
+Effect: once LAS is restarted from the reset code, the portal's `GET /vendors/me/loans` and `/vendors/me/loans/documents/*` (customer_journey.py) answer 503 "can't be loaded right now" (LAS answers 401 for the unknown route without a session). On 2026-10-28 17:30 the running LAS process (started 16:37) still held the endpoints in memory and served vendor 85's live journey (SAP partner 700000692, no sanctions yet), which confirms the mapping and the SAP reads work end to end. Sanctions shows that message; Home shows its Loans card as unavailable, with retry, and the rest of Home works. Every LAS/SAP-owned row in section 6 is **BLOCKED** until LAS provides a per-customer read, or the business accepts option A of section 7 (which is itself blocked by the partner mapping).
 
 ## 9. LAS regression baseline
 

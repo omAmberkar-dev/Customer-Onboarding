@@ -43,14 +43,14 @@ function Phase({ phase, index, current, last }) {
   const Icon = PHASE_ICON[phase.id]
   const look = LOOK[phase.state]
   return (
-    <li className="relative min-w-0" aria-current={current ? 'step' : undefined}>
+    <li className="relative flex min-w-0 flex-col" aria-current={current ? 'step' : undefined}>
       {/* The numbered node and the line to the next phase, as on LAS's Lifecycle map. */}
       <div className="mb-1.5 flex items-center gap-2" aria-hidden="true">
         <span className={`grid h-6 min-w-8 place-items-center rounded-full border px-2 text-[10.5px] font-extrabold ${current ? 'border-brand-600 bg-brand-600 text-white' : phase.state === 'done' ? 'border-emerald-600 bg-emerald-50 text-emerald-800' : 'border-[#dce5ef] bg-white text-slate-500'}`}>{String(index + 1).padStart(2, '0')}</span>
         {!last && <span className={`hidden h-0.5 flex-1 rounded xl:block ${phase.state === 'done' ? 'bg-emerald-500' : 'bg-[#dce5ef]'}`} />}
         {!last && <ChevronRight size={14} className="hidden text-slate-400 xl:block" />}
       </div>
-      <article className={`${card} flex h-full flex-col px-4 py-4 ${current ? 'border-brand-600 ring-2 ring-brand-600/15' : ''}`}>
+      <article className={`${card} flex flex-1 flex-col px-4 py-4 ${current ? 'border-brand-600 ring-2 ring-brand-600/15' : ''}`}>
         <div className="flex items-start justify-between gap-2">
           <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${current ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-700'}`}><Icon size={16} aria-hidden="true" /></span>
           <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${look.badge}`}>{current && phase.state !== 'done' ? 'You are here' : look.words}</span>
@@ -143,7 +143,7 @@ export default function LoanTracker({ journey }) {
   const chosen = journey.sanctions.find((s) => s.id === focus)
   const chip = (active) => `inline-flex min-h-10 items-center sm:min-h-8 gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${active ? 'border-brand-600 bg-brand-600 text-white' : 'border-[#c5d5e5] bg-white text-navy-900 hover:border-brand-600 hover:bg-brand-50'}`
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 grid-cols-1 gap-5">
       <section className="flex flex-col gap-4 rounded-xl border border-[#c9d7f5] bg-gradient-to-r from-[#eef5fc] to-[#eaf0ff] px-5 py-4 lg:flex-row lg:items-center lg:justify-between" aria-labelledby="tracker-title">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-[11px] font-bold text-brand-700"><GitBranch size={13} aria-hidden="true" /> Loan against securities</p>
@@ -164,7 +164,7 @@ export default function LoanTracker({ journey }) {
         </div>
       )}
 
-      <ol className="grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Your Loan Journey">
+      <ol className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Your Loan Journey">
         {tracker.phases.map((phase, index) => (
           <Phase key={phase.id} phase={phase} index={index} current={phase.id === tracker.current} last={index === tracker.phases.length - 1} />
         ))}

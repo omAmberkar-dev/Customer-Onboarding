@@ -1,7 +1,7 @@
-"""Loans & Drawdown: drawdown requests a customer raises in the portal against an approved sanction (2026-11-16).
+"""Drawdowns: drawdown requests a customer raises in the portal against an approved sanction (2026-11-16).
 
 The portal keeps no drawdowns of its own (no table): LAS / SAP is the record. The customer's request is shape-checked here
-and passed to LAS, which runs the same checks as its own Loans & Drawdown screen (drawdownRequest / drawdownTerms) and puts
+and passed to LAS, which runs the same checks as its own Drawdowns screen (drawdownRequest / drawdownTerms) and puts
 the request with its maker, then its checker. LAS's statuses are used everywhere:
 
     01 Pending                   with LAS's maker ("maker") or checker ("checker")

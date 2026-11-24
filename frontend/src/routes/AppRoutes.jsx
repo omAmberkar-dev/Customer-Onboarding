@@ -30,7 +30,7 @@ export default function AppRoutes() {
         <Route path="/home" element={<ProtectedRoute stages={[STAGES.active]}><HomePage /></ProtectedRoute>} />
         {/* Also while the agreement awaits the signature: its "Contact Support" link opens here with the reference filled in. */}
         <Route path="/support" element={<ProtectedRoute stages={[STAGES.active, STAGES.agreement]}><SupportPage /></ProtectedRoute>} />
-        {/* Loans & Drawdown (was Drawdown History; the path stays so links keep working). */}
+        {/* Drawdowns (was Drawdown History; the path stays so links keep working). */}
         <Route path="/drawdowns" element={<ProtectedRoute stages={[STAGES.active]}><LoansDrawdownPage /></ProtectedRoute>} />
         <Route path="/repayments" element={<ProtectedRoute stages={[STAGES.active]}><RepaymentSchedulePage /></ProtectedRoute>} />
         <Route path="/cashflow" element={<ProtectedRoute stages={[STAGES.active]}><CashflowPage /></ProtectedRoute>} />

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Download, ExternalLink, FileWarning, Minus, Plus, X } from 'lucide-react'
 import Button from '../common/Button'
-import Loader from '../common/Loader'
+import { SkeletonDocument, SkeletonRegion } from '../common/Skeleton'
 import { usePreviewFile } from './usePreviewFile'
 import { formatFileSize } from '../../utils/formatters'
 import { isImageName } from '../../utils/documentPreview'
@@ -117,7 +117,7 @@ export default function DocumentPreview({ items, activeId, onChange, onClose }) 
         </header>
 
         <div className="relative min-h-0 flex-1 overflow-hidden bg-slate-200">
-          {loading && <div className="absolute inset-0 grid place-items-center"><span className="flex items-center gap-2 text-sm font-semibold text-slate-600"><Loader /> Loading the document…</span></div>}
+          {loading && <SkeletonRegion label="Loading the document…" className="absolute inset-0 overflow-hidden p-4"><SkeletonDocument className="shadow-none!" /></SkeletonRegion>}
           {error && (
             <div className="absolute inset-0 grid place-items-center px-4 text-center">
               <div className="flex flex-col items-center gap-3">

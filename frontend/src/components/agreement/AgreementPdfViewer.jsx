@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Download } from 'lucide-react'
 import Button from '../common/Button'
 import Loader from '../common/Loader'
+import { SkeletonDocument, SkeletonRegion } from '../common/Skeleton'
 import { SMALL_BUTTON } from './agreementUtils'
 
 // react-pdf and pdf.js are loaded only when a PDF is first shown.
@@ -9,8 +10,9 @@ const PdfDocument = lazy(() => import('./PdfDocument'))
 
 // A PDF behind the customer's token. `source` is { key, label, load() -> blob: URL, download() } (agreementSource() builds
 // one for an agreement); `url` shows an already-fetched blob: URL instead (the signing preview), with `onDownload`.
-// `buttonClassName` sizes the toolbar's buttons (full-size tap targets on a phone).
-export default function AgreementPdfViewer({ source = null, url: givenUrl = '', label: givenLabel = '', onDownload = null, className = 'min-h-[420px] flex-1', showToolbar = true, buttonClassName = SMALL_BUTTON }) {
+// `buttonClassName` sizes the toolbar's buttons (full-size tap targets on a phone). `actions` are more buttons placed
+// beside Download (the signing page's Continue to Verify).
+export default function AgreementPdfViewer({ source = null, url: givenUrl = '', label: givenLabel = '', onDownload = null, className = 'min-h-[420px] flex-1', showToolbar = true, buttonClassName = SMALL_BUTTON, actions = null }) {
   const label = givenLabel || source?.label || 'Document'
   const [loaded, setLoaded] = useState('')
   const [error, setError] = useState('')
@@ -52,17 +54,17 @@ export default function AgreementPdfViewer({ source = null, url: givenUrl = '', 
       {showToolbar && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="min-w-0 break-words text-xs font-semibold text-slate-600">{label}</p>
-          <div className="flex flex-wrap gap-2">{downloadButton}</div>
+          <div className="flex flex-wrap gap-2">{downloadButton}{actions}</div>
         </div>
       )}
       <div className={`flex flex-col rounded-lg bg-[#f4f8fc] p-4 ${className}`}>
         <div className="relative mx-auto flex min-h-0 w-full max-w-[820px] flex-1 flex-col overflow-hidden rounded-[10px] border border-[#c5d5e5] bg-white shadow-[0_1px_3px_rgba(16,42,76,0.12)]">
           {url && !renderError && (
-            <Suspense fallback={<div className="flex items-center justify-center gap-2 py-16 text-sm font-semibold text-slate-600"><Loader /> Loading the viewer…</div>}>
+            <Suspense fallback={<SkeletonRegion label="Loading the viewer…" className="p-4"><SkeletonDocument className="shadow-none!" /></SkeletonRegion>}>
               <PdfDocument key={url} url={url} title={label} onError={() => setRenderFailedFor(url)} />
             </Suspense>
           )}
-          {!url && !error && <div className="flex flex-1 items-center justify-center gap-2 py-16 text-sm font-semibold text-slate-600" role="status"><Loader /> Loading the document…</div>}
+          {!url && !error && <SkeletonRegion label="Loading the document…" className="flex-1 p-4"><SkeletonDocument className="shadow-none!" /></SkeletonRegion>}
           {(error || renderError) && (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-12 text-center">
               <p role="alert" className="text-sm font-semibold text-red-700">{error || renderError}</p>

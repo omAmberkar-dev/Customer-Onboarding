@@ -44,6 +44,18 @@ def is_html(body):
     return bool(body) and bool(_TAG.search(body))
 
 
+_DOCUMENT = re.compile(r"^\s*(?:<!--.*?-->\s*)*(?:<!doctype\s+html|<html[\s>])", re.I | re.S)
+
+
+def is_document(body):
+    """Whether a body is a complete, self-contained HTML page (starts with a doctype or <html>), as opposed to a fragment.
+
+    A page like that carries its own <style> and layout, which sanitise() would strip. It is therefore NOT sanitised here:
+    it is returned as sent, for the browser to show in a sandboxed frame of its own (no scripts, no network but https images, no access to
+    the portal: components/common/EmailFrame.jsx), with the page's markup scrubbed again there before it is drawn."""
+    return bool(body) and bool(_DOCUMENT.match(body))
+
+
 def safe_href(value):
     """The link if it is http(s) or mailto, else None (javascript:, data:, vbscript:, relative and odd ones are refused)."""
     href = str(value or "").strip()

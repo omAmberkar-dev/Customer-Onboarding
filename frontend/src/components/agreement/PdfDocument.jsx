@@ -3,7 +3,7 @@ import { Document, Page, pdfjs } from 'react-pdf'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
 import 'react-pdf/dist/Page/TextLayer.css'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import Loader from '../common/Loader'
+import { SkeletonDocument, SkeletonRegion } from '../common/Skeleton'
 
 // pdf.js renders in a worker bundled by Vite (no CDN). This module is loaded lazily by AgreementPdfViewer.
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
@@ -26,7 +26,7 @@ export default function PdfDocument({ url, title, onError }) {
     return () => observer.disconnect()
   }, [])
 
-  const loading = <div className="flex items-center justify-center gap-2 py-16 text-sm font-semibold text-slate-600" role="status"><Loader /> Loading the document…</div>
+  const loading = <SkeletonRegion label="Loading the document…" className="p-4"><SkeletonDocument className="shadow-none!" /></SkeletonRegion>
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div ref={boxRef} className="min-h-0 flex-1 overflow-auto" aria-label={title}>

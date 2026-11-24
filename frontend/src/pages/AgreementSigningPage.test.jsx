@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import AppRoutes from '../routes/AppRoutes'
 import * as api from '../api/vendorApi'
@@ -46,7 +46,9 @@ describe('Agreement pages', () => {
     await renderAt('/loans', 'agreement', [SENT])
     expect(screen.getByTestId('where').textContent).toBe('/agreement')
     expect(await screen.findByRole('heading', { name: 'Sign Your Agreement' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Contact Support/ }).getAttribute('href')).toBe('/support?topic=general&reference=AGR%2FTEST%2F1')
+    // The signing screen no longer carries its own support link (2026-11-21); the shell's help link remains.
+    const side = screen.getByRole('heading', { name: 'Sign Your Agreement' }).closest('aside')
+    expect(within(side).queryByRole('link', { name: /Contact Support/ })).toBeNull()
   })
 
   it('keeps support open while the agreement awaits the signature, with the reference filled in', async () => {

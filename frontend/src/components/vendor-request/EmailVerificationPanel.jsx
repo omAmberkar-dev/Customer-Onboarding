@@ -53,7 +53,7 @@ export default function EmailVerificationPanel({ email, verification, message, I
           </p>
           <div className="mt-2.5 flex items-center gap-2">
             <input
-              className="app-field min-w-0 flex-1 text-center font-mono text-base tracking-[0.4em]"
+              className="app-field min-w-0 flex-1 text-center text-base tabular-nums tracking-[0.4em]"
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={6}

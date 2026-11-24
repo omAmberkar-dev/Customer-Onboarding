@@ -20,6 +20,7 @@ import { instalmentsOf, useFinance } from '../utils/finance'
 import { daysFrom, drawdownTotal, inDays, upcomingItems } from '../utils/home'
 import { OPEN_PROFILE_EVENT } from '../utils/events'
 import usePhoneLayout from '../hooks/usePhoneLayout'
+import { formatServerDateTime } from '../utils/serverTime'
 
 const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 const openProfile = () => window.dispatchEvent(new Event(OPEN_PROFILE_EVENT))
@@ -49,12 +50,7 @@ function Unavailable({ what, onRetry }) {
   )
 }
 
-const dateTime = (iso) => {
-  const d = iso ? new Date(iso) : null
-  return d && !Number.isNaN(d.getTime())
-    ? d.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-    : '—'
-}
+const dateTime = (iso) => formatServerDateTime(iso, { day: 'numeric', month: 'short', year: 'numeric' })
 // A compact KPI: icon, label over figure, and an arrow to the list behind it.
 function KpiCard({ icon: Icon, tone, label, value, to, linkLabel, unavailable }) {
   return (

@@ -28,6 +28,7 @@ import { date } from './src/utils/format.js'
 import { getBusinessPartners, getCompanyCodes } from './src/api/endpoints.js'
 import { getLasDrawdownContext, resubmitDrawdown, submitDrawdown, submitLasSanction } from '../api/vendorApi'
 import { OPEN_PROFILE_EVENT } from '../utils/events'
+import { Bone, SkeletonFields, SkeletonRegion } from '../components/common/Skeleton'
 
 // The company code LAS lends in: the same value as LAS's DEFAULT_COMPANY_CODE (Loans-Against-Securities src/utils/companyCode.js).
 // A new loan application is always booked in it (SAP has no security deal or facility setup in any other company code).
@@ -349,8 +350,15 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
     )
   if (!modal)
     return (
-      <Modal title={kind === 'sanction' ? 'New loan application' : 'Request a drawdown'} wide="narrow" onClose={close}>
-        <p role="status" style={{ margin: 0 }}>Loading the form…</p>
+      <Modal title={kind === 'sanction' ? 'New loan application' : 'Request a drawdown'} wide={kind === 'sanction' ? 'form' : undefined} onClose={close}>
+        {/* The shape of the form while LAS is read: a few quiet blocks, no spinner and no line of text. */}
+        <SkeletonRegion label="Loading the form…" className="grid gap-5 py-1">
+          <Bone className="h-3 w-44" />
+          <SkeletonFields count={kind === 'sanction' ? 3 : 4} className="grid gap-4 sm:grid-cols-3" />
+          <Bone className="h-3 w-36" />
+          <Bone className="h-24 w-full rounded-lg" />
+          <SkeletonFields count={2} className="grid gap-4 sm:grid-cols-2" />
+        </SkeletonRegion>
       </Modal>
     )
   const own = SUBMIT[modal.action] || {}

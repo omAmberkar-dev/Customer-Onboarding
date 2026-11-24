@@ -112,7 +112,7 @@
   color: #243e58;
 }
 
-/* DSA Central's typeface in LAS's forms too. */
+/* LAS Central's typeface (Host Grotesk) in LAS's forms too. */
 .las-scope {
   --font-sans: "Host Grotesk Variable", "Segoe UI", Arial, sans-serif;
   font-family: var(--font-sans);

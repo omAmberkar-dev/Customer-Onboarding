@@ -166,9 +166,9 @@ export default function ApplicationStatusPage() {
       {/* The shell's main area does not scroll on a tall screen, so the page scrolls here and always ends with room below the card. */}
       <div className="h-full min-h-0 overflow-y-auto">
       <div className="flex min-h-full items-center justify-center py-4">
-      <PageContainer className="max-w-4xl">
-        <section className="overflow-hidden rounded-xl border border-[#b7d4f5]/80 bg-white shadow-[0_6px_18px_rgb(11_55_104/0.12)]">
-          <div className={`relative px-5 py-4 sm:px-7 sm:pr-52 ${rejected ? 'bg-red-50' : returned ? 'bg-amber-50' : 'bg-[#e8f1fc]'}`}>
+      <PageContainer>
+        <section className="mx-auto w-max max-w-[min(100%,60rem)] overflow-hidden rounded-xl border border-[#b7d4f5]/80 bg-white shadow-[0_6px_18px_rgb(11_55_104/0.12)]">
+          <div className={`relative px-[1.5rem] py-[1.25rem] sm:px-[2rem] sm:pr-[13rem] ${rejected ? 'bg-red-50' : returned ? 'bg-amber-50' : 'bg-[#e8f1fc]'}`}>
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 <span className={`grid size-9 shrink-0 place-items-center rounded-full ${rejected ? 'bg-red-100 text-red-700' : returned ? 'bg-amber-100 text-amber-800' : 'bg-brand-100 text-brand-700'}`}>
@@ -192,10 +192,10 @@ export default function ApplicationStatusPage() {
             />
           </div>
 
-          <div className="grid items-start gap-3 p-3.5 sm:p-4 md:grid-cols-[1.2fr_1fr]">
+          <div className="grid items-start gap-[1.5rem] p-[1.25rem] sm:p-[1.5rem] md:grid-cols-[1.2fr_1fr]">
             {!rejected && (
               <div>
-              <ol className="space-y-3" aria-label="Review Progress">
+              <ol className="space-y-[1rem]" aria-label="Review Progress">
                 {steps.map((step, index) => {
                   const done = index < completed
                   const current = index === completed
@@ -218,9 +218,9 @@ export default function ApplicationStatusPage() {
             )}
 
             <div className={rejected ? 'md:col-span-2' : ''}>
-              <dl className="grid grid-cols-2 gap-2">
+              <dl className="grid grid-cols-2 gap-[0.75rem]">
                 {details.map(([label, value, opens]) => (
-                  <div key={label} className={`rounded-lg border border-slate-200 bg-slate-50/50 p-3 ${label === 'Customer' ? 'col-span-2' : ''}`}>
+                  <div key={label} className={`rounded-lg border border-slate-200 bg-slate-50/50 p-[1rem] ${label === 'Customer' ? 'col-span-2' : ''}`}>
                     <dt className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">{label}</dt>
                     <dd className="mt-0.5 break-words text-[13px] font-bold text-navy-900">
                       {opens ? (
@@ -328,7 +328,7 @@ export default function ApplicationStatusPage() {
                   </ul>
                 </details>
               )}
-              <div className="mt-2.5 flex flex-col gap-2.5 rounded-lg border border-[#b7d4f5] bg-brand-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-[1rem] flex flex-col gap-[1rem] rounded-lg border border-[#b7d4f5] bg-brand-50 p-[1rem] sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs leading-5 text-slate-700">
                   <CheckCircle2 size={14} className="mr-1.5 inline -translate-y-px text-brand-600" />
                   {rejected
@@ -339,7 +339,7 @@ export default function ApplicationStatusPage() {
                       ? 'Your Application Stays on Hold Until Our Team Sends It Back to You. You Can Cancel the Request Any Time Before Then.'
                       : signed
                         ? 'Our Team Now Gives the Final Approval. We’ll Email You as Soon as Your Account Is Ready, and You Can Also Come Back to This Page Any Time.'
-                        : 'Your Application Is in Progress. We’ll Email You as Soon as There Is an Update, and You Can Come Back to This Page Any Time.'}
+                        : 'We’ll Email you as soon as there is an update.'}
                 </p>
                 {rejected && <Button className="shrink-0" onClick={startNewApplication}>Start a New Application</Button>}
                 {returned && (
@@ -348,29 +348,29 @@ export default function ApplicationStatusPage() {
                   </Button>
                 )}
                 {!rejected && !returned && (
-                  <Button variant="secondary" className="min-h-8! shrink-0 px-4! py-1.5! text-[13px]!" onClick={refresh} disabled={refreshing}>
+                  <Button variant="secondary" className="min-h-[2.5rem]! shrink-0 px-[1.25rem]! py-[0.5rem]! text-[0.8125rem]!" onClick={refresh} disabled={refreshing}>
                     {refreshing ? <Loader /> : <RefreshCw size={15} />} Refresh status
                   </Button>
                 )}
               </div>
               {actionError && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">{actionError}</p>}
-              <div className="mt-2.5 grid gap-2 sm:grid-cols-2 sm:[&>*:last-child:nth-child(odd)]:col-span-2">
-                <Button variant="secondary" className="min-h-8! w-full py-1.5! text-[13px]!" onClick={openProfile}>
+              <div className="mt-[1rem] grid gap-[0.75rem] sm:grid-cols-2 sm:[&>*:last-child:nth-child(odd)]:col-span-2">
+                <Button variant="secondary" className="min-h-[2.5rem]! w-full px-[1rem]! py-[0.5rem]! text-[0.8125rem]!" onClick={openProfile}>
                   <Eye size={15} /> View submitted details
                 </Button>
                 {signed && (
-                  <Button variant="secondary" className="min-h-8! w-full py-1.5! text-[13px]!" onClick={() => navigate('/agreements')}>
+                  <Button variant="secondary" className="min-h-[2.5rem]! w-full px-[1rem]! py-[0.5rem]! text-[0.8125rem]!" onClick={() => navigate('/agreements')}>
                     <FileSignature size={15} /> View agreement
                   </Button>
                 )}
                 {!rejected && !returned && !changeRequested && !signed && (
-                  <Button variant="secondary" className="min-h-8! w-full py-1.5! text-[13px]!" onClick={() => { setActionError(''); setRequestOpen(true) }}>
+                  <Button variant="secondary" className="min-h-[2.5rem]! w-full px-[1rem]! py-[0.5rem]! text-[0.8125rem]!" onClick={() => { setActionError(''); setRequestOpen(true) }}>
                     <PencilLine size={15} /> Request changes
                   </Button>
                 )}
               </div>
               {!rejected && (
-                <p className="mt-1.5 text-center text-[11px] text-slate-500" role="status">
+                <p className="mt-[0.75rem] text-center text-[0.6875rem] text-slate-500" role="status">
                   Updated {checkedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: DISPLAY_ZONE })} · updates automatically
                 </p>
               )}

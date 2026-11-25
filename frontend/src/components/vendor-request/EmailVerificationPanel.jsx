@@ -45,10 +45,14 @@ export default function EmailVerificationPanel({ email, verification, message, I
           <p className="flex items-start gap-2 text-xs leading-5 text-slate-700">
             <Icon size={16} className="mt-0.5 shrink-0 text-brand-600" />
             {message ?? (
+              <>
+              <br/>
+              <br/>
               <span>
-                We sent a 6-digit code to <strong className="break-all text-navy-900">{email}</strong>. Enter it below, or open the link in that email.
-                It may take a minute and can land in spam.
+                {/* We sent a 6-digit code to <strong className="break-all text-navy-900">{email}</strong>. */}
+                Enter the code sent in the email.
               </span>
+              </>
             )}
           </p>
           <div className="mt-2.5 flex items-center gap-2">
@@ -69,7 +73,7 @@ export default function EmailVerificationPanel({ email, verification, message, I
               }}
             />
             <Button type="button" className="shrink-0 justify-center whitespace-nowrap px-5" onClick={confirm} disabled={busy || !CODE_PATTERN.test(code)}>
-              {busy ? <><Loader /> Checking...</> : 'Confirm Code'}
+              {busy ? <><Loader /> Checking…</> : 'Confirm Code'}
             </Button>
           </div>
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#d3e7fa] pt-2.5">
@@ -89,13 +93,13 @@ export default function EmailVerificationPanel({ email, verification, message, I
       {error && (
         <p role="alert" className={`text-xs font-medium text-red-600 ${pending ? 'mt-2' : ''}`}>
           {error}
-          {pending && attemptsRemaining != null && ` ${attemptsRemaining} ${attemptsRemaining === 1 ? 'attempt' : 'attempts'} left.`}
+          {pending && attemptsRemaining != null && ` ${attemptsRemaining} ${attemptsRemaining === 1 ? 'Attempt' : 'Attempts'} Left.`}
         </p>
       )}
       {/* No code is pending (it expired, was locked or replaced): one click sends a fresh one and brings the code box back. */}
       {!pending && error && (
         <Button type="button" variant="secondary" className="mt-2.5 w-full justify-center" onClick={resend} disabled={busy || waitSeconds > 0}>
-          {busy ? <><Loader /> Sending...</> : <><RefreshCw size={14} aria-hidden="true" /> {waitSeconds > 0 ? `Send a New Code in ${waitText(waitSeconds)}` : 'Send a New Code'}</>}
+          {busy ? <><Loader /> Sending…</> : <><RefreshCw size={14} aria-hidden="true" /> {waitSeconds > 0 ? `Send a New Code in ${waitText(waitSeconds)}` : 'Send a New Code'}</>}
         </Button>
       )}
     </div>

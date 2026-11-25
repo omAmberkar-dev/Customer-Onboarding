@@ -91,7 +91,7 @@ export default function useEmailVerification(email) {
       await verifyEmailOtp(verificationId, otp)
       // A 200 is not taken on trust: the status endpoint decides.
       const done = await confirm(verificationId, forEmail)
-      if (!done && token === requestToken.current) setState((s) => (s.phase === 'pending' ? { ...s, error: 'Could not confirm the verification. Please try again.' } : s))
+      if (!done && token === requestToken.current) setState((s) => (s.phase === 'pending' ? { ...s, error: 'Could Not Confirm the Verification. Please Try Again.' } : s))
     } catch (err) {
       if (token !== requestToken.current) return
       const body = err.body

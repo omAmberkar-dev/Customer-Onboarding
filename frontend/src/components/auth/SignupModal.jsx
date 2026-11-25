@@ -146,13 +146,13 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
         ) : (
           <form onSubmit={createAccount} noValidate className="mt-3">
             <p className="text-[13px] leading-5 text-slate-600">
-              Verify your email and WhatsApp phone number. We’ll email you login details, then you can fill in the rest of your
-              application and save your progress as you go.
+              Verify Your Email and WhatsApp Phone Number. We’ll Email You Login Details, Then You Can Fill in the Rest of Your
+              Application and Save Your Progress as You Go.
             </p>
 
             <div className="mt-4">
               <label htmlFor="signup-email" className="mb-1.5 block text-[13px] font-semibold text-navy-900">
-                Email address<span className="ml-1 text-red-600" aria-hidden="true">*</span>
+                Email Address<span className="ml-1 text-red-600" aria-hidden="true">*</span>
               </label>
               <div className="flex items-center gap-2">
                 <input
@@ -179,21 +179,21 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
                     type="button"
                     onClick={sendCode}
                     disabled={!canVerify}
-                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-brand-100 bg-brand-50 px-3 text-xs font-bold text-brand-700 transition hover:border-brand-500 hover:bg-[#d3e7fa] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-brand-600 bg-brand-600 px-3 text-xs font-bold text-white transition hover:border-brand-700 hover:bg-brand-700 disabled:cursor-not-allowed disabled:border-[#d3d9e2] disabled:bg-[#edf0f4] disabled:text-[#5b708c]"
                   >
                     {checking || (verification.busy && !verification.pending) ? <Loader /> : <MailCheck size={14} />} Verify
                   </button>
                 )}
               </div>
               {emailError
-                ? <p role="alert" className="mt-1 text-[11px] font-medium text-red-600">{emailError}</p>
-                : <p className="mt-1 text-[11px] leading-4 text-slate-500">{verification.verified ? 'Email Verified.' : 'We’ll Send a 6-Digit Code to Confirm It’s Yours.'}</p>}
+                ? <p role="alert" className="mt-2! text-[11px] font-medium text-red-600">{emailError}</p>
+                : <p className="mt-2! text-[11px] leading-4 text-slate-500">{verification.verified ? 'Email Verified.' : 'We’ll Send a 6-Digit Code to Confirm It’s Yours.'}</p>}
               <div className="mt-2 empty:hidden"><EmailVerificationPanel email={email.trim()} verification={verification} /></div>
             </div>
 
             <div className="mt-4">
               <label htmlFor="signup-phone" className="mb-1.5 block text-[13px] font-semibold text-navy-900">
-                Phone number<span className="ml-1 text-red-600" aria-hidden="true">*</span>
+                Phone Number<span className="ml-1 text-red-600" aria-hidden="true">*</span>
               </label>
               <div className="flex items-center gap-2 max-sm:flex-wrap">
                 <div className="min-w-0 flex-1">
@@ -221,18 +221,18 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
                     type="button"
                     onClick={phoneVerification.send}
                     disabled={!canVerifyPhone}
-                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-brand-100 bg-brand-50 px-3 text-xs font-bold text-brand-700 transition hover:border-brand-500 hover:bg-[#d3e7fa] disabled:cursor-not-allowed disabled:opacity-50 max-sm:ml-auto"
+                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-brand-600 bg-brand-600 px-3 text-xs font-bold text-white transition hover:border-brand-700 hover:bg-brand-700 disabled:cursor-not-allowed disabled:border-[#d3d9e2] disabled:bg-[#edf0f4] disabled:text-[#5b708c] max-sm:ml-auto"
                   >
                     {phoneVerification.busy && !phoneVerification.pending ? <Loader /> : <MessageCircle size={14} />} Verify
                   </button>
                 )}
               </div>
-              <p className="mt-1 text-[11px] leading-4 text-slate-500">
+              <p className="mt-2! text-[11px] leading-4 text-slate-500">
                 {phone && !phoneValid
                   ? phoneRuleFor(phoneCode).message
                   : phoneVerification.verified
                     ? 'Phone Number Verified.'
-                    : `${phoneCode === '+91' ? '10-digit mobile number' : 'Number without the country code'}. We’ll send a 6-digit code on WhatsApp.`}
+                    : `${phoneCode === '+91' ? '10-Digit Mobile Number' : 'Number Without the Country Code'}. We’ll Send a 6-Digit Code on WhatsApp.`}
               </p>
               <div className="mt-2 empty:hidden">
                 <EmailVerificationPanel
@@ -240,8 +240,8 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
                   Icon={MessageCircle}
                   message={(
                     <span>
-                      We sent a 6-digit code on WhatsApp to <strong className="text-navy-900">{joinPhone(phoneCode, phone)}</strong>. Enter it below.
-                      It may take a minute to arrive.
+                      We Sent a 6-Digit Code on WhatsApp to <strong className="text-navy-900">{joinPhone(phoneCode, phone)}</strong>. Enter It Below.
+                      It May Take a Minute to Arrive.
                     </span>
                   )}
                 />
@@ -251,7 +251,7 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
             {submitError && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">{submitError}</p>}
 
             <Button type="submit" className="mt-5 w-full" disabled={!canCreate}>
-              {submitting ? <><Loader /> Creating your account…</> : 'Create Account'}
+              {submitting ? <><Loader /> Creating Your Account…</> : 'Create Account'}
             </Button>
           </form>
         )}

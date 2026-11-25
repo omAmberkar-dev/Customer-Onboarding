@@ -67,7 +67,6 @@ html::-webkit-scrollbar-corner {
     scrollbar-color: var(--scrollbar-thumb) transparent;
   }
 }
-button,
 input,
 select,
 textarea {
@@ -78,19 +77,26 @@ button,
 a {
   -webkit-tap-highlight-color: transparent;
 }
-button {
-  cursor: pointer;
-  border: 0;
-  background: none;
-  transition:
-    background-color 0.15s var(--ease),
-    border-color 0.15s var(--ease),
-    color 0.15s var(--ease),
-    box-shadow 0.15s var(--ease);
-}
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
+/* The bare-button reset is in a layer on purpose: unlayered, it would beat every Tailwind class on the portal's
+   <Button> (the blue fill, the white type, the font size), and "Confirm Code" and its kind would come out unstyled.
+   LAS's own .button classes are unlayered, so they still win over it. */
+@layer base {
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    border: 0;
+    background: none;
+    transition:
+      background-color 0.15s var(--ease),
+      border-color 0.15s var(--ease),
+      color 0.15s var(--ease),
+      box-shadow 0.15s var(--ease);
+  }
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
 }
 :is(button, a, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--primary-blue);
@@ -258,6 +264,28 @@ select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238A94A6' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
+}
+/* The portal's custom dropdowns (SelectMenu, the country-code picker) are buttons, which the rule above does not
+   reach: give them the same border as the text inputs, with the same hover, focus, invalid and locked states. */
+button.app-field {
+  border: 1px solid var(--border-strong);
+}
+button.app-field:hover:not(:disabled) {
+  border-color: var(--text-tertiary);
+}
+button.app-field:focus,
+button.app-field[aria-expanded="true"] {
+  border-color: var(--primary-blue);
+}
+button.app-field[aria-invalid="true"]:not(.app-field--flagged) {
+  border-color: var(--status-error);
+}
+button.app-field:disabled,
+button.app-field.app-field--locked {
+  border-color: var(--border);
+}
+button.app-field.app-field--flagged {
+  border-color: #c9362b;
 }
 textarea {
   resize: vertical;

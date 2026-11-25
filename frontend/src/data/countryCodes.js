@@ -36,9 +36,9 @@ export const countryCodes = [
 // A national number is 4-14 digits worldwide (E.164 caps the whole number at 15 including the code).
 // India is stricter: exactly 10 digits and a mobile number starts with 6-9.
 export const PHONE_RULES = {
-  '+91': { max: 10, pattern: /^[6-9]\d{9}$/, message: 'Enter a valid 10-digit mobile number' },
+  '+91': { max: 10, pattern: /^[6-9]\d{9}$/, message: 'Enter a Valid 10-Digit Mobile Number' },
 }
-export const DEFAULT_PHONE_RULE = { max: 14, pattern: /^\d{4,14}$/, message: 'Enter a valid phone number (4-14 digits)' }
+export const DEFAULT_PHONE_RULE = { max: 14, pattern: /^\d{4,14}$/, message: 'Enter a Valid Phone Number (4-14 Digits)' }
 export const phoneRuleFor = (code) => PHONE_RULES[code] || DEFAULT_PHONE_RULE
 export const isValidPhone = (code, number) => phoneRuleFor(code).pattern.test(String(number ?? '').replace(/\s/g, ''))
 

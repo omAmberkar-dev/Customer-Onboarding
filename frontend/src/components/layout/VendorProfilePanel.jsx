@@ -102,7 +102,7 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
       {/* The panel steps aside while the edit popup is open, and comes back when it closes. */}
       {!editOpen && <div
         // While reviewing, the panel sits beside the status page, below the header, with no dimming: nothing is covered.
-        className={`fixed z-50 flex justify-end ${readOnly ? 'pointer-events-none bottom-0 right-0 top-14' : 'inset-0 bg-navy-950/45 backdrop-blur-[2px]'}`}
+        className={`fixed z-50 flex justify-end ${readOnly ? 'pointer-events-none inset-0' : 'inset-0 bg-navy-950/45 backdrop-blur-[2px]'}`}
         role="presentation"
         onMouseDown={(event) => event.target === event.currentTarget && onClose()}
       >

@@ -23,7 +23,7 @@ function DocumentActions({ doc, onView }) {
     <div className="mt-2 border-t border-[#eef0f3] pt-2">
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => onView(doc)} className={`${ACTION} border-brand-600 bg-brand-600 text-white hover:border-brand-700 hover:bg-brand-700`}><Eye size={14} /> View<span className="sr-only"> {doc.title}</span></button>
-        <button type="button" onClick={download} disabled={busy} className={`${ACTION} border-[#c5d5e5] bg-white text-navy-900 hover:border-brand-600 hover:bg-[#e8f1fc] hover:text-brand-700`} aria-label={`Download ${doc.title}`}>{busy ? <Loader /> : <Download size={14} />} Download</button>
+        <button type="button" onClick={download} disabled={busy} className={`${ACTION} border-[#c5d5e5] bg-[#f2f5f9] text-navy-900 hover:border-[#9aaabd] hover:bg-[#e8edf3]`} aria-label={`Download ${doc.title}`}>{busy ? <Loader /> : <Download size={14} />} Download</button>
       </div>
       {error && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">{error}</p>}
     </div>

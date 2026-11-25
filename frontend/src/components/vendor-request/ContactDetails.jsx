@@ -14,7 +14,7 @@ export default function ContactDetails({ register, errors, watch, setValue, veri
   const sameNumber = Boolean(verifiedPhone?.number) && phone === digitsOf(verifiedPhone.number) && watch('vendorPhoneCode') === verifiedPhone.code
   const phoneVerified = sameNumber && serverVerified !== false
   return (
-    <FormSection title="Contact Details">
+    <FormSection id="contact-details" title="Contact Details">
       <div className="vr-grid">
         <Input
           className="vr-field"

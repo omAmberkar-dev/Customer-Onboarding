@@ -22,7 +22,7 @@ const FORM_FIELD = { PAN: 'pan', GSTIN: 'gstin', AADHAAR: 'aadhaar', UDYAM: 'udy
 const bankKey = (form) => [SHAPES.BANK.normalise(form.accountNumber), String(form.ifsc ?? '').trim().toUpperCase(), String(form.accountHolderName ?? '').trim().toUpperCase(), String(form.pan ?? '').trim().toUpperCase()].join('|')
 const keyOf = (service, form) => (service === 'BANK' ? (SHAPES.BANK.normalise(form.accountNumber) ? bankKey(form) : '') : SHAPES[service].normalise(form[FORM_FIELD[service]]))
 // Which services are asked for on which step of the form: the bank account is on the bank step, the rest on the customer information step.
-const STEP_SERVICES = { 1: ['PAN', 'GSTIN', 'AADHAAR', 'UDYAM'], 3: ['BANK'] }
+const STEP_SERVICES = { 1: ['PAN', 'GSTIN', 'AADHAAR', 'UDYAM'], 2: ['BANK'] }
 // Verified only once the server says it can be (GET /vendors/verify): FS TPI has no Udyam endpoint until its URL is configured,
 // and until then the Udyam number is neither verified nor waited on.
 const OPTIONAL = ['UDYAM', 'BANK']

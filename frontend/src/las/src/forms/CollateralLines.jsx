@@ -351,14 +351,36 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
           {e}
         </div>
       ))}
+      <div className="collateral-tools" style={{ display: "flex", gap: 8, marginBottom: 10, justifyContent: "flex-end" }}>
+        <Button
+          type="button"
+          secondary
+          tip="Add another security to this application"
+          onClick={() => onChange([...lines, newLine()])}
+        >
+          <Plus size={14} />
+          Add collateral
+        </Button>
+        <Button
+          type="button"
+          secondary
+          disabled={!ticked.length}
+          tip="Remove the ticked lines"
+          onClick={remove}
+        >
+          <Trash2 size={14} />
+          Delete selected
+        </Button>
+      </div>
       <div
         className="table-wrap"
         style={{ border: "1px solid var(--line)", borderRadius: 6 }}
       >
         {/* Fixed layout: the security column takes what the others leave, so a long
-            security name never pushes the table wider than the form. At least 936px, so a
-            tablet (1024) shows every column without scrolling sideways (human, 2026-11-03). */}
-        <table style={{ tableLayout: "fixed", minWidth: 936 }}>
+            security name never pushes the table wider than the form. The security column is the
+            narrow one now (human, 2026-11-26: more room for quantity and the figures), and at least
+            840px in all, so a tablet (1024) shows every column without scrolling sideways. */}
+        <table style={{ tableLayout: "fixed", minWidth: 840 }}>
           <thead>
             <tr>
               <th style={{ ...cell, width: 34 }}>
@@ -371,7 +393,7 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
                 />
               </th>
               <th
-                style={{ ...cell, width: 170 }}
+                style={{ ...cell, width: 150 }}
                 data-tip="SAP product type, the same list Collateral Master Maintenance uses"
               >
                 Collateral type *
@@ -383,35 +405,35 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
                 Security *
               </th>
               <th
-                style={{ ...cell, width: 100 }}
+                style={{ ...cell, width: 130 }}
                 className="numeric"
                 data-tip="Units held, up to 3 decimals. Saved with the line."
               >
                 Quantity *
               </th>
               <th
-                style={{ ...cell, width: 150 }}
+                style={{ ...cell, width: 160 }}
                 className="numeric"
                 data-tip="FSDB's market price of one unit, filled when the security is chosen. It cannot be typed."
               >
                 Collateral value (₹) *
               </th>
               <th
-                style={{ ...cell, width: 130 }}
+                style={{ ...cell, width: 140 }}
                 className="numeric"
                 data-tip="Quantity × collateral value"
               >
                 Total value (₹)
               </th>
               <th
-                style={{ ...cell, width: 76 }}
+                style={{ ...cell, width: 84 }}
                 className="numeric"
                 data-tip="The security's LTV from the collateral master. It cannot be edited."
               >
                 LTV %
               </th>
               <th
-                style={{ ...cell, width: 124 }}
+                style={{ ...cell, width: 140 }}
                 className="numeric"
                 data-tip="Total value × LTV ÷ 100"
               >
@@ -524,22 +546,15 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
                         }
                       />
                     </td>
-                    <td style={cell}>
-                      {/* FSDB's price: read-only, never typed or guessed. */}
-                      <input
-                        aria-label={`Collateral value, line ${i + 1}`}
-                        className="amount"
-                        // Darker than other read-only fields: it is the figure the line is valued at.
-                        style={{ ...full, color: "var(--text-primary)", fontWeight: 600 }}
-                        readOnly
-                        aria-readonly="true"
-                        tabIndex={-1}
-                        aria-invalid={rate?.status === "error" || undefined}
-                        aria-busy={rate?.status === "loading" || undefined}
-                        data-tip={`FSDB's market price of one unit. It cannot be typed.${pricedAt ? ` Prices as of ${pricedAt} · FSDB${asOf ? ` · for the start date ${asOf.split("-").reverse().join("-")}` : ""}.` : ""}`}
-                        placeholder="—"
-                        value={l.collateralValue}
-                      />
+                    <td
+                      style={{ ...cell, color: "var(--text-primary)", fontWeight: 600 }}
+                      className="numeric"
+                      aria-label={`Collateral value, line ${i + 1}`}
+                      aria-busy={rate?.status === "loading" || undefined}
+                      data-tip={`FSDB's market price of one unit. It cannot be typed.${pricedAt ? ` Prices as of ${pricedAt} · FSDB${asOf ? ` · for the start date ${asOf.split("-").reverse().join("-")}` : ""}.` : ""}`}
+                    >
+                      {/* FSDB's price, shown as text: never typed or guessed. */}
+                      {l.collateralValue || "—"}
                       <Valuation
                         line={l}
                         n={i + 1}
@@ -553,19 +568,14 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
                     >
                       {total == null ? "—" : isZero(total) ? "" : indian(total)}
                     </td>
-                    <td style={cell}>
-                      {/* The security's own LTV: read-only, never typed or assumed. */}
-                      <input
-                        style={full}
-                        aria-label={`LTV %, line ${i + 1}`}
-                        className="amount"
-                        readOnly
-                        aria-readonly="true"
-                        tabIndex={-1}
-                        data-tip="From the security's collateral master record. It cannot be edited."
-                        placeholder="—"
-                        value={isZero(ltv) ? "" : ltv + "%"}
-                      />
+                    <td
+                      style={cell}
+                      className="numeric"
+                      aria-label={`LTV %, line ${i + 1}`}
+                      data-tip="From the security's collateral master record. It cannot be edited."
+                    >
+                      {/* The security's own LTV, as text: never typed or assumed. */}
+                      {isZero(ltv) || ltv == null ? "—" : ltv + "%"}
                     </td>
                     <td style={cell} className="numeric">
                       {max == null ? "—" : isZero(max) ? "" : indian(max)}
@@ -622,6 +632,7 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
           <TableTotals
             highlight
             rows={lines}
+            extra={{ index: 2, text: `${lines.length} ${lines.length === 1 ? "collateral" : "collaterals"}` }}
             columns={[
               null,
               null,
@@ -634,27 +645,6 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
             ]}
           />
         </table>
-      </div>
-      <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-        <Button
-          type="button"
-          secondary
-          tip="Add another security to this application"
-          onClick={() => onChange([...lines, newLine()])}
-        >
-          <Plus size={15} />
-          Add collateral
-        </Button>
-        <Button
-          type="button"
-          secondary
-          disabled={!ticked.length}
-          tip="Remove the ticked lines"
-          onClick={remove}
-        >
-          <Trash2 size={15} />
-          Delete selected
-        </Button>
       </div>
       {error && (
         <small role="alert" style={{ display: "block", marginTop: 8 }}>

@@ -5,7 +5,7 @@ import * as api from '../../api/vendorApi'
 import LoanApplications from './LoanApplications'
 
 /*
- * The company code of "New loan application" is the one LAS lends in (9990), picked from SAP's whole list by its code. A list without
+ * The company code of "New Loan Application" is the one LAS lends in (9990), picked from SAP's whole list by its code. A list without
  * it does not open the form, and no other record (the first, 0001, above all) stands in. This is a file of its own because the form
  * keeps a pick list it has read for a while (las/src/api/endpoints.js), so a list must not be shared with other tests.
  */

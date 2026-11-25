@@ -168,8 +168,10 @@ describe('Loans & Drawdown (/drawdowns)', () => {
     expect(within(form).getByRole('combobox', { name: 'Interest category' }).textContent).toBe('Fixed')
     expect(within(form).getByRole('combobox', { name: 'Month end' }).textContent).toBe('Yes')
     expect(within(form).getByLabelText(/Drawdown start date/).value).toBe('2026-10-01') // the sanction's start
-    expect(within(form).getByLabelText(/Drawdown end date/).value).toBe('30-09-2027') // the sanction's end: 36 months is past it
-    expect(within(form).getByLabelText(/Drawdown end date/).readOnly).toBe(true)
+    // the sanction's end: 36 months is past it; shown as plain text, not an input
+    const endDate = within(form).getByText(/Drawdown end date/).closest('label')
+    expect(endDate.querySelector('data').textContent).toBe('30-09-2027')
+    expect(endDate.querySelector('input')).toBeNull()
     await click(within(form).getByRole('combobox', { name: 'Principal repayment type' }))
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Bullet', 'EMI']) // Term Loan allows these; Maturity is not offered
     await click(within(form).getByRole('combobox', { name: 'Principal repayment type' }))

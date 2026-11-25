@@ -8,6 +8,7 @@ import Loader from '../components/common/Loader'
 import Modal from '../components/common/Modal'
 import FormProgress from '../components/vendor-request/FormProgress'
 import StepAside from '../components/vendor-request/StepAside'
+import StepChecklist from '../components/vendor-request/StepChecklist'
 import ContactDetails from '../components/vendor-request/ContactDetails'
 import VendorInformation from '../components/vendor-request/VendorInformation'
 import DematDetails from '../components/vendor-request/DematDetails'
@@ -336,11 +337,6 @@ export default function VendorRequestPage() {
     const valid = await trigger(currentFields, { shouldFocus: true })
     if (!valid) return
 
-    // A bank account number that is entered (the bank details themselves are optional) must be verified before the review step.
-    if (step === 3 && identity.pendingOn(3).length) {
-      setSubmitError(`Verify your ${identity.pendingOn(3).map((service) => VERIFY_LABELS[service]).join(', ')} to continue.`)
-      return
-    }
 
     if (step === 1) {
       if (peopleMissing.length) {
@@ -467,7 +463,7 @@ export default function VendorRequestPage() {
     const props = { register, errors, watch, setValue, setError, clearErrors, lockedFields: gstLockedFields, takenRef: form.takenRef }
     if (step === 1) {
       return (
-        <div className="flex flex-col gap-2">
+        <div className="vr-stack">
           <ContactDetails {...props} verifiedPhone={{ number: initialValues.vendorPhone, code: initialValues.vendorPhoneCode }} serverVerified={profile.phone_verified} />
           <VendorInformation
             {...props}
@@ -479,7 +475,7 @@ export default function VendorRequestPage() {
             onGstLookupSuccess={lockGstFields}
             identity={identity}
           />
-          <DematDetails {...props} disabled={!contactReady} demat={demat} />
+          <AddressDetails {...props} />
           {peopleApply && (
             <KeyIndividuals
               entityType={values.legalEntityType}
@@ -491,11 +487,17 @@ export default function VendorRequestPage() {
         </div>
       )
     }
-    if (step === 2) return <AddressDetails {...props} />
+    if (step === 2) {
+      return (
+        <div className="vr-stack">
+          <BankDetails {...props} identity={identity} />
+          <DematDetails {...props} disabled={!contactReady} demat={demat} />
+        </div>
+      )
+    }
     if (step === 3) {
       return (
-        <div className="flex flex-col gap-2">
-          <BankDetails {...props} identity={identity} />
+        <div className="vr-stack">
           <SupportingDocuments
             documents={documents}
             onPick={pickDocuments}
@@ -586,7 +588,12 @@ export default function VendorRequestPage() {
                   </div>
                 )}
 
-                {renderStep()}
+                {step >= 3 ? renderStep() : (
+                  <div className="vr-main">
+                    <div className="vr-main-col">{renderStep()}</div>
+                    <StepChecklist step={step} values={values} />
+                  </div>
+                )}
               </div>
 
               {step !== 4 && (
@@ -600,7 +607,7 @@ export default function VendorRequestPage() {
                       type="button"
                       className="vr-btn"
                       onClick={nextStep}
-                      disabled={saving || uploading || checkingDuplicates || checkingPan || panTaken || (step === 1 && (identity.pendingOn(1).length > 0 || demat.loading)) || (step === 3 && identity.pendingOn(3).length > 0)}
+                      disabled={saving || uploading || checkingDuplicates || checkingPan || panTaken || (step === 1 && (identity.pendingOn(1).length > 0 || demat.loading))}
                     >
                       {saving || checkingDuplicates || checkingPan ? <><Loader /> {saving ? 'Saving...' : 'Checking...'}</> : <>{step === 3 ? 'Review Request' : 'Continue'} <ArrowRight size={16} /></>}
                     </Button>

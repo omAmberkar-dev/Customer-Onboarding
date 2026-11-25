@@ -177,7 +177,7 @@ function withDrawdownDefaults(initial = {}) {
 }
 
 /* The New loan application's fields, as LAS builds them, with the customer's Purpose of loan (human, 2026-11-16) in
-   "Loan application details", after the penal interest. SAP's application row has no field for it: LAS keeps it with
+   at the bottom of the form (after the fees). SAP's application row has no field for it: LAS keeps it with
    the application's portal origin and shows it under "Applied through Portal" (portal-las-forms.mjs). */
 const PURPOSE_MAX = 500
 const purposeField = nf('purpose', 'Purpose of loan', {
@@ -209,9 +209,9 @@ const penalDisplay = (f) => ({
 })
 function portalSanctionFields(fields) {
   const shown = fields.map((f) => (f.name === 'penalCharges' ? penalDisplay(f) : f))
-  const at = shown.findIndex((f) => f.name === 'penalCharges')
-  if (at === -1 || shown.some((f) => f.name === 'purpose')) return shown
-  return [...shown.slice(0, at + 1), purposeField, ...shown.slice(at + 1)]
+  if (!shown.some((f) => f.name === 'penalCharges') || shown.some((f) => f.name === 'purpose')) return shown
+  // At the bottom of the form (human, 2026-11-26), after the fees.
+  return [...shown, purposeField]
 }
 
 /* The workspace LAS's workflowForms reads (src/state/workspaceModel.js), for this customer only. */
@@ -344,13 +344,13 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
 
   if (problem)
     return (
-      <Modal title={kind === 'sanction' ? 'New loan application' : 'Request a drawdown'} wide="narrow" onClose={close}>
+      <Modal title={kind === 'sanction' ? 'New Loan Application' : 'Request a drawdown'} wide="narrow" onClose={close}>
         <p role="alert" style={{ margin: 0 }}>{problem}</p>
       </Modal>
     )
   if (!modal)
     return (
-      <Modal title={kind === 'sanction' ? 'New loan application' : 'Request a drawdown'} wide={kind === 'sanction' ? 'form' : undefined} onClose={close}>
+      <Modal title={kind === 'sanction' ? 'New Loan Application' : 'Request a drawdown'} wide={kind === 'sanction' ? 'form' : undefined} onClose={close}>
         {/* The shape of the form while LAS is read: a few quiet blocks, no spinner and no line of text. */}
         <SkeletonRegion label="Loading the form…" className="grid gap-5 py-1">
           <Bone className="h-3 w-44" />

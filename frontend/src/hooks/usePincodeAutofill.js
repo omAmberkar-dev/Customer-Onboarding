@@ -3,11 +3,11 @@ import { lookupPincode } from '../api/vendorApi'
 
 export const PIN_PATTERN =/^[1-9]\d{5}$/
 
-// Looks up a complete 6-digit PIN code and hands City and District to `apply({ city?, district? })`.
+// Looks up a complete 6-digit PIN code and hands City and District (and whatever else is in `fields`, such as state) to `apply({ city?, district?, state? })`.
 // A field is only filled when it is empty or still holds what the previous lookup put there, so anything the
-// vendor typed themselves is left alone. `getCurrent()` must return the current { city, district }.
+// vendor typed themselves is left alone. `getCurrent()` must return the current value of each field.
 // Returns 'idle' | 'loading' | 'found' | 'notfound' | 'error'.
-export default function usePincodeAutofill({ pincode, getCurrent, apply, enabled = true }) {
+export default function usePincodeAutofill({ pincode, getCurrent, apply, enabled = true, fields = ['city', 'district'] }) {
   const [status, setStatus] = useState('idle')
   const lastFilled = useRef({})
   const latest = useRef({ getCurrent, apply })
@@ -33,7 +33,8 @@ export default function usePincodeAutofill({ pincode, getCurrent, apply, enabled
         }
         const current = latest.current.getCurrent()
         const fill = {}
-        ;['city', 'district'].forEach((field) => {
+        fields.forEach((field) => {
+          if (!result[field]) return
           const value = String(current[field] ?? '').trim()
           if (!value || value === lastFilled.current[field]) fill[field] = result[field]
         })
@@ -46,7 +47,7 @@ export default function usePincodeAutofill({ pincode, getCurrent, apply, enabled
       })
 
     return () => { cancelled = true }
-  }, [pincode, enabled])
+  }, [pincode, enabled]) // eslint-disable-line react-hooks/exhaustive-deps -- `fields` is fixed per caller
 
   return status
 }

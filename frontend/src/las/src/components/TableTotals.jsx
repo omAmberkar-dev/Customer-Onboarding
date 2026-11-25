@@ -10,6 +10,7 @@ export function TableTotals({
   label = "Total",
   unit = "actual",
   highlight = false,
+  extra = null, // { index, text }: a note in another cell of the row, such as the number of lines
 }) {
   const labelAt = columns.findIndex((c) => !c);
   return (
@@ -17,7 +18,7 @@ export function TableTotals({
       <tr className={highlight ? "total-row" : undefined}>
         {columns.map((c, i) => (
           <td key={c?.key || i} className={c ? "numeric r num" : undefined}>
-            {c ? totalText(c, rows, unit) : i === labelAt ? label : ""}
+            {c ? totalText(c, rows, unit) : i === labelAt ? label : extra?.index === i ? extra.text : ""}
           </td>
         ))}
       </tr>

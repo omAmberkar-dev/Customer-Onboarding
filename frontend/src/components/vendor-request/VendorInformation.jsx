@@ -194,7 +194,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
   })
 
   return (
-    <FormSection title="Customer Information">
+    <FormSection id="customer-information" title="Customer Information">
       {disabled && (
         <p role="status" className="vr-note">
           <Lock size={14} aria-hidden="true" />

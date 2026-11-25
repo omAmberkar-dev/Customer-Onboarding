@@ -11,7 +11,7 @@ export default function DematDetails({ register, errors, watch, setValue, demat,
   const dematIdFilled = Boolean(watch('dematId')?.trim())
 
   return (
-    <FormSection title="Demat Account Details">
+    <FormSection id="demat-details" title="Demat Account Details">
       <fieldset disabled={disabled} className={`vr-grid vr-fieldset ${disabled ? 'vr-dim' : ''}`}>
         <Input
           className="vr-field"

@@ -22,9 +22,6 @@ export const statusOf = (app) => (isReturnedToCustomer(app) ? { text: 'Returned 
   : pushbackOf(app)?.status === PUSHBACK_RESUBMITTED ? { text: 'Resubmitted to LAS', tone: 'pending' } : statusOfLas(app))
 const statusOfLas = (app) => LAS_STATUS[app?.status] || { text: app?.statusText || app?.statusLabel || 'Pending', tone: LAS_STATUS['01'].tone }
 
-// While one is Pending (01) or being corrected in LAS (04) the customer cannot send another (LAS answers 409).
-export const BLOCKING_STATUSES = ['01', '04']
-export const blocksNewApplication = (app) => BLOCKING_STATUSES.includes(app?.status)
 
 // ---- the form ---------------------------------------------------------------------------------------------------------
 

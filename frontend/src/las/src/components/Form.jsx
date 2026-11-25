@@ -346,7 +346,7 @@ export function Form({
         tip={tipOf(f)}
         amount={!!f.format}
         size={fieldSize(f)}
-        className={f.total ? "is-total" : ""}
+        className={[f.total && "is-total", f.kpi && "kpi"].filter(Boolean).join(" ")}
         // A worked-out figure of 0 reads blank, as none does (human, 2026-11-03).
         value={
           out[f.name] == null || out[f.name] === 0
@@ -362,7 +362,7 @@ export function Form({
         field={f.name}
         label={f.label}
         size={fieldSize(f)}
-        className={[f.span === 2 && "span-2", shownError(f) && "has-error"].filter(Boolean).join(" ")}
+        className={[f.span === 2 && "span-2", f.end && "field-end", f.kpi && "kpi", shownError(f) && "has-error"].filter(Boolean).join(" ")}
         required={f.required !== false && f.type !== "checkbox"}
         tip={tipOf(f)}
       >
@@ -493,14 +493,14 @@ export function Form({
             display: grid would override it and show every tab at once. */}
         {(groups || [[BASIC_TAB, fields]]).map(([name, list]) => {
           // A field whose hidden(values) is true is left out of the form (and of its checks, which skip it).
-          const shownList = list.filter((f) => !(f.hidden && f.hidden(out)));
+          const shownList = list.filter((f) => !(f.hidden && f.hidden(out)) && !f.pin);
           const grid = (
         <div key={name} className={"form-grid" + (columns === 3 ? " cols-3" : "")}>
           {chunks(shownList).map((c) =>
             Array.isArray(c) ? (
               <div
                 key={c[0].row}
-                className="form-row"
+                className={"form-row" + (c.some((f) => f.kpi) ? " kpi-row" : "")}
               >
                 {c.map(renderField)}
               </div>
@@ -526,6 +526,10 @@ export function Form({
         )}
       </div>
       <footer className="modal-foot">
+        {/* A pinned field (the Sanction Amount) lives in the footer, so it stays in view whatever is scrolled. */}
+        {fields.filter((f) => f.pin && !(f.hidden && f.hidden(out))).map((f) => (
+          <div key={f.name} className="pin-foot">{renderField(f)}</div>
+        ))}
         {busy && waiting && (
           <span className="form-waiting" role="status">
             {waiting}…{waited >= 5 && ` ${waited} s.`} Keep this open: the answer shows here.

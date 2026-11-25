@@ -126,9 +126,9 @@ describe('Customer request form', () => {
   it('lays out step 1 as LAS does: the step bar, the titled cards and the footer actions', async () => {
     await renderForm(DRAFT)
     expect(screen.getByRole('heading', { level: 1, name: 'Request Customer Account' })).toBeTruthy()
-    expect(within(stepBar()).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['1Customer', '2Address', '3Bank', '4Review'])
+    expect(within(stepBar()).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['1Customer', '2Bank', '3Documents', '4Review'])
     expect(currentStep().textContent).toContain('Customer')
-    for (const name of ['Contact Details', 'Customer Information', 'Demat Account Details']) {
+    for (const name of ['Contact Details', 'Customer Information', 'Registered Address']) {
       expect(screen.getByRole('region', { name })).toBeTruthy()
     }
     expect(within(screen.getByRole('region', { name: 'Customer Information' })).getByLabelText(/^Customer Legal Name/).value).toBe(FORM_VALUES.vendorLegalName)
@@ -140,18 +140,20 @@ describe('Customer request form', () => {
 
   it('shows each step’s cards in turn, and hands the API the same values on save and submit', async () => {
     await renderForm(DRAFT)
-    await continueTo('Address')
+    // The address is part of the customer details, on the first step.
+    expect(screen.getByRole('region', { name: 'Registered Address' })).toBeTruthy()
+    await continueTo('Bank')
     expect(api.checkPanExists).toHaveBeenCalledWith('AABCO1234F')
     // A draft still carries the saved registration number it was loaded with (the submit does not: the form has no field
     // for it). Either way the stored value is kept, since the backend writes only the fields it is sent.
     expect(api.saveOnboardingDraft).toHaveBeenLastCalledWith({ ...FORM_VALUES, registrationNumber: 'U74999MH2014PTC123456', accurateDeclaration: false, termsDeclaration: false })
-    expect(screen.getByRole('region', { name: 'Registered Address' })).toBeTruthy()
     expect(footer().getByRole('button', { name: /Back/ })).toBeTruthy()
-    await continueTo('Bank')
     expect(screen.getByRole('region', { name: 'Bank Details' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Demat Account Details' })).toBeTruthy()
+    await continueTo('Documents')
     expect(screen.getByRole('region', { name: 'Upload Supporting Documents' })).toBeTruthy()
     await continueTo('Review')
-    for (const name of ['Customer Information', 'Address Details', 'Bank Details', 'Supporting Documents', 'Confirm Declarations']) {
+    for (const name of ['Customer Details', 'Bank Details', 'Demat Account Details', 'Supporting Documents', 'Confirm Declarations']) {
       expect(screen.getByRole('region', { name })).toBeTruthy()
     }
     // The review step keeps its actions with the declarations, as LAS's does.
@@ -194,7 +196,7 @@ describe('Correction mode (a returned application)', () => {
     expect(screen.getByLabelText(/^Transaction Currency/).className).toContain('app-field--locked')
     expect(screen.getAllByText('Needs your attention')).toHaveLength(1)
     expect(within(stepBar()).getAllByRole('listitem').filter((item) => item.className.includes('flagged')).map((item) => item.textContent))
-      .toEqual(['1Customerhas items to correct', '3Bankhas items to correct'])
+      .toEqual(['1Customerhas items to correct', '2Bankhas items to correct'])
 
     // Fix takes the customer to the field's step, where it is marked too and still holds its value.
     await click(within(banner).getByRole('button', { name: 'Fix IFSC code' }))
@@ -223,10 +225,10 @@ describe('Correction mode (a returned application)', () => {
     // The legal name is confirmed as entered; the IFSC is corrected.
     await click(button('This is correct as entered'))
     expect(screen.getByText(/Marked as correct as entered/)).toBeTruthy()
-    await continueTo('Address')
     await continueTo('Bank')
     await act(async () => { fireEvent.change(screen.getByLabelText(/^IFSC Code/), { target: { value: 'HDFC0000060' } }) })
     expect(screen.getByText(/Updated. It will be checked again/)).toBeTruthy()
+    await continueTo('Documents')
     await continueTo('Review')
     expect(screen.queryByRole('button', { name: /Send Request/ })).toBeNull()
     const resubmit = button(/Resubmit to LAS/)
@@ -242,14 +244,14 @@ describe('Correction mode (a returned application)', () => {
 
   it('keeps Resubmit for review closed while a flagged item is still open', async () => {
     await renderForm(RETURNED)
-    await continueTo('Address')
     await continueTo('Bank')
+    await continueTo('Documents')
     await continueTo('Review')
     await acceptDeclarations()
     expect(button(/Resubmit to LAS/).disabled).toBe(true)
     expect(screen.getByText(/2 items sent back by our team are still waiting/)).toBeTruthy()
     // The values still to correct are marked on the review too.
-    const review = screen.getByRole('region', { name: 'Customer Information' })
+    const review = screen.getByRole('region', { name: 'Customer Details' })
     expect(within(review).getByText('Legal Name').closest('div').className).toContain('flagged')
     expect(within(review).getByText('Currency').closest('div').className).not.toContain('flagged')
   })
@@ -263,14 +265,14 @@ describe('LAS’s current customer-type and document rules', () => {
     expect(info.getByText('GSTIN').parentElement.textContent).toContain('*')
     expect(info.getByLabelText(/^Year of Establishment/).value).toBe('2014')
     expect(info.queryByLabelText(/^Date of Birth/)).toBeNull()
-    await continueTo('Address')
     await continueTo('Bank')
+    await continueTo('Documents')
     const docs = screen.getByRole('region', { name: 'Upload Supporting Documents' })
     // The mandatory types are marked * in the list (PAN and GST certificate, for an Organization).
     expect(within(docs).getAllByLabelText('Mandatory')).toHaveLength(2)
     expect(within(docs).getAllByLabelText('Mandatory').map((m) => m.closest('[role="row"]').textContent).join('|')).toMatch(/PAN Card.*GST Registration Certificate/)
     await click(button(/^Review Request/))
-    expect(currentStep().textContent).toContain('Bank')
+    expect(currentStep().textContent).toContain('Documents')
     expect(screen.getByText('Attach the PAN Card and the GST Registration Certificate to continue: they are mandatory.')).toBeTruthy()
     expect(within(docs).getByText('The PAN Card is mandatory. Attach it to continue.')).toBeTruthy()
     // No Aadhaar card is asked of an Organization.
@@ -284,22 +286,22 @@ describe('LAS’s current customer-type and document rules', () => {
     const info = within(screen.getByRole('region', { name: 'Customer Information' }))
     expect(info.getByLabelText(/^Date of Birth/).value).toBe('1990-04-12')
     expect(info.queryByLabelText(/^Year of Establishment/)).toBeNull()
-    await continueTo('Address')
+    await continueTo('Bank')
     expect(api.verifyIdentity).toHaveBeenCalledWith('AADHAAR', '234567890123', expect.objectContaining({ date_of_birth: '1990-04-12' }))
     expect(api.saveOnboardingDraft).toHaveBeenLastCalledWith(expect.objectContaining({ vendorType: 'Individual', dateOfBirth: '1990-04-12', yearEstablished: '' }))
-    await continueTo('Bank')
+    await continueTo('Documents')
     await click(button(/^Review Request/))
     expect(screen.getByText('Attach the Aadhaar Card to continue: it is mandatory.')).toBeTruthy()
-    expect(currentStep().textContent).toContain('Bank')
+    expect(currentStep().textContent).toContain('Documents')
   })
 
   it('lets an Individual with the PAN card and the Aadhaar card through to the review, showing the date of birth', async () => {
     api.getMyDocumentsWithStatus.mockResolvedValue({ documents: { pan: [PAN_CARD], aadhaar: [AADHAAR_CARD] }, storageConfigured: true })
     await renderForm(PERSON)
-    await continueTo('Address')
     await continueTo('Bank')
+    await continueTo('Documents')
     await continueTo('Review')
-    const review = within(screen.getByRole('region', { name: 'Customer Information' }))
+    const review = within(screen.getByRole('region', { name: 'Customer Details' }))
     expect(review.getByText('Date of Birth')).toBeTruthy()
     expect(review.queryByText('Year of Establishment')).toBeNull()
   })
@@ -331,7 +333,7 @@ describe('LAS’s current customer-type and document rules', () => {
     expect(await screen.findByText('Udyam registration number is required', {}, SLOW)).toBeTruthy()
     expect(currentStep().textContent).toContain('Customer')
     await act(async () => { fireEvent.change(udyam(), { target: { value: 'UDYAM-MH-12-1234567' } }) })
-    await continueTo('Address')
+    await continueTo('Bank')
     // The CIN left from before is dropped, not sent.
     expect(api.saveOnboardingDraft).toHaveBeenLastCalledWith(expect.objectContaining({ msmeStatus: 'Registered', udyamNumber: 'UDYAM-MH-12-1234567', cin: '' }))
     // Not applicable: back to the CIN only, required again.
@@ -348,10 +350,10 @@ describe('LAS’s current customer-type and document rules', () => {
   it('lets a registered MSME Organization submit without a CIN', async () => {
     await renderForm({ ...DRAFT, msme_status: 'Registered', udyam_number: 'UDYAM-MH-12-1234567', cin: null })
     expect(within(screen.getByRole('region', { name: 'Customer Information' })).queryByLabelText(/^CIN/)).toBeNull()
-    await continueTo('Address')
     await continueTo('Bank')
+    await continueTo('Documents')
     await continueTo('Review')
-    const review = within(screen.getByRole('region', { name: 'Customer Information' }))
+    const review = within(screen.getByRole('region', { name: 'Customer Details' }))
     expect(review.getByText('Udyam No.')).toBeTruthy()
     expect(review.queryByText('CIN')).toBeNull()
     await acceptDeclarations()
@@ -367,11 +369,11 @@ describe('LAS’s current customer-type and document rules', () => {
     await act(async () => { fireEvent.change(info.getByLabelText(/^Aadhaar Number/), { target: { value: '2345 6789 0123' } }) })
     await act(async () => { fireEvent.change(info.getByLabelText(/^Date of Birth/), { target: { value: '1990-04-12' } }) })
     await click(button('Verify Aadhaar Number'))
-    await continueTo('Address')
     await continueTo('Bank')
+    await continueTo('Documents')
     const docs = screen.getByRole('region', { name: 'Upload Supporting Documents' })
     await click(button(/^Review Request/))
-    expect(currentStep().textContent).toContain('Bank')
+    expect(currentStep().textContent).toContain('Documents')
     expect(screen.getByText('Attach the Aadhaar Card to continue: it is mandatory.')).toBeTruthy()
     // The slot's own note shows for the type selected in the list: the Aadhaar card is selected to see it.
     await click(within(docs).getAllByRole('row').find((row) => row.textContent.includes('Aadhaar Card')))
@@ -382,8 +384,8 @@ describe('LAS’s current customer-type and document rules', () => {
   it('does not hold the request back for documents when document storage is not configured', async () => {
     api.getMyDocumentsWithStatus.mockResolvedValue({ documents: {}, storageConfigured: false })
     await renderForm(DRAFT)
-    await continueTo('Address')
     await continueTo('Bank')
+    await continueTo('Documents')
     await continueTo('Review')
   })
 })

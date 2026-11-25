@@ -118,11 +118,11 @@ describe('My loan applications', () => {
     expect(applyButton().disabled).toBe(false)
   })
 
-  it.each([['Pending (01)', APP], ['Correction Required (04)', REVERSED]])('keeps Apply off while one is %s', async (_, open) => {
+  it.each([['Pending (01)', APP], ['Correction Required (04)', REVERSED]])('keeps Apply on while one is %s', async (_, open) => {
     api.getMyLoanApplications.mockResolvedValue({ applications: [open, REJECTED], lasUnavailable: false })
     await renderSection()
-    expect(applyButton().disabled).toBe(true)
-    expect(screen.getByText('You Can Apply Again Once Your Current Application Is Decided.')).toBeTruthy()
+    expect(applyButton().disabled).toBe(false)
+    expect(screen.queryByText(/Once Your Current Application Is Decided/)).toBeNull()
   })
 
   it('says when LAS cannot be read, and when the applications cannot be loaded at all', async () => {
@@ -151,12 +151,13 @@ describe('My loan applications', () => {
     api.submitLasSanction.mockResolvedValue({ application: { ...APP, id: '1000-60' } })
     await renderSection()
     await act(async () => { fireEvent.click(applyButton()) })
-    expect(within(dialog()).getByRole('heading', { name: 'New loan application' })).toBeTruthy()
+    expect(within(dialog()).getByRole('heading', { name: 'New Loan Application' })).toBeTruthy()
     // The customer, the customer type and the company code are not shown (2026-11-25); they are still sent, below. The penal interest is LAS's, not typed.
     expect(within(dialog()).queryByLabelText(/^Customer$/)).toBeNull()
     expect(within(dialog()).queryByLabelText(/Customer type/)).toBeNull()
     expect(within(dialog()).queryByLabelText(/Company code/)).toBeNull()
-    expect(field(/Penal interest/).value).toBe('18%')
+    // a worked-out value is plain text under its caption (no input box)
+    expect(within(dialog()).getByText(/Penal interest/).closest('label').querySelector('data').textContent).toBe('18%')
     // LAS's form stops at the first thing wrong, named by its field.
     await act(async () => { fireEvent.click(submitButton()) })
     expect(api.submitLasSanction).not.toHaveBeenCalled()

@@ -5,7 +5,6 @@ import AppLogo from '../common/AppLogo'
 import FourthSignalMark from '../common/FourthSignalMark'
 import useAuth from '../../hooks/useAuth'
 import VendorProfilePanel from './VendorProfilePanel'
-import AgreementBanner from './AgreementBanner'
 import NotificationBell from './NotificationBell'
 import { NOTIFICATION_UNREAD_EVENT } from '../../utils/liveEvents'
 import { NAV_ITEMS, isActivePath, pageFor } from './navigation'
@@ -297,7 +296,6 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
           </header>
         )}
 
-        {isActive && !backTo && <AgreementBanner />}
 
         <main className={`app-shell__main shell-content relative flex min-w-0 flex-1 flex-col ${backTo ? 'guest-shell__main min-h-0 pt-2' : ''}`}>
           {backTo && (

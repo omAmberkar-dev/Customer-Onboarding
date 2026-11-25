@@ -18,6 +18,7 @@ export default function FacilitiesPanel() {
   if (loading && !data) return <SkeletonRegion label="Loading your facilities…"><SkeletonTable rows={2} cols={6} /></SkeletonRegion>
   if (error) return <Unavailable what="Your facility figures" />
   if (!data?.onboarded) return null
+  if (!data.facilities?.length) return null // no approved sanction yet: nothing to show, so no empty panel
   const drawdownsOf = (f) => (data.drawdowns || []).filter((d) => d.sanctionNo && d.sanctionNo === f.sanctionNo)
   const columns = [
     { key: 'sanctionNo', label: 'Sanction No.', render: (f) => <button type="button" onClick={(e) => { e.stopPropagation(); setDetailsOf(f.sanctionNo) }} aria-label={`Open details of sanction ${f.sanctionNo}`} className="font-bold text-brand-700 hover:underline">{f.sanctionNo}</button> },
@@ -36,8 +37,7 @@ export default function FacilitiesPanel() {
   return (
     <>
     <Panel title="Your Sanctions" tip="Approved sanctions only. Utilised is the total drawn; Outstanding is the principal still to repay; Available is what you can still draw.">
-      <DataTable columns={columns} rows={data.facilities} rowKey={(f) => f.id} minWidth={980} caption="Your sanctions" initialSort={{ key: 'sanctionDate', dir: 'desc' }}
-        empty="No Approved Sanctions Yet." />
+      <DataTable columns={columns} rows={data.facilities} rowKey={(f) => f.id} minWidth={980} caption="Your sanctions" initialSort={{ key: 'sanctionDate', dir: 'desc' }} />
     </Panel>
     {detailsOf && <SanctionDetailsDialog sanctionNo={detailsOf} onClose={() => setDetailsOf('')} />}
     </>

@@ -1,0 +1,300 @@
+{
+  "country": "IN",
+  "regions": [
+    {
+      "code": "01",
+      "abbreviation": "And",
+      "name": "Andhra Pradesh"
+    },
+    {
+      "code": "02",
+      "abbreviation": "Aru",
+      "name": "Arunachal Pradesh"
+    },
+    {
+      "code": "03",
+      "abbreviation": "Ass",
+      "name": "Assam"
+    },
+    {
+      "code": "04",
+      "abbreviation": "Bih",
+      "name": "Bihar"
+    },
+    {
+      "code": "05",
+      "abbreviation": "Goa",
+      "name": "Goa"
+    },
+    {
+      "code": "06",
+      "abbreviation": "Guj",
+      "name": "Gujarat"
+    },
+    {
+      "code": "07",
+      "abbreviation": "Har",
+      "name": "Haryana"
+    },
+    {
+      "code": "08",
+      "abbreviation": "Him",
+      "name": "Himachal Pradesh"
+    },
+    {
+      "code": "09",
+      "abbreviation": "Jam",
+      "name": "Jammu and Kashmir"
+    },
+    {
+      "code": "10",
+      "abbreviation": "Kar",
+      "name": "Karnataka"
+    },
+    {
+      "code": "11",
+      "abbreviation": "Ker",
+      "name": "Kerala"
+    },
+    {
+      "code": "12",
+      "abbreviation": "Mad",
+      "name": "Madhya Pradesh"
+    },
+    {
+      "code": "13",
+      "abbreviation": "Mah",
+      "name": "Maharashtra"
+    },
+    {
+      "code": "14",
+      "abbreviation": "Man",
+      "name": "Manipur"
+    },
+    {
+      "code": "15",
+      "abbreviation": "Meg",
+      "name": "Meghalaya"
+    },
+    {
+      "code": "16",
+      "abbreviation": "Miz",
+      "name": "Mizoram"
+    },
+    {
+      "code": "17",
+      "abbreviation": "Nag",
+      "name": "Nagaland"
+    },
+    {
+      "code": "18",
+      "abbreviation": "Ori",
+      "name": "Orissa"
+    },
+    {
+      "code": "19",
+      "abbreviation": "Pun",
+      "name": "Punjab"
+    },
+    {
+      "code": "20",
+      "abbreviation": "Raj",
+      "name": "Rajasthan"
+    },
+    {
+      "code": "21",
+      "abbreviation": "Sik",
+      "name": "Sikkim"
+    },
+    {
+      "code": "22",
+      "abbreviation": "Tam",
+      "name": "Tamil Nadu"
+    },
+    {
+      "code": "23",
+      "abbreviation": "Tri",
+      "name": "Tripura"
+    },
+    {
+      "code": "24",
+      "abbreviation": "Utt",
+      "name": "Uttar Pradesh"
+    },
+    {
+      "code": "25",
+      "abbreviation": "Wes",
+      "name": "West Bengal"
+    },
+    {
+      "code": "26",
+      "abbreviation": "And",
+      "name": "Andaman and Nico.Is."
+    },
+    {
+      "code": "27",
+      "abbreviation": "Cha",
+      "name": "Chandigarh"
+    },
+    {
+      "code": "28",
+      "abbreviation": "Dad",
+      "name": ""
+    },
+    {
+      "code": "29",
+      "abbreviation": "Dam",
+      "name": ""
+    },
+    {
+      "code": "30",
+      "abbreviation": "Del",
+      "name": "Delhi"
+    },
+    {
+      "code": "31",
+      "abbreviation": "Lak",
+      "name": "Lakshadweep"
+    },
+    {
+      "code": "32",
+      "abbreviation": "Pon",
+      "name": "Puducherry"
+    },
+    {
+      "code": "33",
+      "abbreviation": "Chh",
+      "name": "Chhattisgarh"
+    },
+    {
+      "code": "34",
+      "abbreviation": "Jha",
+      "name": "Jharkhand"
+    },
+    {
+      "code": "35",
+      "abbreviation": "Utt",
+      "name": "Uttarakhand"
+    },
+    {
+      "code": "36",
+      "abbreviation": "Tel",
+      "name": "Telangana"
+    },
+    {
+      "code": "37",
+      "abbreviation": "Utt",
+      "name": ""
+    },
+    {
+      "code": "99",
+      "abbreviation": "Oth",
+      "name": ""
+    },
+    {
+      "code": "A1",
+      "abbreviation": "",
+      "name": ""
+    },
+    {
+      "code": "A2",
+      "abbreviation": "",
+      "name": ""
+    },
+    {
+      "code": "A3",
+      "abbreviation": "",
+      "name": ""
+    },
+    {
+      "code": "A4",
+      "abbreviation": "",
+      "name": ""
+    },
+    {
+      "code": "AMB",
+      "abbreviation": "Amb",
+      "name": ""
+    },
+    {
+      "code": "BAN",
+      "abbreviation": "Ban",
+      "name": ""
+    },
+    {
+      "code": "BOM",
+      "abbreviation": "Bom",
+      "name": ""
+    },
+    {
+      "code": "CAL",
+      "abbreviation": "Cal",
+      "name": ""
+    },
+    {
+      "code": "CHA",
+      "abbreviation": "Cha",
+      "name": ""
+    },
+    {
+      "code": "COI",
+      "abbreviation": "Coi",
+      "name": ""
+    },
+    {
+      "code": "COL",
+      "abbreviation": "Col",
+      "name": ""
+    },
+    {
+      "code": "DH",
+      "abbreviation": "",
+      "name": "DadraNagHavDamanDiu"
+    },
+    {
+      "code": "HYD",
+      "abbreviation": "Hyd",
+      "name": ""
+    },
+    {
+      "code": "JAL",
+      "abbreviation": "Jal",
+      "name": ""
+    },
+    {
+      "code": "LA",
+      "abbreviation": "",
+      "name": "Ladakh"
+    },
+    {
+      "code": "LUC",
+      "abbreviation": "Luc",
+      "name": ""
+    },
+    {
+      "code": "MAD",
+      "abbreviation": "Mad",
+      "name": ""
+    },
+    {
+      "code": "MUM",
+      "abbreviation": "Mum",
+      "name": ""
+    },
+    {
+      "code": "NDE",
+      "abbreviation": "New",
+      "name": ""
+    },
+    {
+      "code": "PUN",
+      "abbreviation": "Pun",
+      "name": ""
+    },
+    {
+      "code": "TIR",
+      "abbreviation": "Tir",
+      "name": ""
+    }
+  ]
+}

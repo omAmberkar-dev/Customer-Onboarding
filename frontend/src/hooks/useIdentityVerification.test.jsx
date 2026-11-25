@@ -34,13 +34,13 @@ describe('bank account verification', () => {
   it('never waits on a blank account number: the bank details are optional', async () => {
     const { hook } = await setup({})
     expect(hook.result.current.pending).toEqual(['PAN'])
-    expect(hook.result.current.pendingOn(3)).toEqual([])
+    expect(hook.result.current.pendingOn(2)).toEqual([])
   })
 
   it('waits on an account number once one is entered, and only on the bank step', async () => {
     const { hook } = await setup(BANK)
     expect(hook.result.current.pending).toContain('BANK')
-    expect(hook.result.current.pendingOn(3)).toEqual(['BANK'])
+    expect(hook.result.current.pendingOn(2)).toEqual(['BANK'])
     expect(hook.result.current.pendingOn(1)).not.toContain('BANK')
   })
 
@@ -56,7 +56,7 @@ describe('bank account verification', () => {
       pan: 'ABCDE1234F', gstin: '', ifsc: 'HDFC0000123', account_holder_name: 'Tarang Capital Holdings Pvt Ltd',
     })
     expect(hook.result.current.isVerified('BANK')).toBe(true)
-    expect(hook.result.current.pendingOn(3)).toEqual([])
+    expect(hook.result.current.pendingOn(2)).toEqual([])
   })
 
   it.each([

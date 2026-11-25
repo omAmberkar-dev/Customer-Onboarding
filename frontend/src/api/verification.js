@@ -50,7 +50,7 @@ export async function verifyIdentity(service, value, context = {}) {
 const PINCODE_API_URL = 'https://api.postalpincode.in/pincode'
 const pincodeCache = new Map()
 
-// Resolves to { city, district }, or null when the PIN code is not in the directory. Throws if the lookup
+// Resolves to { city, district, state, country }, or null when the PIN code is not in the directory. Throws if the lookup
 // itself fails (offline, timeout), so the caller can tell "unknown PIN" from "could not check".
 export async function lookupPincode(pincode) {
   if (pincodeCache.has(pincode)) return pincodeCache.get(pincode)
@@ -61,8 +61,9 @@ export async function lookupPincode(pincode) {
   const entry = Array.isArray(body) ? body[0] : null
   if (!entry) throw new Error('PIN code lookup failed.')
 
-  const district = entry.Status === 'Success' ? String(entry.PostOffice?.find((office) => office?.District)?.District || '').trim() : ''
-  const result = district ? { city: district, district } : null
+  const office = entry.Status === 'Success' ? entry.PostOffice?.find((item) => item?.District) : null
+  const district = String(office?.District || '').trim()
+  const result = district ? { city: district, district, state: String(office.State || '').trim(), country: String(office.Country || '').trim() } : null
   pincodeCache.set(pincode, result)
   return result
 }

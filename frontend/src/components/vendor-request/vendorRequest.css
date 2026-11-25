@@ -25,7 +25,7 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 1520px;
+  max-width: 1840px;
   margin: 0 auto;
   border: 1px solid var(--vr-line);
   border-radius: var(--radius-xl);
@@ -161,7 +161,7 @@
   background: var(--vr-canvas);
 }
 
-/* A titled card (LAS .panel): the title carries a short blue bar. */
+/* A titled subsection of the form (no box, no bar: a heading over a rule). */
 .vr-section {
   min-width: 0;
   border: 1px solid var(--vr-line);
@@ -800,11 +800,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (min-width: 1600px) {
-  .vr-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
 
 @media (max-width: 720px) {
   .vr-steps li span {
@@ -1243,4 +1238,376 @@
   .vr-foot {
     padding: 6px 18px;
   }
+}
+
+/* LAS's look for the whole form (2026-11-25, human: "change the layout entirely ... aligned to LAS"). Sections are a heading over a
+   rule, separated by space, not boxes; the fields sit in three columns (two on a tablet, one on a phone); captions and controls at
+   LAS's sizes. Appended after the layers above so it wins over them where they overlap. */
+.vr-screen .vr-body {
+  gap: 18px;
+  padding: 18px 22px 22px;
+  background: var(--surface);
+}
+.vr-screen .vr-section {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.vr-screen .vr-section-head {
+  min-height: 0;
+  padding: 0 0 6px;
+  border-bottom: 1px solid var(--divider, #e9eff6);
+}
+.vr-screen .vr-section-head h2.section-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0;
+  color: var(--text-primary, var(--text));
+}
+/* No blue bar before a heading: the sections are plain subsections of the one form. */
+.vr-screen .vr-section-head h2.section-label::before {
+  content: none;
+  display: none;
+}
+.vr-screen .vr-section-body {
+  padding: 12px 0 0;
+}
+.vr-screen .vr-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+@media (max-width: 1100px) {
+  .vr-screen .vr-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .vr-screen .vr-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.vr-screen .vr-field > label {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-primary, var(--text));
+}
+
+/* Phones (the form is in the PWA, so it must work on a phone): one column, the body's padding and the sections' headings
+   brought back in, every control and button at least 44px tall (a finger), and 16px type in an input so iOS does not zoom
+   in on it. Set here so the LAS block above does not undo the phone layout. */
+@media (max-width: 680px) {
+  .vr-screen .vr-body {
+    gap: 14px;
+    padding: 14px;
+  }
+  .vr-screen .vr-section-head,
+  .vr-screen .vr-section-body {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .vr-screen .vr-section-head h2.section-label {
+    font-size: 14px;
+  }
+  .vr-screen .vr-section-body {
+    padding-top: 10px;
+  }
+  .vr-screen .vr-grid {
+    gap: 14px;
+  }
+  .vr-screen .vr-grid > .vr-span-2 {
+    grid-column: auto;
+  }
+  .vr-screen {
+    --vr-control-h: 44px;
+  }
+  .vr-screen .app-field {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .vr-screen .vr-verify-btn,
+  .vr-screen .vr-btn {
+    min-height: 44px;
+  }
+  .vr-screen .vr-field > label {
+    font-size: 13px;
+  }
+}
+
+/* Section status and the review's folding cards (2026-11-25): a chip beside each section's heading says whether it is complete,
+   what is still to fill, or that it is optional; the review's cards fold away from their heading, which is then a button. */
+.vr-screen .vr-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill, 999px);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.vr-screen .vr-status-complete,
+.vr-screen .vr-status-added {
+  background: var(--vr-green-soft, #e8f6ee);
+  color: var(--vr-green-ink, #146c43);
+}
+.vr-screen .vr-status-incomplete {
+  background: var(--vr-warn-soft, #fff6db);
+  color: var(--vr-warn-ink, #6b4e00);
+}
+.vr-screen .vr-status-optional {
+  background: #eef2f7;
+  color: var(--text-secondary, #637690);
+}
+.vr-screen .vr-section-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.vr-screen .vr-section-toggle:focus-visible {
+  outline: 2px solid var(--primary-blue, #1265c8);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.vr-screen .vr-section-chevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-secondary, #637690);
+  transition: transform 0.15s;
+}
+.vr-screen .vr-section-chevron.is-open {
+  transform: rotate(180deg);
+}
+.vr-screen .vr-section.is-folded .vr-section-head {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.vr-screen .vr-review-group + .vr-review-group {
+  margin-top: 14px;
+}
+.vr-screen .vr-review-group-title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text-secondary, #637690);
+}
+@media (max-width: 680px) {
+  .vr-screen .vr-section-head {
+    flex-wrap: wrap;
+  }
+  .vr-screen .vr-section-toggle {
+    min-height: 44px;
+  }
+  .vr-screen .vr-section-head > .vr-edit {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+}
+
+/* Key individuals (partners, directors, co-parceners, trustees): one bordered card each, its fields on the form's own grid. */
+.vr-people {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.vr-person {
+  padding: 12px 16px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.vr-person-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.vr-person-head h3 {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+.vr-remove-btn,
+.vr-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.vr-remove-btn {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--vr-danger, #c9362b);
+}
+.vr-remove-btn:hover {
+  background: #fdecea;
+}
+.vr-add-btn {
+  align-self: flex-start;
+  min-height: var(--vr-control-h, 38px);
+  padding: 0 16px;
+  border: 1px dashed var(--vr-blue, var(--primary));
+  border-radius: var(--radius-md);
+  color: var(--vr-blue, var(--primary));
+}
+.vr-add-btn:hover:not(:disabled) {
+  background: var(--color-brand-50, #e8f1fc);
+}
+.vr-add-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+/* An input with something beside it (the Verify button, the +91 code). */
+.vr-input-row {
+  display: flex;
+  gap: 8px;
+}
+.vr-input-row > .app-field {
+  min-width: 0;
+  flex: 1;
+}
+.vr-input-row > .vr-code {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  padding-left: 0;
+  font-size: 13px;
+}
+.vr-field-error {
+  color: var(--vr-danger, #c9362b);
+  font-weight: 500;
+}
+
+/* The step's fields and, beside them, the checklist: the pair is centred in the card, so a wide window is filled by the checklist
+   rather than by stretched inputs or empty margins. Without the room for it (under 1360px) the fields take the whole width. */
+.vr-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+.vr-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: center;
+  gap: 28px;
+  width: 100%;
+}
+.vr-main-col {
+  min-width: 0;
+}
+.vr-rail {
+  display: none;
+}
+@media (min-width: 1360px) {
+  .vr-main {
+    grid-template-columns: minmax(0, 1080px) 300px;
+  }
+  .vr-rail {
+    position: sticky;
+    top: 0;
+    display: block;
+    align-self: start;
+    padding: 16px;
+    border: 1px solid var(--vr-line);
+    border-radius: var(--radius-lg, 12px);
+    background: #f7faff;
+  }
+}
+.vr-rail h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+.vr-rail-sum {
+  margin: 2px 0 12px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--vr-muted);
+}
+.vr-rail ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vr-rail-item + .vr-rail-item {
+  margin-top: 4px;
+}
+.vr-rail-item > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: var(--radius-md);
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.vr-rail-item > button:hover {
+  background: #e9f1fc;
+}
+.vr-rail-item svg {
+  flex: none;
+}
+.vr-rail-title {
+  min-width: 0;
+  flex: 1;
+}
+.vr-rail-state {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--vr-muted);
+}
+.vr-rail-item.is-complete svg,
+.vr-rail-item.is-added svg {
+  color: var(--vr-green-ink, #146c43);
+}
+.vr-rail-item.is-complete .vr-rail-state,
+.vr-rail-item.is-added .vr-rail-state {
+  color: var(--vr-green-ink, #146c43);
+}
+.vr-rail-item.is-incomplete svg,
+.vr-rail-item.is-incomplete .vr-rail-state {
+  color: var(--vr-warn-ink, #8a5a00);
+}
+.vr-rail-item.is-optional svg {
+  color: #9aa8ba;
+}
+.vr-rail-missing {
+  margin: 0 0 4px 32px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--vr-muted);
+}
+.vr-rail-missing li::before {
+  content: "· ";
 }

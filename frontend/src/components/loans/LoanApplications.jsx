@@ -7,7 +7,7 @@ import Loader from '../common/Loader'
 import { SkeletonRegion, Bone } from '../common/Skeleton'
 import { LasForm } from '../../las/LasForms'
 import { getMyLoanApplications } from '../../api/vendorApi'
-import { blocksNewApplication, isReturnedToCustomer, pushbackOf, statusOf } from '../../utils/loanApplications'
+import { isReturnedToCustomer, pushbackOf, statusOf } from '../../utils/loanApplications'
 import { formatLoanDate, formatMoney, formatRate } from '../../utils/loans'
 import { formatServerDate } from '../../utils/serverTime'
 import { loanTypeText } from '../../utils/collateral'
@@ -158,10 +158,9 @@ export default function LoanApplications({ sanctions = [] }) {
   const closeForm = useCallback(() => setFormOpen(false), [])
 
   const items = (data?.items || []).map((app) => ({ ...app, sanction: sanctionFor(app, sanctions) }))
-  const open = items.find(blocksNewApplication)
-  // Off while one is with LAS (01 / 04), and while LAS can't be read (whether one is open is not known, and LAS could not
-  // take a new one anyway).
-  const canApply = Boolean(data) && !data.lasUnavailable && !open && !demat.blocked
+  // A new application is allowed while another is Pending or being corrected (human, 2026-11-26). Off only while LAS can't be
+  // read. If LAS itself still refuses (409), the form says so and the list is read again (onRefused below).
+  const canApply = Boolean(data) && !data.lasUnavailable && !demat.blocked
 
   // The corrected application is with LAS again: say so and read the list back (its status is now "Resubmitted to LAS").
   const afterResubmit = () => {
@@ -186,13 +185,12 @@ export default function LoanApplications({ sanctions = [] }) {
             {items.length > 0 && <span className="rounded-full bg-[#e8f1fc] px-2 py-0.5 text-[11px] font-bold text-brand-700">{items.length}</span>}
             <InfoTip>Apply for a sanction here. Your application goes to our team for review, and you can follow its status on this page.</InfoTip>
           </h2>
-          {open && <p className="mt-0.5 text-[12px] text-slate-500">You Can Apply Again Once Your Current Application Is Decided.</p>}
         </div>
         <div className="flex items-center gap-2">
           {data && <button type="button" onClick={load} disabled={loading} aria-label="Refresh Loan Applications" title="Refresh" className="interactive-icon min-h-8! min-w-8!">{loading ? <Loader /> : <RefreshCw size={15} />}</button>}
-          <Button className="min-h-8! px-3! py-1! text-[12.5px]!" onClick={() => { setNotice(''); setFormOpen(true) }} disabled={!canApply} title={demat.blocked ? demat.reason : open ? 'You Already Have an Application With LAS' : undefined}
+          <Button className="min-h-10! gap-2! rounded-lg! px-5! py-2! text-[13.5px]! font-bold! shadow-sm!" onClick={() => { setNotice(''); setFormOpen(true) }} disabled={!canApply} title={demat.blocked ? demat.reason : undefined}
             aria-disabled={!canApply || undefined} aria-describedby={demat.describedBy}>
-            <FilePlus2 size={15} /> Apply for a Loan
+            <FilePlus2 size={17} /> Apply for a Loan
           </Button>
         </div>
       </div>
@@ -228,7 +226,7 @@ export default function LoanApplications({ sanctions = [] }) {
       {detailsOf && <SanctionDetailsDialog applicationId={detailsOf} onClose={() => setDetailsOf('')} onResubmitted={afterResubmit} />}
 
       {/* LAS's own New loan application (src/las), with the signed-in customer fixed. */}
-      {/* A 409 means LAS already holds an open application: reload, so it shows and Apply turns off. */}
+      {/* A 409 means LAS refused a second open application: reload, so the list is current. */}
       {formOpen && <LasForm kind="sanction" onClose={closeForm} onSaved={submitted} onRefused={() => { load(); readiness.refresh() }} />}
     </section>
   )

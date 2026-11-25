@@ -6,6 +6,7 @@ import Loader from '../common/Loader'
 import { joinPhone } from '../../data/countryCodes'
 import { documentTypes, splitSlot, typeMeta } from '../../data/documentTypes'
 import { isVerified, roleOf } from '../../utils/keyIndividuals'
+import { sectionStatus } from '../../utils/formSections'
 import { newDocumentId, uploadedDocumentId } from '../../utils/documentPreview'
 import { displayValue, maskAadhaar, maskAccountNumber } from '../../utils/formatters'
 import TermsPolicyModal from './TermsPolicyModal'
@@ -24,45 +25,45 @@ const appliesToVendor = (key, values) =>
   (key !== 'legalEntityType' || isOrganization(values.vendorType))
 const shownDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : iso)
 
-const sections = [
+// The review's cards, in the order the form is filled: each is one section of the form, with its own Edit that goes to its step.
+// `groups` are sub-headings inside the card (the customer details: contact, customer information, address).
+const CUSTOMER_GROUPS = [
+  {
+    title: 'Contact',
+    fields: [['Email Address', 'vendorEmail'], ['Phone Number', 'vendorPhone']],
+  },
   {
     title: 'Customer Information',
-    step: 1,
     fields: [
-      ['GSTIN', 'gstin'], ['Legal Name', 'vendorLegalName'], ['PAN / Tax ID', 'pan'], ['Aadhaar Number', 'aadhaar', 'aadhaar'],
-      ['Phone Number', 'vendorPhone'], ['Email Address', 'vendorEmail'], ['Customer Type', 'vendorType'], ['Legal Entity Type', 'legalEntityType'],
-      ['Date of Birth', 'dateOfBirth'], ['Year of Establishment', 'yearEstablished'],
-      ['Currency', 'currency'],
-      ['MSME Status', 'msmeStatus'], ['CIN', 'cin'], ['Relationship Manager', 'assignedRm'], ['Udyam No.', 'udyamNumber'],
+      ['Customer Type', 'vendorType'], ['Legal Entity Type', 'legalEntityType'], ['Legal Name', 'vendorLegalName'],
+      ['GSTIN', 'gstin'], ['PAN / Tax ID', 'pan'], ['Aadhaar Number', 'aadhaar', 'aadhaar'], ['Date of Birth', 'dateOfBirth'],
+      ['Year of Establishment', 'yearEstablished'], ['Currency', 'currency'], ['MSME Status', 'msmeStatus'],
+      ['CIN', 'cin'], ['Udyam No.', 'udyamNumber'], ['Relationship Manager', 'assignedRm'],
     ],
   },
   {
-    title: 'Demat Account Details',
-    step: 1,
-    optional: true,
-    fields: [['Demat ID', 'dematId'], ['DP ID', 'dpId'], ['BO ID', 'boId'], ['Depository', 'depository']],
-  },
-  {
-    title: 'Address Details',
-    step: 2,
+    title: 'Address',
     fields: [
       ['Address', 'registeredAddress1'], ['District', 'registeredDistrict'], ['City', 'registeredCity'],
       ['State', 'registeredState'], ['Postal Code', 'registeredPostalCode'],
     ],
   },
-  {
-    title: 'Bank Details',
-    step: 3,
-    fields: [
-      ['Account Holder', 'accountHolderName'], ['Bank', 'bankName'], ['Branch', 'branchName'],
-      ['Account Number', 'accountNumber', true], ['IFSC', 'ifsc'],
-    ],
-  },
 ]
+const BANK_FIELDS = [
+  ['Account Holder', 'accountHolderName'], ['Bank', 'bankName'], ['Branch', 'branchName'],
+  ['Account Number', 'accountNumber', true], ['IFSC', 'ifsc'],
+]
+const DEMAT_FIELDS = [['Demat ID', 'dematId'], ['DP ID', 'dpId'], ['BO ID', 'boId'], ['Depository', 'depository']]
+
+// Two statuses as one: incomplete when either is.
+const combine = (...statuses) => {
+  const missing = statuses.flatMap((status) => status.missing)
+  return { state: missing.length ? 'incomplete' : statuses.every((status) => status.state === 'optional') ? 'optional' : 'complete', missing }
+}
 
 // existingDocuments is what is already uploaded ({ [typeKey]: [{ original_name }] }); `documents` are new files picked in this
 // session, which replace it. unresolvedCount is how many flagged items of a returned application are still open.
-// Laid out as LAS's review step: one card per section with Edit in its header, the values three to a row, then the
+// Laid out section by section, each card collapsible with its status, its Edit going to the step that fills it; then the
 // declarations with Back and the submit button.
 export default function ReviewRequest({ values, documents = {}, existingDocuments = {}, onPreview, register, setValue, errors, onEdit, onBack, submitting, declarationsComplete, isResubmission = false, unresolvedCount = 0, requiredDocuments = [] }) {
   const [termsOpen, setTermsOpen] = useState(false)
@@ -73,6 +74,11 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
   const heldSlots = [...new Set([...Object.keys(existingDocuments), ...Object.keys(documents)])].filter((key) => !baseKeys.includes(key) && (existingDocuments[key]?.length || documents[key]?.length))
   // A value sent back for correction and still not dealt with is marked here too.
   const { flags } = useFlags()
+
+  // The mandatory documents not attached yet, by their names: the documents' status.
+  const documentsMissing = requiredDocuments
+    .filter((key) => !(documents[key]?.length || existingDocuments[key]?.length))
+    .map((key) => documentTypes.find((item) => item.key === key)?.label || key)
 
   const handleTermsClick = (event) => {
     if (values.termsDeclaration) return
@@ -91,24 +97,38 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
     </button>
   )
 
+  const fieldRows = (fields) => (
+    <dl className="vr-review">
+      {fields.filter(([, key]) => appliesToVendor(key, values)).map(([label, key, masked]) => (
+        <div key={key} className={`${key === 'registeredAddress1' ? 'wide' : ''} ${flags[key]?.status === 'open' ? 'flagged' : ''}`}>
+          <dt>{label}{flags[key]?.status === 'open' && <span className="sr-only"> (to correct)</span>}</dt>
+          <dd>
+            {masked ? (masked === 'aadhaar' ? maskAadhaar(values[key]) : maskAccountNumber(values[key])) : displayValue(key === 'vendorPhone' ? joinPhone(values.vendorPhoneCode, values.vendorPhone) : key === 'dateOfBirth' ? shownDate(values[key]) : values[key])}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+
+  const customerStatus = combine(sectionStatus('contact', values), sectionStatus('customer', values), sectionStatus('address', values))
+  const peopleStatus = sectionStatus('people', values)
+  const bankStatus = sectionStatus('bank', values)
+  const dematStatus = sectionStatus('demat', values)
+  const documentsStatus = { state: documentsMissing.length ? 'incomplete' : 'complete', missing: documentsMissing }
+
   return (
     <div className="flex flex-col gap-2">
-      {sections.filter((section) => !section.optional || section.fields.some(([, key]) => values[key])).map((section) => (
-        <FormSection key={section.title} title={section.title} action={edit(section.step, section.title)}>
-          <dl className="vr-review">
-            {section.fields.filter(([, key]) => appliesToVendor(key, values)).map(([label, key, masked]) => (
-              <div key={key} className={`${key.includes('Address') ? 'wide' : ''} ${flags[key]?.status === 'open' ? 'flagged' : ''}`}>
-                <dt>{label}{flags[key]?.status === 'open' && <span className="sr-only"> (to correct)</span>}</dt>
-                <dd>
-                  {masked ? (masked === 'aadhaar' ? maskAadhaar(values[key]) : maskAccountNumber(values[key])) : displayValue(key === 'vendorPhone' ? joinPhone(values.vendorPhoneCode, values.vendorPhone) : key === 'dateOfBirth' ? shownDate(values[key]) : values[key])}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </FormSection>
-      ))}
+      <FormSection id="review-customer" title="Customer Details" status={customerStatus} collapsible action={edit(1, 'Customer Details')}>
+        {CUSTOMER_GROUPS.map((group) => (
+          <div key={group.title} className="vr-review-group">
+            <h3 className="vr-review-group-title">{group.title}</h3>
+            {fieldRows(group.fields)}
+          </div>
+        ))}
+      </FormSection>
+
       {role && isOrganization(values.vendorType) && (
-        <FormSection title={role.plural} action={edit(1, role.plural)}>
+        <FormSection id="review-people" title={role.plural} status={peopleStatus} collapsible action={edit(1, role.plural)}>
           {people.length === 0 ? <p className="text-xs text-red-600">No {role.singular.toLowerCase()} added.</p> : (
             <ul className="flex flex-col gap-2">
               {people.map((person, index) => (
@@ -125,7 +145,16 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
           )}
         </FormSection>
       )}
-      <FormSection title="Supporting Documents" action={edit(3, 'Supporting Documents')}>
+
+      <FormSection id="review-bank" title="Bank Details" status={combine(bankStatus)} collapsible action={edit(2, 'Bank Details')}>
+        {fieldRows(BANK_FIELDS)}
+      </FormSection>
+
+      <FormSection id="review-demat" title="Demat Account Details" status={dematStatus} collapsible action={edit(2, 'Demat Account Details')}>
+        {fieldRows(DEMAT_FIELDS)}
+      </FormSection>
+
+      <FormSection id="review-documents" title="Supporting Documents" status={documentsStatus} collapsible action={edit(3, 'Supporting Documents')}>
         <dl className="vr-review-docs">
           {documentTypes.map(({ key, label, max }) => (
             <div key={key} className="min-w-0">

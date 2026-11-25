@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { blocksNewApplication, emptyApplication, statusOf, validateApplication } from './loanApplications'
+import { emptyApplication, statusOf, validateApplication } from './loanApplications'
 
 describe('LAS statuses', () => {
   it('labels each LAS status in the customer’s words', () => {
     expect(['01', '02', '03', '04'].map((status) => statusOf({ status }).text)).toEqual(['Pending', 'Approved', 'Rejected', 'Correction Required'])
     expect(statusOf({ status: '04', statusLabel: 'Reversed' }).text).toBe('Correction Required')
     expect(statusOf({ status: '09', statusText: 'Something new' }).text).toBe('Something new')
-  })
-
-  it('holds a new application while one is Pending or Correction Required', () => {
-    expect(['01', '02', '03', '04'].map((status) => blocksNewApplication({ status }))).toEqual([true, false, false, true])
   })
 })
 

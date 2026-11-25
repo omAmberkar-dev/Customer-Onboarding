@@ -257,35 +257,6 @@
   box-shadow: none;
 }
 
-/* A table's own buttons above it, right-aligned, and the FSDB price time under it (human, 2026-11-19: "move the add
-   collateral button and all at the top of the table"; "Prices as of … · FSDB at the bottom of the table, Add collateral,
-   Delete selected, Refresh rates right aligned"). LAS's CollateralLines draws the buttons and the price time as one row
-   after the table; here the block is a grid and that row is dissolved into it (display: contents), so each piece takes
-   its own place without changing LAS's copied code. Messages above the table and errors below it keep their order. */
-.las-scope div:has(> .table-wrap [aria-label="Select all collateral lines"]) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
-  column-gap: 8px;
-}
-.las-scope div:has(> .table-wrap [aria-label="Select all collateral lines"]) > * {
-  grid-column: 1 / -1;
-}
-.las-scope div:has(> .table-wrap [aria-label="Select all collateral lines"]) > .table-wrap + div {
-  display: contents;
-}
-.las-scope div:has(> .table-wrap [aria-label="Select all collateral lines"]) > .table-wrap + div > .button {
-  grid-row: 1;
-  margin-bottom: 10px;
-}
-.las-scope div:has(> .table-wrap [aria-label="Select all collateral lines"]) > .table-wrap + div > .button:nth-of-type(1) { grid-column: 2; }
-.las-scope div:has(> .table-wrap [aria-label="Select all collateral lines"]) > .table-wrap + div > .button:nth-of-type(2) { grid-column: 3; }
-.las-scope div:has(> .table-wrap [aria-label="Select all collateral lines"]) > .table-wrap + div > .button:nth-of-type(3) { grid-column: 4; }
-.las-scope div:has(> .table-wrap [aria-label="Select all collateral lines"]) > .table-wrap + div > :not(.button) {
-  grid-column: 1 / -1;
-  margin-top: 6px;
-  font-size: 11.5px;
-}
-
 /* No sideways scrolling in a form's tables (human, 2026-11-19: "remove the horizontal scroll from the tables"): the
    collateral and drawdown tables had fixed minimum widths (936px, 1140px) and cells that never wrap. They now fit the
    dialog: columns share its width, headings and names wrap, figures stay on one line, and a field in a cell shrinks
@@ -402,4 +373,184 @@
   .las-scope .collateral-details {
     animation: none;
   }
+}
+
+/* A field the system fills in is plain text under its caption: no box, no lock (human, 2026-11-26: the customer reads it and
+   accepts it as it is). A total keeps LAS's pale yellow. */
+.las-scope .readonly-value {
+  display: block;
+  min-height: 24px;
+  padding: 3px 0;
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.las-scope .readonly-value.amount {
+  text-align: right;
+}
+.las-scope .field.is-total .readonly-value {
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #ffffcc;
+  font-weight: 700;
+}
+
+/* The headline figures at the top of the application: KPI tiles, one line (human, 2026-11-26). The max loan is the light-blue one. */
+.las-scope .form-row.kpi-row {
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.las-scope .form-row.kpi-row > .field.kpi {
+  padding: 5px 10px;
+  border: 1px solid #dbe5f1;
+  border-radius: 8px;
+  background: #fff;
+}
+.las-scope .form-row.kpi-row > .field.kpi > span:first-child {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+.las-scope .form-row.kpi-row > .field.kpi :is(input, .combo-trigger) {
+  width: 100%;
+  font-size: 13px;
+  font-weight: 700;
+}
+.las-scope .form-row.kpi-row > .field.kpi .readonly-value {
+  min-height: 0;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f56c7;
+}
+.las-scope .form-row.kpi-row > .field.kpi.is-readonly {
+  border-color: #b7d4f5;
+  background: #e8f1fc;
+}
+
+/* The collateral table never scrolls sideways (human, 2026-11-26): the figure columns take only what their figures need
+   (headings wrap), and the two pick lists, collateral type and security, share the rest, where long names are. */
+.las-scope table:has([aria-label="Select all collateral lines"]) {
+  table-layout: fixed !important;
+  width: 100% !important;
+}
+.las-scope table:has([aria-label="Select all collateral lines"]) th:nth-child(1) { width: 34px !important; }
+.las-scope table:has([aria-label="Select all collateral lines"]) th:nth-child(2) { width: 22% !important; }
+.las-scope table:has([aria-label="Select all collateral lines"]) th:nth-child(3) { width: 28% !important; }
+.las-scope table:has([aria-label="Select all collateral lines"]) th:nth-child(4) { width: 9% !important; min-width: 0 !important; }
+.las-scope table:has([aria-label="Select all collateral lines"]) th:nth-child(5) { width: 10% !important; min-width: 0 !important; }
+.las-scope table:has([aria-label="Select all collateral lines"]) th:nth-child(6) { width: 10% !important; min-width: 0 !important; }
+.las-scope table:has([aria-label="Select all collateral lines"]) th:nth-child(7) { width: 6% !important; min-width: 0 !important; }
+.las-scope table:has([aria-label="Select all collateral lines"]) th:nth-child(8) { width: 10% !important; min-width: 0 !important; }
+.las-scope table:has([aria-label="Select all collateral lines"]) :is(td, th) {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.las-scope table:has([aria-label="Select all collateral lines"]) td :is(input, .combo, .combo-trigger) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.las-scope table:has([aria-label="Select all collateral lines"]) tfoot td:nth-child(3) {
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+/* The start date reads from the left, like the other KPI inputs. */
+.las-scope .form-row.kpi-row > .field.kpi {
+  text-align: left;
+}
+.las-scope .form-row.kpi-row > .field.kpi input {
+  text-align: left;
+}
+
+/* A field kept at the right end of its row (the start date). */
+.las-scope .form-grid > .field.field-end {
+  grid-column: -2 / -1;
+  justify-self: end;
+  text-align: right;
+}
+.las-scope .form-grid > .field.field-end input {
+  text-align: right;
+}
+
+/* The row above the collateral table: the start date at the left, the penal interest as plain text, the max-loan KPI at the right corner. */
+.las-scope .form-row.kpi-row > .field:not(.kpi) {
+  align-self: end;
+  text-align: left;
+}
+.las-scope .form-row.kpi-row > .field.kpi {
+  justify-self: end;
+  margin-left: auto;
+}
+
+/* The collateral table's own buttons, small (human, 2026-11-26). !important: the button layers above set their own size. */
+.las-scope .collateral-tools .button.button,
+.las-scope .collateral-tools button.button {
+  min-height: 30px !important;
+  height: 30px !important;
+  padding: 0 12px !important;
+  gap: 6px !important;
+  border-radius: 6px !important;
+  font-size: 12.5px !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+}
+.las-scope .collateral-tools .button svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+
+/* The Sanction Amount is pinned in the form's footer (human, 2026-11-26): always in view at the bottom of the screen, beside Cancel
+   and Save. The form's fields above (index 0) scroll on their own; the Purpose of loan stays the last of them. */
+.las-scope .modal-foot .pin-foot {
+  position: relative;
+  z-index: 1;
+  margin-right: auto;
+  text-align: left;
+}
+.las-scope .modal-foot .pin-foot .field {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  max-width: none;
+}
+.las-scope .modal-foot .pin-foot .field > span:first-child {
+  white-space: nowrap;
+  font-weight: 700;
+}
+.las-scope .modal-foot .pin-foot input {
+  width: 180px;
+  font-weight: 700;
+}
+
+/* Total rows (the collateral table's, the fees') in light blue, not LAS's yellow (human, 2026-11-26). */
+.las-scope .total-row td,
+.las-scope tfoot tr.total-row td {
+  background: #e8f1fc !important;
+  color: #0b2b52;
+}
+.las-scope .field.is-total .readonly-value {
+  background: #e8f1fc;
+}
+.las-scope {
+  --total-row-bg: #e8f1fc;
+  --total-row-text: #0b2b52;
+  --total-row-border: #b7d4f5;
+}
+
+/* The KPI row (the max loan card with the penal interest and start date beside it) stays at the top of the form's scrolling area
+   once it reaches it (human, 2026-11-26). The card can only stick inside its own row, so the row sticks. */
+.las-scope .form-grid > .form-row.kpi-row {
+  position: sticky;
+  top: 0;
+  z-index: 69; /* over the fields scrolling under it (human, 2026-11-26) */
+  margin: 0 calc(var(--form-pad, 10px) * -1);
+  padding: 6px var(--form-pad, 10px);
+  background: #fff;
+  border-bottom: 1px solid #e3ebf5;
 }

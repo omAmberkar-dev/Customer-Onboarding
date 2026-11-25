@@ -279,9 +279,15 @@ function buildSections(checklist, required) {
   return checklist.groups.map((group) => {
     const slot = (type, label, isRequired, hint = '') => ({ key: slotKey(type, group.holder), type: { ...typeMeta(type), key: slotKey(type, group.holder), label: label || typeMeta(type).label, hint: hint || typeMeta(type).hint }, required: isRequired })
     let rows
-    if (group.mode === 'coverage') rows = group.types.map((type) => slot(type, '', type === group.mandatory))
+    // A coverage group (a key individual's KYC): the PAN card, and for each of the ID proof, address proof and signature one document
+    // of those listed. The rows that could still cover one of them show as needed (any one of them will do), not as optional.
+    const openAttributes = group.mode === 'coverage' ? (group.attributes || []).filter((attribute) => !attribute.satisfiedBy) : []
+    if (group.mode === 'coverage') rows = group.types.map((type) => slot(type, '', type === group.mandatory || openAttributes.some((attribute) => attribute.options.includes(type))))
     else rows = (group.items || []).map((item) => slot(item.type, item.label, group.mode === 'all' && group.kind !== 'fieldInvestigation', item.hint))
-    const note = group.mode === 'anyOf' ? group.note || `Any ${group.need} of these` : group.mode === 'coverage' ? 'PAN card, plus an ID proof, an address proof and a signature (one document can cover more than one)' : group.note || ''
+    const coverageNote = 'PAN card, plus an ID proof, an address proof and a signature (one document can cover more than one)'
+    const note = group.mode === 'anyOf' ? group.note || `Any ${group.need} of these`
+      : group.mode === 'coverage' ? (openAttributes.length ? `${coverageNote}. Still needed: ${openAttributes.map((attribute) => attribute.label).join(', ')}: upload any one of the documents marked Needed.` : coverageNote)
+        : group.note || ''
     return { id: group.id, title: group.title, note, satisfied: group.satisfied, rows }
   })
 }
@@ -304,7 +310,7 @@ export default function SupportingDocuments({ documents, onPick, onRemovePicked,
   const choose = (key) => { setActiveKey(key); setPreviewId(null) }
 
   return (
-    <FormSection title="Upload Supporting Documents">
+    <FormSection id="supporting-documents" title="Upload Supporting Documents">
       {uploading && <p className="mb-3 flex items-center gap-2 text-xs font-semibold text-slate-600" role="status"><Loader /> Uploading Documents…</p>}
       <div className="vr-docs-split">
         <div className="vr-docs-left">

@@ -1,22 +1,50 @@
-import { useState } from 'react'
-import { CheckCircle2, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Plus, Trash2 } from 'lucide-react'
 import FormSection from './FormSection'
+import FieldTip from '../common/FieldTip'
 import { useFlags } from '../../context/flags-context'
 import { verifyIdentity } from '../../api/verification'
+import usePincodeAutofill, { pincodeStatusHint } from '../../hooks/usePincodeAutofill'
+import { VERIFIED_CHIP, VerifyButton } from './VerifyControls'
 import { MAX_INDIVIDUALS, PAN_PATTERN, blankPerson, isVerified, missingForPeople, roleOf } from '../../utils/keyIndividuals'
 
+// Address in the order of the rest of the form: the lines across two columns each, then PIN code, district, city, state.
 const ADDRESS = [
-  ['addressLine1', 'Address Line 1', true], ['addressLine2', 'Address Line 2'], ['addressLine3', 'Address Line 3'],
-  ['district', 'District'], ['city', 'City', true], ['state', 'State', true], ['pinCode', 'Pin Code', true],
+  ['addressLine1', 'Address Line 1', true, true], ['addressLine2', 'Address Line 2', false, true], ['addressLine3', 'Address Line 3', false, true],
+  ['pinCode', 'Pin Code', true], ['district', 'District'], ['city', 'City', true], ['state', 'State', true],
 ]
 
-function Field({ label, required, children }) {
+// A hover / focus tip for the fields that need a word of help (the same custom tip as the other fields of the form).
+const TIPS = {
+  pan: 'Enter the 10-character PAN, then press Verify. Name and mobile number are filled in from it when available.',
+  aadhaar: 'Optional. The 12-digit Aadhaar number.',
+  mobile: 'A 10-digit Indian mobile number.',
+  pinCode: 'City, District and State are filled in from the PIN code. You can still edit them.',
+}
+
+// One field in the form's own look (.vr-field: caption over the input, a red message under it).
+function Field({ label, required, span2, error, id, tooltip, children }) {
   return (
-    <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-slate-600">
-      <span>{label}{required && <span className="text-red-600"> *</span>}</span>
+    <div className={`vr-field relative${span2 ? ' vr-span-2' : ''}`}>
+      <label htmlFor={id}>{label}{required && <span aria-hidden="true">*</span>}</label>
+      <FieldTip tooltip={tooltip} />
       {children}
-    </label>
+      {error && <p id={`${id}-error`} role="alert" className="vr-field-error">{error}</p>}
+    </div>
   )
+}
+
+// Fills a person's City, District and State from their PIN code (only what is still empty, see usePincodeAutofill) and reports
+// the lookup status. It draws nothing.
+function PinAutofill({ address, onFill, onStatus }) {
+  const status = usePincodeAutofill({
+    pincode: String(address.pinCode ?? '').trim(),
+    fields: ['city', 'district', 'state'],
+    getCurrent: () => address,
+    apply: onFill,
+  })
+  useEffect(() => { onStatus(status) }) // reports every render; the parent ignores repeats
+  return null
 }
 
 // The key individuals of an Organization, one card each (partners, directors, co-parceners or trustees by legal entity type).
@@ -26,11 +54,14 @@ export default function KeyIndividuals({ entityType, people, onChange, tried = f
   const role = roleOf(entityType)
   const [checking, setChecking] = useState(-1)
   const [notes, setNotes] = useState({})
+  const [pinStatus, setPinStatus] = useState({})
   if (!role) return null
   const missing = missingForPeople(entityType, people)
 
   const update = (index, patch) => onChange(people.map((person, i) => (i === index ? { ...person, ...patch } : person)))
   const setAddress = (index, key, value) => update(index, { address: { ...people[index].address, [key]: value } })
+  const fillAddress = (index, patch) => update(index, { address: { ...people[index].address, ...patch } })
+  const reportPin = (index, status) => setPinStatus((current) => (current[index] === status ? current : { ...current, [index]: status }))
   const setPan = (index, value) => {
     setNotes((current) => ({ ...current, [index]: '' }))
     update(index, { pan: value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) })
@@ -62,55 +93,51 @@ export default function KeyIndividuals({ entityType, people, onChange, tried = f
   return (
     <FormSection id="key-individuals" title={role.plural} description={`Add each ${role.singular.toLowerCase()} of the ${String(entityType).toLowerCase()} and verify each PAN. Up to ${MAX_INDIVIDUALS}.`}>
       {/* LAS's Required Changes never name a partner / director: in a returned application they stay as submitted. */}
-      <fieldset disabled={restrict} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+      <fieldset disabled={restrict} className="vr-people">
         {people.map((person, index) => {
           const verified = isVerified(person)
           const canVerify = PAN_PATTERN.test(person.pan.trim().toUpperCase()) && !verified
           const title = `${role.singular} ${index + 1}`
           return (
-            <section key={index} aria-label={title} className="rounded-lg border border-slate-200 bg-white p-3">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <h4 className="text-[13px] font-bold text-navy-900">{title}</h4>
-                <button type="button" onClick={() => onChange(people.filter((_, i) => i !== index))} aria-label={`Remove ${title}`} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50">
+            <section key={index} aria-label={title} className="vr-person">
+              <div className="vr-person-head">
+                <h3>{title}</h3>
+                <button type="button" onClick={() => onChange(people.filter((_, i) => i !== index))} aria-label={`Remove ${title}`} className="vr-remove-btn">
                   <Trash2 size={14} aria-hidden="true" /> Remove
                 </button>
               </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Field label="PAN" required>
-                  <span className="flex gap-2">
-                    <input aria-label={`${title} PAN`} className="app-field min-w-0 flex-1" value={person.pan} onChange={(event) => setPan(index, event.target.value)} placeholder="ABCDE1234F" maxLength={10} />
-                    {verified
-                      ? <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-bold text-emerald-700"><CheckCircle2 size={15} aria-hidden="true" /> Verified</span>
-                      : <button type="button" onClick={() => verify(index)} disabled={!canVerify || checking === index} aria-label={`Verify ${title} PAN`} className="rounded-md border border-brand-600 px-3 text-xs font-bold text-brand-700 disabled:opacity-50">{checking === index ? 'Verifying…' : 'Verify'}</button>}
-                  </span>
-                  {notes[index] && <span role="alert" className="text-[11px] font-medium text-red-600">{notes[index]}</span>}
+              <PinAutofill address={person.address} onFill={(patch) => fillAddress(index, patch)} onStatus={(status) => reportPin(index, status)} />
+              <div className="vr-grid">
+                <Field label="PAN" required span2 error={notes[index]} id={`ki-${index}-pan`} tooltip={TIPS.pan}>
+                  <div className="vr-input-row">
+                    <input id={`ki-${index}-pan`} aria-label={`${title} PAN`} className="app-field" value={person.pan} onChange={(event) => setPan(index, event.target.value)} placeholder="ABCDE1234F" maxLength={10} />
+                    {verified ? VERIFIED_CHIP : <VerifyButton onClick={() => verify(index)} busy={checking === index} disabled={!canVerify} label={`Verify ${title} PAN`} />}
+                  </div>
                 </Field>
-                <Field label="Aadhaar Number">
-                  <input aria-label={`${title} Aadhaar`} className="app-field" value={person.aadhaar} onChange={(event) => update(index, { aadhaar: event.target.value })} placeholder="2345 6789 0123" maxLength={14} />
+                <Field label="Aadhaar Number" id={`ki-${index}-aadhaar`} tooltip={TIPS.aadhaar}>
+                  <input id={`ki-${index}-aadhaar`} aria-label={`${title} Aadhaar`} className="app-field" value={person.aadhaar} onChange={(event) => update(index, { aadhaar: event.target.value })} placeholder="2345 6789 0123" maxLength={14} />
                 </Field>
-                <Field label="Name" required>
-                  <input aria-label={`${title} Name`} className="app-field" value={person.name} onChange={(event) => update(index, { name: event.target.value })} />
+                <Field label="Mobile Number" required id={`ki-${index}-mobile`} tooltip={TIPS.mobile}>
+                  <div className="vr-input-row">
+                    <span className="app-field vr-code">+91</span>
+                    <input id={`ki-${index}-mobile`} aria-label={`${title} Mobile`} className="app-field" inputMode="numeric" value={person.mobile} onChange={(event) => update(index, { mobile: event.target.value.replace(/\D/g, '').slice(0, 10) })} maxLength={10} />
+                  </div>
                 </Field>
-                <Field label="Mobile Number" required>
-                  <span className="flex gap-2">
-                    <span className="app-field grid w-14 place-items-center text-xs">+91</span>
-                    <input aria-label={`${title} Mobile`} className="app-field min-w-0 flex-1" inputMode="numeric" value={person.mobile} onChange={(event) => update(index, { mobile: event.target.value.replace(/\D/g, '').slice(0, 10) })} maxLength={10} />
-                  </span>
+                <Field label="Name" required span2 id={`ki-${index}-name`}>
+                  <input id={`ki-${index}-name`} aria-label={`${title} Name`} className="app-field" value={person.name} onChange={(event) => update(index, { name: event.target.value })} />
                 </Field>
-                {ADDRESS.map(([key, label, required]) => (
-                  <Field key={key} label={label} required={required}>
-                    <input aria-label={`${title} ${label}`} className="app-field" value={person.address[key]} onChange={(event) => setAddress(index, key, key === 'pinCode' ? event.target.value.replace(/\D/g, '').slice(0, 6) : event.target.value)} />
+                {ADDRESS.map(([key, label, required, span2]) => (
+                  <Field key={key} label={label} required={required} span2={span2} id={`ki-${index}-${key}`} tooltip={TIPS[key]} error={key === 'pinCode' ? pincodeStatusHint[pinStatus[index]] : undefined}>
+                    <input id={`ki-${index}-${key}`} aria-label={`${title} ${label}`} className="app-field" inputMode={key === 'pinCode' ? 'numeric' : undefined} value={person.address[key]} onChange={(event) => setAddress(index, key, key === 'pinCode' ? event.target.value.replace(/\D/g, '').slice(0, 6) : event.target.value)} />
                   </Field>
                 ))}
               </div>
             </section>
           )
         })}
-        <div>
-          <button type="button" onClick={() => onChange([...people, blankPerson()])} disabled={people.length >= MAX_INDIVIDUALS} className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-brand-600 px-3 py-2 text-xs font-bold text-brand-700 disabled:opacity-50">
-            <Plus size={14} aria-hidden="true" /> Add {role.singular}
-          </button>
-        </div>
+        <button type="button" onClick={() => onChange([...people, blankPerson()])} disabled={people.length >= MAX_INDIVIDUALS} className="vr-add-btn">
+          <Plus size={14} aria-hidden="true" /> Add {role.singular}
+        </button>
         {tried && missing.length > 0 && (
           <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-2 text-xs font-medium text-red-700">
             <p className="font-bold">Complete the {role.plural.toLowerCase()} to continue:</p>

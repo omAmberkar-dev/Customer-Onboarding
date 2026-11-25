@@ -64,12 +64,6 @@ export function workflowForms(workspace) {
      from the business partner chosen, and the max loan amount is always the total of each collateral
      line's quantity × value × its own LTV ÷ 100 — none of them can be typed. The sanction
      number is assigned on save and shown on the application afterwards. */
-  /* Collateral lines, as submitted (serializeLines): their total quantity, to the
-     three decimals a line holds, null until every line has one. */
-  const quantityTotal = (lines) =>
-    lines.length && lines.every((l) => l.quantity != null)
-      ? Math.round(lines.reduce((t, l) => t + l.quantity, 0) * 1000) / 1000
-      : null;
   /* Max loan: each line's total value (quantity × collateral value) at its security's
      LTV, totalled; null until every line has a quantity, a value and an LTV. */
   const lineMax = (l) =>
@@ -228,10 +222,9 @@ export function workflowForms(workspace) {
           ]
         : null;
     return form(
-      editing ? (resubmit ? "Edit & resubmit application" : `Edit application ${unpadded(existing.sapSrNo) || existing.id}`) : "New loan application",
+      editing ? (resubmit ? "Edit & resubmit application" : `Edit application ${unpadded(existing.sapSrNo) || existing.id}`) : "New Loan Application",
       editing ? (resubmit ? "proposalResubmit" : "proposalEdit") : "proposalCreate",
       [
-        nf("hCustomer", "Customer and application details", { type: "heading" }),
         ...(keyFields || [
         // SAP's company codes; the code is submitted, its name shown beside it.
         nf("companyCode", "Company code", {
@@ -277,17 +270,38 @@ export function workflowForms(workspace) {
           compute: (v) => partners.get(v.partner)?.customerType,
         }),
         ]),
-        /* The start date first (human, 2026-11-14): the collateral below is valued at FSDB's prices
-           of that day (CollateralLines valuationDateOf). No end date (human, 2026-11-04): SAP keeps
-           the sanction open-ended, 31-12-2999 (the server's SANCTION_END_DATE); each drawdown has
-           its own end date. */
+        nf("hCollateral", "Collateral details", { type: "heading" }),
+        /* The max loan as the one KPI, at the left above the collateral table, then the penal interest as plain text and the start date at the right (human, 2026-11-26): the penal interest (the application's existing
+           penalCharges; the server caps it at 50%) and the max loan (sent, and re-checked by the server; the total of
+           each line's quantity x collateral value x LTV / 100, in light blue). The total quantity is no longer shown,
+           and the number of collaterals is in the collateral table's Total row. */
+        /* The start date sits at the left end of the row, then the penal interest, then the max loan KPI at the right end (human, 2026-11-26). The
+           collateral below is valued at FSDB's prices of that day (CollateralLines valuationDateOf). No end date: SAP
+           keeps the sanction open-ended, 31-12-2999 (the server's SANCTION_END_DATE). */
         nf("startDate", "Start date", {
           type: "date",
           default: localDay(),
           size: "sm",
+          row: "kpis",
           tip: "The sanction's start date. The collateral is valued at FSDB's prices of this day.",
         }),
-        nf("hCollateral", "Collateral details", { type: "heading" }),
+        nf("penalCharges", "Penal interest (%)", {
+          tip: "Extra interest charged on overdue amounts, up to 50%",
+          type: "percent",
+          row: "kpis",
+          size: "sm",
+          placeholder: "e.g. 2%",
+          check: (v) =>
+            v.penalCharges > 50 ? "Cannot be more than 50%." : undefined,
+        }),
+        nf("maxLoanAmount", "Max loan amount (₹)", {
+          tip: "The total of each line's quantity × collateral value × LTV ÷ 100",
+          compute: (v) => maxTotal(v.collateralLines),
+          format: (n) => indian(n),
+          kpi: true,
+          row: "kpis",
+          size: "sm",
+        }),
         nf("collateralLines", "Collateral", {
           component: CollateralLines,
           default: [newLine()],
@@ -295,35 +309,6 @@ export function workflowForms(workspace) {
           wide: true,
           serialize: serializeLines,
           check: (v) => collateralProblem(v.collateralLines),
-        }),
-        /* Totals of the lines: the max loan (sent, and re-checked by the server), the
-           quantity and the number of lines (shown only). The server still works out the
-           collateral value and blended LTV from the lines; the form no longer shows them.
-           On the plain field surface, as the fields beside them, and without a "₹" before
-           the figure: the label names the currency (human, 2026-10-29). */
-        nf("maxLoanAmount", "Max loan amount (₹)", {
-          tip: "The total of each line's quantity × collateral value × LTV ÷ 100",
-          compute: (v) => maxTotal(v.collateralLines),
-          format: (n) => indian(n),
-          // The three totals on one compact line (human, 2026-11-09: "too large").
-          size: "sm",
-          row: "totals",
-        }),
-        nf("totalQuantity", "Total quantity", {
-          tip: "The total of the collateral lines' quantities",
-          compute: (v) => quantityTotal(v.collateralLines),
-          format: (n) => n.toLocaleString("en-IN", { maximumFractionDigits: 3 }),
-          submit: false,
-          size: "xs",
-          row: "totals",
-        }),
-        nf("collateralCount", "No. of collaterals", {
-          tip: "How many collateral lines the application has",
-          compute: (v) => v.collateralLines.length || null,
-          format: String,
-          submit: false,
-          size: "xs",
-          row: "totals",
         }),
         nf("hLoan", "Loan application details", { type: "heading" }),
         /* No Product Type here (human, 2026-11-12): it is picked on each drawdown. The sanction is
@@ -333,6 +318,7 @@ export function workflowForms(workspace) {
            until the maker types another (Form.jsx follow); the cap below still applies. */
         nf("requested", "Sanction Amount (₹)", {
           type: "amount",
+          pin: true, // kept in view at the bottom of the form while the rest scrolls under it (human, 2026-11-26)
           min: 1,
           minMessage: "Must be at least 1.",
           placeholder: "e.g. 20,00,000 or 20L",
@@ -345,16 +331,6 @@ export function workflowForms(workspace) {
             v.maxLoanAmount != null && v.requested > v.maxLoanAmount
               ? `Cannot exceed the max loan amount of ${indian(v.maxLoanAmount, true)}.`
               : "",
-        }),
-        // The application's existing penalCharges; the server caps it at 50%.
-        nf("penalCharges", "Penal interest (%)", {
-          tip: "Extra interest charged on overdue amounts, up to 50%",
-          type: "percent",
-          row: "terms",
-          size: "xs",
-          placeholder: "e.g. 2%",
-          check: (v) =>
-            v.penalCharges > 50 ? "Cannot be more than 50%." : undefined,
         }),
         // Fee/Charges: flow type, amount and date per row; posted on the facility when the
         // checker's Approve generates the Sanction No (server/integrations/sap/fees.mjs).
@@ -421,7 +397,6 @@ export function workflowForms(workspace) {
       [
         /* The sanction as saved, read only (human, 2026-11-04: "entire sanction detail with only
            collateral updation enabled"): the same sections as the sanction form. */
-        nf("hCustomer", "Customer and application details", { type: "heading" }),
         nf("companyCode", "Company code", {
           compute: () => p.companyCode,
           submit: false,

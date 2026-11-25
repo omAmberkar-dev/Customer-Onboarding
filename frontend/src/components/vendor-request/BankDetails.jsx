@@ -14,7 +14,7 @@ export default function BankDetails({ register, errors, watch, identity }) {
   const needsVerify = verifiable && accountDigits && identity.pending.includes('BANK') ? 'Verify the Bank Account Number to continue.' : undefined
 
   return (
-    <FormSection title="Bank Details">
+    <FormSection id="bank-details" title="Bank Details">
       {/* LAS's order: holder, bank and IFSC on the first line; the account number, its confirmation and the branch on the next. */}
       <div className="vr-grid">
         <Input

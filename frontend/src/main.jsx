@@ -19,6 +19,8 @@ import './styles/las/tableLayouts.css'
 import './styles/las/uniform.css'
 import './styles/las/skeleton.css'
 import './styles/las/motion.css'
+import './styles/theme.css'
+import './hooks/useTheme' // sets the first theme (the device preference) before anything is drawn
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

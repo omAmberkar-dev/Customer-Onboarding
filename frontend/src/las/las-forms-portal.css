@@ -284,7 +284,7 @@
 /* The drawdown form's Sanction collateral: the security reads as a name, the product type and ISIN stay whole. */
 .las-scope table[aria-label="Sanction collateral"] :is(th, td):first-child {
   width: auto !important;
-  min-width: 190px;
+  min-width: 150px;
 }
 .las-scope table[aria-label="Sanction collateral"] :is(th, td):nth-child(2),
 .las-scope table[aria-label="Sanction collateral"] :is(th, td):nth-child(3) {
@@ -387,8 +387,10 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+/* A system-filled value reads from the left, under its own caption (human, 2026-11-26: the values were off to the right of their labels). */
+.las-scope .readonly-value,
 .las-scope .readonly-value.amount {
-  text-align: right;
+  text-align: left;
 }
 .las-scope .field.is-total .readonly-value {
   padding: 3px 8px;
@@ -553,4 +555,21 @@
   padding: 6px var(--form-pad, 10px);
   background: #fff;
   border-bottom: 1px solid #e3ebf5;
+}
+
+/* A field at the right end of its row, its caption and value right-aligned (the drawdown's Available to draw). */
+.las-scope .form-row > .field.field-end {
+  margin-left: auto;
+  text-align: right;
+}
+.las-scope .form-row > .field.field-end .readonly-value,
+.las-scope .form-row > .field.field-end .readonly-value.amount {
+  text-align: right;
+}
+
+/* The KPI tile at the right end of its row keeps its text right-aligned. */
+.las-scope .form-row.kpi-row > .field.kpi.field-end,
+.las-scope .form-row.kpi-row > .field.kpi.field-end > span:first-child,
+.las-scope .form-row.kpi-row > .field.kpi.field-end .readonly-value {
+  text-align: right;
 }

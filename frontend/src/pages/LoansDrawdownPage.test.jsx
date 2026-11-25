@@ -155,11 +155,11 @@ describe('Loans & Drawdown (/drawdowns)', () => {
     await openRequestFor('100411')
     const form = dialog()
     expect(within(form).getByRole('heading', { name: 'Request a drawdown' })).toBeTruthy()
-    // The captions of LAS's fields in the order LAS shows them: the sanction is fixed (shown, not picked), and the
-    // Product category is left out of the portal's form.
+    // The captions of LAS's fields in the order LAS shows them: the sanction is fixed (shown, not picked); the Product category, the
+    // company code and the customer are left out of the portal's form (still sent).
     const captions = [...form.querySelectorAll('label.field > span:first-child')].map((s) => s.textContent.replace('*', '').trim())
     expect(captions).toEqual([
-      'Company code', 'Customer details', 'Sanction details',
+      'Sanction details',
       'Product Type', 'Drawdown start date', 'Drawdown end date', 'Drawdown amount (₹)', 'Interest category', 'Interest rate (%)',
       'Interest Frequency', 'Interest calc. method', 'Month end', 'Principal repayment type',
       'Total collateral value (₹)', 'Max eligible loan amount (₹)', 'Available to draw (₹)',

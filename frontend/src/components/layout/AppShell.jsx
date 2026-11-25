@@ -6,6 +6,7 @@ import FourthSignalMark from '../common/FourthSignalMark'
 import useAuth from '../../hooks/useAuth'
 import VendorProfilePanel from './VendorProfilePanel'
 import NotificationBell from './NotificationBell'
+import ThemeToggle from './ThemeToggle'
 import { NOTIFICATION_UNREAD_EVENT } from '../../utils/liveEvents'
 import { NAV_ITEMS, isActivePath, pageFor } from './navigation'
 import { OPEN_PROFILE_EVENT } from '../../utils/events'
@@ -290,6 +291,7 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
             </div>
             <div className="shell-topbar__right">
               {/* The ONE notifications icon only exists once onboarding is complete; below 768 px the Notification Center is in the left drawer. */}
+              <ThemeToggle />
               {user && isActive && <NotificationBell />}
               <AccountMenu name={name} canViewProfile={canViewProfile} onProfile={openProfile} onSignOut={handleSignOut} />
             </div>

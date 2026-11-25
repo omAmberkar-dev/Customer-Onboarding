@@ -103,7 +103,9 @@ function portalDrawdownFields(fields, { sanction: p, data } = {}) {
   return fields.filter((f) => f.name !== 'productId').map((f) => {
     if (fixed[f.name]) {
       const { value, label } = fixed[f.name]
-      return { ...f, type: undefined, options: undefined, then: undefined, compute: () => value || null, format: label, tip: READ_ONLY_TIP }
+      // The company code and the customer are not shown in the portal's popup (human, 2026-11-26): they are the customer's own and
+      // fixed, but still sent with the request. The sanction is shown.
+      return { ...f, type: undefined, options: undefined, then: undefined, compute: () => value || null, format: label, tip: READ_ONLY_TIP, hidden: f.name === 'proposalId' ? undefined : () => true }
     }
     if (f.name === 'rate')
       return {

@@ -56,7 +56,7 @@ function Phase({ phase, index, current, last }) {
           <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${look.badge}`}>{current && phase.state !== 'done' ? 'You are here' : look.words}</span>
         </div>
         <h3 className="mt-3 flex items-center text-[15px] font-extrabold text-navy-950">{phase.title}<InfoTip>{phase.description}</InfoTip></h3>
-        <ol className="mb-3 mt-3 grid gap-2.5 border-t border-[#edf0f4] pt-3" aria-label={`${phase.title} steps`}>
+        <ol className="mb-3 mt-3 grid flex-1 content-start gap-2.5 border-t border-[#edf0f4] pt-3" aria-label={`${phase.title} steps`}>
           {phase.steps.map((s) => {
             const step = LOOK[s.state]
             return (
@@ -71,7 +71,7 @@ function Phase({ phase, index, current, last }) {
             )
           })}
         </ol>
-        <p className="mt-auto flex items-center gap-1.5 border-t border-[#edf0f4] pt-2 text-[11px] font-medium text-slate-500"><Users size={12} aria-hidden="true" /> {phase.owner}</p>
+        <p style={{ marginTop: 'auto' }} className="flex items-center gap-1.5 border-t border-[#edf0f4] pt-2 text-[11px] font-medium text-slate-500"><Users size={12} aria-hidden="true" /> {phase.owner}</p>
       </article>
     </li>
   )

@@ -1,0 +1,133 @@
+/*
+ * Day / night. LAS's tokens (las/tokens.css) carry the night palette under :root[data-theme="dark"]; the portal's own pages are drawn
+ * with Tailwind's palette and a few hard-coded blues, so this sheet points those at the night palette too. Loaded last (main.jsx).
+ * The switch: components/layout/ThemeToggle.jsx; the theme: hooks/useTheme.js.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  background: #0d1724;
+  color: #d3e2f4;
+  --page-background: #0d1724;
+  --surface: #14212f;
+  --surface-subtle: #18222d;
+  --surface-head: #1b2633;
+  --surface-readonly: #1f2a37;
+  --surface-hover: #1a2531;
+  --border: #2d3a48;
+  --border-strong: #3a4a5c;
+  --divider: #243140;
+  --head: #e8f1fc;
+  --text: #d3e2f4;
+  --text-muted: #9fb2c8;
+  --text-tertiary: #7d90a6;
+  --primary: #4fa9f0;
+  --primary-dark: #7cc0f8;
+  --primary-soft: #17304a;
+  --primary-soft-border: #2f6ea8;
+  --focus: rgb(79 169 240 / 0.28);
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 14px rgb(0 0 0 / 0.28);
+  --shadow-md: 0 6px 18px rgb(0 0 0 / 0.4);
+  --shadow-pop: 0 11px 30px rgb(0 0 0 / 0.5);
+  --illo-surface: #14212f;
+  --illo-paper: #1f2a37;
+  --illo-line: #3a4a5c;
+  --illo-blue-soft: #1f3f61;
+  --illo-ink: #e8f1fc;
+  --color-navy-950: #e8f1fc;
+  --color-navy-900: #d3e2f4;
+  --color-navy-800: #b5c7dc;
+  --color-slate-50: #18222d;
+  --color-slate-100: #1f2a37;
+  --color-slate-200: #2d3a48;
+  --color-slate-300: #3a4a5c;
+  --color-slate-400: #6f8199;
+  --color-slate-500: #8fa2b8;
+  --color-slate-600: #a6b7cb;
+  --color-slate-700: #bccadb;
+  --color-slate-800: #d3e2f4;
+  --color-slate-900: #e8f1fc;
+  --color-brand-50: #17304a;
+  --color-brand-100: #1f3f61;
+  --color-brand-700: #7cc0f8;
+}
+/* The hard-coded colours of the pages (whole class tokens, so hover: and focus: variants are left alone). */
+:root[data-theme="dark"] body { background: var(--page-background); color: var(--text); }
+:root[data-theme="dark"] .bg-white { background-color: var(--surface); }
+:root[data-theme="dark"] :is([class~="bg-[#e8f1fc]"], [class~="bg-[#eef5fc]"]) { background-color: var(--primary-soft); }
+:root[data-theme="dark"] :is([class~="bg-[#f7fafd]"], [class~="bg-[#fafcfe]"], [class~="bg-[#f4f8fc]"]) { background-color: var(--surface-subtle); }
+:root[data-theme="dark"] [class~="bg-[#d3e7fa]"] { background-color: #1f3f61; }
+:root[data-theme="dark"] :is([class~="border-[#dce5ef]"], [class~="border-[#edf2f7]"], [class~="border-[#c5d5e5]"], [class~="border-[#edf0f4]"], [class~="border-[#eef0f3]"], [class~="border-[#eef3f8]"]) { border-color: var(--border); }
+:root[data-theme="dark"] :is([class~="border-[#b7d4f5]"], [class~="border-[#d3e7fa]"]) { border-color: var(--primary-soft-border); }
+:root[data-theme="dark"] :is([class~="text-[#243e58]"], [class~="text-[#3d5068]"]) { color: #d3e2f4; }
+:root[data-theme="dark"] [class~="text-[#5b708c]"] { color: var(--text-muted); }
+:root[data-theme="dark"] :is([class~="text-[#0f56c7]"], [class~="text-[#1769e8]"]) { color: #7cc0f8; }
+:root[data-theme="dark"] .app-field { background-color: var(--surface-subtle); color: var(--text); border-color: var(--border-strong); }
+
+/* The switch: the sun and the moon turn into each other. */
+.theme-toggle { position: relative; overflow: hidden; }
+.theme-toggle svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.35s ease;
+}
+.theme-toggle__moon { transform: rotate(-90deg) scale(0); opacity: 0; }
+.theme-toggle[data-theme-state="dark"] .theme-toggle__sun { transform: rotate(90deg) scale(0); opacity: 0; }
+.theme-toggle[data-theme-state="dark"] .theme-toggle__moon { transform: rotate(0) scale(1); opacity: 1; }
+.theme-toggle:hover { box-shadow: 0 0 0 4px var(--focus); }
+
+/* The change: a slanted curtain sweeps across the page, left to right going to night and right to left going to day, while the old
+   theme sinks back and dims. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; animation: theme-sink 0.9s cubic-bezier(0.65, 0, 0.35, 1) both; }
+::view-transition-new(root) { z-index: 2; }
+:root[data-theme-dir="ltr"]::view-transition-new(root) { animation: theme-sweep-ltr 0.9s cubic-bezier(0.65, 0, 0.35, 1) both; }
+:root[data-theme-dir="rtl"]::view-transition-new(root) { animation: theme-sweep-rtl 0.9s cubic-bezier(0.65, 0, 0.35, 1) both; }
+@keyframes theme-sweep-ltr {
+  from { clip-path: polygon(0 0, 0 0, -30% 100%, -30% 100%); }
+  to { clip-path: polygon(0 0, 130% 0, 100% 100%, 0 100%); }
+}
+@keyframes theme-sweep-rtl {
+  from { clip-path: polygon(100% 0, 100% 0, 130% 100%, 130% 100%); }
+  to { clip-path: polygon(100% 0, -30% 0, 0 100%, 100% 100%); }
+}
+@keyframes theme-sink {
+  to { transform: scale(0.97); filter: brightness(0.7) blur(2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) { animation: none; }
+  .theme-toggle svg { transition: none; }
+}
+
+/* The floating switch (App.jsx) for screens without a top bar; hidden where the top bar has its own. */
+.theme-float { position: fixed; right: 16px; bottom: 16px; z-index: 60; }
+.theme-float .theme-toggle { width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-pop); }
+body:has(.shell-topbar) .theme-float { display: none; }
+
+/* The frame (styles/shell.css): the rail, top bar, menus and page header read the --shell-* tokens and a few fixed whites, so night
+   mode has to set them too, or only the pages inside it turn dark. */
+:root[data-theme="dark"] {
+  --shell-head: #e8f1fc;
+  --shell-text: #d3e2f4;
+  --shell-muted: #9fb2c8;
+  --shell-faint: #7d90a6;
+  --shell-line: #2d3a48;
+  --shell-line-soft: #243140;
+  --shell-primary: #4fa9f0;
+  --shell-tint: #17304a;
+  --shell-hover: #1a2531;
+  --shell-ring: rgb(79 169 240 / 0.3);
+  --shell-danger: #ff8a96;
+  --shell-danger-tint: #3a1f26;
+  --shell-pop: 0 11px 30px rgb(0 0 0 / 0.5);
+}
+:root[data-theme="dark"] .shell-app { background: var(--page-background); }
+:root[data-theme="dark"] .shell-sidebar__panel,
+:root[data-theme="dark"] .shell-menu { background: var(--surface); }
+:root[data-theme="dark"] .shell-topbar { background: color-mix(in srgb, var(--surface) 95%, transparent); }
+:root[data-theme="dark"] .shell-brand__mark { background: var(--surface-subtle); }
+:root[data-theme="dark"] .shell-page-title h1 { color: var(--shell-head); }
+:root[data-theme="dark"] .shell-page-title p { color: var(--shell-muted); }
+:root[data-theme="dark"] .eyebrow { color: var(--primary); }
+:root[data-theme="dark"] .app-shell__main { background-color: var(--page-background); }

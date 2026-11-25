@@ -346,7 +346,7 @@ export function Form({
         tip={tipOf(f)}
         amount={!!f.format}
         size={fieldSize(f)}
-        className={[f.total && "is-total", f.kpi && "kpi"].filter(Boolean).join(" ")}
+        className={[f.total && "is-total", f.end && "field-end", f.kpi && "kpi"].filter(Boolean).join(" ")}
         // A worked-out figure of 0 reads blank, as none does (human, 2026-11-03).
         value={
           out[f.name] == null || out[f.name] === 0

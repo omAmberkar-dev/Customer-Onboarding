@@ -156,7 +156,7 @@ def test_las_lists_the_onboarding_documents_with_their_hashes(client):
     docs = {d["blob_name"]: d for d in body["documents"]}
     assert sorted(docs) == ["vendor_84/bank_b2.pdf", "vendor_84/gstin_c3.pdf", "vendor_84/pan_a1.pdf"]  # no agreement
     assert docs["vendor_84/pan_a1.pdf"] == {
-        "blob_name": "vendor_84/pan_a1.pdf", "doc_type": "pan", "las_doc_type": "D01", "type_label": "PAN card",
+        "blob_name": "vendor_84/pan_a1.pdf", "doc_type": "pan", "las_doc_type": "D01", "type_label": "PAN Card",
         "original_name": "my pan.pdf", "size": len(PAN), "mime_type": "application/pdf", "uploaded_at": "01 Nov 2026",
         "sha256": sha(PAN), "transfer": None}
     assert docs["vendor_84/gstin_c3.pdf"]["sha256"] == sha(LEGACY)  # computed from the bytes
@@ -245,7 +245,7 @@ def test_a_customer_stages_a_replacement(client):
     assert r.status_code == 201, r.get_json()
     body = r.get_json()
     assert {k: body[k] for k in ("kind", "doc_type", "type_label", "replaces", "original_name", "status", "note")} == {
-        "kind": "replace", "doc_type": "pan", "type_label": "PAN card", "replaces": "10000004001", "original_name": "new-pan.pdf",
+        "kind": "replace", "doc_type": "pan", "type_label": "PAN Card", "replaces": "10000004001", "original_name": "new-pan.pdf",
         "status": "update requested", "note": "Clearer scan"}
     (row,) = query(client, "SELECT * FROM document_change_request")
     assert row["sha256"] == sha(NEW_PAN) and row["las_doc_type"] == "D01" and row["staged_blob_name"].startswith("doc_change/vendor_84/pan_")
@@ -266,8 +266,8 @@ def test_a_customer_stages_a_replacement(client):
     ({}, b"MZ not a pdf", "x.pdf", 400, "is not a valid PDF"),
     ({}, b"%PDF" + b"x" * (5 * 1024 * 1024), "big.pdf", 400, "5 MB or smaller"),
     ({}, PAN, "again.pdf", 409, "already one of your documents"),
-    ({"replaces": "10000004002"}, NEW_PAN, "x.pdf", 400, "Choose the PAN card to replace"),  # their bank proof, not a PAN
-    ({"replaces": "99999"}, NEW_PAN, "x.pdf", 400, "Choose the PAN card to replace"),
+    ({"replaces": "10000004002"}, NEW_PAN, "x.pdf", 400, "Choose the PAN Card to replace"),  # their bank proof, not a PAN
+    ({"replaces": "99999"}, NEW_PAN, "x.pdf", 400, "Choose the PAN Card to replace"),
     ({"replaces": "abc"}, NEW_PAN, "x.pdf", 400, "Choose the document to replace"),
     ({"replaces": ""}, NEW_PAN, "x.pdf", 409, "Replace one instead"),  # LAS already holds a PAN card
     ({"replaces": "", "doc_type": "gstin"}, NEW_PAN, "x.pdf", 409, "still being moved"),  # their GST file awaits transfer
@@ -286,7 +286,7 @@ def test_an_added_document_and_one_open_request_per_type(client):
     r = stage(client, doc_type="aadhaar", replaces="")
     assert r.status_code == 201 and r.get_json()["kind"] == "add"
     again = stage(client, content=b"%PDF-1.4 other aadhaar", doc_type="aadhaar", replaces="")
-    assert again.status_code == 409 and "already have a Aadhaar card change" in again.get_json()["error"]
+    assert again.status_code == 409 and "already have a Aadhaar Card change" in again.get_json()["error"]
     # The same file under another type is a duplicate of the open request.
     assert stage(client, doc_type="other", replaces="", content=NEW_PAN).status_code == 409
 

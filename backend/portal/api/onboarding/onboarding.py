@@ -13,7 +13,7 @@ from mysql.connector import Error as MySQLError
 from portal.core import auth
 from portal.core.db import error_response, get_connection
 from portal.integrations import verification
-from portal.services import agreement_hold, application_history, demat, key_individuals, rejections
+from portal.services import agreement_hold, application_history, demat, document_checklist, key_individuals, rejections
 from portal.api.customer import agreements
 from portal.api.customer import change_requests
 from portal.api.customer import documents as document_routes
@@ -450,9 +450,22 @@ def save_my_draft():
         return error_response(err)
 
 
-def _mandatory_documents_error(vendor_id, vendor_type):
+def _entity_documents_error(vendor, people, documents):
+    """What an Organization's legal entity type still needs, or None (2026-11-25, human): every document of the entity's own group
+    (Partnership deed, Certificate of incorporation, ...; a sole proprietorship's registrations are optional) and each key individual's KYC kit (PAN card plus ID proof, address proof and
+    signature, one document may cover several). Banking and the identity kit of an individual stay as they were (optional)."""
+    result = document_checklist.checklist(vendor, people or [], documents)
+    lines = [m for m, s in zip(result["missing"], result["missingSlots"])
+             if s["kind"] in (document_checklist.BASE, document_checklist.KEY_INDIVIDUALS) and not s.get("optional")]
+    if not lines:
+        return None
+    return "Attach the mandatory documents before submitting: " + "; ".join(lines) + "."
+
+
+def _mandatory_documents_error(vendor_id, vendor_type, vendor=None, people=None):
     """Why the application cannot be submitted for its documents, or None: the mandatory types (mandatory_document_types) each
-    need an uploaded file. When document storage is not configured, or cannot be read, nothing can be checked (as LAS, whose
+    need an uploaded file, and for an Organization with a legal entity type its entity and key individual documents
+    (_entity_documents_error). When document storage is not configured, or cannot be read, nothing can be checked (as LAS, whose
     mandatory types come from SAP and are none when SAP is not set up), and the form's own check is what stands."""
     try:
         documents = document_routes._documents_for(vendor_id)
@@ -464,6 +477,8 @@ def _mandatory_documents_error(vendor_id, vendor_type):
     uploaded = {document.get("type") for document in documents}
     missing = [document_routes.DOCUMENT_TYPES[key][0] for key in mandatory_document_types(vendor_type) if key not in uploaded]
     if not missing:
+        if vendor and vendor.get("legal_entity_type") in document_checklist.CONFIG["entity_documents"] and vendors.is_organization(vendor_type):
+            return _entity_documents_error(vendor, people, documents)
         return None
     names = [f"the {label}" for label in missing]
     listed = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
@@ -536,7 +551,7 @@ def submit_my_application():
         if verification_error:
             return jsonify({"error": verification_error[0]}), verification_error[1]
         # The mandatory supporting documents (the PAN card, and an Individual's Aadhaar card) must be uploaded.
-        documents_error = _mandatory_documents_error(vendor_id, final.get("vendor_type"))
+        documents_error = _mandatory_documents_error(vendor_id, final.get("vendor_type"), {**final, "legal_entity_type": entity}, people)
         if documents_error:
             return jsonify({"error": documents_error, "field": "documents"}), 400
 

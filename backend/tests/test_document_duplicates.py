@@ -75,7 +75,7 @@ def test_each_upload_keeps_its_hash(up):
 def test_the_same_file_twice_in_one_upload_is_refused(up):
     r = post(up, {"pan": [(PAN, "pan.pdf")], "bank": [(PAN, "copy.pdf")]})
     assert r.status_code == 400
-    assert r.get_json()["error"] == "Bank account proof: copy.pdf is the same file as pan.pdf. Attach each document once."
+    assert r.get_json()["error"] == "Bank Account Proof: copy.pdf is the same file as pan.pdf. Attach each document once."
     r = post(up, {"other": [(BANK, "a.pdf"), (BANK, "b.pdf")]})
     assert r.status_code == 400 and "is the same file as a.pdf" in r.get_json()["error"]
     assert up.container.uploaded == []

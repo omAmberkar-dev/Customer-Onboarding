@@ -1,31 +1,31 @@
 {
   "_about": "Required documents by legal entity type (2026-11-24; key individuals feature guide, appendix). Configuration, not code: edit it to change what is asked, no release needed. A type id is lower-case letters, digits and underscores, starting with a letter, at most 64 characters, and is shared EXACTLY with LAS; the label is this product's screen wording. Groups: items = every one needed; anyOf + need = any N of them; a `when` names a condition of the customer (registered: has a registration number, gst: is GST-registered).",
   "types": {
-    "pan": {"label": "PAN card"},
-    "aadhaar": {"label": "Aadhaar card"},
+    "pan": {"label": "PAN Card"},
+    "aadhaar": {"label": "Aadhaar Card"},
     "passport": {"label": "Passport"},
-    "driving_licence": {"label": "Driving licence"},
+    "driving_licence": {"label": "Driving Licence"},
     "voter_id": {"label": "Voter ID"},
-    "signature_verification": {"label": "Banker signature verification"},
-    "udyam_certificate": {"label": "Udyam MSME certificate"},
-    "gstin": {"label": "GST registration certificate"},
-    "shop_establishment_licence": {"label": "Shop and establishment licence"},
-    "partnership_deed": {"label": "Partnership deed"},
-    "registration_certificate": {"label": "Registration certificate"},
-    "authority_letter": {"label": "Authority letter from partners"},
-    "llp_resolution": {"label": "LLP resolution"},
-    "memorandum_articles": {"label": "Memorandum and Articles of Association"},
-    "cin": {"label": "CIN / certificate of incorporation"},
-    "board_resolution": {"label": "Board resolution"},
-    "huf_declaration": {"label": "HUF letter signed by all co-parceners"},
-    "huf_ca_letter": {"label": "CA-certified letter confirming all co-parceners"},
-    "huf_authorisation_letter": {"label": "HUF authorisation letter signed by all co-parceners"},
-    "huf_bank_statement": {"label": "Bank statement of the HUF (address proof)"},
-    "trust_deed": {"label": "Trust deed"},
-    "trust_resolution": {"label": "Trust resolution"},
-    "bank": {"label": "Bank account proof"},
-    "field_investigation_report": {"label": "Field investigation report"},
-    "other": {"label": "Other supporting document", "max_files": 3}
+    "signature_verification": {"label": "Banker Signature Verification"},
+    "udyam_certificate": {"label": "Udyam MSME Certificate"},
+    "gstin": {"label": "GST Registration Certificate"},
+    "shop_establishment_licence": {"label": "Shop and Establishment Licence"},
+    "partnership_deed": {"label": "Partnership Deed"},
+    "registration_certificate": {"label": "Registration Certificate", "hint": "Registration certificate (registered firms and trusts)"},
+    "authority_letter": {"label": "Authority Letter", "hint": "Authority letter from the partners"},
+    "llp_resolution": {"label": "LLP Resolution", "hint": "LLP resolution authorising this application"},
+    "memorandum_articles": {"label": "Memorandum & Articles", "hint": "Memorandum and Articles of Association"},
+    "cin": {"label": "Certificate of Incorporation", "hint": "Certificate of incorporation (CIN)"},
+    "board_resolution": {"label": "Board Resolution", "hint": "Board resolution authorising this application"},
+    "huf_declaration": {"label": "HUF Letter", "hint": "HUF letter / declaration (Annexure 2) signed by all co-parceners"},
+    "huf_ca_letter": {"label": "CA Certificate", "hint": "CA-certified letter confirming all co-parceners"},
+    "huf_authorisation_letter": {"label": "HUF Authorisation Letter", "hint": "Authorisation letter signed by all co-parceners"},
+    "huf_bank_statement": {"label": "HUF Bank Statement", "hint": "Bank statement of the HUF, used as address proof"},
+    "trust_deed": {"label": "Trust Deed"},
+    "trust_resolution": {"label": "Trust Resolution", "hint": "Trust resolution authorising this application"},
+    "bank": {"label": "Bank Account Proof"},
+    "field_investigation_report": {"label": "Field Investigation Report"},
+    "other": {"label": "Other Supporting Document", "max_files": 3}
   },
   "identity_kit": {
     "mandatory": "pan",
@@ -37,22 +37,22 @@
   },
   "entity_documents": {
     "Sole proprietorship": {
-      "title": "Business Registration", "anyOf": ["udyam_certificate", "gstin", "shop_establishment_licence"], "need": 2,
+      "title": "Business Registration", "optional": true, "anyOf": ["udyam_certificate", "gstin", "shop_establishment_licence"], "need": 2,
       "note": "Only a document that shows the business address counts."
     },
     "Partnership": {
       "title": "Partnership Documents",
       "items": [
-        {"type": "pan", "label": "PAN card of the partnership firm"},
+        {"type": "pan", "hint": "PAN card of the partnership firm"},
         {"type": "partnership_deed"},
-        {"type": "registration_certificate", "when": "registered"},
+        {"type": "registration_certificate", "when": "registered", "hint": "Only for a registered partnership firm"},
         {"type": "authority_letter"}
       ]
     },
     "LLP": {
       "title": "LLP Documents",
       "items": [
-        {"type": "pan", "label": "PAN card of the partnership firm"},
+        {"type": "pan", "hint": "PAN card of the partnership firm"},
         {"type": "partnership_deed"},
         {"type": "registration_certificate", "when": "registered"},
         {"type": "authority_letter"},
@@ -61,19 +61,19 @@
     },
     "Private limited company": {
       "title": "Company Documents",
-      "items": [{"type": "pan", "label": "PAN card of the company"}, {"type": "memorandum_articles"}, {"type": "cin", "label": "Certificate of incorporation"}, {"type": "board_resolution"}]
+      "items": [{"type": "pan", "hint": "PAN card of the company"}, {"type": "memorandum_articles"}, {"type": "cin"}, {"type": "board_resolution"}]
     },
     "Public limited company": {
       "title": "Company Documents",
-      "items": [{"type": "pan", "label": "PAN card of the company"}, {"type": "memorandum_articles"}, {"type": "cin", "label": "Certificate of incorporation"}, {"type": "board_resolution"}]
+      "items": [{"type": "pan", "hint": "PAN card of the company"}, {"type": "memorandum_articles"}, {"type": "cin", "label": "Certificate of incorporation"}, {"type": "board_resolution"}]
     },
     "HUF": {
       "title": "HUF Documents",
-      "items": [{"type": "pan", "label": "PAN card of the HUF"}, {"type": "huf_declaration"}, {"type": "huf_ca_letter"}, {"type": "huf_authorisation_letter"}, {"type": "huf_bank_statement"}]
+      "items": [{"type": "pan", "hint": "PAN card of the HUF"}, {"type": "huf_declaration"}, {"type": "huf_ca_letter"}, {"type": "huf_authorisation_letter"}, {"type": "huf_bank_statement"}]
     },
     "Trust": {
       "title": "Trust Documents",
-      "items": [{"type": "pan", "label": "PAN card of the trust"}, {"type": "trust_deed"}, {"type": "registration_certificate"}, {"type": "trust_resolution"}]
+      "items": [{"type": "pan", "hint": "PAN card of the trust"}, {"type": "trust_deed"}, {"type": "registration_certificate"}, {"type": "trust_resolution"}]
     }
   },
   "banking": {"title": "Banking and Tax", "items": [{"type": "bank"}, {"type": "gstin", "when": "gst"}]},

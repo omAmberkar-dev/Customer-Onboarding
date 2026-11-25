@@ -103,11 +103,11 @@ def test_the_mandatory_documents_must_be_uploaded(life, monkeypatch):
     # An Individual's mandatory document is the Aadhaar card alone (2026-11-17, vendors.mandatory_document_types).
     r = submit(life, headers, **PERSON)
     assert r.status_code == 400
-    assert r.get_json() == {"error": "Attach the Aadhaar card before submitting: it is mandatory.", "field": "documents"}
+    assert r.get_json() == {"error": "Attach the Aadhaar Card before submitting: it is mandatory.", "field": "documents"}
     # A PAN card does not stand in for the Aadhaar card of an Individual.
     container.blobs[f"vendor_{vid}/pan_b.pdf"] = Blob(f"vendor_{vid}/pan_b.pdf", "pan")
     r = submit(life, headers, **PERSON)
-    assert r.get_json()["error"] == "Attach the Aadhaar card before submitting: it is mandatory."
+    assert r.get_json()["error"] == "Attach the Aadhaar Card before submitting: it is mandatory."
     # An Organization gives its PAN card instead, and no Aadhaar card.
     assert submit(life, headers).status_code == 200
     assert life.one("SELECT status FROM vendor WHERE vendor_id = ?", (vid,)) == {"status": "Pending"}
@@ -120,11 +120,11 @@ def test_switching_from_organization_to_individual_makes_the_aadhaar_card_mandat
     # Saved as an Organization (no Aadhaar card needed), then submitted as an Individual: the type sent is the one that counts.
     assert life.client.put("/vendors/me/draft", headers=headers, json={"vendor_type": "Organization"}).status_code == 200
     r = submit(life, headers, **PERSON)
-    assert (r.status_code, r.get_json()) == (400, {"error": "Attach the Aadhaar card before submitting: it is mandatory.", "field": "documents"})
+    assert (r.status_code, r.get_json()) == (400, {"error": "Attach the Aadhaar Card before submitting: it is mandatory.", "field": "documents"})
     # The type saved in the draft counts when the form does not resend it.
     assert life.client.put("/vendors/me/draft", headers=headers, json={"vendor_type": "Individual"}).status_code == 200
     r = life.client.post("/vendors/me/submit", headers=headers, json={"details": {k: v for k, v in {**DETAILS, **PERSON}.items() if k != "vendor_type"}})
-    assert r.get_json()["error"] == "Attach the Aadhaar card before submitting: it is mandatory."
+    assert r.get_json()["error"] == "Attach the Aadhaar Card before submitting: it is mandatory."
     assert life.one("SELECT status FROM vendor WHERE vendor_id = ?", (vid,))["status"] != "Pending"
     container.blobs[f"vendor_{vid}/aadhaar_a.pdf"] = Blob(f"vendor_{vid}/aadhaar_a.pdf", "aadhaar")
     assert submit(life, headers, **PERSON).status_code == 200
@@ -209,7 +209,7 @@ def test_the_resubmit_is_held_to_the_mandatory_documents_but_a_draft_never_is(li
     # Saving progress is never held back for a document.
     assert life.client.put("/vendors/me/draft", headers=headers, json={"branch_name": "Fort"}).status_code == 200
     r = submit(life, headers, **PERSON)
-    assert (r.status_code, r.get_json()["error"]) == (400, "Attach the Aadhaar card before submitting: it is mandatory.")
+    assert (r.status_code, r.get_json()["error"]) == (400, "Attach the Aadhaar Card before submitting: it is mandatory.")
     assert life.one("SELECT status FROM vendor WHERE vendor_id = ?", (vid,)) == {"status": "returned"}
     container.blobs[f"vendor_{vid}/aadhaar_b.pdf"] = Blob(f"vendor_{vid}/aadhaar_b.pdf", "aadhaar")
     assert submit(life, headers, **PERSON).status_code == 200

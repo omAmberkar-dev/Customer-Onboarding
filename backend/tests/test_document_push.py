@@ -57,7 +57,7 @@ class FakeLas:
 
 def test_the_manifest_has_the_bytes_of_held_files_only(store):
     first = documents.documents_for_las(7)
-    assert [d["type"] for d in first] == ["Aadhaar card", "PAN card"]
+    assert [d["type"] for d in first] == ["Aadhaar Card", "PAN Card"]
     assert all(set(d) == {"id", "type", "doc_type", "original_name", "size", "content_base64"} for d in first)
     documents.release_pushed(7)
     after = documents.documents_for_las(7)

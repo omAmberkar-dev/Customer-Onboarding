@@ -49,7 +49,7 @@ def client(tmp_path, monkeypatch):
     db.close()
     monkeypatch.setattr(las_integration, "get_connection", lambda: sqlite_db.Connection(path))
     monkeypatch.setitem(las_integration.deps, "profile_fields", lambda: ["vendor_id", "email", "vendor_legal_name", "pan", "gstin", "demat_id", "dp_id", "bo_id", "depository", "account_holder_name", "bank_name", "branch_name", "bank_account_no", "ifsc_code", "status", "submission_round", "submitted_at"])
-    monkeypatch.setitem(las_integration.deps, "documents", lambda vendor_id: [{"id": "pan_1", "type": "PAN card", "original_name": "pan.pdf", "size": 3, "content_base64": "JVBE"}])
+    monkeypatch.setitem(las_integration.deps, "documents", lambda vendor_id: [{"id": "pan_1", "type": "PAN Card", "original_name": "pan.pdf", "size": 3, "content_base64": "JVBE"}])
     # The audit_log demat fallback: none here unless a test sets it (the table has the demat column).
     monkeypatch.setitem(las_integration.deps, "extra_details", lambda vendor_id: {})
     monkeypatch.setenv("LAS_INTEGRATION_KEY", KEY)
@@ -82,7 +82,7 @@ def test_queues_list_only_submitted_portal_applications(client):
 def test_application_details_include_demat_and_documents(client):
     body = call(client, "get", "/las/applications/84").get_json()
     assert body["queue"] == "maker" and body["details"]["demat_id"] == "12081600"
-    assert body["documents"] == [{"id": "pan_1", "type": "PAN card", "original_name": "pan.pdf", "size": 3, "content_base64": "JVBE"}]
+    assert body["documents"] == [{"id": "pan_1", "type": "PAN Card", "original_name": "pan.pdf", "size": 3, "content_base64": "JVBE"}]
     assert call(client, "get", "/las/applications/86").status_code == 404  # not a portal application
 
 
@@ -259,7 +259,7 @@ def held_names(client, vendor_id):
 
 def test_application_serves_each_document_with_its_file(held):
     docs = call(held, "get", "/las/applications/84").get_json()["documents"]
-    assert [d["type"] for d in docs] == ["Aadhaar card", "PAN card"]
+    assert [d["type"] for d in docs] == ["Aadhaar Card", "PAN Card"]
     for d in docs:
         assert set(d) == {"id", "type", "doc_type", "original_name", "size", "content_base64"}  # exactly this, no blob_name
         assert isinstance(d["id"], str) and d["id"]

@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useRef, useState } from 'react'
-import { AlertCircle, Eye, FileText, UploadCloud, X } from 'lucide-react'
+import { AlertCircle, Eye, FileText, Info, UploadCloud, X } from 'lucide-react'
 import StatusBadge from '../common/StatusBadge'
 import Loader from '../common/Loader'
 import FormSection from './FormSection'
@@ -273,10 +273,10 @@ function buildSections(checklist, required) {
     return [{ id: 'all', title: '', note: '', rows: documentTypes.map((type) => ({ key: type.key, type, required: required.includes(type.key) })) }]
   }
   return checklist.groups.map((group) => {
-    const slot = (type, label, isRequired) => ({ key: slotKey(type, group.holder), type: { ...typeMeta(type), key: slotKey(type, group.holder), label: label || typeMeta(type).label }, required: isRequired })
+    const slot = (type, label, isRequired, hint = '') => ({ key: slotKey(type, group.holder), type: { ...typeMeta(type), key: slotKey(type, group.holder), label: label || typeMeta(type).label, hint: hint || typeMeta(type).hint }, required: isRequired })
     let rows
     if (group.mode === 'coverage') rows = group.types.map((type) => slot(type, '', type === group.mandatory))
-    else rows = (group.items || []).map((item) => slot(item.type, item.label, group.mode === 'all' && group.kind !== 'fieldInvestigation'))
+    else rows = (group.items || []).map((item) => slot(item.type, item.label, group.mode === 'all' && group.kind !== 'fieldInvestigation', item.hint))
     const note = group.mode === 'anyOf' ? group.note || `Any ${group.need} of these` : group.mode === 'coverage' ? 'PAN card, plus an ID proof, an address proof and a signature (one document can cover more than one)' : group.note || ''
     return { id: group.id, title: group.title, note, satisfied: group.satisfied, rows }
   })
@@ -327,8 +327,9 @@ export default function SupportingDocuments({ documents, onPick, onRemovePicked,
                     onClick={() => choose(type.key)}
                     onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(type.key) } }}
                   >
-                    <span role="cell" className="vr-docrow-type" title={type.label}>
+                    <span role="cell" className="vr-docrow-type" title={type.hint || type.label}>
                       {type.label}{isRequired && <b aria-label="Mandatory"> *</b>}
+                      {type.hint && <Info size={13} className="vr-docrow-info" aria-label={type.hint} role="img"><title>{type.hint}</title></Info>}
                     </span>
                     <span role="cell" className="vr-docrow-file" title={first?.name}>{first?.name || '—'}</span>
                     <span role="cell"><StatusBadge tone={status.tone}>{status.label}</StatusBadge></span>

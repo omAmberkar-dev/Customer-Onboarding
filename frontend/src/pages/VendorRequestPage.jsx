@@ -20,7 +20,7 @@ import ReturnedBanner from '../components/vendor-request/ReturnedBanner'
 import SupportingDocuments from '../components/vendor-request/SupportingDocuments'
 import DocumentPreview from '../components/vendor-request/DocumentPreview'
 import { documentPreviewItems, fileKey } from '../utils/documentPreview'
-import { documentTypes, splitSlot, typeMeta } from '../data/documentTypes'
+import { documentTypes, slotKey, splitSlot, typeMeta } from '../data/documentTypes'
 import useVendorRequest from '../hooks/useVendorRequest'
 import useAuth from '../hooks/useAuth'
 import useIdentityVerification from '../hooks/useIdentityVerification'
@@ -140,13 +140,25 @@ export default function VendorRequestPage() {
   // uploaded file counts. Once the customer tried to go on without them, the slots and the alert say which are missing, until
   // they are uploaded. A draft is never held back for them.
   const requiredDocuments = storageConfigured ? mandatoryDocumentKeys(values.vendorType) : []
-  const missingDocuments = requiredDocuments.filter((key) => !existingDocuments[key]?.length)
+  // An Organization with a legal entity type also needs that entity's own documents and each key individual's KYC (the checklist's
+  // base and keyIndividuals groups; the server checks the same at submit). `missingSlots` is what the checklist still lacks.
+  const entitySlots = storageConfigured && values.vendorType === 'Organization' && values.legalEntityType && checklist
+    ? (checklist.missingSlots || []).filter((slot) => (slot.kind === 'base' || slot.kind === 'keyIndividuals') && !slot.optional) : []
+  const missingDocuments = [
+    ...requiredDocuments.filter((key) => !existingDocuments[key]?.length),
+    ...entitySlots.filter((slot) => slot.type).map((slot) => slotKey(slot.type, slot.holder)),
+  ].filter((key, index, all) => all.indexOf(key) === index)
+  const shownRequired = [...requiredDocuments, ...((storageConfigured && checklist && values.legalEntityType && values.vendorType === 'Organization' ? checklist.groups || [] : [])
+    .filter((group) => group.kind === 'base' && !group.optional).flatMap((group) => (group.mode === 'all' ? group.items.map((item) => slotKey(item.type, group.holder)) : [])))]
+  const entityProblems = entitySlots.map((slot) => (slot.kind === 'keyIndividuals' ? `${slot.groupTitle}: ${slot.label}` : slot.label))
   const [documentsTried, setDocumentsTried] = useState(false)
   // The partners, directors, co-parceners or trustees (an Organization whose legal entity type has them): complete before moving past step 1.
   const peopleApply = values.vendorType === 'Organization' && Boolean(roleOf(values.legalEntityType))
   const peopleMissing = peopleApply ? missingForPeople(values.legalEntityType, values.keyIndividuals || []) : []
   const [peopleTried, setPeopleTried] = useState(false)
-  const documentsProblem = missingDocuments.length ? mandatoryDocumentsMessage(missingDocuments.map(documentLabel)) : ''
+  const basicLabels = requiredDocuments.filter((key) => !existingDocuments[key]?.length && !entitySlots.some((slot) => slot.type === key && !slot.holder)).map(documentLabel)
+  const documentsBlocked = missingDocuments.length > 0 || entitySlots.length > 0
+  const documentsProblem = documentsBlocked ? mandatoryDocumentsMessage([...basicLabels, ...entityProblems]) : ''
 
   // --- Returned application: where each flagged item stands --------------------------------------------------
   const fieldChanged = (name) => (name === 'vendorPhone'
@@ -379,7 +391,7 @@ export default function VendorRequestPage() {
         setCheckingDuplicates(false)
       }
     }
-    if (step === 3 && missingDocuments.length) {
+    if (step === 3 && documentsBlocked) {
       setDocumentsTried(true)
       setTimeout(() => document.querySelector('[data-missing]')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }), 0)
       return
@@ -430,7 +442,7 @@ export default function VendorRequestPage() {
       toTop()
       return
     }
-    if (missingDocuments.length) {
+    if (documentsBlocked) {
       setDocumentsTried(true)
       setStep(3)
       toTop()
@@ -500,7 +512,7 @@ export default function VendorRequestPage() {
             flags={documentFlags}
             onConfirm={confirmDocument}
             onUnconfirm={unconfirmDocument}
-            required={requiredDocuments}
+            required={shownRequired}
             checklist={values.vendorType === 'Organization' && values.legalEntityType ? checklist : null}
             missing={documentsTried ? missingDocuments : []}
           />

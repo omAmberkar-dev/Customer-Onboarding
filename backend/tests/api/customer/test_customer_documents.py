@@ -19,7 +19,7 @@ KEY = "test-documents-key"
 PDF = b"%PDF-1.4\n" + b"x" * 150_000 + b"\n%%EOF"
 DOCS = {
     "84": [
-        {"id": "10000004001", "docType": "D01", "typeLabel": "PAN card", "fileName": "pan.pdf", "mimeType": "application/pdf",
+        {"id": "10000004001", "docType": "D01", "typeLabel": "PAN Card", "fileName": "pan.pdf", "mimeType": "application/pdf",
          "size": len(PDF), "version": "00", "uploadedOn": "2026-11-02", "changedOn": "", "heldBy": "LAS", "createdBy": "las_maker1"},
         {"id": "10000004009", "docType": "D06", "typeLabel": "Other supporting documents", "fileName": "notes.html",
          "mimeType": "text/html", "size": 18, "version": "01", "uploadedOn": "2026-11-02", "changedOn": "2026-11-03"},
@@ -109,7 +109,7 @@ def test_the_list_is_the_signed_in_customers_with_only_the_screens_fields(client
     body = r.get_json()
     assert body["onboarded"] is True and body["stage"] == "active"
     assert [d["id"] for d in body["documents"]] == ["10000004001", "10000004009"]
-    assert body["documents"][0] == {"id": "10000004001", "docType": "D01", "typeLabel": "PAN card", "fileName": "pan.pdf",
+    assert body["documents"][0] == {"id": "10000004001", "docType": "D01", "typeLabel": "PAN Card", "fileName": "pan.pdf",
                                     "mimeType": "application/pdf", "size": len(PDF), "version": "00", "uploadedOn": "2026-11-02",
                                     "changedOn": "", "heldBy": "LAS"}
     text = r.get_data(as_text=True)

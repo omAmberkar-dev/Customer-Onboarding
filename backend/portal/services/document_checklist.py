@@ -29,6 +29,10 @@ def label_of(doc_type):
     return CONFIG["types"].get(doc_type, {}).get("label") or doc_type.replace("_", " ").capitalize()
 
 
+def hint_of(doc_type):
+    return CONFIG["types"].get(doc_type, {}).get("hint", "")
+
+
 def known_types():
     return list(CONFIG["types"])
 
@@ -47,7 +51,7 @@ def _items(raw, conditions):
         entry = item if isinstance(item, dict) else {"type": item}
         if entry.get("when") and not conditions.get(entry["when"]):
             continue
-        out.append({"type": entry["type"], "label": entry.get("label") or label_of(entry["type"])})
+        out.append({"type": entry["type"], "label": entry.get("label") or label_of(entry["type"]), "hint": entry.get("hint") or hint_of(entry["type"])})
     return out
 
 
@@ -74,9 +78,10 @@ def groups_for(vendor, people):
     if spec and "anyOf" in spec:
         items = _items(spec["anyOf"], conditions)
         groups.append({"id": "entity", "kind": BASE, "title": spec["title"], "holder": "", "mode": "anyOf", "need": int(spec["need"]),
-                       "items": items, "types": [i["type"] for i in items], "note": spec.get("note", "")})
+                       "items": items, "types": [i["type"] for i in items], "note": spec.get("note", ""), "optional": bool(spec.get("optional"))})
     elif spec:
         groups.append(_items_group("entity", BASE, spec["title"], _items(spec["items"], conditions), spec.get("note", "")))
+        groups[-1]["optional"] = bool(spec.get("optional"))
     if role:
         for n, person in enumerate(people or [], start=1):
             pan = str(person.get("pan") or "").strip().upper()
@@ -142,7 +147,7 @@ def _evaluate(group, present, entity_level_types):
     group["satisfied"] = satisfied
     return [{"groupId": group["id"], "holder": group["holder"], "kind": group["kind"], "groupTitle": title,
              **({"type": s["type"]} if "type" in s else {"type": None}), **({"attribute": s["attribute"]} if "attribute" in s else {}),
-             "label": s["label"], "options": s["options"], "status": "Missing"} for s in slots]
+             "label": s["label"], "options": s["options"], "status": "Missing", "optional": bool(group.get("optional"))} for s in slots]
 
 
 def checklist(vendor, people, documents):

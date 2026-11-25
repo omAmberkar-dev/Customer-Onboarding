@@ -109,13 +109,13 @@ def test_a_passport_covers_id_address_and_signature_an_aadhaar_covers_id_and_add
 def test_a_kit_is_satisfied_by_a_pan_card_and_one_document_for_each_attribute():
     result = dc.checklist({"vendor_type": "Individual"}, [], docs(("pan", ""), ("passport", "")))
     assert result["groups"][0]["satisfied"] is True
-    assert result["missing"] == ["Bank account proof"]
+    assert result["missing"] == ["Bank Account Proof"]
 
 
 def test_any_two_of_three_registrations_for_a_sole_proprietorship():
     one = dc.checklist(org("Sole proprietorship"), [], docs(("gstin", "")))
     assert one["groups"][0]["satisfied"] is False
-    assert [s["label"] for s in one["missingSlots"] if s["groupId"] == "entity"] == ["Any 1 more of: Udyam MSME certificate, Shop and establishment licence"]
+    assert [s["label"] for s in one["missingSlots"] if s["groupId"] == "entity"] == ["Any 1 more of: Udyam MSME Certificate, Shop and Establishment Licence"]
     two = dc.checklist(org("Sole proprietorship"), [], docs(("gstin", ""), ("udyam_certificate", "")))
     assert two["groups"][0]["satisfied"] is True
 
@@ -133,7 +133,7 @@ def test_a_legacy_unheld_pan_is_the_companys_own():
 
 def test_missing_sentences_carry_the_group_title_for_per_person_kits_only():
     result = dc.checklist(org("Partnership"), people(PAN_A), [])
-    assert "Partner 1 KYC: PAN card" in result["missing"] and "Partnership deed" in result["missing"]
+    assert "Partner 1 KYC: PAN Card" in result["missing"] and "Partnership Deed" in result["missing"]
     assert not any("Authorised Signatory" in m for m in result["missing"])
 
 
@@ -147,7 +147,7 @@ def test_type_groups_and_labels_say_what_each_picker_offers():
     result = dc.checklist(org("Partnership"), people(PAN_A), [])
     kit = [t for t in result["typeGroups"] if t["id"] == f"ki:{PAN_A}"][0]
     assert kit["holder"] == f"ki:{PAN_A}" and "passport" in kit["types"] and "partnership_deed" not in kit["types"]
-    assert result["labels"]["partnership_deed"] == "Partnership deed" and "other" in result["types"]
+    assert result["labels"]["partnership_deed"] == "Partnership Deed" and "other" in result["types"]
 
 
 # ---- The upload's holder rule -----------------------------------------------------------------------------------------------

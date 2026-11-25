@@ -1076,6 +1076,16 @@
 .vr-docrow-type b {
   color: var(--vr-danger);
 }
+.vr-docrow-info {
+  display: inline-block;
+  margin-left: 5px;
+  vertical-align: -2px;
+  color: var(--vr-muted);
+  cursor: help;
+}
+.vr-docrow-info:hover {
+  color: var(--vr-blue);
+}
 .vr-docrow-file {
   overflow: hidden;
   color: var(--vr-muted);

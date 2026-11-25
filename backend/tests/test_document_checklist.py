@@ -50,10 +50,13 @@ def test_an_individual_and_a_sole_proprietor_are_their_own_signatory_with_one_ki
 
 
 def test_an_unmapped_or_unset_entity_type_says_so_and_lists_only_banking():
-    for entity in ("", "Other", "Cooperative"):
+    for entity in ("", "Cooperative"):
         result = dc.checklist(org(entity), people(PAN_A), [])
         assert [g["kind"] for g in result["groups"]] == ["banking"]
         assert result["notes"] == [dc.NOT_MAPPED]
+    # Other has its own group (the organisation's PAN card), so it is mapped.
+    assert [g["kind"] for g in dc.checklist(org("Other"), [], [])["groups"]] == ["base", "banking"]
+    assert dc.checklist(org("Other"), [], [])["notes"] == []
     assert dc.checklist(org("Partnership"), [], [])["notes"] == []
 
 

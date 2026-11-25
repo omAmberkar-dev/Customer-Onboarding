@@ -71,6 +71,10 @@
       "title": "HUF Documents",
       "items": [{"type": "pan", "hint": "PAN card of the HUF"}, {"type": "huf_declaration"}, {"type": "huf_ca_letter"}, {"type": "huf_authorisation_letter"}, {"type": "huf_bank_statement"}]
     },
+    "Other": {
+      "title": "Organization Documents",
+      "items": [{"type": "pan", "label": "PAN card of the organisation"}]
+    },
     "Trust": {
       "title": "Trust Documents",
       "items": [{"type": "pan", "hint": "PAN card of the trust"}, {"type": "trust_deed"}, {"type": "registration_certificate"}, {"type": "trust_resolution"}]

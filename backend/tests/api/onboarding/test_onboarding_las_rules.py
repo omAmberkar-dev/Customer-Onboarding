@@ -110,7 +110,7 @@ def test_the_mandatory_documents_must_be_uploaded(life, monkeypatch):
     assert r.get_json()["error"] == "Attach the Aadhaar Card before submitting: it is mandatory."
     # An Organization gives its PAN card and its GST registration certificate (2026-11-25), and no Aadhaar card.
     r = submit(life, headers)
-    assert (r.status_code, r.get_json()) == (400, {"error": "Attach the GST registration certificate before submitting: it is mandatory.", "field": "documents"})
+    assert (r.status_code, r.get_json()) == (400, {"error": "Attach the GST Registration Certificate before submitting: it is mandatory.", "field": "documents"})
     container.blobs[f"vendor_{vid}/gstin_c.pdf"] = Blob(f"vendor_{vid}/gstin_c.pdf", "gstin")
     assert submit(life, headers).status_code == 200
     assert life.one("SELECT status FROM vendor WHERE vendor_id = ?", (vid,)) == {"status": "Pending"}

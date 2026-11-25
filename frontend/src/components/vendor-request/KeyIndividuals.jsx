@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CheckCircle2, Plus, Trash2 } from 'lucide-react'
 import FormSection from './FormSection'
+import { useFlags } from '../../context/flags-context'
 import { verifyIdentity } from '../../api/verification'
 import { MAX_INDIVIDUALS, PAN_PATTERN, blankPerson, isVerified, missingForPeople, roleOf } from '../../utils/keyIndividuals'
 
@@ -21,6 +22,7 @@ function Field({ label, required, children }) {
 // The key individuals of an Organization, one card each (partners, directors, co-parceners or trustees by legal entity type).
 // `people` is the form list and `onChange` replaces it; each PAN is verified here (the server proves it back with an attestation).
 export default function KeyIndividuals({ entityType, people, onChange, tried = false }) {
+  const { restrict } = useFlags()
   const role = roleOf(entityType)
   const [checking, setChecking] = useState(-1)
   const [notes, setNotes] = useState({})
@@ -59,7 +61,8 @@ export default function KeyIndividuals({ entityType, people, onChange, tried = f
 
   return (
     <FormSection id="key-individuals" title={role.plural} description={`Add each ${role.singular.toLowerCase()} of the ${String(entityType).toLowerCase()} and verify each PAN. Up to ${MAX_INDIVIDUALS}.`}>
-      <div className="flex flex-col gap-3">
+      {/* LAS's Required Changes never name a partner / director: in a returned application they stay as submitted. */}
+      <fieldset disabled={restrict} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
         {people.map((person, index) => {
           const verified = isVerified(person)
           const canVerify = PAN_PATTERN.test(person.pan.trim().toUpperCase()) && !verified
@@ -114,7 +117,7 @@ export default function KeyIndividuals({ entityType, people, onChange, tried = f
             <ul className="ml-4 list-disc">{missing.map((line) => <li key={line}>{line}</li>)}</ul>
           </div>
         )}
-      </div>
+      </fieldset>
     </FormSection>
   )
 }

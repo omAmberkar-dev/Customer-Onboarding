@@ -11,7 +11,16 @@ export const LAS_STATUS = {
   '03': { text: 'Rejected', tone: 'failed' },
   '04': { text: 'Correction Required', tone: 'returned' },
 }
-export const statusOf = (app) => LAS_STATUS[app?.status] || { text: app?.statusText || app?.statusLabel || 'Pending', tone: LAS_STATUS['01'].tone }
+// Pushback to Customer: LAS's maker or checker returned the application to the customer (SAP's status stays 01); LAS sends `pushback`
+// { status, round, returnedAt, remarks, items: [{ field_key, label, remark }] } with the application.
+export const PUSHBACK_RETURNED = 'Returned to Customer'
+export const PUSHBACK_RESUBMITTED = 'Resubmitted by Customer'
+export const pushbackOf = (app) => (app?.pushback && typeof app.pushback === 'object' ? app.pushback : null)
+export const isReturnedToCustomer = (app) => pushbackOf(app)?.status === PUSHBACK_RETURNED
+
+export const statusOf = (app) => (isReturnedToCustomer(app) ? { text: 'Returned for Correction', tone: 'returned' }
+  : pushbackOf(app)?.status === PUSHBACK_RESUBMITTED ? { text: 'Resubmitted to LAS', tone: 'pending' } : statusOfLas(app))
+const statusOfLas = (app) => LAS_STATUS[app?.status] || { text: app?.statusText || app?.statusLabel || 'Pending', tone: LAS_STATUS['01'].tone }
 
 // While one is Pending (01) or being corrected in LAS (04) the customer cannot send another (LAS answers 409).
 export const BLOCKING_STATUSES = ['01', '04']

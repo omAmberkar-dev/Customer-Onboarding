@@ -197,6 +197,10 @@ def _document(agreement_id, signed):
         item = _find(agreement_id, fresh=False)
         if item is None or (signed and not item.get("signed")):
             return _err(404, "agreement_not_found", "This agreement was not found.")
+        # Once an agreement is signed, only the signed copy is shown (2026-11-25): the original unsigned PDF is no longer served, to view or to download.
+        # The record itself is untouched (Central keeps both copies and the audit trail); this only stops this portal handing the unsigned one out.
+        if not signed and (item.get("signed") or item.get("status") == "signed"):
+            return _err(403, "unsigned_copy_unavailable", "The original unsigned copy is no longer available. Open the signed copy instead.")
         fetch = las_central.signed_document if signed else las_central.issued_document
         content = fetch(g.vendor["vendor_id"], item["agreement_id"])
     except las_central.CentralUnavailable as err:

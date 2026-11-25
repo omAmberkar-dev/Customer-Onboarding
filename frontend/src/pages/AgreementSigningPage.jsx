@@ -127,12 +127,13 @@ export default function AgreementSigningPage() {
     : sent.find((item) => String(item.id) === String(profile?.agreement?.id)) || sent[0] || null
 
   const onSigned = async () => {
-    if (renewal) { navigate('/agreements', { replace: true }); return }
+    // Refresh the session first either way: the top bar's "ready to sign" alert (AgreementBanner) reads profile.agreement, and must go once signed.
     await refreshProfile().catch(() => {})
+    if (renewal) { navigate('/agreements', { replace: true }); return }
     load()
   }
   const onStale = () => {
-    setNotice('This Agreement Changed While You Were Signing. the Latest Version Is Shown Below.')
+    setNotice('This Agreement Changed While You Were Signing. The Latest Version Is Shown Below.')
     load()
   }
 

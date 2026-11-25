@@ -19,6 +19,12 @@ export const getMyLoanApplications = () =>
 export const submitLoanApplication = (payload) =>
   agreementCall('/vendors/me/loan-applications', jsonRequest('POST', payload), 'Your application could not be sent. Please try again.')
 
+// An application LAS returned to the customer (Pushback to Customer), corrected and sent back as the same application (200 { application }).
+// { changes: { requestedAmount | tenureMonths | startDate | purpose | collateral | remarks: value }, confirmed: [field] }: only the fields LAS asked
+// about are accepted. Throws the backend's / LAS's reason with `status` (400 invalid or something not asked, 409 no longer returned, 503 LAS unreachable).
+export const resubmitLoanApplication = (id, payload) =>
+  agreementCall(`/vendors/me/loan-applications/${encodeURIComponent(id)}`, jsonRequest('PUT', payload), 'Your corrected application could not be sent. Please try again.')
+
 // ---- Loans & Drawdown -----------------------------------------------------------------------------------------------
 // Drawdown requests against an approved sanction, sent to LAS's maker / checker through the backend (drawdowns.py; the
 // portal keeps none). Options: { sanctions: [{ id, sanctionNo, productType, availableAmount, drawable, blockReason, ... }],

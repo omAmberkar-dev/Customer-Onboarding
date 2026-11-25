@@ -4,6 +4,7 @@ import StatusBadge from '../common/StatusBadge'
 import Loader from '../common/Loader'
 import FormSection from './FormSection'
 import FlagNote from '../common/FlagNote'
+import { useFlags } from '../../context/flags-context'
 import { DOCUMENT_ACCEPT, documentProblem, documentTypes, slotKey, typeMeta } from '../../data/documentTypes'
 import { documentPreviewItems, fileKey, isImageName, newDocumentId, uploadedDocumentId } from '../../utils/documentPreview'
 import { usePreviewFile } from './usePreviewFile'
@@ -13,6 +14,9 @@ import { usePreviewFile } from './usePreviewFile'
 // go on, said under the slot until one is uploaded (LAS, 2026-11-11).
 function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadState = {}, existing = [], onDeleteExisting, onPreview, flag, onConfirm, onUnconfirm, required = false, missing = false, hideHeader = false }) {
   const inputRef = useRef(null)
+  // A returned application takes only the documents LAS asked for (its flag); the rest can be viewed, not replaced or removed.
+  const { restrict } = useFlags()
+  const locked = restrict && !flag
   const [dragActive, setDragActive] = useState(false)
   const [problem, setProblem] = useState('')
   const multiple = type.max > 1
@@ -102,7 +106,7 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
                       <Eye size={14} />
                     </button>
                   )}
-                  {onDeleteExisting && file.blob_name && (
+                  {onDeleteExisting && file.blob_name && !locked && (
                     <button
                       type="button"
                       onClick={() => { setRowError({}); setConfirming(confirming === id ? '' : id) }}
@@ -181,7 +185,7 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
         </ul>
       )}
 
-      {(!full || type.max === 1) && (
+      {(!full || type.max === 1) && !locked && (
         <button
           type="button"
           disabled={busy}

@@ -45,7 +45,7 @@ const CORRECTION_STEPS = [
   { title: 'Application Submitted', detail: 'We Have Received Your Details and Documents.' },
   { title: 'Review', detail: 'Our Team Checked Your Details and Found Something to Correct.' },
   { title: 'Correction Required', detail: 'Correct What Our Team Flagged in Your Application Form.' },
-  { title: 'Resubmit for Review', detail: 'Your Corrected Application Goes Back to Our Team.' },
+  { title: 'Resubmit to LAS', detail: 'Your Corrected Application Goes Back to Our Team.' },
 ]
 
 // How many steps are complete for each stage; the next one is "in progress".
@@ -158,7 +158,7 @@ export default function ApplicationStatusPage() {
     ...(rejected ? [['Request ID', `VR-${profile?.vendor_id}`]] : []),
     ['Customer', vendorName, true],
     ['Submitted', formatDate(profile?.submitted_at)],
-    ['Status', rejected ? 'Not approved' : returned ? 'Correction Required' : changeRequested ? 'Change requested' : signed ? 'Agreement signed' : 'In review'],
+    ['Status', rejected ? 'Not approved' : returned ? 'Correction Required' : changeRequested ? 'Change requested' : signed ? 'Agreement signed' : round > 1 ? 'Resubmitted to LAS' : 'In review'],
   ]
 
   return (
@@ -180,7 +180,7 @@ export default function ApplicationStatusPage() {
                 <p className="shrink-0 rounded-full border border-amber-300 bg-white px-3 py-1 text-xs font-bold text-amber-800">Correction Required</p>
               )}
               {round > 1 && !rejected && !returned && !changeRequested && !signed && (
-                <p className="shrink-0 rounded-full border border-[#b7d4f5] bg-white px-3 py-1 text-xs font-bold text-brand-700">Resubmitted · round {round}</p>
+                <p className="shrink-0 rounded-full border border-[#b7d4f5] bg-white px-3 py-1 text-xs font-bold text-brand-700">Resubmitted to LAS · round {round}</p>
               )}
             </div>
             <h1 className="mt-2 text-xl font-extrabold tracking-[-0.03em] text-navy-950 sm:text-2xl">{headline}</h1>

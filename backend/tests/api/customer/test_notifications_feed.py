@@ -226,7 +226,7 @@ def test_a_return_for_correction_says_who_returned_it_and_asks_while_it_is_open(
     assert set(items) == {"onb-submitted-r2", "onb-returned-3", "onb-returned-5"}  # no second "corrections required"
     # The open return asks for the corrections, with the reviewer's note to the customer (2026-11-04).
     assert (items["onb-returned-5"]["title"], items["onb-returned-5"]["kind"], items["onb-returned-5"]["detail"], items["onb-returned-5"]["to"]) == (
-        "Corrections required", "action", ["Upload a clearer bank proof", "By the checker", "Round 2"], "/request-vendor")
+        notifications_feed.RETURN_ASK, "action", ["Upload a clearer bank proof", "By the checker", "Round 2"], "/request-vendor")
     assert items["onb-returned-3"]["kind"] == "update" and items["onb-returned-3"]["detail"] == ["By the maker", "Round 1"]
     assert items["onb-returned-3"]["title"] == "Your application was returned to you for correction"
     assert items["onb-submitted-r2"]["title"] == "Resubmitted for review, round 2"
@@ -244,7 +244,7 @@ def test_each_round_submitted_shows_once_from_the_audit_trail_and_a_long_remark_
         "Your application was submitted", "Resubmitted for review, round 2", "Resubmitted for review, round 3"]
     assert len([i for i in items.values() if i["stage"] == "submitted"]) == 3  # the current round once, from the vendor row
     note = items["onb-returned-7"]["detail"][0]
-    assert note.endswith("…") and len(note) <= notifications_feed.REMARK_CHARS and items["onb-returned-7"]["title"] == "Corrections required"
+    assert note.endswith("…") and len(note) <= notifications_feed.REMARK_CHARS and items["onb-returned-7"]["title"] == notifications_feed.RETURN_ASK
 
 
 def test_a_logged_return_still_asks_for_the_corrections_but_a_closed_legacy_one_does_not():

@@ -28,6 +28,7 @@ const period = (item) => (item.effective_date || item.end_date ? `${formatDate(i
 
 // One agreement as a row: reference, version, status, period and its documents.
 function AgreementRow({ item, onView, children }) {
+  const signedItem = Boolean(item.signed)
   const facts = [period(item), item.issued_at && `Issued ${formatDate(item.issued_at)}`, item.signed?.signed_at && `Signed ${formatDate(item.signed.signed_at)}`].filter(Boolean)
   return (
     <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:px-5">
@@ -38,8 +39,8 @@ function AgreementRow({ item, onView, children }) {
         {facts.length > 0 && <p className="mt-0.5 text-xs text-slate-600">{facts.join(' · ')}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" className={SMALL_BUTTON} onClick={() => onView(item, false)}><Eye size={15} /> View</Button>
-        {item.signed && <Button variant="secondary" className={SMALL_BUTTON} onClick={() => onView(item, true)}><FileSignature size={15} /> Signed Copy</Button>}
+        {/* After signing, View opens the signed copy; the original unsigned PDF is not offered (the backend refuses it too). */}
+        <Button variant="secondary" className={SMALL_BUTTON} onClick={() => onView(item, signedItem)}>{signedItem ? <FileSignature size={15} /> : <Eye size={15} />} View</Button>
         {children}
       </div>
     </li>

@@ -60,7 +60,7 @@ describe('Application status', () => {
 
   it('marks a resubmitted application in review with its round', async () => {
     await renderWith({ ...RETURNED, stage: 'maker_review', rejection: null })
-    expect(screen.getByText('Resubmitted · round 2')).toBeTruthy()
+    expect(screen.getByText('Resubmitted to LAS · round 2')).toBeTruthy()
     expect(screen.queryByText('Correction Required')).toBeNull()
     expect(screen.getByText('Earlier corrections (1)')).toBeTruthy()
   })

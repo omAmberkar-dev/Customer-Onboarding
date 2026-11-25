@@ -216,7 +216,10 @@ def _application(app):
     """One LAS application as the customer reads it: LAS's fields as they are, statusText in the portal's words."""
     status = str(app.get("status") or "").strip()
     status = status.zfill(2) if status.isdigit() else status  # 1 -> "01"
-    return {**app, "status": status, "statusText": STATUS_TEXT.get(status) or app.get("statusText") or app.get("statusLabel") or ""}
+    # An application LAS returned to the customer (Pushback to Customer) is still 01 in SAP; LAS's own words for where it is ("Returned to Customer",
+    # "Resubmitted by Customer") are what the customer reads, and its `pushback` (remarks, the fields to correct, the round) passes through unchanged.
+    own_words = app.get("pushback") and app.get("statusText")
+    return {**app, "status": status, "statusText": own_words or STATUS_TEXT.get(status) or app.get("statusText") or app.get("statusLabel") or ""}
 
 
 def _body(response):
@@ -354,4 +357,154 @@ def submit_application():
     if response.status_code in REFUSED:
         return jsonify({"error": _said(body, REFUSED[response.status_code])}), response.status_code
     log.warning("LOAN_APPLICATION_LAS_FAILED vendor=%s: LAS answered HTTP %s: %s", vendor_id, response.status_code, response.text[:300])
+    return jsonify({"error": SEND_FAILED}), 503
+
+
+# --- Pushback to Customer: correct and resubmit ----------------------------------------------------------------------------
+# LAS's maker or checker returned the application (LAS integrations/portal-loan-pushback.mjs): its `pushback` {status, round, remarks, items
+# [{field_key, label, remark}]} comes with the application in GET above. The items are LAS's Required Changes and the only thing that says which
+# fields the customer may change. The corrected application goes back as the same application (LAS: PUT /loan-applications/<key>).
+RETURNED = "Returned to Customer"
+KEY = re.compile(r"^[A-Za-z0-9]{1,10}-[A-Za-z0-9]{1,20}$")
+FIELD_LABELS = {"requestedAmount": "Loan amount", "tenureMonths": "Tenure", "startDate": "Start date", "purpose": "Purpose",
+                "collateral": "Securities offered", "remarks": "Remarks"}
+REFUSED_PUT = {**REFUSED, 404: "This loan application was not found.", 409: "This application is no longer waiting for your correction, so it can't be changed."}
+
+
+def _own_application(vendor_id, key):
+    """This customer's application `key` as LAS lists it (None when it is not theirs); LasUnavailable when LAS cannot be read."""
+    response = customer_journey._las(LAS_PATH, params={"portalId": vendor_id})
+    body = _body(response) if response.status_code == 200 else None
+    applications = body.get("applications") if isinstance(body, dict) else None
+    if not isinstance(applications, list):
+        raise LasUnavailable(f"LAS answered HTTP {response.status_code} for its applications")
+    return next((a for a in applications if isinstance(a, dict) and str(a.get("id")) == key), None)
+
+
+def _checked_change(field, value):
+    """One corrected value, checked as LAS will (the same limits as its checkedApplication), or Invalid with the customer's words."""
+    label = FIELD_LABELS[field]
+    if field == "requestedAmount":
+        amount = _number(value)
+        if amount is None or amount <= 0:
+            raise Invalid(f"{label}: enter an amount more than zero.")
+        if amount > MAX_AMOUNT or amount != amount.quantize(Decimal("0.01")):
+            raise Invalid(f"{label}: at most two decimal places, and not more than the limit.")
+        return float(amount)
+    if field == "tenureMonths":
+        if value in (None, ""):
+            return None
+        text = str(value).strip()
+        if isinstance(value, bool) or not text.isdigit() or not 1 <= int(text) <= 360:
+            raise Invalid(f"{label}: a whole number of months from 1 to 360.")
+        return int(text)
+    if field == "startDate":
+        if value in (None, ""):
+            return None
+        text = str(value).strip()
+        try:
+            day = date.fromisoformat(text)
+        except ValueError:
+            raise Invalid(f"{label}: enter a date.") from None
+        if not _DAY.match(text) or day < date.today():
+            raise Invalid(f"{label}: enter a date that is not in the past.")
+        return text
+    if field in ("purpose", "remarks"):
+        text = " ".join(str(value or "").split())
+        low, high = (3, 1000) if field == "purpose" else (0, 2000)
+        if not low <= len(text) <= high:
+            raise Invalid(f"{label}: between {low} and {high} characters." if low else f"{label}: at most {high} characters.")
+        return text
+    # collateral: the securities offered, as the first form lists them.
+    if not isinstance(value, list) or not value or len(value) > MAX_LINES:
+        raise Invalid(f"{label}: list at least one security (at most {MAX_LINES}).")
+    rows = []
+    for number, row in enumerate(value, start=1):
+        row = row if isinstance(row, dict) else {}
+        name = " ".join(str(row.get("security_name") or "").split())
+        isin = str(row.get("isin") or "").strip().upper()
+        quantity = str(row.get("quantity") or "").replace(",", "").strip()
+        if not 2 <= len(name) <= 120:
+            raise Invalid(f"Security {number}: enter its name.")
+        if isin and not _ISIN.match(isin):
+            raise Invalid(f"Security {number}: the ISIN must be 12 characters, like INE002A01018.")
+        if not _QUANTITY.match(quantity) or Decimal(quantity) <= 0:
+            raise Invalid(f"Security {number}: the quantity must be more than 0.")
+        rows.append({"security_name": name, "isin": isin or None, "quantity": quantity})
+    return rows
+
+
+def _audit_resubmitted(vendor_id, key, pushback, changes, confirmed):
+    """Best effort: the correction in audit_log beside the pushback it answers (the earlier remarks also stay in LAS's own history)."""
+    try:
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
+            application_history.audit(cursor, key, "resubmitted_to_las", "customer", {
+                "pushback_round": pushback.get("round"), "remarks": pushback.get("remarks"), "items": pushback.get("items"),
+            }, {"changed": sorted(changes), "confirmed": sorted(confirmed), "by": g.vendor.get("email")}, entity_type=ENTITY)
+            conn.commit()
+            cursor.close()
+        finally:
+            conn.close()
+    except Exception as err:  # noqa: BLE001 - the application is already with LAS; only the portal's own note is lost
+        log.warning("LOAN_APPLICATION_RESUBMIT_AUDIT_FAILED vendor=%s las_id=%s: %s", vendor_id, key, err)
+
+
+@bp.put("/vendors/me/loan-applications/<key>")
+@auth.vendor_required(auth.STAGE_ACTIVE)
+@agreement_hold.write_guard
+def resubmit_application(key):
+    """{"changes": {field: value}, "confirmed": [field]}: the corrections to an application LAS returned. Only the fields in LAS's Required Changes
+    can be given; each must be corrected or confirmed as right; the rest of the application is sent exactly as LAS holds it."""
+    vendor_id = g.vendor["vendor_id"]
+    if not KEY.match(key):
+        return jsonify({"error": REFUSED_PUT[404]}), 404
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("changes", {}), dict) or not isinstance(data.get("confirmed", []), list):
+        return _bad(Invalid("Request body must be JSON with the corrected fields."))
+    try:
+        app = _own_application(vendor_id, key)
+    except LasUnavailable as err:
+        log.warning("LOAN_APPLICATION_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
+        return jsonify({"error": SEND_FAILED}), 503
+    if app is None:
+        return jsonify({"error": REFUSED_PUT[404]}), 404
+    pushback = app.get("pushback") or {}
+    if pushback.get("status") != RETURNED:
+        return jsonify({"error": REFUSED_PUT[409]}), 409
+    asked = {str(i.get("field_key")) for i in pushback.get("items") or [] if isinstance(i, dict)} & set(FIELD_LABELS)
+    changes = data.get("changes") or {}
+    confirmed = {str(f) for f in data.get("confirmed") or []}
+    outside = sorted((set(changes) | confirmed) - asked)
+    if outside:
+        names = ", ".join(FIELD_LABELS.get(f, f) for f in outside)
+        return jsonify({"error": f"Only the fields our team asked you to correct can be changed: {names} was not asked."}), 400
+    try:
+        checked = {field: _checked_change(field, value) for field, value in changes.items()}
+    except Invalid as err:
+        return _bad(err)
+    unchanged = {field for field in checked if checked[field] == app.get(field)}
+    open_items = sorted(field for field in asked if field not in confirmed and (field not in checked or field in unchanged))
+    if open_items:
+        names = ", ".join(FIELD_LABELS[f] for f in open_items)
+        return jsonify({"error": f"Correct, or confirm as right, each field our team asked about: {names}.", "fields": open_items}), 400
+    # The rest of the application is what LAS holds, unchanged; only the corrected fields differ.
+    payload = {"portalId": vendor_id, "currency": app.get("currency") or "INR", "requestedAmount": app.get("requestedAmount"),
+               "tenureMonths": app.get("tenureMonths"), "startDate": app.get("startDate"), "purpose": app.get("purpose") or "",
+               "collateral": app.get("collateral") or [], "remarks": app.get("remarks") or "", **checked}
+    try:
+        response = customer_journey._las_put(f"{LAS_PATH}/{key}", json=payload)
+    except LasUnavailable as err:
+        log.warning("LOAN_APPLICATION_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
+        return jsonify({"error": SEND_FAILED}), 503
+    body = _body(response)
+    if response.status_code == 200:
+        application = _application(body["application"]) if isinstance(body, dict) and isinstance(body.get("application"), dict) else {}
+        _audit_resubmitted(vendor_id, key, pushback, checked, confirmed)
+        log.info("LOAN_APPLICATION_RESUBMITTED_TO_LAS vendor=%s las_id=%s round=%s", vendor_id, key, pushback.get("round"))
+        return jsonify({"application": application or None}), 200
+    if response.status_code in REFUSED_PUT:
+        return jsonify({"error": _said(body, REFUSED_PUT[response.status_code])}), response.status_code
+    log.warning("LOAN_APPLICATION_RESUBMIT_FAILED vendor=%s: LAS answered HTTP %s: %s", vendor_id, response.status_code, response.text[:300])
     return jsonify({"error": SEND_FAILED}), 503

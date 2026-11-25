@@ -439,6 +439,8 @@ export function Form({
                   f.type === "checkbox"
                     ? e.target.checked
                     : e.target.value,
+                // A field may set others from what was entered (a drawdown's start date sets its end date).
+                ...(f.type !== "checkbox" && f.then?.(e.target.value, values)),
               });
             }}
             onBlur={() => f.checkOnLeave && setLeft({ ...left, [f.name]: true })}

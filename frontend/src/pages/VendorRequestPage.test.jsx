@@ -28,6 +28,8 @@ const SAVED = {
 }
 const DRAFT = { ...SAVED, stage: 'draft', rejection: null }
 const PAN_CARD = { type: 'pan', original_name: 'pan.pdf', blob_name: 'vendor_84/pan_a.pdf', size: 10 }
+// An Organization's GST registration certificate is mandatory too (2026-11-25).
+const GST_CARD = { type: 'gstin', original_name: 'gst.pdf', blob_name: 'vendor_84/gstin_a.pdf', size: 10 }
 const AADHAAR_CARD = { type: 'aadhaar', original_name: 'aadhaar.pdf', blob_name: 'vendor_84/aadhaar_a.pdf', size: 10 }
 // An Individual (LAS, 2026-11-02): an Aadhaar number and a date of birth instead of a year of establishment.
 const PERSON = { ...DRAFT, vendor_type: 'Individual', year_established: null, aadhaar_no: '234567890123', date_of_birth: '1990-04-12' }
@@ -104,7 +106,7 @@ beforeAll(() => {
 beforeEach(() => {
   api.getMyDocuments.mockResolvedValue({})
   // The PAN card is uploaded (mandatory for every customer); an Organization needs no Aadhaar card.
-  api.getMyDocumentsWithStatus.mockResolvedValue({ documents: { pan: [PAN_CARD] }, storageConfigured: true })
+  api.getMyDocumentsWithStatus.mockResolvedValue({ documents: { pan: [PAN_CARD], gstin: [GST_CARD] }, storageConfigured: true })
   api.saveOnboardingDraft.mockResolvedValue({})
   api.submitOnboarding.mockResolvedValue({})
   api.checkPanExists.mockResolvedValue(false)
@@ -188,6 +190,8 @@ describe('Correction mode (a returned application)', () => {
     expect(legalName.value).toBe(FORM_VALUES.vendorLegalName)
     expect(legalName.className).toContain('app-field--flagged')
     expect(screen.getByLabelText(/^Transaction Currency/).className).not.toContain('app-field--flagged')
+    // Only what LAS's Required Changes name can be edited (2026-11-25): the flagged field is open, every other one is read-only.
+    expect(screen.getByLabelText(/^Transaction Currency/).className).toContain('app-field--locked')
     expect(screen.getAllByText('Needs your attention')).toHaveLength(1)
     expect(within(stepBar()).getAllByRole('listitem').filter((item) => item.className.includes('flagged')).map((item) => item.textContent))
       .toEqual(['1Customerhas items to correct', '3Bankhas items to correct'])
@@ -198,6 +202,8 @@ describe('Correction mode (a returned application)', () => {
     const ifsc = screen.getByLabelText(/^IFSC Code/)
     expect(ifsc.value).toBe('HDFC0001234')
     expect(ifsc.className).toContain('app-field--flagged')
+    expect(ifsc.readOnly).toBe(false) // the field LAS asked about is editable ...
+    expect(screen.getByLabelText(/Account Holder Name/).className).toContain('app-field--locked') // ... the ones it did not are read-only
     expect(screen.getByLabelText(/Account Holder Name/).value).toBe('Osprey Security Solutions')
   })
 
@@ -223,7 +229,7 @@ describe('Correction mode (a returned application)', () => {
     expect(screen.getByText(/Updated. It will be checked again/)).toBeTruthy()
     await continueTo('Review')
     expect(screen.queryByRole('button', { name: /Send Request/ })).toBeNull()
-    const resubmit = button(/Resubmit for Review/)
+    const resubmit = button(/Resubmit to LAS/)
     await acceptDeclarations()
     expect(resubmit.disabled).toBe(false)
     await click(resubmit)
@@ -240,7 +246,7 @@ describe('Correction mode (a returned application)', () => {
     await continueTo('Bank')
     await continueTo('Review')
     await acceptDeclarations()
-    expect(button(/Resubmit for Review/).disabled).toBe(true)
+    expect(button(/Resubmit to LAS/).disabled).toBe(true)
     expect(screen.getByText(/2 items sent back by our team are still waiting/)).toBeTruthy()
     // The values still to correct are marked on the review too.
     const review = screen.getByRole('region', { name: 'Customer Information' })
@@ -260,12 +266,12 @@ describe('LAS’s current customer-type and document rules', () => {
     await continueTo('Address')
     await continueTo('Bank')
     const docs = screen.getByRole('region', { name: 'Upload Supporting Documents' })
-    // The mandatory types are marked * in the list (PAN only, for an Organization).
-    expect(within(docs).getAllByLabelText('Mandatory')).toHaveLength(1)
-    expect(within(docs).getByLabelText('Mandatory').closest('[role="row"]').textContent).toContain('PAN Card')
+    // The mandatory types are marked * in the list (PAN and GST certificate, for an Organization).
+    expect(within(docs).getAllByLabelText('Mandatory')).toHaveLength(2)
+    expect(within(docs).getAllByLabelText('Mandatory').map((m) => m.closest('[role="row"]').textContent).join('|')).toMatch(/PAN Card.*GST Registration Certificate/)
     await click(button(/^Review Request/))
     expect(currentStep().textContent).toContain('Bank')
-    expect(screen.getByText('Attach the PAN Card to continue: it is mandatory.')).toBeTruthy()
+    expect(screen.getByText('Attach the PAN Card and the GST Registration Certificate to continue: they are mandatory.')).toBeTruthy()
     expect(within(docs).getByText('The PAN Card is mandatory. Attach it to continue.')).toBeTruthy()
     // No Aadhaar card is asked of an Organization.
     expect(within(docs).queryByText(/Aadhaar Card is mandatory/)).toBeNull()
@@ -273,7 +279,7 @@ describe('LAS’s current customer-type and document rules', () => {
   })
 
   it('asks an Individual for a date of birth and the Aadhaar card too, and sends the date of birth', async () => {
-    api.getMyDocumentsWithStatus.mockResolvedValue({ documents: { pan: [PAN_CARD] }, storageConfigured: true })
+    api.getMyDocumentsWithStatus.mockResolvedValue({ documents: { pan: [PAN_CARD], gstin: [GST_CARD] }, storageConfigured: true })
     await renderForm(PERSON)
     const info = within(screen.getByRole('region', { name: 'Customer Information' }))
     expect(info.getByLabelText(/^Date of Birth/).value).toBe('1990-04-12')

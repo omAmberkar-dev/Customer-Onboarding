@@ -218,6 +218,8 @@ def _vendor_with_progress(vendor_id):
     for field, value in demat_fallback(vendor_id).items():
         vendor.setdefault(field, value)
     vendor.update(_key_individuals_view(vendor_id, vendor))
+    # The phone number's real verification result (the WhatsApp code at signup), for the Request Customer screen's status.
+    vendor["phone_verified"] = phone_verification.is_phone_verified(vendor.get("contact_no"))
     vendor["stage"] = auth.stage_for(vendor.get("status"), vendor.get("submission_round"))
     vendor["rejection"] = (
         rejections.get_open_rejection(vendor_id) if vendor["stage"] in (auth.STAGE_RETURNED, auth.STAGE_REJECTED) else None
@@ -420,6 +422,9 @@ def save_my_draft():
         return jsonify({"error": "Request body must be JSON"}), 400
 
     vendor_id = g.vendor["vendor_id"]
+    # A returned application takes only the fields LAS's return names (Required Changes); the rest of what was sent is ignored.
+    if g.vendor["stage"] == auth.STAGE_RETURNED:
+        data = rejections.restrict_to_open_return(vendor_id, data)
     values = _onboarding_values(data)
     # Drafts may be incomplete, so only the values actually provided are validated.
     provided = {field: value for field, value in values.items() if value is not None}
@@ -498,6 +503,10 @@ def submit_my_application():
     try:
         before = _load_vendor_row(vendor_id)
         details = data.get("details") or {}
+        # A resubmission carries only the corrections LAS asked for (its Required Changes); every other field keeps what was submitted.
+        if g.vendor["stage"] == auth.STAGE_RETURNED:
+            details = rejections.restrict_to_open_return(vendor_id, details)
+            data = {key: value for key, value in data.items() if key != "keyIndividuals"}
         values = _onboarding_values(details)
         # The field the (final) MSME status does not call for is dropped even when the status itself was not resent.
         values.update(clear_hidden_msme_fields({}, values.get("msme_status", before.get("msme_status"))))

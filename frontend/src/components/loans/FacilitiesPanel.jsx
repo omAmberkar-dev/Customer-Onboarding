@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import SanctionDetailsDialog from './SanctionDetailsDialog'
 import { Panel, StatusPill, DataTable, Unavailable } from '../finance/FinanceUi'
 import { formatDate, formatMoney, useFinance } from '../../utils/finance'
 import { SkeletonRegion, SkeletonTable } from '../common/Skeleton'
@@ -12,12 +14,13 @@ const CANT_SHOW = 'Can’t Be Shown'
 // carries its own rate.
 export default function FacilitiesPanel() {
   const { data, error, loading } = useFinance()
+  const [detailsOf, setDetailsOf] = useState('') // the sanction (facility) number whose details are open
   if (loading && !data) return <SkeletonRegion label="Loading your facilities…"><SkeletonTable rows={2} cols={6} /></SkeletonRegion>
   if (error) return <Unavailable what="Your facility figures" />
   if (!data?.onboarded) return null
   const drawdownsOf = (f) => (data.drawdowns || []).filter((d) => d.sanctionNo && d.sanctionNo === f.sanctionNo)
   const columns = [
-    { key: 'sanctionNo', label: 'Sanction No.', render: (f) => <b className="text-navy-900">{f.sanctionNo}</b> },
+    { key: 'sanctionNo', label: 'Sanction No.', render: (f) => <button type="button" onClick={(e) => { e.stopPropagation(); setDetailsOf(f.sanctionNo) }} aria-label={`Open details of sanction ${f.sanctionNo}`} className="font-bold text-brand-700 hover:underline">{f.sanctionNo}</button> },
     { key: 'sanctionedAmount', label: 'Sanctioned', align: 'right', render: (f) => formatMoney(f.sanctionedAmount, f.currency) },
     { key: 'utilised', label: 'Utilised', align: 'right', render: (f) => formatMoney(f.utilised, f.currency) },
     { key: 'outstandingPrincipal', label: 'Outstanding', align: 'right', render: (f) => (f.outstandingPrincipal === null ? <span className="text-xs font-semibold text-slate-500">{CANT_SHOW}</span> : formatMoney(f.outstandingPrincipal, f.currency)), sort: (f) => f.outstandingPrincipal ?? -1 },
@@ -31,9 +34,12 @@ export default function FacilitiesPanel() {
     { key: 'status', label: 'Status', render: (f) => <StatusPill status={f.status} /> },
   ]
   return (
+    <>
     <Panel title="Your Sanctions" tip="Approved sanctions only. Utilised is the total drawn; Outstanding is the principal still to repay; Available is what you can still draw.">
       <DataTable columns={columns} rows={data.facilities} rowKey={(f) => f.id} minWidth={980} caption="Your sanctions" initialSort={{ key: 'sanctionDate', dir: 'desc' }}
         empty="No Approved Sanctions Yet." />
     </Panel>
+    {detailsOf && <SanctionDetailsDialog sanctionNo={detailsOf} onClose={() => setDetailsOf('')} />}
+    </>
   )
 }

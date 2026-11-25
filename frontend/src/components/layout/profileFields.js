@@ -47,6 +47,16 @@ export const sections = [
     ],
   },
   {
+    title: 'Demat details',
+    icon: Landmark,
+    fields: [
+      ['depository', 'Depository', 'select', ['CDSL', 'NSDL']],
+      ['demat_id', 'Demat ID'],
+      ['dp_id', 'Depository participant ID (DP ID)'],
+      ['bo_id', 'Beneficiary owner ID (BO ID)'],
+    ],
+  },
+  {
     title: 'Bank details',
     icon: Landmark,
     fields: [

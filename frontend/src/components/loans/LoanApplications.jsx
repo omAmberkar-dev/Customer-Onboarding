@@ -7,11 +7,14 @@ import Loader from '../common/Loader'
 import { SkeletonRegion, Bone } from '../common/Skeleton'
 import { LasForm } from '../../las/LasForms'
 import { getMyLoanApplications } from '../../api/vendorApi'
-import { blocksNewApplication, statusOf } from '../../utils/loanApplications'
+import { blocksNewApplication, isReturnedToCustomer, pushbackOf, statusOf } from '../../utils/loanApplications'
 import { formatLoanDate, formatMoney, formatRate } from '../../utils/loans'
 import { formatServerDate } from '../../utils/serverTime'
 import { loanTypeText } from '../../utils/collateral'
 import { CollateralTable } from './Collateral'
+import FeesCharges from './FeesCharges'
+import { PushbackNotice } from './PushbackCorrection'
+import SanctionDetailsDialog from './SanctionDetailsDialog'
 import DetailsNotice from '../readiness/DetailsReadiness'
 import usePhoneLayout from '../../hooks/usePhoneLayout'
 import useReadiness from '../../hooks/useReadiness'
@@ -19,22 +22,30 @@ import { gateOf } from '../../utils/readiness'
 
 const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 
+// The sanction LAS holds for an application (same row id, or the sanction number once approved): it carries the processed amount and the fees.
+const sanctionFor = (app, sanctions) => (Array.isArray(sanctions) ? sanctions : [])
+  .find((s) => String(s.id) === String(app.id) || (app.sanctionNo && s.sanctionNo && String(s.sanctionNo) === String(app.sanctionNo))) || null
+const hasPushback = (app) => Boolean(pushbackOf(app))
+const hasFees = (app) => Array.isArray(app.sanction?.fees) && app.sanction.fees.length > 0
+
 const securitiesText = (collateral) => (Array.isArray(collateral) ? collateral : [])
   .map((c) => `${c.security_name}${c.isin ? ` (${c.isin})` : ''} × ${c.quantity}`)
   .join('; ')
 
 // One application: a table row of its facts and where it stands, and (under Details) the securities the customer listed and the
 // collateral LAS set against it. A rejected or returned application says so in its status cell, where the customer looks.
-function ApplicationRows({ app, columns }) {
-  const [open, setOpen] = useState(false)
+function ApplicationRows({ app, columns, onOpen }) {
+  // An application returned to the customer opens on its remarks, so the action is the first thing seen.
+  const [open, setOpen] = useState(isReturnedToCustomer(app))
   const status = statusOf(app)
-  const hasDetails = (app.collateral?.length || 0) > 0 || (app.lasCollateral?.length || 0) > 0
+  const hasDetails = (app.collateral?.length || 0) > 0 || (app.lasCollateral?.length || 0) > 0 || hasFees(app) || hasPushback(app)
   const detailId = `loan-app-${app.id}-details`
   return (
     <tbody data-application={app.id} className="border-b border-[#eef3f8] last:border-0">
       <tr className="align-top">
         <th scope="row" className="px-2.5 py-2 text-left font-normal">
-          <b className="block text-[12.5px] font-extrabold text-navy-950">{app.id}</b>
+          {/* The number opens the sanction's details as a pop-up (LAS's record pop-up), for a returned application too. */}
+          <button type="button" onClick={() => onOpen(app)} aria-label={`Open details of application ${app.id}`} className="block text-left text-[12.5px] font-extrabold text-brand-700 hover:underline">{app.id}</button>
           {app.purpose && <span className="mt-0.5 block max-w-56 break-words text-[11px] leading-4 text-slate-500">{app.purpose}</span>}
         </th>
         {columns.map((c) => <td key={c.label} className={`whitespace-nowrap px-2.5 py-2 text-[12.5px] text-navy-900 ${c.right ? 'text-right tabular-nums' : ''}`}>{c.value(app) || '—'}</td>)}
@@ -54,8 +65,10 @@ function ApplicationRows({ app, columns }) {
       {open && (
         <tr id={detailId}>
           <td colSpan={columns.length + 3} className="bg-[#f7fafd] px-3 pb-2.5 pt-0.5">
+            <PushbackNotice app={app} onCorrect={() => onOpen(app)} />
             {app.collateral?.length > 0 && <p className="mt-1.5 break-words text-[11.5px] text-slate-600"><span className="font-semibold text-slate-500">Securities:</span> {securitiesText(app.collateral)}</p>}
             <CollateralTable items={app.lasCollateral} label="Collateral" note="Set by LAS" />
+            <FeesCharges fees={app.sanction?.fees} available={app.sanction?.feesAvailable !== false} />
           </td>
         </tr>
       )}
@@ -63,19 +76,19 @@ function ApplicationRows({ app, columns }) {
   )
 }
 
-function ApplicationCard({ app, columns, index }) {
-  const [open, setOpen] = useState(false)
+function ApplicationCard({ app, columns, index, onOpen }) {
+  const [open, setOpen] = useState(isReturnedToCustomer(app))
   const status = statusOf(app)
-  const hasDetails = (app.collateral?.length || 0) > 0 || (app.lasCollateral?.length || 0) > 0
+  const hasDetails = (app.collateral?.length || 0) > 0 || (app.lasCollateral?.length || 0) > 0 || hasFees(app) || hasPushback(app)
   return (
     <article role="listitem" style={{ '--card-index': index }} className="mobile-record-card rounded-lg border border-[#dce5ef] bg-white p-3 shadow-[0_1px_2px_rgb(11_55_104/0.05)]">
-      <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">Application</p><h3 className="break-words text-sm font-extrabold text-navy-950">{app.id}</h3>{app.purpose && <p className="mt-0.5 text-[11px] text-slate-600">{app.purpose}</p>}</div><StatusBadge data-status={app.status} tone={status.tone}>{status.text}</StatusBadge></div>
+      <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">Application</p><h3 className="break-words text-sm font-extrabold"><button type="button" onClick={() => onOpen(app)} aria-label={`Open details of application ${app.id}`} className="text-left text-brand-700 hover:underline">{app.id}</button></h3>{app.purpose && <p className="mt-0.5 text-[11px] text-slate-600">{app.purpose}</p>}</div><StatusBadge data-status={app.status} tone={status.tone}>{status.text}</StatusBadge></div>
       <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#edf2f7] pt-2.5 text-xs">
         {columns.map((c) => <div key={c.label} className={c.label === 'Loan Type' ? 'col-span-2 min-w-0' : 'min-w-0'}><dt className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">{c.label}</dt><dd className={`mt-0.5 break-words font-semibold text-navy-900 ${c.right ? 'tabular-nums' : ''}`}>{c.value(app) || '—'}</dd></div>)}
       </dl>
       {app.status === '04' && <p className="mt-3 text-[11px] text-amber-800">LAS is correcting this application. Nothing is needed from you.</p>}
       {app.status === '03' && <p className="mt-3 text-[11px] text-red-700">{app.decisionRemark ? `Reason: ${app.decisionRemark}. ` : ''}You can apply again.</p>}
-      {hasDetails && <><button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="mt-3 inline-flex min-h-10 items-center gap-1 rounded-lg px-2.5 text-xs font-bold text-brand-700 hover:bg-brand-50">{open ? <ChevronDown size={14} /> : <ChevronRight size={14} />} {open ? 'Hide details' : 'View details'}</button>{open && <div className="mt-2 border-t border-[#edf2f7] pt-2">{app.collateral?.length > 0 && <p className="break-words text-[11.5px] text-slate-600"><span className="font-semibold text-slate-500">Securities:</span> {securitiesText(app.collateral)}</p>}<CollateralTable items={app.lasCollateral} label="Collateral" note="Set by LAS" /></div>}</>}
+      {hasDetails && <><button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="mt-3 inline-flex min-h-10 items-center gap-1 rounded-lg px-2.5 text-xs font-bold text-brand-700 hover:bg-brand-50">{open ? <ChevronDown size={14} /> : <ChevronRight size={14} />} {open ? 'Hide details' : 'View details'}</button>{open && <div className="mt-2 border-t border-[#edf2f7] pt-2"><PushbackNotice app={app} onCorrect={() => onOpen(app)} />{app.collateral?.length > 0 && <p className="break-words text-[11.5px] text-slate-600"><span className="font-semibold text-slate-500">Securities:</span> {securitiesText(app.collateral)}</p>}<CollateralTable items={app.lasCollateral} label="Collateral" note="Set by LAS" /><FeesCharges fees={app.sanction?.fees} available={app.sanction?.feesAvailable !== false} /></div>}</>}
     </article>
   )
 }
@@ -83,7 +96,8 @@ function ApplicationCard({ app, columns, index }) {
 // The table's columns after the application number: its heading, how a row's cell reads, and whether it is a figure.
 const COLUMNS = [
   { label: 'Loan Type', value: (a) => loanTypeText(a.loanType) },
-  { label: 'Amount', right: true, value: (a) => formatMoney(a.requestedAmount, a.currency || 'INR') },
+  // The amount the LAS maker and checker processed (the sanction's limit) once the sanction exists; what was applied for until then.
+  { label: 'Amount', right: true, value: (a) => (a.sanction?.limit != null && a.sanction.limit !== '' ? formatMoney(a.sanction.limit, a.sanction.currency || a.currency || 'INR') : formatMoney(a.requestedAmount, a.currency || 'INR')) },
   { label: 'Tenure', value: (a) => (a.tenureMonths ? `${a.tenureMonths} month${Number(a.tenureMonths) === 1 ? '' : 's'}` : '') },
   { label: 'Start Date', value: (a) => (a.startDate ? formatLoanDate(a.startDate) : '') },
   { label: 'End Date', value: (a) => (a.endDate ? formatLoanDate(a.endDate) : '') },
@@ -92,12 +106,12 @@ const COLUMNS = [
   { label: 'Sanction No.', value: (a) => a.sanctionNo },
 ]
 
-function ApplicationsTable({ items }) {
+function ApplicationsTable({ items, onOpen }) {
   const phone = usePhoneLayout()
   if (phone) {
     return (
       <div className="grid gap-2" role="list" aria-label="My loan applications">
-        {items.map((app, index) => <ApplicationCard key={app.id} app={app} columns={COLUMNS} index={index} />)}
+        {items.map((app, index) => <ApplicationCard key={app.id} app={app} columns={COLUMNS} index={index} onOpen={onOpen} />)}
       </div>
     )
   }
@@ -112,7 +126,7 @@ function ApplicationsTable({ items }) {
             <th scope="col" className="px-2.5 py-1.5"><span className="sr-only">Details</span></th>
           </tr>
         </thead>
-        {items.map((app) => <ApplicationRows key={app.id} app={app} columns={COLUMNS} />)}
+        {items.map((app) => <ApplicationRows key={app.id} app={app} columns={COLUMNS} onOpen={onOpen} />)}
       </table>
     </div>
   )
@@ -120,12 +134,13 @@ function ApplicationsTable({ items }) {
 
 // My loan applications on Application & Sanction: apply for a loan (sent straight to LAS, where it is Pending with the LAS
 // maker) and follow each application's LAS status. One can be pending with LAS at a time.
-export default function LoanApplications() {
+export default function LoanApplications({ sanctions = [] }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [formOpen, setFormOpen] = useState(false)
   const [notice, setNotice] = useState('')
+  const [detailsOf, setDetailsOf] = useState('') // the application number whose sanction details are open
   const readiness = useReadiness()
   // LAS must hold the Demat details before a loan application (the Bank details do not matter here).
   const demat = gateOf(readiness.data, 'demat')
@@ -142,11 +157,17 @@ export default function LoanApplications() {
   useEffect(() => { load() }, [load])
   const closeForm = useCallback(() => setFormOpen(false), [])
 
-  const items = data?.items || []
+  const items = (data?.items || []).map((app) => ({ ...app, sanction: sanctionFor(app, sanctions) }))
   const open = items.find(blocksNewApplication)
   // Off while one is with LAS (01 / 04), and while LAS can't be read (whether one is open is not known, and LAS could not
   // take a new one anyway).
   const canApply = Boolean(data) && !data.lasUnavailable && !open && !demat.blocked
+
+  // The corrected application is with LAS again: say so and read the list back (its status is now "Resubmitted to LAS").
+  const afterResubmit = () => {
+    setNotice('Resubmitted to LAS. Your corrected application is with the LAS maker and checker again.')
+    load()
+  }
 
   const submitted = (application) => {
     setFormOpen(false)
@@ -200,9 +221,11 @@ export default function LoanApplications() {
         ) : items.length === 0 ? (
           data?.lasUnavailable ? null : <p className="text-[13px] text-slate-500">No Loan Applications Yet.</p>
         ) : (
-          <ApplicationsTable items={items} />
+          <ApplicationsTable items={items} onOpen={(app) => setDetailsOf(app.id)} />
         )}
       </div>
+
+      {detailsOf && <SanctionDetailsDialog applicationId={detailsOf} onClose={() => setDetailsOf('')} onResubmitted={afterResubmit} />}
 
       {/* LAS's own New loan application (src/las), with the signed-in customer fixed. */}
       {/* A 409 means LAS already holds an open application: reload, so it shows and Apply turns off. */}

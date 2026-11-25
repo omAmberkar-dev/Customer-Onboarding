@@ -234,7 +234,7 @@ export default function SigningWizard({ agreement, onSigned, onStale, clock = Da
                   <input
                     id="signing-otp"
                     ref={codeRef}
-                    className="app-field min-h-8! h-9 w-40 border! border-[#c5d5e5]! bg-white! py-1! tracking-[0.3em]"
+                    className="app-field min-h-8! h-8 w-40 border! border-[#c5d5e5]! bg-white! py-1! text-[13px]! tracking-[0.3em]"
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     maxLength={codeLength}

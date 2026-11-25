@@ -64,9 +64,9 @@ export function latestBirthDate(now = new Date()) {
 export const BIRTH_MISMATCH_MESSAGE = 'The date of birth does not match the Aadhaar record'
 
 // The supporting document an application cannot be submitted without (2026-11-17, as LAS): an Individual's Aadhaar card,
-// an Organization's PAN card; the other is optional. No customer type chosen yet: none. Keys as in data/documentTypes.js;
+// an Organization's PAN card and GST certificate (2026-11-25); the rest are optional. No customer type chosen yet: none. Keys as in data/documentTypes.js;
 // the backend checks the same (mandatory_document_types in portal/services/vendors.py).
-export const mandatoryDocumentKeys = (vendorType) => (isIndividual(vendorType) ? ['aadhaar'] : isOrganization(vendorType) ? ['pan'] : [])
+export const mandatoryDocumentKeys = (vendorType) => (isIndividual(vendorType) ? ['aadhaar'] : isOrganization(vendorType) ? ['pan', 'gstin'] : [])
 
 // "Attach the PAN card and the Aadhaar card to continue: they are mandatory."
 export function mandatoryDocumentsMessage(labels) {

@@ -47,6 +47,8 @@ class FakeCursor:
             t.rows[vid] = {"verification_id": vid, "phone": phone, "code_hash": code_hash, "attempts": 0,
                            "created_at": t.now, "expires_at": t.now + timedelta(minutes=minutes),
                            "verified_at": None, "superseded_at": None}
+        elif s.startswith("SELECT 1 AS ok FROM phone_verification"):
+            self._rows = [{"ok": 1}] if any(r["phone"] == p[0] and r["verified_at"] is not None for r in t.rows.values()) else []
         elif s.startswith("SELECT verification_id, phone, code_hash"):
             r = t.rows.get(p[0])
             self._rows = [{**r, "live": r["expires_at"] > t.now}] if r else []
@@ -263,3 +265,14 @@ def test_signup_needs_the_phone_verified(env, monkeypatch):
     assert env.client.post("/vendors/signup", json={**body, "phone_verification_id": vid}).status_code == 409
     other = {**body, "contact_no": "+919876543210", "phone_verification_id": vid}
     assert env.client.post("/vendors/signup", json=other).status_code == 403  # verified a different number
+
+
+def test_is_phone_verified_reports_the_real_result_for_the_request_screen(env):
+    """The Request Customer screen's Phone Number status (2026-11-25): verified only for a number with a completed verification on record."""
+    assert pv.is_phone_verified(PHONE) is False and pv.is_phone_verified("") is False and pv.is_phone_verified(None) is False
+    vid = env.send().get_json()["verification_id"]
+    assert pv.is_phone_verified(PHONE) is False  # a code was sent, not yet entered
+    env.verify(vid, env.code())
+    assert pv.is_phone_verified(PHONE) is True
+    assert pv.is_phone_verified("+91 99988 32823") is True  # spacing is not a different number
+    assert pv.is_phone_verified("+919876543210") is False

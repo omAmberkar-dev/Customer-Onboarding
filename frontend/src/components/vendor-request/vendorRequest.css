@@ -299,7 +299,8 @@
 
 /* Verify and the Verified badge beside an input. */
 .vr-verify-btn,
-.vr-verified {
+.vr-verified,
+.vr-unverified {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -331,6 +332,10 @@
 .vr-verified {
   background: var(--vr-green-soft, #e8f6ee);
   color: var(--vr-green-ink, #146c43);
+}
+.vr-unverified {
+  background: var(--vr-warn-soft, #fff6e5);
+  color: var(--vr-warn-ink, #8a5a00);
 }
 
 /* Notes inside a card: the locked note (amber), the bank note (blue). */

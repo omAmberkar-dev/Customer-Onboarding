@@ -12,7 +12,7 @@ import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
 import DocumentButtons from '../components/loans/DocumentButtons'
 import { Drawer } from '../components/finance/FinanceUi'
 import usePhoneLayout from '../hooks/usePhoneLayout'
-import { typeMeta } from '../components/layout/notificationTypes'
+import { typeKeyOf, typeMeta } from '../components/layout/notificationTypes'
 import {
   NOTIFICATION_CENTER_ARRIVED_EVENT, downloadLoanDocument, downloadNotificationFile, fetchNotificationFileUrl, getNotificationCenter,
   getNotificationCenterItem, markNotificationCenterRead, markNotificationsRead,
@@ -34,7 +34,7 @@ const showRowLinks = () => import.meta.env.VITE_NC_ROW_LINKS === 'true'
 // What a row is, as a small label (a Notification Center message's kind, or the bell item's workflow): a label, not a category to filter by.
 const TypeChip = ({ n }) => {
   if (n.source === 'bell') return <span className="inline-flex shrink-0 items-center rounded bg-slate-100 px-1.5 text-[11px] font-bold leading-5 text-slate-700">{workflowLabel(n.workflow)}</span>
-  const t = typeMeta(n.category === 'limit' ? 'limit' : n.type)
+  const t = typeMeta(typeKeyOf(n))
   const Icon = t.icon
   return <span className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 text-[11px] font-bold leading-5 ${t.tone}`}><Icon size={12} aria-hidden="true" />{t.label}</span>
 }

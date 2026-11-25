@@ -110,6 +110,10 @@ def _item(item_id, workflow, stage, tone, title, on, to, detail=(), kind="update
 
 # --- onboarding -------------------------------------------------------------------------------------------------------
 
+# What an open return tells the customer (human, 2026-11-25); the same line wherever the return is shown.
+RETURN_ASK = "Action Required: Your LAS application has been returned for corrections. Please review the remarks and update the requested information."
+
+
 def onboarding_link(stage):
     """Where the customer follows their application now (the routes allow each page only in its stages)."""
     if stage == auth.STAGE_ACTIVE:
@@ -129,7 +133,7 @@ CURRENT_STAGE = {
     "01": ("checker", "pending", "Your application is with the checker for approval", "update"),
     "sent for approval": ("checker", "pending", "Your application is with the checker for approval", "update"),
     "returned_to_maker": ("maker", "back", "Your application is back with the maker for correction", "update"),
-    "returned": ("returned", "back", "Corrections required", "action"),
+    "returned": ("returned", "back", RETURN_ASK, "action"),
     # Not here: the older review app's "Returned to Vendor" and "Pending Correction", which the portal treats as closed
     # (auth.stage_for: rejected, nothing to edit), so the bell does not ask for corrections the customer cannot make;
     # their dated return still shows.
@@ -202,7 +206,7 @@ def onboarding_items(records, rejections, stage, today):
         on = _day(r["rejected_at"])
         return_days.add(on)
         # While it is open it asks for the corrections, with the reviewer's note to the customer; afterwards it is history.
-        title = "Corrections required" if is_open else "Your application was returned to you for correction"
+        title = RETURN_ASK if is_open else "Your application was returned to you for correction"
         note = _remark(r.get("overall_remark")) if is_open else None
         events.append(_item(f"onb-returned-{r['rejection_id']}", "onboarding", "returned", "back", title,
                             on, to, [d for d in (note, _by(role), f"Round {r['round_no']}" if r.get("round_no") else None) if d],

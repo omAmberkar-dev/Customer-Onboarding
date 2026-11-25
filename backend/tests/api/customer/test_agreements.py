@@ -94,6 +94,22 @@ def test_documents_are_proxied_and_scoped_to_the_customer(ag):
     assert ag.client.get("/vendors/me/agreements/LASAGR-1/signed-document", headers=ag.headers).status_code == 404
 
 
+def test_after_signing_only_the_signed_copy_is_served(ag):
+    """Once signed (2026-11-25), the original unsigned PDF is no longer handed out, to view or download; before signing it still is, and the signed
+    copy is unaffected. Central keeps both, so nothing of the record is changed."""
+    from portal.services import central_agreements
+    before = ag.client.get("/vendors/me/agreements/LASAGR-1/document", headers=ag.headers)
+    assert before.status_code == 200 and before.data == ag.pdf
+    ag.item.update({"status": "signed", "signed": {"filename": "agreement_signed.pdf", "signed_at": "2026-11-19T05:00:00Z"}})
+    ag.central_pdfs[(7, "LASAGR-1", "signed")] = ag.pdf
+    central_agreements._cache.clear()
+    for query in ("", "?download=1"):
+        refused = ag.client.get(f"/vendors/me/agreements/LASAGR-1/document{query}", headers=ag.headers)
+        assert refused.status_code == 403 and refused.get_json()["code"] == "unsigned_copy_unavailable"
+    signed = ag.client.get("/vendors/me/agreements/LASAGR-1/signed-document", headers=ag.headers)
+    assert signed.status_code == 200 and signed.data == ag.pdf
+
+
 def test_central_down_is_a_503_in_plain_words(ag):
     ag.central_down = True
     r = ag.client.get("/vendors/me/agreements", headers=ag.headers)

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { maskAadhaarInput } from '../../utils/formatters'
 import FlagNote from './FlagNote'
-import { flagClass, useFlag } from '../../context/flags-context'
+import { flagClass, useFlag, useLocked } from '../../context/flags-context'
 
 // One field that groups what is typed or pasted into three sets of four digits ("1234 5678 9012").
 // The value kept in the form carries the spaces; strip them before sending it anywhere.
@@ -12,6 +12,7 @@ export default function AadhaarInput({ tooltip, label, name, register, error, al
   const field = register(name)
   const errorId = error ? `${name}-error` : undefined
   const flag = useFlag(name)
+  const locked = useLocked(name)
   const [revealed, setRevealed] = useState(false)
 
   const handleChange = (event) => {
@@ -29,7 +30,7 @@ export default function AadhaarInput({ tooltip, label, name, register, error, al
         <div className="relative min-w-0 flex-1">
           <input
             id={name}
-            className={`app-field min-w-0 pr-11 tracking-wider tabular-nums ${flagClass(flag)}`}
+            className={`app-field min-w-0 pr-11 tracking-wider tabular-nums ${locked ? 'app-field--locked' : ''} ${flagClass(flag)}`}
             style={revealed ? undefined : { WebkitTextSecurity: 'disc' }}
             type="text"
             inputMode="numeric"
@@ -41,6 +42,8 @@ export default function AadhaarInput({ tooltip, label, name, register, error, al
             aria-describedby={errorId}
             {...field}
             onChange={handleChange}
+            readOnly={locked}
+            aria-readonly={locked || undefined}
           />
           <button
             type="button"

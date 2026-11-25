@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import FlagNote from './FlagNote'
-import { flagClass, useFlag } from '../../context/flags-context'
+import { flagClass, useFlag, useLocked } from '../../context/flags-context'
 
 const LIST_MAX_HEIGHT = 240
 const MIN_LIST_HEIGHT = 120
@@ -15,7 +15,7 @@ const MIN_WIDTH = 200
 // below the field (upwards only when there is no room), can be filtered by typing, and works from the keyboard.
 // Optional fields get a first row that clears the choice. Plugs into react-hook-form the way Input does (`register`),
 // plus `watch` and `setValue` to read and set the value.
-export default function SelectMenu({ tooltip, label, name, register, watch, setValue, error, options, required, locked = false, placeholder = 'Select an option', className = '' }) {
+export default function SelectMenu({ tooltip, label, name, register, watch, setValue, error, options, required, locked: lockedProp = false, placeholder = 'Select an option', className = '' }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -26,6 +26,7 @@ export default function SelectMenu({ tooltip, label, name, register, watch, setV
   const listId = useId()
   const errorId = error ? `${name}-error` : undefined
   const flag = useFlag(name)
+  const locked = useLocked(name, lockedProp)
 
   const value = watch(name) || ''
   const rows = useMemo(() => {

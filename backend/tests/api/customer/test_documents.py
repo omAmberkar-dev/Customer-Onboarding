@@ -84,9 +84,16 @@ def test_only_draft_and_returned_stages(docs, status):
     assert r.status_code == 403 and docs.container.deleted == []
 
 
-def test_returned_vendor_can_remove(docs):
+def test_returned_vendor_can_remove_only_a_document_the_return_asks_for(docs, monkeypatch):
+    from portal.services import rejections
     docs.state.vendors[7]["status"] = "returned"
     docs.db.commit_now()
+    # LAS's Required Changes are the one list of what can be changed (2026-11-25): a document it does not name is refused ...
+    monkeypatch.setattr(rejections, "open_field_keys", lambda vendor_id: {"doc_bank"})
+    assert remove(docs, doc_type="pan", blob_name="vendor_7/pan_aaa111.pdf").status_code == 403
+    assert docs.container.deleted == []
+    # ... and one it names can be removed.
+    monkeypatch.setattr(rejections, "open_field_keys", lambda vendor_id: {"doc_pan"})
     assert remove(docs, doc_type="pan", blob_name="vendor_7/pan_aaa111.pdf").status_code == 200
 
 

@@ -52,15 +52,15 @@ describe('every module', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
-  // Transactions (/cashflow) and Cashflows (/repayments) are hidden for now (2026-11-16): the page still opens, with no sidebar entry.
-  it.each([['/cashflow', 'Transactions'], ['/repayments', 'Cashflows']])('%s is still titled %s but is out of the sidebar', async (path, title) => {
+  // Transactions (/cashflow) is hidden for now (2026-11-16): the page still opens, with no sidebar entry. Cashflows (/repayments) is back in it (2026-11-25).
+  it.each([['/cashflow', 'Transactions']])('%s is still titled %s but is out of the sidebar', async (path, title) => {
     await renderAt(path)
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeTruthy()
     const sidebar = screen.getByRole('complementary', { name: 'Sections' })
     expect(within(sidebar).queryByRole('link', { name: title })).toBeNull()
   })
 
-  it.each([['/drawdowns', 'Loans & Drawdown'], ['/payments', 'Receipts']])('%s is titled %s, with its breadcrumb and sidebar entry', async (path, title) => {
+  it.each([['/drawdowns', 'Loans & Drawdown'], ['/repayments', 'Cashflows'], ['/payments', 'Receipts']])('%s is titled %s, with its breadcrumb and sidebar entry', async (path, title) => {
     await renderAt(path)
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeTruthy()
     expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText(title).getAttribute('aria-current')).toBe('page')

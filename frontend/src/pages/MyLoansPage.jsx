@@ -135,7 +135,7 @@ export default function MyLoansPage() {
               {journey.customerNo && <p className="-mb-3 break-words text-[12.5px] text-slate-500">{journey.customerName ? `${journey.customerName} · ` : ''}Customer No. {journey.customerNo}</p>}
               <div id="loans-collateral" className="rounded-[10px]"><CollateralHealth journey={journey} /></div>
               {/* Applications the customer starts here (loan_applications.py); the backend accepts them from active customers. */}
-              {active && <LoanApplications />}
+              {active && <LoanApplications sanctions={journey.sanctions} />}
               <FacilitiesPanel />
               <LoanTracker journey={journey} />
 

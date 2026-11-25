@@ -325,7 +325,7 @@ def test_return_for_correction_and_resubmission_end_to_end(life):
     assert MAKER not in json.dumps(me)
     items = bell(life, headers)
     ask = next(i for i in items if i["kind"] == "action")
-    assert (ask["title"], ask["to"], ask["detail"]) == ("Corrections required", "/request-vendor",
+    assert (ask["title"], ask["to"], ask["detail"]) == (notifications_feed.RETURN_ASK, "/request-vendor",
                                                         ["Please correct the PAN and the Demat ID.", "By the maker", "Round 1"])
     assert MAKER not in json.dumps(items)
     activity = life.client.get("/vendors/me/activity", headers=headers).get_json()["events"]
@@ -339,8 +339,11 @@ def test_return_for_correction_and_resubmission_end_to_end(life):
     assert history["rounds"][0]["returns"][0]["by"] == MAKER and history["rounds"][0]["details"]["pan"] == "ABCDE1234F"
 
     # 4. The customer corrects and resubmits: the same application, round 2, round 1 kept, the return closed, audited.
-    r = submit(life, headers, pan="ABCDE1234K", demat_id="12081601")
+    street_before = life.one("SELECT street FROM vendor WHERE vendor_id = ?", (vid,))["street"]
+    # The street was not in LAS's Required Changes: sending a different one changes nothing (only the flagged fields are taken).
+    r = submit(life, headers, pan="ABCDE1234K", demat_id="12081601", street="Somewhere else entirely")
     assert r.status_code == 200, r.get_json()
+    assert life.one("SELECT street FROM vendor WHERE vendor_id = ?", (vid,))["street"] == street_before
     assert (r.get_json()["vendor_id"], r.get_json()["stage"], r.get_json()["submission_round"]) == (vid, "maker_review", 2)
     assert life.one("SELECT COUNT(*) AS n FROM vendor WHERE LOWER(email) = ?", (email,))["n"] == 1
     assert [(s["round_no"], json.loads(s["details_json"])["pan"]) for s in life.all(
@@ -454,6 +457,32 @@ def test_a_customer_sees_only_their_own_history_and_las_needs_its_key(life):
         assert life.las("post", f"/las/applications/{a}/actions", key=key, json={"role": "maker", "action": "submit"}).status_code == 401
     assert life.client.get(f"/las/applications/{a}", headers=ha).status_code == 401
     assert life.one("SELECT status FROM vendor WHERE vendor_id = ?", (a,))["status"] == "Pending"
+
+
+def test_a_returned_application_takes_only_the_fields_the_return_asks_for(life):
+    """LAS's Required Changes are the single list of what the customer may edit (2026-11-25): any other field sent is ignored, on the draft save
+    and on the resubmit, so nothing LAS did not ask about is cleared or overwritten."""
+    email = "osprey@example.test"
+    vid = life.signup(email)
+    headers = life.login(email)
+    assert submit(life, headers).status_code == 200
+    r = life.act(vid, role="maker", action="return", by=MAKER, remark="Please correct the PAN.",
+                 items=[{"reason_code": "PAN_INVALID", "remark": "Does not match the PAN card"}])
+    assert r.status_code == 200, r.get_json()
+    headers = life.login(email)
+    street = life.one("SELECT street FROM vendor WHERE vendor_id = ?", (vid,))["street"]
+
+    # The draft save: the PAN (asked for) is taken, the street (not asked for) is not.
+    saved = life.client.put("/vendors/me/draft", headers=headers, json={"pan": "ABCDE1234K", "street": "Somewhere else entirely"})
+    assert saved.status_code == 200, saved.get_json()
+    row = life.one("SELECT pan, street FROM vendor WHERE vendor_id = ?", (vid,))
+    assert (row["pan"], row["street"]) == ("ABCDE1234K", street)
+
+    # The resubmit: the same rule; the application goes back with the PAN corrected and everything else as it was.
+    r = submit(life, headers, pan="ABCDE1234K", street="Another street", city="Elsewhere")
+    assert r.status_code == 200, r.get_json()
+    row = life.one("SELECT pan, street, city FROM vendor WHERE vendor_id = ?", (vid,))
+    assert (row["pan"], row["street"], row["city"]) == ("ABCDE1234K", street, DETAILS["city"])
 
 
 def test_submit_works_without_the_snapshot_table_and_says_so(life):

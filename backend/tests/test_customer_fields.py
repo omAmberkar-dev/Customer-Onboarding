@@ -100,7 +100,7 @@ def test_the_mandatory_documents_follow_the_customer_type():
     # 2026-11-17 (as LAS, vendors.mandatory_document_types): an Individual's Aadhaar card, an Organization's PAN card; the other is optional.
     assert vendors.mandatory_document_types("Individual") == ["aadhaar"]
     assert vendors.mandatory_document_types("") == []
-    assert vendors.mandatory_document_types("Organization") == ["pan"]
+    assert vendors.mandatory_document_types("Organization") == ["pan", "gstin"]
 
 
 def test_an_older_record_is_not_blocked_by_itself_on_a_profile_update():

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowRight, BadgeCheck, Banknote, CalendarClock, ChevronRight, Clock3, FileCheck2, FilePlus2, FileText,
+  AlertTriangle, ArrowRight, BadgeCheck, Banknote, CalendarClock, ChevronRight, Clock3, FileCheck2, FileText,
   Handshake, Landmark, LifeBuoy, Replace, RefreshCw, Scale, UserRound, Wallet,
 } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
@@ -220,7 +220,7 @@ function Upcoming({ home, loans }) {
 }
 
 const QUICK_ACTIONS = [
-  { icon: FilePlus2, title: 'Upload Invoice', text: 'Submit Your Invoice for Processing', to: '/invoices' },
+  { icon: FileText, title: 'View Invoice', text: 'See Your Invoices on the Invoice Screen', to: '/invoices' },
   { icon: Landmark, title: 'Application & Sanction', text: 'Your Sanctions, Drawdowns and Their Memos', to: '/loans' },
   { icon: Replace, title: 'Request a Change', text: 'Ask to Update Your Details', profile: true },
   { icon: UserRound, title: 'View Profile', text: 'Your Account and Company Details', profile: true },

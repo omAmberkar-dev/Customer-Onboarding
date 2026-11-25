@@ -80,10 +80,13 @@ def test_the_registration_certificate_is_asked_of_a_partnership_only_when_it_is_
     assert "registration_certificate" in dc.checklist(org("Partnership", registration_number="R1"), [], [])["groups"][0]["types"]
 
 
-def test_the_gst_certificate_is_asked_in_banking_only_when_gst_registered():
+def test_the_gst_certificate_is_always_asked_of_an_organization_and_of_others_only_when_gst_registered():
     banking = lambda v: dc.checklist(v, [], [])["groups"][-1]["types"]  # noqa: E731
-    assert banking(org("Trust")) == ["bank"]
+    # An Organization always gives its GSTIN, so its certificate is always asked for (2026-11-25), even before the number is typed.
+    assert banking(org("Trust")) == ["bank", "gstin"]
     assert banking(org("Trust", gstin="27ABCDE1234F1Z5")) == ["bank", "gstin"]
+    assert banking({"vendor_type": "Individual"}) == ["bank"]
+    assert banking({"vendor_type": "Individual", "gstin": "27ABCDE1234F1Z5"}) == ["bank", "gstin"]
 
 
 # ---- Counting ----------------------------------------------------------------------------------------------------------------

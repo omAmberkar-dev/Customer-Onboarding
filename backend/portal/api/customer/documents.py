@@ -91,6 +91,12 @@ def upload_vendor_documents(vendor_id):
     unknown = [key for key in request.files if key not in DOCUMENT_TYPES]
     if unknown:
         return jsonify({"error": "Unknown document type: " + ", ".join(unknown)}), 400
+    # A returned application takes only the documents LAS's return names (Required Changes, "doc_<type>").
+    if g.vendor["stage"] == auth.STAGE_RETURNED:
+        asked = rejections.open_field_keys(g.vendor["vendor_id"])
+        not_asked = [key for key in request.files if request.files.getlist(key) and f"doc_{key}" not in asked]
+        if not_asked:
+            return jsonify({"error": "Only the documents our team asked you to correct can be changed: " + ", ".join(not_asked) + " was not."}), 403
     # Who the file is about: "" (the customer itself; also when omitted, so older clients behave as before), "signatory" or "ki:<PAN>". It must be a
     # holder of the customer's checklist whose group takes the type: a director's file cannot be filed under the company.
     holder = str(request.form.get("holder") or request.args.get("holder") or "").strip()
@@ -338,6 +344,8 @@ def delete_my_document():
     if doc_type not in DOCUMENT_TYPES:
         return jsonify({"error": "Unknown document type."}), 400
     vendor_id = g.vendor["vendor_id"]
+    if g.vendor["stage"] == auth.STAGE_RETURNED and f"doc_{doc_type}" not in rejections.open_field_keys(vendor_id):
+        return jsonify({"error": "Only the documents our team asked you to correct can be changed."}), 403
     # Only this vendor's own file of that type can be named: nothing else in the container is reachable from here.
     if not blob_name.startswith(f"vendor_{vendor_id}/{doc_type}_") or "/" in blob_name[len(f"vendor_{vendor_id}/"):]:
         return jsonify({"error": "Document not found."}), 404

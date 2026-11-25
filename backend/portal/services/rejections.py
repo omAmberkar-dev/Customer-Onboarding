@@ -46,6 +46,21 @@ def get_open_rejection(vendor_id):
         conn.close()
 
 
+def open_field_keys(vendor_id):
+    """The field keys the open return asks the customer to correct ("pan", "ifsc_code", "doc_bank", ...): LAS's Required Changes, the one
+    list that says what a returned customer may edit (2026-11-25). Empty when the return names no field (a general remark only)."""
+    rejection = get_open_rejection(vendor_id)
+    return {item["field_key"] for item in (rejection or {}).get("items", []) if item.get("field_key")}
+
+
+def restrict_to_open_return(vendor_id, details):
+    """`details` (what the customer sent, keyed by the vendor columns) cut down to the fields the open return asks to correct; everything else is
+    dropped, so a field LAS did not ask about is neither cleared nor overwritten, whatever the client sent. Keys that are not fields of the
+    application at all (the legal entity type, the key individuals) are dropped too: LAS does not ask for them."""
+    allowed = open_field_keys(vendor_id)
+    return {key: value for key, value in (details or {}).items() if key in allowed}
+
+
 def mark_fixed(vendor_id, field_keys, cursor=None):
     """Record that the vendor dealt with these flagged fields on their open return. With `cursor`, inside the caller's
     transaction, which commits it."""

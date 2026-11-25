@@ -10,7 +10,8 @@ from portal.core.db import error_response, get_connection
 from portal.services import agreement_hold, update_requests
 from portal.api.las import change_requests_review
 from portal.integrations import las_mail, shared_services, verification
-from portal.services import vendors
+from portal.services import demat, vendors
+from portal.api.onboarding import onboarding
 from portal.integrations.shared_services import _now_ist_text
 from portal.services.vendors import FRONTEND_BASE_URL, MAKER_EMAIL, REVIEW_DAYS, SUPPORT_EMAIL, clear_hidden_msme_fields
 
@@ -24,6 +25,12 @@ PROFILE_FIELDS = [
     "street", "city", "district", "region", "postal_code",
     "account_holder_name", "bank_name", "branch_name", "bank_account_no", "ifsc_code",
 ]
+
+
+def _requestable():
+    """The fields a customer may ask to change: the profile's, and the Demat details when this database holds them (demat_account.sql). The same
+    request, review and audit as every other detail: Demat and Bank changes are rows of the one Change Requests list (2026-11-25)."""
+    return [*PROFILE_FIELDS, *onboarding._demat_fields()]
 
 
 # Details that come from the GSTIN / PAN registration and are therefore fixed once set: the portal greys
@@ -78,13 +85,18 @@ def create_update_request():
     if locked:
         return jsonify({"error": reason, "code": "details_locked"}), 409
 
-    requested = {field: details[field] for field in PROFILE_FIELDS if field in details}
+    requested = {field: details[field] for field in _requestable() if field in details}
+    # Demat values are kept without spaces and in capitals (as saved at onboarding), so an unchanged one is not read as changed.
+    for field in demat.FIELDS:
+        if field in requested and isinstance(requested[field], str):
+            requested[field] = demat.normalise(requested[field]) or None
     # A changed MSME status drops the field it no longer calls for: a registered MSME its CIN, any other status its Udyam number
     # (every customer type, 2026-11-16). An unchanged status leaves the stored values alone, so an edit elsewhere never quietly
     # removes an older record's CIN or Udyam number.
     if "msme_status" in requested and _norm(requested["msme_status"]) != _norm(vendor.get("msme_status")):
         clear_hidden_msme_fields(requested, requested["msme_status"])
-    validation_error = vendors._validate_vendor_values(requested, vendor)
+    validation_error = vendors._validate_vendor_values(requested, vendor) or demat.validation_error(
+        {**{f: vendor.get(f) for f in demat.FIELDS}, **{f: requested[f] for f in demat.FIELDS if f in requested}})
     if validation_error:
         return jsonify({"error": validation_error}), 400
 

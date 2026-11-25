@@ -157,7 +157,7 @@ button:not(:disabled), a, select:not(:disabled), input[type="checkbox"]:not(:dis
   .app-field[aria-invalid="true"]:focus { box-shadow: 0 0 0 2px var(--danger), 0 0 0 5px rgb(201 54 43 / 0.13); }
   .app-field:disabled { background: #e9edf3; color: #5b708c; cursor: not-allowed; }
   /* A field the maker or checker sent back: stays marked until the vendor changes it or confirms it is right. */
-  .app-field--flagged { border-color: transparent; background-color: #fff8f7; box-shadow: 0 0 0 3px rgb(201 54 43 / 0.1); }
+  .app-field--flagged { border-color: #c9362b; background-color: #fff8f7; box-shadow: 0 0 0 3px rgb(201 54 43 / 0.1); }
   .flag-pulse { animation: flag-pulse 1.4s ease-out 1; }
   @keyframes step-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   @keyframes flag-pulse { 0% { box-shadow: 0 0 0 0 rgb(201 54 43 / 0.45); } 100% { box-shadow: 0 0 0 10px rgb(201 54 43 / 0); } }

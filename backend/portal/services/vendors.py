@@ -194,10 +194,10 @@ def birth_date_problem(value, today=None):
 
 def mandatory_document_types(vendor_type):
     """The supporting document an application cannot be submitted without (2026-11-17, as LAS): an Individual's Aadhaar
-    card, an Organization's PAN card; the other is optional. No customer type yet: none."""
+    card, an Organization's PAN card and GST registration certificate (2026-11-25); the rest are optional. No customer type yet: none."""
     if is_individual(vendor_type):
         return ["aadhaar"]
-    return ["pan"] if is_organization(vendor_type) else []
+    return ["pan", "gstin"] if is_organization(vendor_type) else []
 
 
 def _clean_tax_id(value):

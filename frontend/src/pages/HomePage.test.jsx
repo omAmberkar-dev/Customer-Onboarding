@@ -179,7 +179,7 @@ describe('Shell', () => {
     const names = within(nav).getAllByRole('link').map((a) => a.textContent.trim())
     // The first entry is the Notification Center, shown in the phone drawer only (shell.css hides it on a desktop).
     expect(names.shift()).toMatch(/^Notification Center/)
-    expect(names).toEqual(['Dashboard', 'Application & Sanction', 'Loans & Drawdown',
+    expect(names).toEqual(['Dashboard', 'Application & Sanction', 'Loans & Drawdown', 'Cashflows',
       'Invoice Management', 'Receipts', 'Refunds', 'Loan Closure', 'Documents', 'Agreements', 'Change Requests', 'Help & Support'])
     expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page')
     expect(within(nav).getByRole('button', { name: 'Profile' })).toBeTruthy()

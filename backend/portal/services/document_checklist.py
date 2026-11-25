@@ -42,7 +42,9 @@ def max_files(doc_type):
 
 
 def _conditions(vendor):
-    return {"registered": bool(str(vendor.get("registration_number") or "").strip()), "gst": bool(str(vendor.get("gstin") or "").strip())}
+    # An Organization always gives its GSTIN, so its GST certificate is always asked for (2026-11-25), even before the number is typed.
+    organization = str(vendor.get("vendor_type") or "").strip() == "Organization"
+    return {"registered": bool(str(vendor.get("registration_number") or "").strip()), "gst": organization or bool(str(vendor.get("gstin") or "").strip())}
 
 
 def _items(raw, conditions):

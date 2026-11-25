@@ -1,10 +1,11 @@
 import FieldTip from './FieldTip'
 import FlagNote from './FlagNote'
-import { flagClass, useFlag } from '../../context/flags-context'
+import { flagClass, useFlag, useLocked } from '../../context/flags-context'
 
-export default function Input({ tooltip, label, name, register, error, alert, required, action, endAdornment, locked = false, className = '', ...props }) {
+export default function Input({ tooltip, label, name, register, error, alert, required, action, endAdornment, locked: lockedProp = false, className = '', ...props }) {
   const errorId = error ? `${name}-error` : undefined
   const flag = useFlag(name)
+  const locked = useLocked(name, lockedProp)
   return (
     <div className={`relative ${className}`}>
       <label className="mb-1.5 block text-[13px] font-semibold text-navy-900" htmlFor={name}>

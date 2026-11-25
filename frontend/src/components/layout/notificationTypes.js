@@ -17,4 +17,8 @@ export const NOTIFICATION_TYPES = {
   refund: { label: 'Refund', icon: Undo2, tone: 'bg-emerald-50 text-emerald-700' },
   closure: { label: 'Loan Closure', icon: Handshake, tone: 'bg-violet-50 text-violet-700' },
 }
+// Which chip a Notification Center message wears: its kind, except that the Limit Monitoring notices have their own, and a repayment by
+// prepayment (LAS sends it as a "collateral" kind, category "prepayment") is a Drawdown notice in the customer's words and an ordinary
+// transaction one, not the red Collateral alert (2026-11-25). Only what is shown changes: the notice, its kind and its trigger are as LAS sent.
+export const typeKeyOf = (n) => (n.category === 'limit' ? 'limit' : n.category === 'prepayment' ? 'drawdown' : n.type)
 export const typeMeta = (type) => NOTIFICATION_TYPES[type] || { label: type || 'Notice', icon: Mail, tone: 'bg-slate-100 text-slate-700' }

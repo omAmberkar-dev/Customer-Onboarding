@@ -8,7 +8,7 @@ import { formatLoanDate } from '../../utils/loans'
 import { formatServerDateTime } from '../../utils/serverTime'
 import { NOTIFICATION_CENTER_ARRIVED_EVENT, NOTIFICATION_UNREAD_EVENT } from '../../utils/liveEvents'
 import { isReadableNotice, mergeNotifications, markUnifiedRead, unreadOf, workflowLabel } from '../../utils/notifications'
-import { typeMeta } from './notificationTypes'
+import { typeKeyOf, typeMeta } from './notificationTypes'
 import useLiveRefresh from '../../hooks/useLiveRefresh'
 
 // The ONE notifications icon (2026-11-23; it replaces the bell and the Notification Center icon that sat beside it). On a desktop it opens a
@@ -154,7 +154,7 @@ export default function NotificationBell() {
   }
 
   const row = (n) => {
-    const meta = n.source === 'center' ? typeMeta(n.category === 'limit' ? 'limit' : n.type) : null
+    const meta = n.source === 'center' ? typeMeta(typeKeyOf(n)) : null
     const Icon = meta ? meta.icon : (ICONS[n.tone] || Clock)
     const [chipText, chipTone] = meta ? [meta.label, meta.tone] : (STAGE_CHIPS[n.stage] || [])
     return (

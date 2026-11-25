@@ -298,6 +298,28 @@ def verification_status(verification_id):
     return _reply(True, status=_status_of(row))
 
 
+def is_phone_verified(phone):
+    """Whether this exact phone number has a completed verification on record (the table is the source of truth). False when there is none or the
+    table cannot be read: the form then shows "Not verified" rather than claiming a result it could not check."""
+    number = normalise_phone(phone)
+    if not number:
+        return False
+    conn = cursor = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("SELECT 1 AS ok FROM phone_verification WHERE phone = %s AND verified_at IS NOT NULL LIMIT 1", (number,))
+        return cursor.fetchone() is not None
+    except MySQLError:
+        log.exception("Phone verification status lookup failed")
+        return False
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if conn is not None:
+            conn.close()
+
+
 def verified_phone_error(verification_id, phone):
     """Return (message, http_status) unless `verification_id` is a verified verification of exactly this phone number.
 

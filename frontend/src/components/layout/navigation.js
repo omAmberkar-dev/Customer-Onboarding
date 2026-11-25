@@ -20,6 +20,8 @@ export const NAV_ITEMS = [
   { to: '/loans', label: 'Application & Sanction', icon: Landmark, eyebrow: 'Lending', description: 'Your applications and sanctions, their collateral, and where each one stands.' },
   // Loans & Drawdown (was Drawdown History, 2026-11-16): request drawdowns and follow them; the path stays /drawdowns.
   { to: '/drawdowns', label: 'Loans & Drawdown', icon: Banknote, eyebrow: 'Lending', description: 'Request drawdowns against your approved sanctions and follow each one to disbursement.' },
+  // Cashflows is back in the sidebar (human, 2026-11-25): the repayment schedule, at /repayments.
+  { to: '/repayments', label: 'Cashflows', icon: CalendarClock, eyebrow: 'Servicing', description: "Your repayment schedule, loan by loan, as the bank's loan servicing records hold it." },
   { to: '/invoices', label: 'Invoice Management', icon: FileText, eyebrow: 'Servicing', description: 'Invoices issued to you by LAS for interest, repayments and charges, each with its invoice number, due date, payment status and PDF.' },
   { to: '/payments', label: 'Receipts', icon: Wallet, eyebrow: 'Servicing', description: 'Payments the bank has received from you, and how each was allocated to your dues.' },
   { to: '/refunds', label: 'Refunds', icon: Undo2, eyebrow: 'Servicing', description: 'Refunds the bank has approved from your excess payments, each with its Refund Details PDF.' },
@@ -34,7 +36,6 @@ export const NAV_ITEMS = [
 // Pages reached from the header rather than the sidebar.
 export const OTHER_PAGES = [
   { to: '/notifications', label: 'Notification Center', icon: Inbox, eyebrow: 'Updates', description: 'Your memos, invoices and receipts, newest first. Open one to go to its record; other updates are in the bell.' },
-  { to: '/repayments', label: 'Cashflows', icon: CalendarClock, eyebrow: 'Servicing', description: "Your repayment schedule, loan by loan, as the bank's loan servicing records hold it." },
   { to: '/cashflow', label: 'Transactions', icon: ArrowLeftRight, eyebrow: 'Servicing', description: 'Disbursements, your payments and the charges billed under your facilities, as the bank records them.' },
 ]
 

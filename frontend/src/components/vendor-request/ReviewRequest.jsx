@@ -184,7 +184,7 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
           <div className="vr-actions">
             <Button type="button" variant="secondary" className="vr-btn" onClick={onBack}><ArrowLeft size={16} /> Back</Button>
             <Button type="submit" className="vr-btn" disabled={!declarationsComplete || submitting || unresolvedCount > 0}>
-              {submitting ? <><Loader /> Sending…</> : <><Send size={16} /> {isResubmission ? 'Resubmit for Review' : 'Send Request'}</>}
+              {submitting ? <><Loader /> Sending…</> : <><Send size={16} /> {isResubmission ? 'Resubmit to LAS' : 'Send Request'}</>}
             </Button>
           </div>
         </div>

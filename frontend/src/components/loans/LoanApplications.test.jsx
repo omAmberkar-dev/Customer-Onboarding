@@ -152,12 +152,11 @@ describe('My loan applications', () => {
     await renderSection()
     await act(async () => { fireEvent.click(applyButton()) })
     expect(within(dialog()).getByRole('heading', { name: 'New loan application' })).toBeTruthy()
-    // The customer is fixed to this customer by LAS's portal option, and the penal interest is LAS's, not typed.
-    expect(field(/^Customer$/).value).toBe('1000123 – Neekhat A')
+    // The customer, the customer type and the company code are not shown (2026-11-25); they are still sent, below. The penal interest is LAS's, not typed.
+    expect(within(dialog()).queryByLabelText(/^Customer$/)).toBeNull()
+    expect(within(dialog()).queryByLabelText(/Customer type/)).toBeNull()
+    expect(within(dialog()).queryByLabelText(/Company code/)).toBeNull()
     expect(field(/Penal interest/).value).toBe('18%')
-    // The company code is the one LAS lends in, shown as text (never the first of SAP's list, and not a dropdown).
-    expect(field(/Company code/).value).toBe('9990 – Lending Company')
-    expect(within(dialog()).queryByRole('combobox', { name: /Company code/ })).toBeNull()
     // LAS's form stops at the first thing wrong, named by its field.
     await act(async () => { fireEvent.click(submitButton()) })
     expect(api.submitLasSanction).not.toHaveBeenCalled()
@@ -172,7 +171,7 @@ describe('My loan applications', () => {
     await act(async () => { fireEvent.click(submitButton()) })
     // LAS asks before it is sent to its maker.
     await act(async () => { fireEvent.click(confirmButton()) })
-    expect(api.submitLasSanction).toHaveBeenCalledWith(expect.objectContaining({ purpose: 'Bridge finance', companyCode: '9990' }))
+    expect(api.submitLasSanction).toHaveBeenCalledWith(expect.objectContaining({ purpose: 'Bridge finance', companyCode: '9990', partner: '1000123', customerType: 'Organization' }))
     expect(api.submitLasSanction.mock.calls[0][0].companyCode).not.toBe('0001')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByText('Sent to LAS. Application 1000-60 is Pending with the LAS maker.')).toBeTruthy()

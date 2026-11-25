@@ -19,6 +19,7 @@ const FIELD_LABELS = {
   currency: 'Transaction currency', registration_number: 'Company registration number', msme_status: 'MSME status', udyam_number: 'MSME / Udyam number',
   gstin: 'GSTIN', pan: 'PAN', aadhaar_no: 'Aadhaar Number', cin: 'CIN',
   street: 'Address Line 1', city: 'City', district: 'District / County', region: 'State', postal_code: 'Postal / PIN Code',
+  depository: 'Depository', demat_id: 'Demat ID', dp_id: 'DP ID', bo_id: 'BO ID',
   account_holder_name: 'Account Holder Name', bank_name: 'Bank Name', branch_name: 'Branch Name', bank_account_no: 'Account Number', ifsc_code: 'IFSC Code',
 }
 

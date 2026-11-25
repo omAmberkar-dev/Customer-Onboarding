@@ -11,7 +11,7 @@ describe('navigation', () => {
       if (item.profile) expect(item.to).toBeUndefined()
       else expect(ROUTES).toContain(item.to)
     }
-    expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Dashboard', 'Application & Sanction', 'Loans & Drawdown',
+    expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Dashboard', 'Application & Sanction', 'Loans & Drawdown', 'Cashflows',
       'Invoice Management', 'Receipts', 'Refunds', 'Loan Closure', 'Documents', 'Agreements', 'Change Requests', 'Profile', 'Help & Support'])
   })
 
@@ -21,8 +21,9 @@ describe('navigation', () => {
     // Loans & Drawdown replaced Drawdown History at the same path, so links to /drawdowns keep working.
     expect(path('Loans & Drawdown')).toBe('/drawdowns')
     expect(NAV_ITEMS.some((i) => i.label === 'Drawdown History')).toBe(false)
-    // Cashflows and Transactions are hidden for now (2026-11-16)
-    expect(NAV_ITEMS.some((i) => ['/repayments', '/cashflow'].includes(i.to))).toBe(false)
+    // Cashflows is in the sidebar again (2026-11-25); Transactions stays hidden
+    expect(path('Cashflows')).toBe('/repayments')
+    expect(NAV_ITEMS.some((i) => i.to === '/cashflow')).toBe(false)
     expect(path('Documents')).toBe('/documents')
   })
 

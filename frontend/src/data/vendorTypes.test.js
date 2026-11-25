@@ -44,7 +44,7 @@ describe('customer type rules', () => {
   })
 
   it('makes the PAN card mandatory for an Organization and the Aadhaar card for an Individual, neither before a type is chosen (2026-11-17)', () => {
-    expect(mandatoryDocumentKeys('Organization')).toEqual(['pan'])
+    expect(mandatoryDocumentKeys('Organization')).toEqual(['pan', 'gstin'])
     expect(mandatoryDocumentKeys('Individual')).toEqual(['aadhaar'])
     expect(mandatoryDocumentKeys('')).toEqual([])
     expect(mandatoryDocumentsMessage(['PAN card'])).toBe('Attach the PAN card to continue: it is mandatory.')

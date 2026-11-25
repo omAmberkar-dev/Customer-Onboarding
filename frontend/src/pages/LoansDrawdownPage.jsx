@@ -21,6 +21,7 @@ import DocumentButtons from '../components/loans/DocumentButtons'
 import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
 import { useSearchParams } from 'react-router-dom'
 import { SkeletonRegion, SkeletonTable } from '../components/common/Skeleton'
+import { drawdownProductLabel, productLabelOf } from '../utils/productType'
 
 const OPEN_ENDED = '2999-12-31'
 const endText = (end) => (end && end < OPEN_ENDED ? formatLoanDate(end) : 'Open-ended')
@@ -73,7 +74,7 @@ function SanctionsTable({ sanctions, onRequest, disabled, gate }) {
           const currency = s.currency || 'INR'
           return <article role="listitem" key={s.id} style={{ '--card-index': index }} className="mobile-record-card rounded-lg border border-[#dce5ef] bg-white p-3 shadow-[0_1px_2px_rgb(11_55_104/0.05)]">
             <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">Sanction</p><h3 className="text-sm font-extrabold text-navy-950">{s.sanctionNo || s.id}</h3></div><span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">{formatMoney(s.availableAmount, currency)} available</span></div>
-            <MobileFields><MobileField label="Product type">{s.productType?.label}</MobileField><MobileField label="Period">{formatLoanDate(s.startDate)} – {endText(s.endDate)}</MobileField><MobileField label="Sanctioned">{formatMoney(s.sanctionedAmount, currency)}</MobileField><MobileField label="Drawn">{formatMoney(s.drawnAmount, currency)}</MobileField><MobileField label="Utilised" wide><span className="flex items-center gap-2"><span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-[#e6ecf3]"><span className="block h-full rounded-full bg-brand-600" style={{ width: `${used}%` }} /></span>{Math.round(used)}%</span></MobileField></MobileFields>
+            <MobileFields><MobileField label="Product type">{productLabelOf(s.productType?.label)}</MobileField><MobileField label="Period">{formatLoanDate(s.startDate)} – {endText(s.endDate)}</MobileField><MobileField label="Sanctioned">{formatMoney(s.sanctionedAmount, currency)}</MobileField><MobileField label="Drawn">{formatMoney(s.drawnAmount, currency)}</MobileField><MobileField label="Utilised" wide><span className="flex items-center gap-2"><span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-[#e6ecf3]"><span className="block h-full rounded-full bg-brand-600" style={{ width: `${used}%` }} /></span>{Math.round(used)}%</span></MobileField></MobileFields>
             <div className="mt-3">{blocked ? <p className="text-xs font-semibold text-slate-600">{s.blockReason || 'This Sanction Cannot Be Drawn Right Now.'}</p> : <Button className="w-full min-h-10!" onClick={() => onRequest(s)} disabled={disabled || gate.blocked} aria-describedby={gate.describedBy} title={gate.blocked ? gate.reason : undefined}><Plus size={14} /> Request drawdown</Button>}</div>
           </article>
         })}
@@ -101,7 +102,7 @@ function SanctionsTable({ sanctions, onRequest, disabled, gate }) {
             return (
               <tr key={s.id} className="group hover:bg-[#eef5fc]">
                 <td className={`${TD} font-semibold`}>{s.sanctionNo || s.id}</td>
-                <td className={TD}>{s.productType?.label || '—'}</td>
+                <td className={TD}>{productLabelOf(s.productType?.label) || '—'}</td>
                 <td className={TD}>{formatLoanDate(s.startDate)}</td>
                 <td className={TD}>{endText(s.endDate)}</td>
                 <td className={`${TD} ${NUM}`}>{formatMoney(s.sanctionedAmount, currency)}</td>
@@ -135,7 +136,7 @@ function SanctionsTable({ sanctions, onRequest, disabled, gate }) {
   )
 }
 
-const DD_COLUMNS = ['Request No.', 'Sanction No.', 'Amount', 'Start date', 'End date', 'Submitted', 'Status', 'Source', 'Transaction No.', 'Memo', 'Action']
+const DD_COLUMNS = ['Request No.', 'Sanction No.', 'Product Type', 'Amount', 'Start date', 'End date', 'Submitted', 'Status', 'Source', 'Transaction No.', 'Memo', 'Action']
 
 // Every drawdown on the customer's sanctions: one row each; a remark from LAS goes on a line under its row.
 function DrawdownsTable({ drawdowns, onCorrect, onView, gate }) {
@@ -153,14 +154,14 @@ function DrawdownsTable({ drawdowns, onCorrect, onView, gate }) {
           return <article role="listitem" key={d.id} id={`dd-row-${d.id}`} style={{ '--card-index': index }} className="mobile-record-card rounded-lg border border-[#dce5ef] bg-white p-3 shadow-[0_1px_2px_rgb(11_55_104/0.05)]">
             <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">Drawdown request</p><h3 className="text-sm font-extrabold text-navy-950">{d.id}</h3></div><StatusBadge size="xs" data-status={status.code} tone={status.tone}>{status.text}</StatusBadge></div>
             {hint && <p className="mt-1 text-[11px] text-slate-600">{hint}</p>}
-            <MobileFields><MobileField label="Amount">{formatMoney(d.amount, d.currency || 'INR')}</MobileField><MobileField label="Sanction">{d.sanctionNo || d.sanctionId}</MobileField><MobileField label="Period">{formatLoanDate(d.startDate)} – {formatLoanDate(d.endDate)}</MobileField><MobileField label="Submitted">{d.submittedAt ? formatServerDate(d.submittedAt) : '—'}</MobileField><MobileField label="Source">{sourceText(d)}</MobileField><MobileField label="Transaction">{d.transactionNo}</MobileField></MobileFields>
+            <MobileFields><MobileField label="Amount">{formatMoney(d.amount, d.currency || 'INR')}</MobileField><MobileField label="Sanction">{d.sanctionNo || d.sanctionId}</MobileField><MobileField label="Product type">{drawdownProductLabel(d) || '—'}</MobileField><MobileField label="Period">{formatLoanDate(d.startDate)} – {formatLoanDate(d.endDate)}</MobileField><MobileField label="Submitted">{d.submittedAt ? formatServerDate(d.submittedAt) : '—'}</MobileField><MobileField label="Source">{sourceText(d)}</MobileField><MobileField label="Transaction">{d.transactionNo}</MobileField></MobileFields>
             {remark && <p className={`mt-3 rounded-md border px-2.5 py-2 text-xs ${remark.tone}`}><b>{remark.lead}</b> {remark.text}</p>}
             <div className="mt-3 flex flex-wrap gap-2">{status.code === '02' && <DocumentButtons doc={DOCUMENTS.drawdown({ id: d.id, drawdownNo: d.transactionNo, requestNo: d.id })} onView={onView} />}{returned && <Button className={PHONE_BTN} onClick={() => onCorrect(d)} disabled={gate.blocked} aria-describedby={gate.describedBy} title={gate.blocked ? gate.reason : undefined}><PencilLine size={13} /> Correct & resubmit</Button>}</div>
           </article>
         })}
       </div>}
     {!phone && <div className="overflow-x-auto">
-      <table className="w-full min-w-[1040px] border-separate border-spacing-0" aria-label="Drawdown Requests">
+      <table className="w-full min-w-[1160px] border-separate border-spacing-0" aria-label="Drawdown Requests">
         <thead>
           <tr>
             {DD_COLUMNS.map((c) => <th key={c} scope="col" className={`${TH} ${c === 'Amount' || c === 'Action' ? NUM : ''} ${c === 'Action' ? PIN_TH : ''}`}>{c}</th>)}
@@ -181,6 +182,7 @@ function DrawdownsTable({ drawdowns, onCorrect, onView, gate }) {
                 <tr id={`dd-row-${d.id}`} className="hover:bg-[#eef5fc]">
                   <td className={`${TD} font-semibold`}>{d.id}</td>
                   <td className={TD}>{d.sanctionNo || d.sanctionId || '—'}</td>
+                  <td className={TD}>{drawdownProductLabel(d) || '—'}</td>
                   <td className={`${TD} ${NUM} font-semibold`}>{formatMoney(d.amount, d.currency || 'INR')}</td>
                   <td className={TD}>{formatLoanDate(d.startDate)}</td>
                   <td className={TD}>{formatLoanDate(d.endDate)}</td>

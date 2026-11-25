@@ -183,10 +183,11 @@ export default function VendorRequestPage() {
 
   const flagsContext = useMemo(() => ({
     flags,
+    restrict: returned,
     confirm: (name) => setConfirmed((current) => new Set(current).add(name)),
     unconfirm: (name) => setConfirmed((current) => { const next = new Set(current); next.delete(name); return next }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [JSON.stringify(flags)])
+  }), [JSON.stringify(flags), returned])
 
   const confirmDocument = (type) => setConfirmed((current) => new Set(current).add(`doc:${type}`))
   const unconfirmDocument = (type) => setConfirmed((current) => { const next = new Set(current); next.delete(`doc:${type}`); return next })
@@ -467,7 +468,7 @@ export default function VendorRequestPage() {
     if (step === 1) {
       return (
         <div className="flex flex-col gap-2">
-          <ContactDetails {...props} verifiedPhone={{ number: initialValues.vendorPhone, code: initialValues.vendorPhoneCode }} />
+          <ContactDetails {...props} verifiedPhone={{ number: initialValues.vendorPhone, code: initialValues.vendorPhoneCode }} serverVerified={profile.phone_verified} />
           <VendorInformation
             {...props}
             disabled={!contactReady}

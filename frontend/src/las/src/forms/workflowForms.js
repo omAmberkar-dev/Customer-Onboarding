@@ -23,6 +23,16 @@ import { DEFAULT_COMPANY_CODE } from "../utils/companyCode.js";
 import { alphaOut } from "../utils/sapNumber.js";
 import { applicationId } from "../utils/display.js";
 import { DRAWDOWN_PRODUCT_OPTIONS, DRAWDOWN_PRODUCT_TYPE_CODE, productByKey, repaymentAllowed, sanctionDrawdownProduct } from "../utils/productTypes.js";
+/* A drawdown's term (human, 2026-11-25): its end date is this many months after the start date, on the last day of that month. */
+const DRAWDOWN_TERM_MONTHS = 37;
+/* "YYYY-MM-DD" + months -> the last day of the month reached, as "YYYY-MM-DD" ("" when the date is not a full date). */
+function endOfMonthAfter(iso, months) {
+  const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(iso || "");
+  if (!m) return "";
+  const target = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1 + months + 1, 0));
+  return target.toISOString().slice(0, 10);
+}
+
 /* A numeric SAP number as SAP's own screens show it, without the leading zeros its
    ALPHA conversion stores ("0300000123" → "300000123"). Display only: the stored
    value is what is submitted. */
@@ -193,14 +203,17 @@ export function workflowForms(workspace) {
         ]
       : portalFixed
         ? [
-            // The portal's customer applies as themselves, under the company code LAS maps them to (2026-11-23): both shown as text, never a
-            // dropdown, and still sent (LAS forces the same two values again on save).
+            // The portal's customer applies as themselves, under the company code LAS maps them to (2026-11-23): still sent (LAS forces the same
+            // two values again on save), but not shown to the customer (human, 2026-11-25): `hidden` only leaves a field out of the screen, its
+            // computed value is still part of what is submitted. Customer is shown only when SAP gave no customer type, so its refusal is visible.
             nf("companyCode", "Company code", {
+              hidden: () => true,
               tip: "The SAP company code your application is booked in. It is fixed and cannot be changed.",
               compute: () => portalFixed.companyCode,
               format: () => (portalFixed.companyName ? `${portalFixed.companyCode} – ${portalFixed.companyName}` : portalFixed.companyCode),
             }),
             nf("partner", "Customer", {
+              hidden: () => Boolean(portalFixed.customerType),
               tip: "Your SAP customer record. It is fixed and cannot be changed.",
               size: "lg",
               compute: () => portalPartner,
@@ -208,6 +221,7 @@ export function workflowForms(workspace) {
               check: () => (portalFixed.customerType ? undefined : "SAP does not record this partner as an individual or an organization."),
             }),
             nf("customerType", "Customer type", {
+              hidden: () => true,
               tip: "From the business partner's category in SAP. It cannot be edited.",
               compute: () => portalFixed.customerType,
             }),
@@ -674,6 +688,8 @@ export function workflowForms(workspace) {
         }),
         nf("startDate", "Drawdown start date", {
           type: "date",
+          // The end date follows the start date (human, 2026-11-25): 37 months on, at the end of that month (Nov -> 30, Oct -> 31).
+          then: (start) => (start ? { endDate: endOfMonthAfter(start, DRAWDOWN_TERM_MONTHS) } : {}),
           check: (v) => {
             const p = sanction(v.proposalId);
             return p?.startDate && v.startDate && v.startDate < p.startDate

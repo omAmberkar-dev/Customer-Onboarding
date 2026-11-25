@@ -644,11 +644,12 @@
   justify-content: space-between;
   gap: 10px 16px;
 }
+/* The two declarations as a list, one under the other. */
 .vr-declare-checks {
   display: grid;
   flex: 1 1 520px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
 }
 
 /* Supporting documents, compact: as many to a row as fit, a slim drop zone. */
@@ -711,6 +712,30 @@
   border-radius: var(--radius-md);
   font-size: 13.5px;
   line-height: 20px;
+}
+/* Every control on this screen (text inputs, dropdown buttons, phone and Aadhaar inputs; Customer, Address, Bank and Review steps alike) sits
+   in the same visible box. Locked, read-only, flagged and invalid fields override it below. */
+.vr-screen .app-field {
+  border: 1px solid #a9b8cb;
+  background-color: #fff;
+}
+.vr-screen .app-field:hover {
+  border-color: #7f95b0;
+  background-color: #fff;
+}
+.vr-screen .app-field:focus {
+  border-color: var(--primary);
+  background-color: #fff;
+}
+.vr-screen .app-field:disabled,
+.vr-screen .app-field[readonly],
+.vr-screen .app-field--locked {
+  border-color: #d5dde8;
+  background-color: #e9edf3;
+}
+.vr-screen .app-field--flagged,
+.vr-screen .app-field[aria-invalid="true"] {
+  border-color: #c9362b;
 }
 /* Focus: the blue border and ring. */
 .vr-screen .app-field:focus:not([aria-invalid="true"], .app-field--flagged, .app-field--locked) {

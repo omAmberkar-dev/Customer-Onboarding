@@ -64,6 +64,16 @@ describe('Collateral health', () => {
     expect(within(s).getByText('as of 15 Nov 2026')).toBeTruthy()
   })
 
+  it('nothing pledged yet: no health KPIs at all; they show once a pledge exists', () => {
+    const none = { ...SUMMARY, totalValue: 0, eligibleLoanAmount: 0 }
+    const { container, rerender } = render(<CollateralHealth journey={journey({ collateralSummary: none })} />)
+    expect(container.innerHTML).toBe('')
+    rerender(<CollateralHealth journey={journey({ collateralSummary: none, sanctions: [{ collateral: [LINE] }] })} />)
+    expect(within(strip()).getByText('Current LTV')).toBeTruthy()
+    rerender(<CollateralHealth journey={journey({ collateralSummary: SUMMARY })} />)
+    expect(within(strip()).getByText('Current LTV')).toBeTruthy()
+  })
+
   it('Shortfall: an amber pill with the shortfall amount', () => {
     render(<CollateralHealth journey={journey({ collateralSummary: { ...SUMMARY, status: 'Shortfall', shortfallAmount: 12000.5 } })} />)
     const pill = strip().querySelector('[data-health]')

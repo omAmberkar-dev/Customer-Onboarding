@@ -5,7 +5,7 @@ import { ShieldCheck } from 'lucide-react'
 import StatusBadge from '../common/StatusBadge'
 import { formatLoanDate, formatMoney } from '../../utils/loans'
 import { formatServerDate } from '../../utils/serverTime'
-import { collateralHealth, formatPct, formatQuantity, healthTone, lines, pledgeTone, requestStatus } from '../../utils/collateral'
+import { collateralHealth, formatPct, formatQuantity, hasPledgedCollateral, healthTone, lines, pledgeTone, requestStatus } from '../../utils/collateral'
 
 const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 const TH = 'px-1.5 py-1 text-left text-[9.5px] font-bold uppercase tracking-[0.06em] text-slate-500'
@@ -99,6 +99,15 @@ function CollateralRequests({ items }) {
 // Collateral health near the top of Application & Sanction: what the pledged securities are worth against the loan.
 export function CollateralHealth({ journey }) {
   const summary = collateralHealth(journey)
+  // Nothing pledged yet: no health KPIs. They appear once LAS shows a pledge. (If LAS couldn't read collateral at all, the notice stays.)
+  if (summary && !hasPledgedCollateral(journey)) {
+    return journey?.collateralRequests?.length ? (
+      <section aria-labelledby="collateral-health-title" className={`${card} min-w-0 px-5 py-4`}>
+        <h2 id="collateral-health-title" className="sr-only">Collateral Health</h2>
+        <CollateralRequests items={journey.collateralRequests} />
+      </section>
+    ) : null
+  }
   const currency = summary?.currency || 'INR'
   const facts = summary ? [
     ['Total Value', formatMoney(summary.totalValue, currency)],

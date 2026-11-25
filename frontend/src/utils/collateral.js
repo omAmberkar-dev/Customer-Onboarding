@@ -54,3 +54,9 @@ export function collateralHealth(journey) {
   if (journey?.collateralAvailable === false || !summary || typeof summary !== 'object' || Array.isArray(summary)) return null
   return summary
 }
+
+// True once any collateral is pledged: LAS values pledged securities in the summary, and each sanction lists its lines with a pledge status.
+export function hasPledgedCollateral(journey) {
+  if (Number(collateralHealth(journey)?.totalValue) > 0) return true
+  return (journey?.sanctions || []).some((s) => (s?.collateral || []).some((line) => String(line?.pledgeStatus || '').toLowerCase() === 'pledged'))
+}

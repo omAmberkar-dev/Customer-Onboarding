@@ -35,10 +35,10 @@ const CUSTOMER_GROUPS = [
   {
     title: 'Customer Information',
     fields: [
-      ['Customer Type', 'vendorType'], ['Legal Entity Type', 'legalEntityType'], ['Legal Name', 'vendorLegalName'],
-      ['GSTIN', 'gstin'], ['PAN / Tax ID', 'pan'], ['Aadhaar Number', 'aadhaar', 'aadhaar'], ['Date of Birth', 'dateOfBirth'],
-      ['Year of Establishment', 'yearEstablished'], ['Currency', 'currency'], ['MSME Status', 'msmeStatus'],
-      ['CIN', 'cin'], ['Udyam No.', 'udyamNumber'], ['Relationship Manager', 'assignedRm'],
+      ['GSTIN', 'gstin'], ['Legal Name', 'vendorLegalName'], ['PAN / Tax ID', 'pan'], ['Aadhaar Number', 'aadhaar', 'aadhaar'],
+      ['Phone Number', 'vendorPhone'], ['Email Address', 'vendorEmail'], ['Customer Type', 'vendorType'], ['Legal Entity Type', 'legalEntityType'],
+      ['Date of Birth', 'dateOfBirth'], ['Year of Establishment', 'yearEstablished'],
+      ['MSME Status', 'msmeStatus'], ['CIN', 'cin'], ['Relationship Manager', 'assignedRm'], ['Udyam No.', 'udyamNumber'],
     ],
   },
   {

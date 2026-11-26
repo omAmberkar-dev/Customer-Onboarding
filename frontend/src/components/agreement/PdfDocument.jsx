@@ -9,6 +9,7 @@ import { SkeletonDocument, SkeletonRegion } from '../common/Skeleton'
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
 
 // One PDF (a blob: URL), a page at a time, fitted to the container's width. `onError` lets the viewer offer a download.
+// The page is a little narrower than the container (room for the scrollbar), so it only ever scrolls up and down, never sideways.
 export default function PdfDocument({ url, title, onError }) {
   const boxRef = useRef(null)
   const [width, setWidth] = useState(0)
@@ -18,7 +19,7 @@ export default function PdfDocument({ url, title, onError }) {
   useEffect(() => {
     const box = boxRef.current
     if (!box) return undefined
-    const measure = () => setWidth(Math.floor(box.clientWidth))
+    const measure = () => setWidth(Math.max(0, Math.floor(box.clientWidth) - 4))
     measure()
     if (typeof ResizeObserver === 'undefined') return undefined
     const observer = new ResizeObserver(measure)
@@ -29,7 +30,7 @@ export default function PdfDocument({ url, title, onError }) {
   const loading = <SkeletonRegion label="Loading the document…" className="p-4"><SkeletonDocument className="shadow-none!" /></SkeletonRegion>
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div ref={boxRef} className="min-h-0 flex-1 overflow-auto" aria-label={title}>
+      <div ref={boxRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden" aria-label={title}>
         <Document
           key={url}
           file={url}

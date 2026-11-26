@@ -240,3 +240,16 @@ export function validateDrawdown(values, { options, sanction, resubmit = false }
   if (!problem && first) problem = first
   return { errors, problem, payload: problem ? null : payload }
 }
+
+// The Product Type rule on the request form (human, 2026-11-26): once a sanction has a drawdown with a Product Type, a further drawdown on it
+// keeps that Product Type selected and offers no other. LAS's form applies the rule from the requests of its workspace (sanctionDrawdownProduct:
+// the sanction's drawdowns, rejected ones aside), so the customer's own drawdowns, as the portal lists them, are added to those it was given
+// (LAS names a sanction "<company code>/<SrNo>", the portal "<company code>-<SrNo>"). `except`: the drawdown being corrected, which does not
+// count for itself.
+export function withEarlierDrawdowns(context, drawdowns, except = '') {
+  const have = new Set((context?.requests || []).map((r) => String(r?.id)))
+  const added = (drawdowns || [])
+    .filter((d) => d?.terms?.drawdownProduct && d.sanctionId && String(d.id) !== String(except) && !have.has(String(d.id)))
+    .map((d) => ({ id: d.id, type: 'Drawdown', proposalId: String(d.sanctionId).replace(/^([^-/]+)-/, '$1/'), status: code(d.status) === '03' ? 'Rejected' : d.status, terms: d.terms }))
+  return added.length ? { ...context, requests: [...(context?.requests || []), ...added] } : context
+}

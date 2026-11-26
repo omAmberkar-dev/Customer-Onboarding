@@ -67,8 +67,9 @@ def when(value):
 
 
 def local(moment):
-    """An aware moment as the naive IST time the portal's own rows use (so timelines sort together)."""
-    return moment.astimezone(IST).replace(tzinfo=None) if moment else None
+    """An aware moment as the naive UTC time the portal's own rows use (so timelines sort together). The portal's rule is UTC in, IST on
+    screen (frontend utils/serverTime.js reads a zone-less time as UTC): a naive IST time here showed 5 h 30 min late (2026-11-26)."""
+    return moment.astimezone(timezone.utc).replace(tzinfo=None) if moment else None
 
 
 def events(vendor_id):

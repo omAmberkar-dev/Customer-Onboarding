@@ -55,7 +55,7 @@ function phaseState(all) {
 
 export const PHASE_IDS = ['origination', 'sanction', 'disbursement', 'servicing']
 
-// The two security pledge milestones of the Sanction phase (2026-11-23), after the Sanction Memo: Security Pledge Initiated and Security Pledged. Each
+// The two security pledge milestones of the Sanction phase (2026-11-23), before the Sanction Memo (the memo follows the pledge, human 2026-11-26): Security Pledge Initiated and Security Pledged. Each
 // sanction carries a `pledge` block that LAS worked out from TPI's records with its own pledging logic (LAS customer-pledge.mjs: not_started,
 // initiated, pledged, attention, unknown, with the actual dates). Nothing here is guessed: Security Pledged is done only when LAS says every
 // sanction in view is pledged, and a pledge that is only initiated, needs attention or cannot be read is never shown as done.
@@ -129,8 +129,8 @@ export function trackerOf(journey, { sanctionId = 'all', today = new Date() } = 
       ? step('Sanction Approval', 'done', one ? `Sanction No. ${one.sanctionNo}` : plural(approved.length, 'sanction approved', 'sanctions approved'), latest(approved.map((s) => s.decidedOn)))
       : allRefused ? step('Sanction Approval', 'stopped', 'Your Application Was Not Approved.', latest(decided.map((s) => s.decidedOn)))
         : reviewing.length ? step('Sanction Approval', 'current', 'Waiting for the Checker’s Approval.') : step('Sanction Approval', 'upcoming'),
-    approved.some((s) => s.hasDocument) ? step('Sanction Memo Issued', 'done', 'Download It From Your Sanction Below.') : step('Sanction Memo Issued', 'upcoming'),
     ...pledgeSteps(sanctions),
+    approved.some((s) => s.hasDocument) ? step('Sanction Memo Issued', 'done', 'Download It From Your Sanction Below.') : step('Sanction Memo Issued', 'upcoming'),
     facility,
   ]
 

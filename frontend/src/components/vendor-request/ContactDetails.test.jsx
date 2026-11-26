@@ -19,6 +19,18 @@ describe('Phone number verification status', () => {
     expect(screen.queryByText('Not verified')).toBeNull()
   })
 
+  it('cannot be edited once verified: the number is read-only and greyed, like the email', () => {
+    render(<Harness serverVerified />)
+    const number = screen.getByLabelText(/^Phone Number/)
+    expect(number.readOnly).toBe(true)
+    expect(number.className).toContain('app-field--locked')
+  })
+
+  it('stays editable while the server has no verification for it', () => {
+    render(<Harness serverVerified={false} />)
+    expect(screen.getByLabelText(/^Phone Number/).readOnly).toBe(false)
+  })
+
   it('says Not verified when the server has no completed verification for the number', () => {
     render(<Harness serverVerified={false} />)
     expect(screen.getAllByText('Verified')).toHaveLength(1)

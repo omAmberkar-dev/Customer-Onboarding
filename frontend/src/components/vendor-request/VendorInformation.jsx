@@ -12,7 +12,7 @@ import { PIN_PATTERN } from '../../hooks/usePincodeAutofill'
 import { useFlag } from '../../context/flags-context'
 import { PAN_TAKEN_MESSAGE } from '../../utils/constants'
 import { indianStates } from '../../data/mockData'
-import { LEGAL_ENTITY_TYPES, VENDOR_TYPES, cinApplies, isIndividual, isOrganization, latestBirthDate, udyamApplies } from '../../data/vendorTypes'
+import { LEGAL_ENTITY_TYPES, VENDOR_TYPES, cinApplies, isIndividual, isOrganization, latestBirthDate, panOptional, udyamApplies } from '../../data/vendorTypes'
 
 const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
@@ -38,6 +38,8 @@ export default function VendorInformation({ register, errors, watch, setValue, s
   const udyamFlagged = Boolean(useFlag('udyamNumber'))
   const cinFlagged = Boolean(useFlag('cin'))
   const pan = watch('pan')?.trim().toUpperCase() || ''
+  // An Organization of legal entity type Other need not give a PAN; one given is still verified.
+  const panFree = panOptional(vendorType, watch('legalEntityType'))
   const gstin = watch('gstin')?.trim().toUpperCase() || ''
   const aadhaarFilled = Boolean(watch('aadhaar')?.replace(/\D/g, ''))
   // Udyam is verified with FS TPI once the server has its URL (identity.available); a registered MSME's number only.
@@ -234,7 +236,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           action={identity.enabled ? (identity.isVerified('PAN') ? VERIFIED_CHIP : pan ? (
             <VerifyButton onClick={() => identity.verify('PAN')} busy={identity.isBusy('PAN')} label="Verify PAN" />
           ) : undefined) : undefined}
-          required
+          required={!panFree}
         />
         <AadhaarInput
           className="vr-field"

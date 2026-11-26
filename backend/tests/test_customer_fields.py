@@ -101,6 +101,10 @@ def test_the_mandatory_documents_follow_the_customer_type():
     assert vendors.mandatory_document_types("Individual") == ["aadhaar"]
     assert vendors.mandatory_document_types("") == []
     assert vendors.mandatory_document_types("Organization") == ["pan", "gstin"]
+    # An Organization of legal entity type Other is not asked for a PAN card (2026-11-25).
+    assert vendors.mandatory_document_types("Organization", "Other") == ["gstin"]
+    assert vendors.mandatory_document_types("Organization", "LLP") == ["pan", "gstin"]
+    assert vendors.pan_optional("Organization", "Other") and not vendors.pan_optional("Individual", "Other")
 
 
 def test_an_older_record_is_not_blocked_by_itself_on_a_profile_update():

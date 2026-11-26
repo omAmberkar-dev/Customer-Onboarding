@@ -1,6 +1,6 @@
 // The sections of the customer request, the step each is filled on, and whether it is complete. The required rules are the
 // schema's (schemas/vendorRequestSchema.js), so a section shows Complete exactly when Continue would let it through.
-import { cinApplies, isIndividual, isOrganization, udyamApplies } from '../data/vendorTypes'
+import { cinApplies, isIndividual, isOrganization, panOptional, udyamApplies } from '../data/vendorTypes'
 import { missingForPeople, roleOf } from './keyIndividuals'
 
 const filled = (value) => String(value ?? '').trim() !== ''
@@ -10,10 +10,10 @@ function customerRequired(values) {
   const required = [
     ['vendorType', 'Customer Type'],
     ['vendorLegalName', 'Customer Legal Name'],
-    ['pan', 'PAN'],
-    ['currency', 'Transaction Currency'],
     ['msmeStatus', 'MSME Status'],
   ]
+  // No PAN is asked of an Organization of legal entity type Other; the Transaction Currency is hidden (it keeps its INR default).
+  if (!panOptional(values.vendorType, values.legalEntityType)) required.push(['pan', 'PAN'])
   if (isOrganization(values.vendorType)) {
     required.push(['gstin', 'GSTIN'], ['yearEstablished', 'Year of Establishment'], ['legalEntityType', 'Legal Entity Type'])
   }
@@ -71,4 +71,26 @@ export function statusText(status) {
   if (status.state === 'added') return 'Added'
   if (status.state === 'optional') return 'Optional'
   return `${status.missing.length} to fill`
+}
+
+// The sections of a step, in the order they are on the page: { key, id (the section's element id), title }. They are listed under their step in
+// the Application Progress panel beside the form (components/vendor-request/StepAside.jsx).
+export function stepSections(step, values) {
+  if (step === 1) {
+    const list = [
+      { key: 'contact', id: 'contact-details', title: 'Contact Details' },
+      { key: 'customer', id: 'customer-information', title: 'Customer Information' },
+      { key: 'address', id: 'registered-address', title: 'Registered Address' },
+    ]
+    const role = isOrganization(values.vendorType) ? roleOf(values.legalEntityType) : null
+    if (role) list.push({ key: 'people', id: 'key-individuals', title: role.plural })
+    return list
+  }
+  if (step === 2) {
+    return [
+      { key: 'bank', id: 'bank-details', title: 'Bank Details' },
+      { key: 'demat', id: 'demat-details', title: 'Demat Account Details' },
+    ]
+  }
+  return []
 }

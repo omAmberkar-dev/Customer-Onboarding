@@ -22,6 +22,21 @@
   --vr-warn-ink: #6b4e00;
   --vr-green-soft: #e8f6ee;
   --vr-green-ink: #146c43;
+  --vr-field-bg: #fff;
+  --vr-field-border: #a9b8cb;
+  --vr-field-border-hover: #7f95b0;
+  --vr-field-locked-bg: #e9edf3;
+  --vr-field-locked-border: #d5dde8;
+  --vr-flag: #c9362b;
+  --vr-veil: rgb(255 255 255 / 0.7);
+  --vr-amber-line: #f1e3b5;
+  --vr-amber-ink: #b07d00;
+  --vr-saved-warn: #9a6700;
+  --vr-note-line: #c9d6f2;
+  --vr-aside-bg: linear-gradient(180deg, #f4f8fd, #eef4fb);
+  --vr-track: #dbe6f3;
+  --vr-chip-neutral: #eef2f7;
+  --vr-remove-hover: #fdecea;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -68,7 +83,7 @@
   color: var(--vr-green-ink);
 }
 .vr-head .vr-saved.warn {
-  color: #9a6700;
+  color: var(--vr-saved-warn);
 }
 
 /* Step indicator */
@@ -379,7 +394,7 @@
   line-height: 1.45;
 }
 .vr-note.info {
-  border-color: #c9d6f2;
+  border-color: var(--vr-note-line);
   background: var(--color-brand-50, #e8f1fc);
   color: var(--primary-dark);
 }
@@ -439,7 +454,7 @@
   color: var(--text);
 }
 .vr-return h2 svg {
-  color: #b07d00;
+  color: var(--vr-amber-ink);
 }
 .vr-return-meta {
   font-size: 12px;
@@ -449,7 +464,7 @@
   margin: 0;
   padding: 7px 12px;
   border-radius: var(--radius-md);
-  background: rgb(255 255 255 / 0.7);
+  background: var(--vr-veil);
   line-height: 1.5;
 }
 .vr-return-remark b {
@@ -472,7 +487,7 @@
   gap: 8px;
   min-width: 0;
   padding: 8px 6px 8px 12px;
-  border: 1px solid #f1e3b5;
+  border: 1px solid var(--vr-amber-line);
   border-radius: var(--radius-md);
   background: var(--surface);
   font-size: 12.5px;
@@ -522,7 +537,7 @@
 }
 /* Earlier corrections: collapsed under one line. */
 .vr-history {
-  border-top: 1px solid #f1e3b5;
+  border-top: 1px solid var(--vr-amber-line);
   padding-top: 6px;
 }
 .vr-history summary {
@@ -556,7 +571,7 @@
 .vr-history ol > li {
   padding: 6px 10px;
   border-radius: var(--radius-sm);
-  background: rgb(255 255 255 / 0.7);
+  background: var(--vr-veil);
   font-size: 12px;
   line-height: 1.45;
 }
@@ -747,26 +762,27 @@
 /* Every control on this screen (text inputs, dropdown buttons, phone and Aadhaar inputs; Customer, Address, Bank and Review steps alike) sits
    in the same visible box. Locked, read-only, flagged and invalid fields override it below. */
 .vr-screen .app-field {
-  border: 1px solid #a9b8cb;
-  background-color: #fff;
+  border: 1px solid var(--vr-field-border);
+  background-color: var(--vr-field-bg);
 }
 .vr-screen .app-field:hover {
-  border-color: #7f95b0;
-  background-color: #fff;
+  border-color: var(--vr-field-border-hover);
+  background-color: var(--vr-field-bg);
 }
 .vr-screen .app-field:focus {
   border-color: var(--primary);
-  background-color: #fff;
+  background-color: var(--vr-field-bg);
 }
 .vr-screen .app-field:disabled,
 .vr-screen .app-field[readonly],
 .vr-screen .app-field--locked {
-  border-color: #d5dde8;
-  background-color: #e9edf3;
+  border-color: var(--vr-field-locked-border);
+  background-color: var(--vr-field-locked-bg);
+  color: var(--text-muted);
 }
 .vr-screen .app-field--flagged,
 .vr-screen .app-field[aria-invalid="true"] {
-  border-color: #c9362b;
+  border-color: var(--vr-flag);
 }
 /* Focus: the blue border and ring. */
 .vr-screen .app-field:focus:not([aria-invalid="true"], .app-field--flagged, .app-field--locked) {
@@ -904,11 +920,11 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 240px;
-  padding: 18px 14px;
+  width: 290px;
+  padding: 18px 16px;
   overflow-y: auto;
   border-right: 1px solid var(--vr-line);
-  background: linear-gradient(180deg, #f4f8fd, #eef4fb);
+  background: var(--vr-aside-bg);
 }
 .vr-aside-top {
   display: flex;
@@ -929,7 +945,7 @@
   margin: 8px 0 16px;
   overflow: hidden;
   border-radius: 999px;
-  background: #dbe6f3;
+  background: var(--vr-track);
 }
 .vr-aside-bar i {
   display: block;
@@ -945,19 +961,17 @@
   padding: 0;
   list-style: none;
 }
-.vr-aside-steps li {
+.vr-aside-steps > li {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  display: block;
   padding: 7px 9px;
   border-radius: var(--radius-lg);
   color: var(--vr-muted);
 }
-.vr-aside-steps li:not(:last-child) {
+.vr-aside-steps > li:not(:last-child) {
   margin-bottom: 10px;
 }
-.vr-aside-steps li:not(:last-child)::after {
+.vr-aside-steps > li:not(:last-child)::after {
   content: "";
   position: absolute;
   left: 24px;
@@ -966,10 +980,10 @@
   height: 10px;
   background: var(--vr-line);
 }
-.vr-aside-steps li.done:not(:last-child)::after {
+.vr-aside-steps > li.done:not(:last-child)::after {
   background: var(--vr-blue);
 }
-.vr-aside-steps li.active {
+.vr-aside-steps > li.active {
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   color: var(--text);
@@ -1021,6 +1035,83 @@
 .vr-aside-steps .flagged small {
   color: var(--vr-danger);
   font-weight: 600;
+}
+/* The sections of a step, listed under it: a line from the step's circle down to each, a tick when ready, a ring when still to fill. */
+.vr-aside-steps > li > .vr-step-btn {
+  gap: 10px;
+}
+.vr-aside-sections {
+  margin: 8px 0 2px 14px;
+  padding: 0 0 0 18px;
+  border-left: 2px solid var(--vr-line);
+  list-style: none;
+}
+.vr-aside-steps .done > .vr-aside-sections {
+  border-left-color: var(--vr-blue);
+}
+.vr-aside-sections > li + li {
+  margin-top: 4px;
+}
+/* A section is a row of its own: the tick or ring, then the title with its status under it, so a long title never runs into the status. */
+.vr-aside-sections button {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  column-gap: 9px;
+  align-items: start;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--vr-muted);
+}
+.vr-aside-sections button:not(:disabled) {
+  color: var(--text);
+}
+.vr-aside-sections button:not(:disabled):hover {
+  background: var(--primary-soft);
+}
+.vr-aside-sections button:disabled {
+  cursor: default;
+}
+.vr-aside-sections svg {
+  grid-row: 1 / span 2;
+  margin-top: 1px;
+  color: var(--text-muted);
+}
+.vr-aside-sections span {
+  grid-column: 2;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+.vr-aside-sections em {
+  grid-column: 2;
+  margin-top: 1px;
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--vr-muted);
+}
+.vr-aside-sections .is-complete svg,
+.vr-aside-sections .is-added svg,
+.vr-aside-sections .is-complete em,
+.vr-aside-sections .is-added em {
+  color: var(--vr-green-ink);
+}
+.vr-aside-sections .is-incomplete svg,
+.vr-aside-sections .is-incomplete em {
+  color: var(--vr-warn-ink);
+}
+.vr-aside-missing {
+  margin: 0 0 4px 33px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--vr-muted);
 }
 @media (min-width: 1101px) {
   .vr-steps-wrap {
@@ -1228,8 +1319,8 @@
     font-size: 12px;
   }
   .vr-aside {
-    width: 200px;
-    padding: 12px 10px;
+    width: 290px;
+    padding: 12px 14px;
   }
   .vr-body {
     gap: 8px;
@@ -1394,7 +1485,7 @@
   color: var(--vr-warn-ink, #6b4e00);
 }
 .vr-screen .vr-status-optional {
-  background: #eef2f7;
+  background: var(--vr-chip-neutral);
   color: var(--text-secondary, #637690);
 }
 .vr-screen .vr-section-toggle {
@@ -1496,7 +1587,7 @@
   color: var(--vr-danger, #c9362b);
 }
 .vr-remove-btn:hover {
-  background: #fdecea;
+  background: var(--vr-remove-hover);
 }
 .vr-add-btn {
   align-self: flex-start;
@@ -1542,103 +1633,45 @@
   flex-direction: column;
   gap: 26px;
 }
-.vr-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-content: center;
-  gap: 28px;
-  width: 100%;
+
+/* Night. The form's own light colours (above) are tokens, so the night palette only has to set them: quiet blue-slate fields that read as
+   inputs against the card, softer alert tints with readable text, and the progress panel in the same surface family as the page. */
+:root[data-theme="dark"] .vr-screen {
+  --vr-canvas: #0f1a27;
+  --vr-head-tint: #1b2a3b;
+  --vr-danger-soft: #3a1f26;
+  --vr-danger-border: #6b2f3a;
+  --vr-warn: #e0b13a;
+  --vr-warn-soft: #3a3013;
+  --vr-warn-border: #6b5a22;
+  --vr-warn-ink: #f2cf74;
+  --vr-green-soft: #12342a;
+  --vr-green-ink: #6fd6a3;
+  --vr-field-bg: #1a2736;
+  --vr-field-border: #425770;
+  --vr-field-border-hover: #6486ab;
+  --vr-field-locked-bg: #202c3a;
+  --vr-field-locked-border: #2f3d4e;
+  --vr-flag: #ff8a96;
+  --vr-veil: rgb(255 255 255 / 0.05);
+  --vr-amber-line: #5a4a1e;
+  --vr-amber-ink: #f2cf74;
+  --vr-saved-warn: #f2cf74;
+  --vr-note-line: #2f5b8a;
+  --vr-aside-bg: linear-gradient(180deg, #14212f, #101b28);
+  --vr-track: #243445;
+  --vr-chip-neutral: #243445;
+  --vr-remove-hover: #3a1f26;
 }
-.vr-main-col {
-  min-width: 0;
+:root[data-theme="dark"] .vr-screen .app-field:focus:not(.app-field--locked, .app-field--flagged, [aria-invalid="true"]) {
+  box-shadow: 0 0 0 3px rgb(79 169 240 / 0.28);
 }
-.vr-rail {
-  display: none;
+:root[data-theme="dark"] .vr-screen .app-field::placeholder {
+  color: #7d90a6;
 }
-@media (min-width: 1360px) {
-  .vr-main {
-    grid-template-columns: minmax(0, 1080px) 300px;
-  }
-  .vr-rail {
-    position: sticky;
-    top: 0;
-    display: block;
-    align-self: start;
-    padding: 16px;
-    border: 1px solid var(--vr-line);
-    border-radius: var(--radius-lg, 12px);
-    background: #f7faff;
-  }
+:root[data-theme="dark"] .vr-screen .vr-aside-steps > li.active {
+  background: #1b2b3d;
 }
-.vr-rail h2 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text);
-}
-.vr-rail-sum {
-  margin: 2px 0 12px;
-  font-size: 12.5px;
-  line-height: 1.4;
-  color: var(--vr-muted);
-}
-.vr-rail ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.vr-rail-item + .vr-rail-item {
-  margin-top: 4px;
-}
-.vr-rail-item > button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 8px;
-  border-radius: var(--radius-md);
-  text-align: left;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-}
-.vr-rail-item > button:hover {
-  background: #e9f1fc;
-}
-.vr-rail-item svg {
-  flex: none;
-}
-.vr-rail-title {
-  min-width: 0;
-  flex: 1;
-}
-.vr-rail-state {
-  flex: none;
-  font-size: 11.5px;
-  font-weight: 650;
-  color: var(--vr-muted);
-}
-.vr-rail-item.is-complete svg,
-.vr-rail-item.is-added svg {
-  color: var(--vr-green-ink, #146c43);
-}
-.vr-rail-item.is-complete .vr-rail-state,
-.vr-rail-item.is-added .vr-rail-state {
-  color: var(--vr-green-ink, #146c43);
-}
-.vr-rail-item.is-incomplete svg,
-.vr-rail-item.is-incomplete .vr-rail-state {
-  color: var(--vr-warn-ink, #8a5a00);
-}
-.vr-rail-item.is-optional svg {
-  color: #9aa8ba;
-}
-.vr-rail-missing {
-  margin: 0 0 4px 32px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--vr-muted);
-}
-.vr-rail-missing li::before {
-  content: "· ";
+:root[data-theme="dark"] .vr-screen .vr-aside-steps .done i {
+  background: #17304a;
 }

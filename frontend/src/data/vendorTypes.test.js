@@ -45,6 +45,9 @@ describe('customer type rules', () => {
 
   it('makes the PAN card mandatory for an Organization and the Aadhaar card for an Individual, neither before a type is chosen (2026-11-17)', () => {
     expect(mandatoryDocumentKeys('Organization')).toEqual(['pan', 'gstin'])
+    // An Organization of legal entity type Other is not asked for a PAN card.
+    expect(mandatoryDocumentKeys('Organization', 'Other')).toEqual(['gstin'])
+    expect(mandatoryDocumentKeys('Organization', 'LLP')).toEqual(['pan', 'gstin'])
     expect(mandatoryDocumentKeys('Individual')).toEqual(['aadhaar'])
     expect(mandatoryDocumentKeys('')).toEqual([])
     expect(mandatoryDocumentsMessage(['PAN card'])).toBe('Attach the PAN card to continue: it is mandatory.')
@@ -56,6 +59,13 @@ describe('the onboarding form schema', () => {
   it('accepts a complete Organization and a complete Individual', () => {
     expect(errorsOf(ORGANIZATION)).toEqual({})
     expect(errorsOf(INDIVIDUAL)).toEqual({})
+  })
+
+  it('needs a PAN, except of an Organization whose legal entity type is Other; a PAN given is still checked', () => {
+    expect(errorsOf({ ...ORGANIZATION, pan: '' }).pan).toBe('PAN is required')
+    expect(errorsOf({ ...INDIVIDUAL, pan: '' }).pan).toBe('PAN is required')
+    expect(errorsOf({ ...ORGANIZATION, legalEntityType: 'Other', pan: '' }).pan).toBeUndefined()
+    expect(errorsOf({ ...ORGANIZATION, legalEntityType: 'Other', pan: 'bad' }).pan).toBe('Enter a valid PAN, e.g. ABCDE1234F')
   })
 
   it('needs an Organization’s GSTIN and year of establishment, but no Aadhaar', () => {

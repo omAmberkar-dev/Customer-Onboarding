@@ -192,12 +192,20 @@ def birth_date_problem(value, today=None):
     return ""
 
 
-def mandatory_document_types(vendor_type):
+def pan_optional(vendor_type, legal_entity_type):
+    """An Organization whose legal entity type is "Other" is not required to give a PAN (human, 2026-11-25); a PAN given is still checked."""
+    return is_organization(vendor_type) and str(legal_entity_type or "").strip().lower() == "other"
+
+
+def mandatory_document_types(vendor_type, legal_entity_type=None):
     """The supporting document an application cannot be submitted without (2026-11-17, as LAS): an Individual's Aadhaar
-    card, an Organization's PAN card and GST registration certificate (2026-11-25); the rest are optional. No customer type yet: none."""
+    card, an Organization's PAN card and GST registration certificate (2026-11-25; no PAN card when its legal entity type is Other);
+    the rest are optional. No customer type yet: none."""
     if is_individual(vendor_type):
         return ["aadhaar"]
-    return ["pan", "gstin"] if is_organization(vendor_type) else []
+    if not is_organization(vendor_type):
+        return []
+    return ["gstin"] if pan_optional(vendor_type, legal_entity_type) else ["pan", "gstin"]
 
 
 def _clean_tax_id(value):

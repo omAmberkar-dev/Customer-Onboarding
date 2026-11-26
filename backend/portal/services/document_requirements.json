@@ -73,6 +73,7 @@
     },
     "Other": {
       "title": "Organization Documents",
+      "optional": true,
       "items": [{"type": "pan", "label": "PAN card of the organisation"}]
     },
     "Trust": {

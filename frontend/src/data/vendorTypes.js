@@ -66,7 +66,9 @@ export const BIRTH_MISMATCH_MESSAGE = 'The date of birth does not match the Aadh
 // The supporting document an application cannot be submitted without (2026-11-17, as LAS): an Individual's Aadhaar card,
 // an Organization's PAN card and GST certificate (2026-11-25); the rest are optional. No customer type chosen yet: none. Keys as in data/documentTypes.js;
 // the backend checks the same (mandatory_document_types in portal/services/vendors.py).
-export const mandatoryDocumentKeys = (vendorType) => (isIndividual(vendorType) ? ['aadhaar'] : isOrganization(vendorType) ? ['pan', 'gstin'] : [])
+// An Organization whose legal entity type is Other need not give a PAN (human, 2026-11-25): no PAN requirement, no mandatory PAN card.
+export const panOptional = (vendorType, legalEntityType) => isOrganization(vendorType) && String(legalEntityType || '').trim().toLowerCase() === 'other'
+export const mandatoryDocumentKeys = (vendorType, legalEntityType) => (isIndividual(vendorType) ? ['aadhaar'] : isOrganization(vendorType) ? (panOptional(vendorType, legalEntityType) ? ['gstin'] : ['pan', 'gstin']) : [])
 
 // "Attach the PAN card and the Aadhaar card to continue: they are mandatory."
 export function mandatoryDocumentsMessage(labels) {

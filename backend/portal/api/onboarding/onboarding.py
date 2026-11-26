@@ -480,7 +480,7 @@ def _mandatory_documents_error(vendor_id, vendor_type, vendor=None, people=None)
     if documents is None:
         return None
     uploaded = {document.get("type") for document in documents}
-    missing = [document_routes.DOCUMENT_TYPES[key][0] for key in mandatory_document_types(vendor_type) if key not in uploaded]
+    missing = [document_routes.DOCUMENT_TYPES[key][0] for key in mandatory_document_types(vendor_type, (vendor or {}).get("legal_entity_type")) if key not in uploaded]
     if not missing:
         if vendor and vendor.get("legal_entity_type") in document_checklist.CONFIG["entity_documents"] and vendors.is_organization(vendor_type):
             return _entity_documents_error(vendor, people, documents)
@@ -520,10 +520,12 @@ def submit_my_application():
             sent_birth = str(details.get("date_of_birth") or "").strip()
             final["date_of_birth"] = (iso_date(sent_birth) or sent_birth) or None
 
-        missing = [field for field in REQUIRED_FIELDS if not str(final.get(field) or "").strip()]
+        # The PAN is not required of an Organization whose legal entity type is Other (a given one is still checked).
+        pan_free = vendors.pan_optional(final.get("vendor_type"), _legal_entity_in(details, vendor_id, final.get("vendor_type"), draft=True)[0])
+        missing = [field for field in REQUIRED_FIELDS if not (field == "pan" and pan_free) and not str(final.get(field) or "").strip()]
         if missing:
             return jsonify({"error": f"Missing required field(s): {', '.join(missing)}", "fields": missing}), 400
-        validation_error = vendors._validate_vendor_values({k: v for k, v in final.items() if v is not None})
+        validation_error = vendors._validate_vendor_values({k: v for k, v in final.items() if v is not None and not (k == "pan" and pan_free and not str(v).strip())})
         # Without the demat columns: what is kept in audit_log, updated with what this submit sends, checked as on submit.
         demat_sent = {} if _demat_fields() else _demat_payload(details)
         demat_final = {} if _demat_fields() else {**demat_fallback(vendor_id), **demat_sent}
@@ -549,7 +551,7 @@ def submit_my_application():
         if duplicate_error:
             return jsonify({"error": duplicate_error}), 409
         # The same PAN must not already be an existing customer's in SAP (pan_registry, through LAS). Unchecked is refused.
-        if pan_registry.sap_check_enabled():
+        if pan_registry.sap_check_enabled() and str(final.get("pan") or "").strip():
             try:
                 if pan_registry.taken_in_sap(final.get("pan"), vendor_id):
                     return jsonify({"error": pan_registry.TAKEN, "code": "PAN_TAKEN"}), 409

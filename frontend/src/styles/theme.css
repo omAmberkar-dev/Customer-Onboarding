@@ -91,8 +91,8 @@
 }
 
 /* The floating switch (App.jsx) for screens without a top bar; hidden where the top bar has its own. */
-.theme-float { position: fixed; right: 16px; bottom: 16px; z-index: 60; }
-.theme-float .theme-toggle { width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-pop); }
+.theme-float { position: fixed; left: 16px; top: 6px; z-index: 60; }
+.theme-float .theme-toggle { width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-pop); }
 body:has(.shell-topbar) .theme-float { display: none; }
 
 /* The frame (styles/shell.css): the rail, top bar, menus and page header read the --shell-* tokens and a few fixed whites, so night

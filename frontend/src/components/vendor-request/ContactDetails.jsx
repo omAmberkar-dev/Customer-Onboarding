@@ -4,8 +4,8 @@ import FormSection from './FormSection'
 import { VERIFIED_CHIP, NOT_VERIFIED_CHIP } from './VerifyControls'
 
 // The contact details given at signup. The email was verified then and is the login name, so it can't be changed
-// here; the phone number can. The phone number was verified at signup (a WhatsApp code), so it shows Verified like the
-// email while it is still that number: edit it and the chip goes, as the new number has not been verified.
+// here. The phone number was verified at signup (a WhatsApp code), so it shows Verified like the email and cannot be edited either
+// (2026-11-26); a number the server does not know as verified stays editable, and shows Not verified.
 const digitsOf = (value) => String(value ?? '').replace(/\D/g, '')
 export default function ContactDetails({ register, errors, watch, setValue, verifiedPhone, serverVerified }) {
   const phone = digitsOf(watch('vendorPhone'))
@@ -37,6 +37,7 @@ export default function ContactDetails({ register, errors, watch, setValue, veri
           setValue={setValue}
           error={errors.vendorPhone}
           required
+          locked={phoneVerified}
           action={phoneVerified ? VERIFIED_CHIP : NOT_VERIFIED_CHIP}
         />
       </div>

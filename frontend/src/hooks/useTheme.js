@@ -17,13 +17,18 @@ const set = (next) => {
   listeners.forEach((listener) => listener())
 }
 
-// Switches the theme. With the browser's View Transitions a slanted curtain sweeps across the page (left to right going to night, right
-// to left going to day; styles/theme.css); without them (or with reduced motion asked for) it just switches.
-export function toggleTheme() {
+// Switches the theme. With the browser's View Transitions the new theme spreads from `origin` ({ x, y }, the button) as a circle
+// over the old one; without them (or with reduced motion asked for) it just switches.
+export function toggleTheme(origin) {
   const next = theme === 'dark' ? 'light' : 'dark'
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   if (!document.startViewTransition || reduced) { set(next); return }
-  document.documentElement.dataset.themeDir = next === 'dark' ? 'ltr' : 'rtl'
+  const x = origin?.x ?? window.innerWidth / 2
+  const y = origin?.y ?? 0
+  const root = document.documentElement
+  root.style.setProperty('--theme-x', `${x}px`)
+  root.style.setProperty('--theme-y', `${y}px`)
+  root.style.setProperty('--theme-r', `${Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))}px`)
   document.startViewTransition(() => set(next))
 }
 

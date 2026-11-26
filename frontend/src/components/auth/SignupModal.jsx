@@ -145,12 +145,7 @@ export default function SignupModal({ open, onClose, onSignedUp, initialEmail = 
           </div>
         ) : (
           <form onSubmit={createAccount} noValidate className="mt-3">
-            <p className="text-[13px] leading-5 text-slate-600">
-              Verify Your Email and WhatsApp Phone Number. We’ll Email You Login Details, Then You Can Fill in the Rest of Your
-              Application and Save Your Progress as You Go.
-            </p>
-
-            <div className="mt-4">
+            <div>
               <label htmlFor="signup-email" className="mb-1.5 block text-[13px] font-semibold text-navy-900">
                 Email Address<span className="ml-1 text-red-600" aria-hidden="true">*</span>
               </label>

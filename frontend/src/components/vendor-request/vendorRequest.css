@@ -296,6 +296,31 @@
 .vr-field.vr-narrow > button {
   max-width: 14rem;
 }
+/* The row of the short field, MSME status, CIN / Udyam and Relationship Manager: the short field keeps its short box and the rest follow right after it,
+   each as wide as a column of the grid (4 columns, 5 from 1600px). On a narrower screen the row dissolves into the grid's own cells. */
+.vr-row {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 12px 18px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.vr-row > .vr-narrow {
+  flex: 0 1 14rem;
+}
+.vr-row > .vr-field:not(.vr-narrow) {
+  flex: 0 1 calc((100% - 54px) / 4);
+}
+@media (min-width: 1600px) {
+  .vr-row > .vr-field:not(.vr-narrow) {
+    flex-basis: calc((100% - 72px) / 5);
+  }
+}
+@media (max-width: 1180px) {
+  .vr-row {
+    display: contents;
+  }
+}
 
 /* Verify and the Verified badge beside an input. */
 .vr-verify-btn,
@@ -647,9 +672,15 @@
 /* The two declarations as a list, one under the other. */
 .vr-declare-checks {
   display: grid;
-  flex: 1 1 520px;
+  flex: 0 1 auto;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
+  max-width: 100%;
+}
+/* Each declaration's box is as wide as its own text (not stretched across the card); the Back / Send buttons stay where they were. */
+.vr-declare-checks > div {
+  width: fit-content;
+  max-width: 100%;
 }
 
 /* Supporting documents, compact: as many to a row as fit, a slim drop zone. */

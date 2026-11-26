@@ -456,6 +456,23 @@ def _files_of(vendor_id, notification_id=None):
     return found
 
 
+def _one_notice_per_agreement(rows):
+    """The agreement rows the Notification Center lists (2026-11-26, human): once an agreement is signed its one notice is "signed", shown once;
+    the "issued" notice of that same agreement version is dropped (it only asked for the signature just given). Until it is signed, "issued"
+    is the one shown. Declined and withdrawn stay as they are."""
+    signed = {(r["agreement_no"], r.get("version")) for r in rows if r["event_type"] == "signed"}
+    seen, kept = set(), []
+    for r in sorted(rows, key=lambda r: str(r["created_at"]), reverse=True):
+        key = (r["agreement_no"], r.get("version"), r["event_type"])
+        if r["event_type"] == "issued" and (r["agreement_no"], r.get("version")) in signed:
+            continue
+        if key in seen:
+            continue
+        seen.add(key)
+        kept.append(r)
+    return kept
+
+
 def _agreement(row, stage):
     _, _, title = notifications_feed.AGREEMENT_EVENTS[row["event_type"]]
     to = "/agreement" if stage == auth.STAGE_AGREEMENT else "/agreements"
@@ -514,7 +531,7 @@ def my_notifications():
 
     agreements, ok = customer_home._read("agreements", lambda cursor: notifications_feed._agreement_reader(cursor, vendor_id))
     if ok:
-        items += [_agreement(row, stage) for row in agreements if row["event_type"] in notifications_feed.AGREEMENT_EVENTS]
+        items += [_agreement(row, stage) for row in _one_notice_per_agreement(agreements) if row["event_type"] in notifications_feed.AGREEMENT_EVENTS]
     else:
         unavailable.append("agreements")
 

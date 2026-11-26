@@ -27,19 +27,6 @@ const heading = (title) => {
   )
 }
 
-// A pair's optional third entry is its class ("lead": the headline figure; "is-total": a total).
-export function Strip({ entries }) {
-  const kept = entries.filter(([, v]) => shown(v))
-  if (!kept.length) return null
-  return (
-    <dl className="detail-strip">
-      {kept.map(([label, value, className]) => (
-        <div key={label} className={className}><dt>{label}</dt><dd>{value}</dd></div>
-      ))}
-    </dl>
-  )
-}
-
 export function Details({ title, entries }) {
   const kept = entries.filter(([, v]) => shown(v))
   if (!kept.length) return null

@@ -211,7 +211,7 @@ describe('Loans & Drawdown (/drawdowns)', () => {
     expect(body).not.toHaveProperty('rate') // the interest rate is set by the LAS maker, never sent from here
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByText(/Drawdown request REQ-9 is Pending with the LAS maker/)).toBeTruthy()
-    expect(api.getMyDrawdowns).toHaveBeenCalledTimes(2)
+    expect(api.getMyDrawdowns).toHaveBeenCalledTimes(3) // the page's two loads, and the form's own read of the customer's drawdowns (Product Type lock)
   })
 
   it('shows LAS’s own refusal as it is', async () => {

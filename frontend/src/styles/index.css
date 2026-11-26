@@ -305,6 +305,29 @@ input::-ms-clear {
 .app-shell main .nc-table tbody th button {
   display: block;
   width: 100%;
+  white-space: normal;
+}
+/* The title cell keeps its own column: a long title (with its attachment icon) wraps inside it instead of running over the Application column
+   (2026-11-26). The summary line below it is cut to one line with an ellipsis. */
+.app-shell main .nc-table tbody th[scope="row"] {
+  width: 36%;
+  min-width: 16rem;
+  max-width: 30rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.app-shell main .nc-table tbody th[scope="row"] :is(b, small) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.app-shell main .nc-table tbody th[scope="row"] small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 .app-shell main .nc-table tbody th svg {
   opacity: 1;

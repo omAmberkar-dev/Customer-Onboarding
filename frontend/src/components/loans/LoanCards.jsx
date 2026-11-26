@@ -5,7 +5,7 @@ import Loader from '../common/Loader'
 import { CollateralTable } from './Collateral'
 import FeesCharges from './FeesCharges'
 import { downloadLoanDocument } from '../../api/vendorApi'
-import { productLabelOf } from '../../utils/productType'
+import { sanctionProductLabel } from '../../utils/productType'
 import { DOCUMENTS, formatLoanDate, formatMoney, formatRate, statusTone } from '../../utils/loans'
 
 const ACTION = 'inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg! border px-3 text-[12.5px]! sm:min-h-8 font-semibold! transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none'
@@ -58,7 +58,7 @@ function LoanCard({ eyebrow, title, status, statusLabel, facts, doc, onView, chi
 export function SanctionCard({ sanction: s, onView }) {
   return (
     <LoanCard
-      eyebrow={productLabelOf(s.product) || 'Loan Against Securities'}
+      eyebrow={sanctionProductLabel(s.product)}
       title={s.sanctionNo ? `Sanction ${s.sanctionNo}` : `Application ${s.requestNo}`}
       status={s.status}
       statusLabel={s.statusLabel}

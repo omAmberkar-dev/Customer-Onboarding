@@ -6,12 +6,11 @@ import { Bone, SkeletonRegion } from '../common/Skeleton'
 import { CollateralTable } from './Collateral'
 import FeesCharges from './FeesCharges'
 import PushbackCorrection, { PushbackNotice } from './PushbackCorrection'
-import { Details, Section, Strip } from './lasDetails'
+import { Details, Section } from './lasDetails'
 import { getMyLoanApplications, getMyLoans } from '../../api/vendorApi'
 import { formatLoanDate, formatMoney, formatRate } from '../../utils/loans'
 import { statusOf, isReturnedToCustomer } from '../../utils/loanApplications'
-import { loanTypeText } from '../../utils/collateral'
-import { productLabelOf } from '../../utils/productType'
+import { sanctionProductLabel } from '../../utils/productType'
 import { formatServerDate } from '../../utils/serverTime'
 import { useFinance } from '../../utils/finance'
 import { matchRecord } from '../../utils/sanctionRecord'
@@ -60,12 +59,6 @@ export default function SanctionDetailsDialog({ applicationId = '', sanctionNo =
           <p className="text-sm text-slate-600" role="status">We couldn’t find the details of {no ? `sanction ${no}` : `application ${applicationId}`}. It may have been replaced or closed. Please close this and refresh the page.</p>
         ) : (
           <div className="record-body">
-            <Strip entries={[
-              [sanction?.status === 'approved' || app?.status === '02' ? 'Sanctioned limit' : 'Amount applied for', limit != null && limit !== '' ? formatMoney(limit, currency) : '', 'lead'],
-              ['Sanction No.', no],
-              ['Application No.', app?.id || sanction?.requestNo],
-              ['Status', status],
-            ]} />
             {returned && (
               <Section title="Returned for correction">
                 <PushbackNotice app={app} onCorrect={() => setCorrecting(true)} />
@@ -74,7 +67,8 @@ export default function SanctionDetailsDialog({ applicationId = '', sanctionNo =
             )}
             {!returned && app && pushbackResubmitted(app) && <PushbackNotice app={app} />}
             <Details title="Application details" entries={[
-              ['Loan type', (app && loanTypeText(app.loanType)) || productLabelOf(sanction?.product)],
+              ['Application No.', app?.id || sanction?.requestNo],
+              ['Loan type', sanctionProductLabel(app?.loanType ?? sanction?.product)],
               ['Amount applied for', app?.requestedAmount != null ? formatMoney(app.requestedAmount, currency) : ''],
               ['Tenure', app?.tenureMonths ? `${app.tenureMonths} month${Number(app.tenureMonths) === 1 ? '' : 's'}` : ''],
               ['Start date', formatLoanDate(app?.startDate || sanction?.startDate) !== '—' ? formatLoanDate(app?.startDate || sanction?.startDate) : ''],
@@ -88,7 +82,7 @@ export default function SanctionDetailsDialog({ applicationId = '', sanctionNo =
             {sanction && (
               <Details title="Sanction" entries={[
                 ['Sanction No.', sanction.sanctionNo],
-                ['Product', productLabelOf(sanction.product)],
+                ['Product', sanctionProductLabel(sanction.product)],
                 ['Limit', limit != null && limit !== '' ? formatMoney(limit, currency) : ''],
                 ['Valid from', sanction.startDate ? formatLoanDate(sanction.startDate) : ''],
                 ['Valid until', sanction.endDate ? formatLoanDate(sanction.endDate) : ''],

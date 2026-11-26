@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { drawdownProductLabel, productLabelOf } from './productType'
+import { drawdownProductLabel, productLabelOf, sanctionProductLabel } from './productType'
 import { loanTypeText } from './collateral'
 
+describe('a sanction’s Product Type', () => {
+  it('is LAS by default: none sent, the bare code, or the Term Loan LAS maps it to; another product keeps its name', () => {
+    for (const v of [undefined, '', 'LAS', { code: 'LAS', label: 'LAS' }, '20C', 'Term Loan']) expect(sanctionProductLabel(v)).toBe('LAS')
+    expect(sanctionProductLabel('20A')).toBe('Credit Line – Regular')
+  })
+})
+
 describe('the loan product as the customer reads it', () => {
-  it('reads the legacy code LAS as Term Loan, in every form LAS sends it', () => {
-    expect(productLabelOf('LAS')).toBe('Term Loan')
-    expect(productLabelOf('las ')).toBe('Term Loan')
-    expect(productLabelOf({ code: 'LAS', label: 'LAS' })).toBe('Term Loan')
-    expect(loanTypeText({ code: 'LAS', label: 'LAS' })).toBe('Term Loan')
-    expect(loanTypeText('LAS')).toBe('Term Loan')
+  it('keeps the sanction’s Product Type as LAS, in every form LAS sends it', () => {
+    expect(productLabelOf('LAS')).toBe('LAS')
+    expect(productLabelOf('las ')).toBe('LAS')
+    expect(productLabelOf({ code: 'LAS', label: 'LAS' })).toBe('LAS')
+    expect(loanTypeText({ code: 'LAS', label: 'LAS' })).toBe('LAS')
+    expect(loanTypeText('LAS')).toBe('LAS')
   })
 
   it('reads a product code, key or label as the product’s label, and keeps a description LAS gave', () => {

@@ -8,7 +8,6 @@ import Loader from '../components/common/Loader'
 import Modal from '../components/common/Modal'
 import FormProgress from '../components/vendor-request/FormProgress'
 import StepAside from '../components/vendor-request/StepAside'
-import StepChecklist from '../components/vendor-request/StepChecklist'
 import ContactDetails from '../components/vendor-request/ContactDetails'
 import VendorInformation from '../components/vendor-request/VendorInformation'
 import DematDetails from '../components/vendor-request/DematDetails'
@@ -143,7 +142,7 @@ export default function VendorRequestPage() {
   // The mandatory documents (LAS, 2026-11-11 and 2026-11-15): the PAN card, and the Aadhaar card unless an Organization. Only an
   // uploaded file counts. Once the customer tried to go on without them, the slots and the alert say which are missing, until
   // they are uploaded. A draft is never held back for them.
-  const requiredDocuments = storageConfigured ? mandatoryDocumentKeys(values.vendorType) : []
+  const requiredDocuments = storageConfigured ? mandatoryDocumentKeys(values.vendorType, values.legalEntityType) : []
   // An Organization with a legal entity type also needs that entity's own documents and each key individual's KYC (the checklist's
   // base and keyIndividuals groups; the server checks the same at submit). `missingSlots` is what the checklist still lacks.
   const entitySlots = storageConfigured && values.vendorType === 'Organization' && values.legalEntityType && checklist
@@ -568,7 +567,7 @@ export default function VendorRequestPage() {
 
             <FormProgress currentStep={step} flaggedSteps={flaggedSteps} onSelect={goToStep} />
             <div className="vr-layout">
-            <StepAside step={step} flaggedSteps={flaggedSteps} onSelect={goToStep} />
+            <StepAside step={step} flaggedSteps={flaggedSteps} onSelect={goToStep} values={values} />
             <form className="vr-form" onSubmit={submitRequest} noValidate>
               <div ref={bodyRef} className="vr-body">
                 {rejection && <ReturnedBanner rules={fieldRules} rejection={rejection} items={flaggedItems} onGo={(item) => goToItem(item)} history={correctionHistory} />}
@@ -591,12 +590,7 @@ export default function VendorRequestPage() {
                   </div>
                 )}
 
-                {step >= 3 ? renderStep() : (
-                  <div className="vr-main">
-                    <div className="vr-main-col">{renderStep()}</div>
-                    <StepChecklist step={step} values={values} />
-                  </div>
-                )}
+                {renderStep()}
               </div>
 
               {step !== 4 && (

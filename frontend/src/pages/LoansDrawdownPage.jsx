@@ -21,7 +21,7 @@ import DocumentButtons from '../components/loans/DocumentButtons'
 import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
 import { useSearchParams } from 'react-router-dom'
 import { SkeletonRegion, SkeletonTable } from '../components/common/Skeleton'
-import { drawdownProductLabel, productLabelOf } from '../utils/productType'
+import { drawdownProductLabel, sanctionProductLabel } from '../utils/productType'
 
 const OPEN_ENDED = '2999-12-31'
 const endText = (end) => (end && end < OPEN_ENDED ? formatLoanDate(end) : 'Open-ended')
@@ -74,7 +74,7 @@ function SanctionsTable({ sanctions, onRequest, disabled, gate }) {
           const currency = s.currency || 'INR'
           return <article role="listitem" key={s.id} style={{ '--card-index': index }} className="mobile-record-card rounded-lg border border-[#dce5ef] bg-white p-3 shadow-[0_1px_2px_rgb(11_55_104/0.05)]">
             <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">Sanction</p><h3 className="text-sm font-extrabold text-navy-950">{s.sanctionNo || s.id}</h3></div><span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">{formatMoney(s.availableAmount, currency)} available</span></div>
-            <MobileFields><MobileField label="Product type">{productLabelOf(s.productType?.label)}</MobileField><MobileField label="Period">{formatLoanDate(s.startDate)} – {endText(s.endDate)}</MobileField><MobileField label="Sanctioned">{formatMoney(s.sanctionedAmount, currency)}</MobileField><MobileField label="Drawn">{formatMoney(s.drawnAmount, currency)}</MobileField><MobileField label="Utilised" wide><span className="flex items-center gap-2"><span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-[#e6ecf3]"><span className="block h-full rounded-full bg-brand-600" style={{ width: `${used}%` }} /></span>{Math.round(used)}%</span></MobileField></MobileFields>
+            <MobileFields><MobileField label="Product type">{sanctionProductLabel(s.productType?.label)}</MobileField><MobileField label="Period">{formatLoanDate(s.startDate)} – {endText(s.endDate)}</MobileField><MobileField label="Sanctioned">{formatMoney(s.sanctionedAmount, currency)}</MobileField><MobileField label="Drawn">{formatMoney(s.drawnAmount, currency)}</MobileField><MobileField label="Utilised" wide><span className="flex items-center gap-2"><span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-[#e6ecf3]"><span className="block h-full rounded-full bg-brand-600" style={{ width: `${used}%` }} /></span>{Math.round(used)}%</span></MobileField></MobileFields>
             <div className="mt-3">{blocked ? <p className="text-xs font-semibold text-slate-600">{s.blockReason || 'This Sanction Cannot Be Drawn Right Now.'}</p> : <Button className="w-full min-h-10!" onClick={() => onRequest(s)} disabled={disabled || gate.blocked} aria-describedby={gate.describedBy} title={gate.blocked ? gate.reason : undefined}><Plus size={14} /> Request drawdown</Button>}</div>
           </article>
         })}
@@ -102,7 +102,7 @@ function SanctionsTable({ sanctions, onRequest, disabled, gate }) {
             return (
               <tr key={s.id} className="group hover:bg-[#eef5fc]">
                 <td className={`${TD} font-semibold`}>{s.sanctionNo || s.id}</td>
-                <td className={TD}>{productLabelOf(s.productType?.label) || '—'}</td>
+                <td className={TD}>{sanctionProductLabel(s.productType?.label)}</td>
                 <td className={TD}>{formatLoanDate(s.startDate)}</td>
                 <td className={TD}>{endText(s.endDate)}</td>
                 <td className={`${TD} ${NUM}`}>{formatMoney(s.sanctionedAmount, currency)}</td>

@@ -86,10 +86,10 @@ describe('Loan tracker', () => {
     expect(phase('Servicing & Closure').getAttribute('aria-current')).toBe('step')
   })
 
-  it('shows the two security pledge milestones in the Sanction phase after the Sanction Memo, with LAS’s actual dates, and never pledged before LAS says so', async () => {
+  it('shows the two security pledge milestones in the Sanction phase before the Sanction Memo, with LAS’s actual dates, and never pledged before LAS says so', async () => {
     const pledge = (over) => ({ state: 'initiated', initiatedOn: '2026-10-07', pledgedOn: '', lines: [{ isin: 'INE002A01018', quantity: 500, status: 'Initiated' }], ...over })
     const withPledge = (p) => api.getMyLoans.mockResolvedValue({ ...LAS_JOURNEY, sanctions: LAS_JOURNEY.sanctions.map((x) => (x.id === '1000-11' ? { ...x, pledge: p } : x)) })
-    const order = (el) => ['Sanction Memo Issued', 'Security Pledge Initiated', 'Security Pledged', 'Facility Active'].map((t) => el.textContent.indexOf(t))
+    const order = (el) => ['Security Pledge Initiated', 'Security Pledged', 'Sanction Memo Issued', 'Facility Active'].map((t) => el.textContent.indexOf(t))
     const stepOf = (label) => within(phase('Sanction')).getByText(new RegExp(`^${label}`)).closest('li')
     const choose = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Request 11 · Sanction 100411' })) }) }
 

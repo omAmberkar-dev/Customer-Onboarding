@@ -611,7 +611,6 @@ export function workflowForms(workspace) {
       "Request a drawdown",
       "drawdownRequest",
       [
-        nf("hSanction", "Sanction selection", { type: "heading" }),
         // Short codes narrow, the customer and the sanction wide (human, 2026-11-03).
         nf("companyCode", "Company code", {
           tip: "The SAP company code the sanction is booked in",
@@ -740,6 +739,34 @@ export function workflowForms(workspace) {
           check: (v) => ((v.repaymentType === "01" || v.repaymentType === "03") && !v.repaymentFreq ? "Select one." : undefined),
         }),
         nf("hCollateral", "Collateral details", { type: "heading" }),
+        /* The collateral totals as a row above the table, the available amount as the KPI tile at its right end, its text left-aligned (human, 2026-11-26). Totals only once every line has its figure (human, 2026-11-03): a line without one is
+           no 0, so the total is left empty rather than understated. */
+        nf("collateralTotal", "Total collateral value (₹)", {
+          tip: "The total of each line's quantity × collateral value",
+          compute: (v) => lineSum(linesOf(v), "total"),
+          format: (n) => indian(n, true),
+          submit: false,
+          row: "kpis",
+          size: "sm",
+        }),
+        nf("maxEligible", "Max eligible loan amount (₹)", {
+          tip: "The total of each line's quantity × collateral value × LTV ÷ 100",
+          compute: (v) => lineSum(linesOf(v), "maxLoan"),
+          format: (n) => indian(n, true),
+          submit: false,
+          row: "kpis",
+          size: "sm",
+        }),
+        nf("available", "Available to draw (₹)", {
+          tip: "The lower of the sanctioned amount and the collateral's max loan, less what is drawn and what is waiting for approval",
+          compute: (v) => available(v),
+          format: (n) => indian(n, true),
+          submit: false,
+          kpi: true, // the light-blue tile at the right end of the row, its text right-aligned (human, 2026-11-26)
+          end: true,
+          row: "kpis",
+          size: "sm",
+        }),
         nf("collateral", "Collateral", {
           component: DrawdownCollateral,
           props: { sanction },
@@ -747,26 +774,6 @@ export function workflowForms(workspace) {
           wide: true,
           default: null,
           serialize: () => undefined,
-        }),
-        /* Totals only once every line has its figure (human, 2026-11-03): a line without one is
-           no 0, so the total is left empty rather than understated. */
-        nf("collateralTotal", "Total collateral value (₹)", {
-          tip: "The total of each line's quantity × collateral value",
-          compute: (v) => lineSum(linesOf(v), "total"),
-          format: (n) => indian(n, true),
-          submit: false,
-        }),
-        nf("maxEligible", "Max eligible loan amount (₹)", {
-          tip: "The total of each line's quantity × collateral value × LTV ÷ 100",
-          compute: (v) => lineSum(linesOf(v), "maxLoan"),
-          format: (n) => indian(n, true),
-          submit: false,
-        }),
-        nf("available", "Available to draw (₹)", {
-          tip: "The lower of the sanctioned amount and the collateral's max loan, less what is drawn and what is waiting for approval",
-          compute: (v) => available(v),
-          format: (n) => indian(n, true),
-          submit: false,
         }),
         // Fee/Charges, on their own tab as on the sanction form (human, 2026-10-29): posted on
         // the drawdown's TRM deal when the checker's Approve creates it (server: drawdownRequest

@@ -45,11 +45,13 @@ def test_a_sole_proprietorships_registrations_are_optional(monkeypatch):
     assert _error(monkeypatch, BASE, "Sole proprietorship") is None
 
 
-def test_an_organization_of_other_type_gets_a_pan_slot(monkeypatch):
+def test_an_organization_of_other_type_gets_an_optional_pan_slot(monkeypatch):
     groups, _ = document_checklist.groups_for({"vendor_type": "Organization", "legal_entity_type": "Other"}, [])
     entity = next(g for g in groups if g["id"] == "entity")
     assert [i["type"] for i in entity["items"]] == ["pan"]
-    assert "PAN Card" in _error(monkeypatch, [_doc("gstin")], "Other")
+    assert entity["optional"] is True
+    # The PAN is not required of it (human, 2026-11-25): the GST certificate alone is enough, and the PAN card is still welcome.
+    assert _error(monkeypatch, [_doc("gstin")], "Other") is None
     assert _error(monkeypatch, BASE, "Other") is None
 
 

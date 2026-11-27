@@ -26,7 +26,8 @@ import { nf } from './src/forms/fields.js'
 import { CALC_METHODS, FREQUENCIES, INTEREST_CATEGORIES, MONTH_END, REPAYMENT_TYPES, repaymentTypeName } from './src/pages/loans/drawdownCodes.js'
 import { date } from './src/utils/format.js'
 import { getBusinessPartners, getCompanyCodes } from './src/api/endpoints.js'
-import { getLasDrawdownContext, resubmitDrawdown, submitDrawdown, submitLasSanction } from '../api/vendorApi'
+import { getLasDrawdownContext, getMyDrawdowns, resubmitDrawdown, submitDrawdown, submitLasSanction } from '../api/vendorApi'
+import { withEarlierDrawdowns } from '../utils/drawdowns'
 import { OPEN_PROFILE_EVENT } from '../utils/events'
 import { Bone, SkeletonFields, SkeletonRegion } from '../components/common/Skeleton'
 
@@ -103,7 +104,9 @@ function portalDrawdownFields(fields, { sanction: p, data } = {}) {
   return fields.filter((f) => f.name !== 'productId').map((f) => {
     if (fixed[f.name]) {
       const { value, label } = fixed[f.name]
-      return { ...f, type: undefined, options: undefined, then: undefined, compute: () => value || null, format: label, tip: READ_ONLY_TIP }
+      // The company code and the customer are not shown in the portal's popup (human, 2026-11-26): they are the customer's own and
+      // fixed, but still sent with the request. The sanction is shown.
+      return { ...f, type: undefined, options: undefined, then: undefined, compute: () => value || null, format: label, tip: READ_ONLY_TIP, hidden: f.name === 'proposalId' ? undefined : () => true }
     }
     if (f.name === 'rate')
       return {
@@ -284,7 +287,9 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
             initial: { partner, partnerName: record.name || '', customerType: record.customerType || '', companyCode: company.code, companyName: company.name || '' },
           })
         } else {
-          const data = await getLasDrawdownContext()
+          // The customer's own drawdowns count too, so a further drawdown keeps its sanction's Product Type and offers no other (one being corrected excepted).
+          const [context, mine] = await Promise.all([getLasDrawdownContext(), Promise.resolve().then(() => getMyDrawdowns()).catch(() => null)])
+          const data = withEarlierDrawdowns(context, mine?.drawdowns, drawdown?.id)
           const forms = workflowForms(workspaceFor(data, form))
           // The portal names a sanction "<company code>-<SrNo>", LAS's workspace "<company code>/<SrNo>".
           const wanted = String(drawdown?.sanctionId || sanctionId || '')

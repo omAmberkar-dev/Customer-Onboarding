@@ -5,14 +5,14 @@ import AadhaarInput from '../common/AadhaarInput'
 import SelectMenu from '../common/SelectMenu'
 import FormSection from './FormSection'
 import { VERIFIED_CHIP, VerifyButton } from './VerifyControls'
-import { currencies, relationshipManagers } from '../../data/mockData'
+import { relationshipManagers } from '../../data/mockData'
 import { checkPanExists, lookupPincode, verifyGstin } from '../../api/vendorApi'
 import useDuplicateCheck from '../../hooks/useDuplicateCheck'
 import { PIN_PATTERN } from '../../hooks/usePincodeAutofill'
 import { useFlag } from '../../context/flags-context'
 import { PAN_TAKEN_MESSAGE } from '../../utils/constants'
 import { indianStates } from '../../data/mockData'
-import { LEGAL_ENTITY_TYPES, VENDOR_TYPES, cinApplies, isIndividual, isOrganization, latestBirthDate, udyamApplies } from '../../data/vendorTypes'
+import { LEGAL_ENTITY_TYPES, VENDOR_TYPES, cinApplies, isIndividual, isOrganization, latestBirthDate, panOptional, udyamApplies } from '../../data/vendorTypes'
 
 const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
@@ -38,6 +38,8 @@ export default function VendorInformation({ register, errors, watch, setValue, s
   const udyamFlagged = Boolean(useFlag('udyamNumber'))
   const cinFlagged = Boolean(useFlag('cin'))
   const pan = watch('pan')?.trim().toUpperCase() || ''
+  // An Organization of legal entity type Other need not give a PAN; one given is still verified.
+  const panFree = panOptional(vendorType, watch('legalEntityType'))
   const gstin = watch('gstin')?.trim().toUpperCase() || ''
   const aadhaarFilled = Boolean(watch('aadhaar')?.replace(/\D/g, ''))
   // Udyam is verified with FS TPI once the server has its URL (identity.available); a registered MSME's number only.
@@ -234,7 +236,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           action={identity.enabled ? (identity.isVerified('PAN') ? VERIFIED_CHIP : pan ? (
             <VerifyButton onClick={() => identity.verify('PAN')} busy={identity.isBusy('PAN')} label="Verify PAN" />
           ) : undefined) : undefined}
-          required
+          required={!panFree}
         />
         <AadhaarInput
           className="vr-field"
@@ -281,81 +283,76 @@ export default function VendorInformation({ register, errors, watch, setValue, s
             required
           />
         )}
-        {/* An Individual may give a date of birth (optional since 2026-11-17), checked against the Aadhaar record when given; an Organization its year of establishment. */}
-        {individual && (
-          <Input
-            className="vr-field vr-narrow"
-            label="Date of Birth"
-            name="dateOfBirth"
-            type="date"
-            max={latestBirthDate()}
+        {/* The short field (date of birth / year of establishment), MSME status, CIN / Udyam and the relationship manager sit side by side: the short field keeps its
+            short box and the others follow right after it (see .vr-row). */}
+        <div className="vr-row">
+          {/* An Individual may give a date of birth (optional since 2026-11-17), checked against the Aadhaar record when given; an Organization its year of establishment. */}
+          {individual && (
+            <Input
+              className="vr-field vr-narrow"
+              label="Date of Birth"
+              name="dateOfBirth"
+              type="date"
+              max={latestBirthDate()}
+              register={register}
+              error={errors.dateOfBirth}
+              alert={birthHint(identity, watch('dateOfBirth'))}
+            />
+          )}
+          {organization && (
+            <Input
+              className="vr-field vr-narrow"
+              label="Year of Establishment"
+              name="yearEstablished"
+              inputMode="numeric"
+              maxLength={4}
+              register={register}
+              error={errors.yearEstablished}
+              required
+            />
+          )}
+          {/* Transaction Currency is hidden (2026-11-25, human): the form keeps its INR default and sends it as before. To show it again, restore:
+          <SelectMenu className="vr-field" label="Transaction Currency" name="currency" register={register} watch={watch} setValue={setValue}
+            error={errors.currency} options={currencies} required /> */}
+          <SelectMenu
+            className="vr-field"
+            label="MSME Status"
+            name="msmeStatus"
             register={register}
-            error={errors.dateOfBirth}
-            alert={birthHint(identity, watch('dateOfBirth'))}
-          />
-        )}
-        {organization && (
-          <Input
-            className="vr-field vr-narrow"
-            label="Year of Establishment"
-            name="yearEstablished"
-            inputMode="numeric"
-            maxLength={4}
-            register={register}
-            error={errors.yearEstablished}
+            watch={watch}
+            setValue={setValue}
+            error={errors.msmeStatus}
+            options={['Registered', 'Not registered', 'Not applicable']}
             required
           />
-        )}
-        <SelectMenu
-          className="vr-field"
-          label="Transaction Currency"
-          name="currency"
-          register={register}
-          watch={watch}
-          setValue={setValue}
-          error={errors.currency}
-          options={currencies}
-          required
-        />
-        <SelectMenu
-          className="vr-field"
-          label="MSME Status"
-          name="msmeStatus"
-          register={register}
-          watch={watch}
-          setValue={setValue}
-          error={errors.msmeStatus}
-          options={['Registered', 'Not registered', 'Not applicable']}
-          required
-        />
-        {(cinRequired || cinFlagged) && (
-          <Input
-            className="vr-field"
-            label="CIN"
-            name="cin"
-            maxLength={21}
-            register={register}
-            error={errors.cin}
-            style={{ textTransform: 'uppercase' }}
-            required={cinRequired}
-          />
-        )}
-        {(udyamRequired || udyamFlagged) && (
-          <Input
-            className="vr-field"
-            label="MSME / Udyam Registration Number"
-            name="udyamNumber"
-            maxLength={30}
-            register={register}
-            error={errors.udyamNumber || failureOf('UDYAM')}
-            required={udyamRequired}
-            style={{ textTransform: 'uppercase' }}
-            alert={needsVerify('UDYAM', 'Udyam Registration Number', udyamFilled)}
-            action={udyamVerifiable ? (identity.isVerified('UDYAM') ? VERIFIED_CHIP : (
-              <VerifyButton onClick={() => identity.verify('UDYAM')} busy={identity.isBusy('UDYAM')} disabled={!udyamFilled} label="Verify Udyam Number" />
-            )) : undefined}
-          />
-        )}
+          {(cinRequired || cinFlagged) && (
+            <Input
+              className="vr-field"
+              label="CIN"
+              name="cin"
+              maxLength={21}
+              register={register}
+              error={errors.cin}
+              style={{ textTransform: 'uppercase' }}
+              required={cinRequired}
+            />
+          )}
+          {(udyamRequired || udyamFlagged) && (
+            <Input
+              className="vr-field"
+              label="MSME / Udyam Registration Number"
+              name="udyamNumber"
+              maxLength={30}
+              register={register}
+              error={errors.udyamNumber || failureOf('UDYAM')}
+              required={udyamRequired}
+              style={{ textTransform: 'uppercase' }}
+              alert={needsVerify('UDYAM', 'Udyam Registration Number', udyamFilled)}
+              action={udyamVerifiable ? (identity.isVerified('UDYAM') ? VERIFIED_CHIP : (
+                <VerifyButton onClick={() => identity.verify('UDYAM')} busy={identity.isBusy('UDYAM')} disabled={!udyamFilled} label="Verify Udyam Number" />
+              )) : undefined}
+            />
+          )}
         <SelectMenu
           className="vr-field"
           label="Relationship Manager"
@@ -367,6 +364,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           options={relationshipManagers}
           placeholder="Select RM"
         />
+        </div>
       </fieldset>
     </FormSection>
   )

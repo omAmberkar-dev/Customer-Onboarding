@@ -6,6 +6,7 @@ import FourthSignalMark from '../common/FourthSignalMark'
 import useAuth from '../../hooks/useAuth'
 import VendorProfilePanel from './VendorProfilePanel'
 import NotificationBell from './NotificationBell'
+import ThemeToggle from './ThemeToggle'
 import { NOTIFICATION_UNREAD_EVENT } from '../../utils/liveEvents'
 import { NAV_ITEMS, isActivePath, pageFor } from './navigation'
 import { OPEN_PROFILE_EVENT } from '../../utils/events'
@@ -279,6 +280,8 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
         {!backTo && (
           <header className="shell-topbar no-print">
             <div className="shell-topbar__left">
+              {/* The day / night switch sits at the top left (2026-11-26). */}
+              <ThemeToggle />
               {showSidebar && (
                 <button ref={menuToggleRef} type="button" className="shell-icon-button shell-menu-toggle" aria-label="Toggle navigation" aria-expanded={menuOpen} aria-controls="shell-sidebar" onClick={() => (menuOpen ? closeMenu() : setMenuOpen(true))}>
                   {menuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}

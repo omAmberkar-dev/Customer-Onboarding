@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { AlertCircle, AlertTriangle, BadgeCheck, Clock, Info } from 'lucide-react'
+import { AlertCircle, AlertTriangle, BadgeCheck, Clock } from 'lucide-react'
 import Button from '../common/Button'
 import Input from '../common/Input'
 import Loader from '../common/Loader'
@@ -38,6 +38,7 @@ export function UpdateDetailsDialog({ kind, missing, onClose, onSent }) {
   // Sent only once the Demat ID is verified. When the service itself cannot be reached the check cannot be made, and (as on the onboarding
   // form, where verifying is optional) the details can still go to LAS, whose maker checks them.
   const waitingToVerify = (asksDematId && !verification.verified && !verification.unavailable) || waitsOnBank
+  const full = 'sm:col-span-3' // a field that takes the whole row
   const [busy, setBusy] = useState(false)
   const [refusal, setRefusal] = useState('')
 
@@ -64,19 +65,18 @@ export function UpdateDetailsDialog({ kind, missing, onClose, onSent }) {
   return (
     <Drawer wide title={text.button} titleId={`details-request-${kind}-title`} onClose={() => { if (!busy) onClose() }}>
       <form onSubmit={send} noValidate aria-label={text.button}>
-        <p className="mb-4 flex items-start gap-2 rounded-lg border border-[#b7d4f5] bg-[#f0f6fd] px-3 py-2.5 text-xs leading-5 text-[#3d5068]">
-          <Info size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
-          <span>Enter the {text.name} details LAS does not have yet. They are sent to LAS, and you can go on as soon as LAS has updated your record.{showsBankVerify && ' Enter your account number and press Verify: your account holder, bank, branch and IFSC fill in on their own.'}</span>
-        </p>
-        <fieldset disabled={busy} className="grid gap-x-3 gap-y-3.5 border-0 p-0 sm:grid-cols-2">
+        {/* A plain line, not an alert box (2026-11-26). */}
+        {kind === 'demat' && <p className="mb-3 text-[13px] text-slate-600">Enter Your Demat Details</p>}
+        {/* Compact: smaller fields. Demat: DP ID, BO ID and Depository share one row; Bank: Bank, Branch and IFSC do. */}
+        <fieldset disabled={busy} className={`grid gap-x-3 gap-y-2.5 border-0 p-0 sm:grid-cols-3 [&_label]:mb-1! [&_label]:text-xs! [&_.app-field]:min-h-9! [&_.app-field]:py-1.5! [&_.app-field]:text-[13px]!`}>
           {fields.map((f) => (f.key === 'demat_id' ? (
-            <Input key={f.key} label={f.label} name={f.key} register={register} maxLength={f.maxLength} autoComplete="off" className="sm:col-span-2"
+            <Input key={f.key} label={f.label} name={f.key} register={register} maxLength={f.maxLength} autoComplete="off" className={full}
               error={errors[f.key] || (verification.failed ? { message: verification.message } : undefined)}
               action={verification.verified ? VERIFIED_CHIP : (
                 <VerifyButton onClick={verification.verify} busy={verification.loading} disabled={!String(watch(f.key) || '').trim()} label="Verify Demat ID" />
               )} />
           ) : f.key === 'bank_account_no' && showsBankVerify ? (
-            <Input key={f.key} label={f.label} name={f.key} register={register} maxLength={f.maxLength} autoComplete="off" inputMode="numeric" className="sm:col-span-2"
+            <Input key={f.key} label={f.label} name={f.key} register={register} maxLength={f.maxLength} autoComplete="off" inputMode="numeric" className={full}
               error={errors[f.key] || (bank.failure ? { message: bank.failure } : undefined)}
               action={bank.verified ? VERIFIED_CHIP : (
                 <VerifyButton onClick={bank.verify} busy={bank.loading} disabled={!String(watch(f.key) || '').trim()} label="Verify bank account number" />
@@ -86,7 +86,7 @@ export function UpdateDetailsDialog({ kind, missing, onClose, onSent }) {
               options={f.options} placeholder={`Select ${f.label}`} />
           ) : (
             <Input key={f.key} label={f.label} name={f.key} register={register} error={errors[f.key]} maxLength={f.maxLength}
-              inputMode={f.numeric ? 'numeric' : undefined} autoComplete="off" className={['account_holder_name', 'bank_account_no'].includes(f.key) ? 'sm:col-span-2' : ''} />
+              inputMode={f.numeric ? 'numeric' : undefined} autoComplete="off" className={['account_holder_name', 'bank_account_no'].includes(f.key) ? full : ''} />
           )))}
         </fieldset>
         {asksDematId && verification.verified && <p role="status" className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><BadgeCheck size={14} aria-hidden="true" /> {verification.message}</p>}
@@ -99,7 +99,7 @@ export function UpdateDetailsDialog({ kind, missing, onClose, onSent }) {
             <AlertCircle size={14} className="mt-px shrink-0" aria-hidden="true" /> {refusal}
           </p>
         )}
-        <div className="mt-4 flex justify-end gap-2 border-t border-[#edf0f4] pt-3">
+        <div className="mt-3 flex justify-end gap-2 border-t border-[#edf0f4] pt-3">
           <Button type="button" variant="secondary" className="min-h-10!" onClick={onClose} disabled={busy}>Cancel</Button>
           <Button type="submit" className="min-h-10!" disabled={busy || waitingToVerify} aria-busy={busy}>{busy ? <><Loader /> Sending…</> : 'Submit'}</Button>
         </div>

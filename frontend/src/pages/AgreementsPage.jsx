@@ -40,7 +40,7 @@ function AgreementRow({ item, onView, children }) {
       </div>
       <div className="flex flex-wrap gap-2">
         {/* After signing, View opens the signed copy; the original unsigned PDF is not offered (the backend refuses it too). */}
-        <Button variant="secondary" className={SMALL_BUTTON} onClick={() => onView(item, signedItem)}>{signedItem ? <FileSignature size={15} /> : <Eye size={15} />} View</Button>
+        <Button variant="secondary" className={`${SMALL_BUTTON} bg-white! hover:bg-slate-50!`} onClick={() => onView(item, signedItem)}>{signedItem ? <FileSignature size={15} /> : <Eye size={15} />} View</Button>
         {children}
       </div>
     </li>
@@ -160,7 +160,7 @@ export default function AgreementsPage() {
                   {pending.map((item) => (
                     <AgreementRow key={item.id} item={item} onView={onView}>
                       {item.can_sign
-                        ? <Link to={`/agreements/${encodeURIComponent(item.id)}/sign`} className="inline-flex min-h-8 items-center gap-2 rounded-md border border-brand-600 bg-brand-600 px-4 text-[13px] font-semibold text-white transition hover:bg-[#0f5fd8]"><PenLine size={15} aria-hidden="true" /> Ready to Sign</Link>
+                        ? <Link to={`/agreements/${encodeURIComponent(item.id)}/sign`} style={{ color: '#0f56c7' }} className="inline-flex min-h-8 items-center gap-2 rounded-md border border-[#b7d4f5] bg-[#e8f1fc] px-4 text-[13px] font-semibold transition hover:bg-[#d3e7fa]"><PenLine size={15} aria-hidden="true" /> Ready to Sign</Link>
                         : <span className="max-w-xs text-xs text-amber-800">{SIGNING_REASONS[item.signing?.reason] || 'This Agreement Cannot Be Signed Online Right Now.'}</span>}
                     </AgreementRow>
                   ))}

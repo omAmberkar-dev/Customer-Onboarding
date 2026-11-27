@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getVerificationServices, verifyIdentity } from '../api/vendorApi'
 import { aadhaarDigits } from '../utils/formatters'
-import { isoDate, udyamApplies } from '../data/vendorTypes'
+import { isoDate, panOptional, udyamApplies } from '../data/vendorTypes'
 
 // 'new' verifies PAN, GSTIN and Aadhaar through our backend (the third-party verification API) and blocks the form
 // until they pass. 'legacy' goes back to the old GSTIN lookup against the shared service with no PAN / Aadhaar checks.
@@ -74,7 +74,7 @@ export default function useIdentityVerification(values, trusted = null, restore 
   // The services whose field still has to be verified. PAN is mandatory; GSTIN and Aadhaar only once filled in; the Udyam
   // number once filled in by a registered MSME, and only while FS TPI's Udyam verification is configured.
   const applies = (service) => service !== 'UDYAM' || udyamApplies(values.msmeStatus)
-  const pending = enabled ? SERVICES.filter((service) => available(service) && applies(service) && (service === 'PAN' || current(service)) && !isVerified(service)) : []
+  const pending = enabled ? SERVICES.filter((service) => available(service) && applies(service) && ((service === 'PAN' && !panOptional(values.vendorType, values.legalEntityType)) || current(service)) && !isVerified(service)) : []
   // The same, for the services asked on one step: moving on from the bank step waits only on the bank account, not on the customer information.
   const pendingOn = (step) => pending.filter((service) => (STEP_SERVICES[step] || []).includes(service))
 

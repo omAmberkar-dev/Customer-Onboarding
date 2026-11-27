@@ -41,7 +41,7 @@ const REQUEST = {
 export const requestStatus = (status) => REQUEST[status] || { text: status || 'Pending', tone: AMBER }
 
 // The application's loan type: LAS sends a plain string or { code, label }.
-// A legacy "LAS" code reads as Term Loan, as LAS's own product list has it (productLabelOf).
+// A bare "LAS" code stays LAS; other codes read as their product (productLabelOf).
 export const loanTypeText = (value) => {
   if (typeof value === 'string') return productLabelOf(value)
   if (value && typeof value === 'object') return productLabelOf({ code: value.code, label: value.label || value.code })

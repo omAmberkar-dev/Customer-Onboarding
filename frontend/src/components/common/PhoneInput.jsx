@@ -6,11 +6,11 @@ import { flagClass, useFlag, useLocked } from '../../context/flags-context'
 
 // react-hook-form wrapper around PhoneField. The country code and the number are two separate form values
 // (`codeName` and `name`); join them with joinPhone() when the full number is needed.
-export default function PhoneInput({ tooltip, label, name, codeName, register, watch, setValue, error, alert, required, action, className = '' }) {
+export default function PhoneInput({ tooltip, label, name, codeName, register, watch, setValue, error, alert, required, action, locked: lockedProp = false, className = '' }) {
   const code = watch(codeName) || DEFAULT_COUNTRY_CODE
   const errorId = error ? `${name}-error` : undefined
   const flag = useFlag(name)
-  const locked = useLocked(name)
+  const locked = useLocked(name, lockedProp)
 
   const handleCodeChange = (nextCode) => {
     setValue(codeName, nextCode, { shouldDirty: true })

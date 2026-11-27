@@ -399,7 +399,7 @@ export default function NotificationCenterPage() {
                               <th scope="row" className="min-w-64 max-w-md px-3 text-left font-normal">
                                 <button type="button" onClick={() => follow(n)} aria-label={`${n.title}${n.read ? '' : ' (unread)'}${isReadableNotice(n) ? '. Read the notice' : n.link ? `. Open ${pageOf(n.link)}` : ''}`} className="block w-full text-left focus-visible:outline-none">
                                   <b className={`block break-words leading-5 text-navy-900 ${n.read ? 'font-semibold' : 'font-extrabold'}`}>{n.title}{!n.read && <span className="sr-only"> (unread)</span>}{(item.document || item.attachment || item.files?.length > 0) && <Paperclip size={12} className="ml-1 inline text-slate-400" aria-label="Has an Attachment" />}</b>
-                                  {!open && n.text && <small className="mt-0.5 block truncate text-[12.5px] font-normal text-slate-500">{n.text}</small>}
+                                  {!open && n.text && <small className="mt-0.5 block text-[12.5px] font-normal text-slate-500">{n.text}</small>}
                                 </button>
                               </th>
                               <td className={cell}>{item.applicationRef || '—'}</td>

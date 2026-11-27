@@ -168,7 +168,7 @@ export default function NotificationBell() {
                 ? <span className={`rounded px-1.5 text-[10px] font-bold leading-4 ${chipTone}`}><span className="sr-only">Type: </span>{chipText}</span>
                 : <StatusBadge size="xs" variant="soft" tone={chipTone}><span className="sr-only">Type: </span>{chipText}</StatusBadge>)}
               {n.source === 'bell' && <span className="text-[10.5px] font-semibold text-slate-500">{workflowLabel(n.workflow)}</span>}
-              {n.text && <small className="min-w-0 break-words text-[11px] text-slate-500 [overflow-wrap:anywhere] line-clamp-2">{n.text}</small>}
+              {n.text && <small className="block min-w-0 break-words text-[11px] text-slate-500 [overflow-wrap:anywhere] line-clamp-2">{n.text}</small>}
             </span>
           </span>
           <span className="flex shrink-0 flex-col items-end gap-1">

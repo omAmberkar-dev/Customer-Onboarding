@@ -396,7 +396,7 @@ def _mandatory_documents_error(vendor_id, vendor_type, vendor=None, people=None)
     if documents is None:
         return None
     uploaded = {document.get("type") for document in documents}
-    missing = [DOCUMENT_TYPES[key][0] for key in mandatory_document_types(vendor_type) if key not in uploaded]
+    missing = [DOCUMENT_TYPES[key][0] for key in mandatory_document_types(vendor_type, (vendor or {}).get("legal_entity_type")) if key not in uploaded]
     if not missing:
         if vendor and vendor.get("legal_entity_type") in document_checklist.CONFIG["entity_documents"] and vendors.is_organization(vendor_type):
             return _entity_documents_error(vendor, people, documents)
@@ -435,10 +435,12 @@ def submit_my_application():
         if "date_of_birth" not in values:
             final["date_of_birth"] = iso_date(before.get("date_of_birth")) or None
 
-        missing = [field for field in REQUIRED_FIELDS if not str(final.get(field) or "").strip()]
+        # The PAN is not required of an Organization whose legal entity type is Other (a given one is still checked).
+        pan_free = vendors.pan_optional(final.get("vendor_type"), _legal_entity_in(details, vendor_id, final.get("vendor_type"), draft=True)[0])
+        missing = [field for field in REQUIRED_FIELDS if not (field == "pan" and pan_free) and not str(final.get(field) or "").strip()]
         if missing:
             return jsonify({"error": f"Missing required field(s): {', '.join(missing)}", "fields": missing}), 400
-        validation_error = vendors._validate_vendor_values({k: v for k, v in final.items() if v is not None})
+        validation_error = vendors._validate_vendor_values({k: v for k, v in final.items() if v is not None and not (k == "pan" and pan_free and not str(v).strip())})
         # The legal entity type and the key individuals (partners, directors, co-parceners, trustees): what the submit sends, else what is kept.
         entity, entity_provided, entity_error = _legal_entity_in(details, vendor_id, final.get("vendor_type"), draft=False, vendor=before)
         validation_error = validation_error or entity_error
@@ -455,9 +457,9 @@ def submit_my_application():
             if missing_people:
                 return jsonify({"error": "Complete the " + key_individuals.role_of(entity)[1].lower() + ": " + "; ".join(missing_people) + ".",
                                 "field": "keyIndividuals", "missing": missing_people}), 400
-        # The same PAN must not already be an existing customer's (pan_registry: T009 itself). Unchecked is refused.
+        # The same PAN must not already be an existing customer's (pan_registry: T009 itself). Unchecked is refused. A blank PAN (Organization of type Other) is not checked.
         try:
-            pan_taken = pan_duplicate_check_enabled() and pan_registry.taken(final.get("pan"), vendor_id)
+            pan_taken = pan_duplicate_check_enabled() and bool(str(final.get("pan") or "").strip()) and pan_registry.taken(final.get("pan"), vendor_id)
         except pan_registry.PanCheckUnavailable:
             return jsonify({"error": pan_registry.UNAVAILABLE, "code": "PAN_CHECK_UNAVAILABLE"}), 503
         if pan_taken:

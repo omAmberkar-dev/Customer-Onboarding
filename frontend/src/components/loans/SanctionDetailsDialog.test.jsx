@@ -29,16 +29,18 @@ afterEach(() => { cleanup(); vi.clearAllMocks() })
 const open = async (props) => { await act(async () => { render(<SanctionDetailsDialog onClose={() => {}} {...props} />) }) }
 
 describe('Sanction details pop-up', () => {
-  it('opens from an Application Number with that sanction’s details: the amount LAS processed, the product as Term Loan, the facility and the fees', async () => {
+  it('opens from an Application Number with that sanction’s details: the amount LAS processed, the product as LAS, the facility and the fees', async () => {
     api.getMyLoanApplications.mockResolvedValue({ applications: [APPROVED, RETURNED] })
     api.getMyLoans.mockResolvedValue({ sanctions: SANCTIONS })
     await open({ applicationId: '9990-1' })
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: 'Sanction 100146' })).toBeTruthy()
-    // The sanction's limit (what LAS processed), not the amount applied for, is the headline figure.
-    expect(dialog.querySelector('.detail-strip .lead dd').textContent).toBe('₹1,90,220.00')
-    expect(within(dialog).getByText('Term Loan')).toBeTruthy()
-    expect(within(dialog).queryByText('LAS')).toBeNull()
+    // No summary strip above the sections; the sanction's limit (what LAS processed) is in the Sanction section, not the amount applied for.
+    expect(dialog.querySelector('.detail-strip')).toBeNull()
+    expect(within(dialog).getByText('Limit').closest('div').textContent).toContain('₹1,90,220.00')
+    // The sanction's Product Type is LAS.
+    expect(within(dialog).getAllByText('LAS').length).toBeGreaterThan(0)
+    expect(within(dialog).queryByText('Term Loan')).toBeNull()
     expect(within(dialog).getByText('Facility')).toBeTruthy()
     expect(within(dialog).getByText('Loan: Processing Fees')).toBeTruthy()
     // Read-only: nothing to fill in on an approved sanction.

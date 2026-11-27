@@ -191,9 +191,9 @@ describe('Correction mode (a returned application)', () => {
     const legalName = screen.getByLabelText(/^Customer Legal Name/)
     expect(legalName.value).toBe(FORM_VALUES.vendorLegalName)
     expect(legalName.className).toContain('app-field--flagged')
-    expect(screen.getByLabelText(/^Transaction Currency/).className).not.toContain('app-field--flagged')
+    expect(screen.getByLabelText(/^MSME Status/).className).not.toContain('app-field--flagged')
     // Only what LAS's Required Changes name can be edited (2026-11-25): the flagged field is open, every other one is read-only.
-    expect(screen.getByLabelText(/^Transaction Currency/).className).toContain('app-field--locked')
+    expect(screen.getByLabelText(/^MSME Status/).className).toContain('app-field--locked')
     expect(screen.getAllByText('Needs your attention')).toHaveLength(1)
     expect(within(stepBar()).getAllByRole('listitem').filter((item) => item.className.includes('flagged')).map((item) => item.textContent))
       .toEqual(['1Customerhas items to correct', '2Bankhas items to correct'])
@@ -253,7 +253,10 @@ describe('Correction mode (a returned application)', () => {
     // The values still to correct are marked on the review too.
     const review = screen.getByRole('region', { name: 'Customer Details' })
     expect(within(review).getByText('Legal Name').closest('div').className).toContain('flagged')
-    expect(within(review).getByText('Currency').closest('div').className).not.toContain('flagged')
+    expect(within(review).getByText('MSME Status').closest('div').className).not.toContain('flagged')
+    // The hidden Transaction Currency is neither asked for nor listed.
+    expect(screen.queryByLabelText(/Transaction Currency/)).toBeNull()
+    expect(within(review).queryByText('Currency')).toBeNull()
   })
 })
 

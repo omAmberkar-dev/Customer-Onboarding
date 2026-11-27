@@ -139,25 +139,26 @@ export default function DocumentsPage() {
   } else if (!journey?.onboarded) {
     body = <section className={`${card} px-5 py-5 text-center text-sm text-slate-600`}>Your Loan Account Is Being Set Up. Your Sanction and Drawdown Memos and Invoices Will Appear Here as Soon as They Are Issued.</section>
   } else {
+    // The list keeps its own column and the preview its own (2026-11-26): the preview never lies over the list or its Statements buttons.
     body = (
-      <div className="grid gap-3 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] lg:items-start">
-        <div className="grid min-w-0 gap-3">
-          <section className={`${card} px-3 py-3`} aria-labelledby="docs-list">
+      <div className="grid gap-4 lg:grid-cols-[minmax(380px,460px)_minmax(0,1fr)] lg:items-start">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+          <section className={`${card} min-w-0 overflow-hidden px-3 py-3`} aria-labelledby="docs-list">
             <h2 id="docs-list" className="mb-2 px-1 text-sm font-extrabold text-navy-950">Your Documents <span className="ml-1 rounded-full bg-[#e8f1fc] px-2 py-0.5 text-[11px] font-bold text-brand-700">{rows.length}</span></h2>
             {journey.invoicesAvailable === false && <p role="status" className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Your invoices can’t be shown right now. Please check again later.</p>}
             {rows.length
               ? <ul className="grid gap-1.5" aria-label="Documents">{rows.map((r) => <Attachment key={r.key} row={r} selected={wide && selected?.key === r.key} onOpen={open} />)}</ul>
               : <p className="rounded-lg bg-[#f7fafd] px-3 py-4 text-center text-xs text-slate-500">No Documents Yet. Your Sanction Memo Appears Here Once Your Sanction Is Approved, Then Each Drawdown Memo and Invoice as It Is Issued.</p>}
           </section>
-          <section className={`${card} px-3.5 py-2`} aria-labelledby="docs-statements">
+          <section className={`${card} min-w-0 overflow-hidden px-3.5 py-2`} aria-labelledby="docs-statements">
             <h2 id="docs-statements" className="pt-1 text-sm font-extrabold text-navy-950">Statements</h2>
             <ul className="divide-y divide-[#edf0f4]">{STATEMENTS.map(([section, name]) => <StatementRow key={section} section={section} name={name} />)}</ul>
           </section>
         </div>
         {wide && (
-          <section className={`${card} sticky top-20 hidden min-w-0 flex-col p-3 lg:flex`} aria-label="Preview">
+          <section className={`${card} sticky top-20 z-0 hidden min-w-0 flex-col overflow-hidden p-3 lg:flex`} aria-label="Preview">
             {source
-              ? <AgreementPdfViewer source={source} className="h-[calc(100svh-12rem)] min-h-[480px] p-2!" />
+              ? <AgreementPdfViewer source={source} className="h-[calc(100svh-9rem)] min-h-[480px] p-2!" />
               : <p className="grid min-h-[480px] place-items-center text-sm text-slate-500">Choose a Document to Preview It Here.</p>}
           </section>
         )}

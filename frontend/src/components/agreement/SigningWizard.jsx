@@ -16,7 +16,7 @@ const card = 'rounded-lg border border-[#dce5ef] bg-[#f7fafd] px-3.5 py-3'
 function Banner({ tone = 'red', children }) {
   const tones = { red: 'border-red-200 bg-red-50 text-red-800', amber: 'border-amber-200 bg-amber-50 text-amber-900', blue: 'border-[#b7d4f5] bg-[#e8f1fc] text-[#0f56c7]' }
   return (
-    <p role={tone === 'red' ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs font-semibold leading-5 ${tones[tone]}`}>
+    <p role={tone === 'red' ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[13px] font-semibold leading-5 ${tones[tone]}`}>
       <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> <span>{children}</span>
     </p>
   )
@@ -27,12 +27,12 @@ function SignerCard({ signatory }) {
   const rows = [['Name', signatory?.name], ['Designation', signatory?.designation], ['Mobile (WhatsApp)', signatory?.mobile_masked]]
   return (
     <section className={card} aria-label="Signatory">
-      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500"><UserRound size={14} aria-hidden="true" /> Signatory</p>
+      <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.06em] text-slate-500"><UserRound size={14} aria-hidden="true" /> Signatory</p>
       <dl className="mt-2 grid gap-x-5 gap-y-1.5 sm:grid-cols-3">
         {rows.map(([term, value]) => (
           <div key={term} className="min-w-0">
-            <dt className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500">{term}</dt>
-            <dd className="break-words text-[13px] font-semibold text-navy-900">{value || '—'}</dd>
+            <dt className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">{term}</dt>
+            <dd className="break-words text-[14px] font-semibold text-navy-900">{value || '—'}</dd>
           </div>
         ))}
       </dl>
@@ -46,10 +46,10 @@ function StepList({ shown }) {
     <ol className="flex flex-wrap items-center gap-2" aria-label="Signing Steps">
       {STEPS.map((item, position) => (
         <li key={item.key} className="flex items-center gap-2" aria-current={item.key === shown ? 'step' : undefined}>
-          <span className={`grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-bold ${position < index ? 'bg-emerald-100 text-emerald-700' : position === index ? 'bg-brand-600 text-white' : 'border border-slate-300 bg-white text-slate-500'}`}>
+          <span className={`grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-bold ${position < index ? 'bg-emerald-100 text-emerald-700' : position === index ? 'bg-brand-600 text-white' : 'border border-slate-300 bg-white text-slate-500'}`}>
             {position < index ? <BadgeCheck size={14} aria-hidden="true" /> : position + 1}
           </span>
-          <span className={`text-xs font-semibold ${position === index ? 'text-navy-900' : 'text-slate-500'}`}>{item.title}</span>
+          <span className={`text-[13px] font-semibold ${position === index ? 'text-navy-900' : 'text-slate-500'}`}>{item.title}</span>
           {position < STEPS.length - 1 && <span className="mx-1 h-px w-6 bg-slate-300" aria-hidden="true" />}
         </li>
       ))}
@@ -224,17 +224,17 @@ export default function SigningWizard({ agreement, onSigned, onStale, clock = Da
           {lapsed && <Banner tone="amber">{notice || 'Your Verification Has Expired. Verify Your Mobile Number Again to Sign; Your Signature Is Kept.'}</Banner>}
           <SignerCard signatory={signatory} />
           <div className={card}>
-            <p className="flex items-center gap-1.5 text-[13px] font-bold text-navy-900"><MessageCircle size={16} aria-hidden="true" /> Verify By WhatsApp</p>
-            <p className="mt-1 text-xs leading-5 text-slate-600">We will send a {codeLength}-digit code by WhatsApp to the signatory’s mobile {signatory.mobile_masked}.</p>
+            <p className="flex items-center gap-1.5 text-[14px] font-bold text-navy-900"><MessageCircle size={16} aria-hidden="true" /> Verify By WhatsApp</p>
+            <p className="mt-1 text-[13px] leading-5 text-slate-600">We will send a {codeLength}-digit code by WhatsApp to the signatory’s mobile {signatory.mobile_masked}.</p>
             {otp && otpLeft > 0 ? (
               <form className="mt-3 flex flex-col gap-2" onSubmit={verifyCode}>
-                <p role="status" className="text-xs font-semibold text-emerald-700">Code sent to {otp.sentTo}. It expires in {formatCountdown(otpLeft)}.</p>
-                <label htmlFor="signing-otp" className="text-[13px] font-semibold text-navy-900">Verification Code</label>
+                <p role="status" className="text-[13px] font-semibold text-emerald-700">Code sent to {otp.sentTo}. It expires in {formatCountdown(otpLeft)}.</p>
+                <label htmlFor="signing-otp" className="text-[14px] font-semibold text-navy-900">Verification Code</label>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     id="signing-otp"
                     ref={codeRef}
-                    className="app-field min-h-8! h-8 w-40 border! border-[#c5d5e5]! bg-white! py-1! text-[13px]! tracking-[0.3em]"
+                    className="app-field min-h-8! h-8 w-32! max-w-full! px-3! text-center! border! border-[#c5d5e5]! bg-white! py-1! text-[14px]! tracking-[0.3em]"
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     maxLength={codeLength}
@@ -252,11 +252,11 @@ export default function SigningWizard({ agreement, onSigned, onStale, clock = Da
               </form>
             ) : (
               <div className="mt-3">
-                {otp && <p className="mb-2 text-xs font-semibold text-slate-600">That Code Has Expired. Request a New One.</p>}
+                {otp && <p className="mb-2 text-[13px] font-semibold text-slate-600">That Code Has Expired. Request a New One.</p>}
                 <Button className={SMALL_BUTTON} onClick={sendCode} disabled={busy !== '' || (otp && resendLeft > 0)}>{busy === 'send' ? <Loader /> : <MessageCircle size={15} />} {otp ? 'Send New Code' : 'Send Code'}</Button>
               </div>
             )}
-            {verifyError && <p id="signing-otp-error" role="alert" className="mt-2 text-xs font-medium text-red-600">{verifyError}</p>}
+            {verifyError && <p id="signing-otp-error" role="alert" className="mt-2 text-[13px] font-medium text-red-600">{verifyError}</p>}
           </div>
           <div className="flex justify-start">
             <Button variant="secondary" className={SMALL_BUTTON} onClick={() => setStep('review')} disabled={busy !== ''}><ArrowLeft size={15} /> Back</Button>
@@ -267,19 +267,19 @@ export default function SigningWizard({ agreement, onSigned, onStale, clock = Da
       {/* Kept mounted once reached, so the signature survives a trip back to Verify. */}
       {reachedSign && (
         <section className={`flex flex-col gap-3 ${shown === 'sign' ? '' : 'hidden'}`} aria-label="Sign" hidden={shown !== 'sign'}>
-          <p role="status" className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><ShieldCheck size={15} aria-hidden="true" /> Mobile verified. Sign within {formatCountdown(proofLeft)}.</p>
+          <p role="status" className="flex items-center gap-1.5 text-[13px] font-semibold text-emerald-700"><ShieldCheck size={15} aria-hidden="true" /> Mobile verified. Sign within {formatCountdown(proofLeft)}.</p>
           <SignerCard signatory={signatory} />
           <div className={card}>
-            <p className="mb-2 text-[13px] font-bold text-navy-900">Your Signature</p>
+            <p className="mb-2 text-[14px] font-bold text-navy-900">Your Signature</p>
             <SignatureInput defaultText={signatory.name} onChange={setSignature} />
           </div>
           <label className={CHECK_ROW}>
             <input type="checkbox" className="mt-0.5 size-4.5 shrink-0 accent-brand-600" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
-            <span className="text-[13px] font-semibold leading-5 text-navy-900">
+            <span className="text-[14px] font-semibold leading-5 text-navy-900">
               I, {signatory.name || 'the signatory'}{signatory.designation ? `, ${signatory.designation}` : ''}, confirm that these details are correct, that I have read agreement {agreement.reference}, and that I agree to sign it electronically.
             </span>
           </label>
-          {signError && <p role="alert" className="text-xs font-medium text-red-600">{signError}</p>}
+          {signError && <p role="alert" className="text-[13px] font-medium text-red-600">{signError}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Button variant="secondary" className={SMALL_BUTTON} onClick={() => setStep('verify')} disabled={busy !== ''}><ArrowLeft size={15} /> Back</Button>
             <div className="flex flex-wrap gap-2">
@@ -299,7 +299,7 @@ export default function SigningWizard({ agreement, onSigned, onStale, clock = Da
         onClose={() => setPreview('')}
         footer={(
           <>
-            <p className="mr-auto text-xs text-slate-600">{agreement.issued_at ? `Issued ${formatDate(agreement.issued_at)}. ` : ''}Nothing is signed until you click Sign Agreement.</p>
+            <p className="mr-auto text-[13px] text-slate-600">{agreement.issued_at ? `Issued ${formatDate(agreement.issued_at)}. ` : ''}Nothing is signed until you click Sign Agreement.</p>
             <Button variant="secondary" className={SMALL_BUTTON} onClick={() => setPreview('')}>Close</Button>
             {signButton}
           </>

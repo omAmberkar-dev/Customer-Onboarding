@@ -256,10 +256,10 @@ describe('The one icon: a new message from LAS', () => {
       expect(arrived).not.toHaveBeenCalled()
       await arrive()
       const alert = screen.getByTestId('nc-alert')
-      expect(within(alert).getByText('New notification')).toBeTruthy()
-      expect(within(alert).getByText('Sanction SN-78 approved - Sanction Memo attached')).toBeTruthy()
-      expect(within(alert).getByText('Sanction_Memo_SN-78.pdf')).toBeTruthy()
-      expect(within(alert).getByRole('link', { name: 'Open in Notification Center' }).getAttribute('href')).toBe('/notifications')
+      // A one-line notice: it says something arrived, and the whole line opens the Notification Center.
+      expect(within(alert).getByRole('link').getAttribute('href')).toBe('/notifications')
+      expect(within(alert).getByText(/New notification/)).toBeTruthy()
+      expect(within(alert).getByText(/Sanction SN-78 approved/)).toBeTruthy()
       expect(arrived).toHaveBeenCalledTimes(1)
       // The same check again finds nothing new: no second alert event.
       await act(async () => { window.dispatchEvent(new Event(NOTIFICATION_CENTER_CHANGED_EVENT)) })

@@ -273,6 +273,10 @@ input::-ms-clear {
 /* The same tip beside a heading (common/InfoTip.jsx): in the flow of the text, opening to the right. */
 .field-tip--inline { position: relative; top: auto; right: auto; vertical-align: middle; margin-left: 4px; }
 .field-tip--inline .field-tip-pop { right: auto; left: -8px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+/* A tip at the right edge of a scrolling table (align="end"): it opens to the left, so the table's frame does not cut it off. */
+.field-tip--end .field-tip-pop { left: auto; right: -8px; }
+/* A sticky cell lifts above its neighbours while its tip is open, so the row below does not paint over the tip. */
+td:has(.field-tip:hover), td:has(.field-tip:focus-within) { z-index: 30; }
 
 /* No sideways scrolling in the portal's tables (human, 2026-11-19): tables fit their card instead of keeping a fixed
    minimum width (min-w-[…px], DataTable's minWidth). Headings and text wrap; figures (right-aligned cells) and the

@@ -2,10 +2,9 @@ import { useSyncExternalStore } from 'react'
 
 // The portal's day / night theme, as Loans Against Securities has it: the theme is the data-theme attribute on <html>, and LAS's
 // tokens (styles/las/tokens.css) carry both palettes. Nothing is saved in the browser (the portal keeps no data outside SAP): a visit
-// starts in the theme the device prefers, and the choice lasts until the page is closed.
+// starts in the light theme, and the choice lasts until the page is closed.
 const listeners = new Set()
-const prefersDark = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
-let theme = prefersDark() ? 'dark' : 'light'
+let theme = 'light'
 
 const apply = () => { if (typeof document !== 'undefined') document.documentElement.dataset.theme = theme }
 apply()

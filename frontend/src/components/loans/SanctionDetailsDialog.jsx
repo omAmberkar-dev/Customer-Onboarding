@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
-import { Modal } from '../../las/src/components/Modal.jsx'
+import RecordDialog from './RecordDialog'
 import Button from '../common/Button'
 import { Bone, SkeletonRegion } from '../common/Skeleton'
 import { CollateralTable } from './Collateral'
@@ -22,7 +22,7 @@ import { matchRecord } from '../../utils/sanctionRecord'
 // pop-up, with only the fields in LAS's Required Changes editable, and it goes back to LAS as the same application.
 const day = (value) => (value ? formatServerDate(value, { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 
-export default function SanctionDetailsDialog({ applicationId = '', sanctionNo = '', onClose, onResubmitted }) {
+export default function SanctionDetailsDialog({ applicationId = '', sanctionNo = '', initialTab = 'details', onClose, onResubmitted }) {
   const [state, setState] = useState({ loading: true, error: '', applications: [], sanctions: [] })
   const [correcting, setCorrecting] = useState(false)
   const finance = useFinance()
@@ -48,8 +48,19 @@ export default function SanctionDetailsDialog({ applicationId = '', sanctionNo =
   const finish = () => { setCorrecting(false); onResubmitted?.(); onClose() }
 
   return (
-    <Modal title={title} subtitle={status || 'Sanction details'} wide="preview" onClose={onClose}>
-      <div className="modal-body">
+    <RecordDialog
+      title={title}
+      subtitle={status || 'Sanction details'}
+      initialTab={initialTab}
+      history={found ? (sanction?.stageHistory || []) : undefined}
+      onClose={onClose}
+      footer={<>
+        <Button variant="secondary" onClick={onClose}>Close</Button>
+        <div className="button-row">
+          {returned && !correcting && <Button onClick={() => setCorrecting(true)}>Correct and Resubmit</Button>}
+        </div>
+      </>}
+    >
         {state.loading && !found ? (
           <SkeletonRegion label="Loading the sanction details…" className="grid gap-3"><Bone className="h-12 w-full" /><Bone className="h-28 w-full" /><Bone className="h-20 w-full" /></SkeletonRegion>
         ) : state.error && !found ? (
@@ -102,14 +113,7 @@ export default function SanctionDetailsDialog({ applicationId = '', sanctionNo =
             <FeesCharges fees={sanction?.fees} available={sanction?.feesAvailable !== false} />
           </div>
         )}
-      </div>
-      <footer className="modal-foot">
-        <Button variant="secondary" onClick={onClose}>Close</Button>
-        <div className="button-row">
-          {returned && !correcting && <Button onClick={() => setCorrecting(true)}>Correct and Resubmit</Button>}
-        </div>
-      </footer>
-    </Modal>
+    </RecordDialog>
   )
 }
 

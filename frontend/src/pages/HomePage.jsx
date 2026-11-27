@@ -8,6 +8,7 @@ import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
 import { SkeletonKpis, SkeletonList, SkeletonRegion } from '../components/common/Skeleton'
 import { KpiCard as FinanceKpi, Panel } from '../components/finance/FinanceUi'
+import { currentPhaseOf } from '../utils/loanTracker'
 import { MonthlyChart, UtilisationChart } from '../components/finance/Charts'
 import { getMyActivity, getMyHome, getMyLasInvoices, getMyLoans } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
@@ -251,7 +252,43 @@ function QuickActions() {
 
 
 // Home: the active customer's dashboard (the reference image), every figure from the portal or from LAS.
+// Your applications at a glance: each request, its sanction, the phase it is in now, and when it was applied for.
+function ApplicationsTable({ journey }) {
+  const rows = journey?.onboarded ? journey.sanctions || [] : []
+  if (!rows.length) return null
+  return (
+    <section className={`${card} px-4 py-3`} aria-labelledby="home-applications">
+      <h2 id="home-applications" className="mb-2 text-sm font-extrabold text-navy-950">Your Applications</h2>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[520px] text-left text-[12.5px]">
+          <thead>
+            <tr className="text-[10.5px] font-bold uppercase tracking-[0.04em] text-slate-500">
+              <th scope="col" className="py-1.5 pr-3">Request No.</th>
+              <th scope="col" className="py-1.5 pr-3">Sanction No.</th>
+              <th scope="col" className="py-1.5 pr-3">Current Phase</th>
+              <th scope="col" className="py-1.5 pr-3">Applied On</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((s) => (
+              <tr key={s.id} className="border-t border-[#edf2f7]">
+                <td className="py-2 pr-3 font-semibold text-brand-700">{s.requestNo}</td>
+                <td className="py-2 pr-3">{s.sanctionNo || '—'}</td>
+                <td className="py-2 pr-3"><span className="inline-flex rounded-full border border-[#b7d4f5] bg-[#e8f1fc] px-2 py-0.5 text-[11px] font-semibold text-brand-700">{currentPhaseOf(journey, s.id)?.title || '—'}</span></td>
+                <td className="py-2 pr-3">{s.appliedOn ? formatLoanDate(s.appliedOn) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
 export default function HomePage() {
+  // The loan journey, for the applications table at the top of the dashboard.
+  const [journey, setJourney] = useState(null)
+  useEffect(() => { let ignore = false; getMyLoans().then((j) => { if (!ignore) setJourney(j) }).catch(() => {}); return () => { ignore = true } }, [])
   const { profile, user } = useAuth()
   const home = useSection(getMyHome)
   const loans = useSection(getMyLoans)
@@ -269,10 +306,11 @@ export default function HomePage() {
   return (
     <AppShell breadcrumb="Dashboard" title={`Hello, ${greetingName(profile, user)}!`}>
       <PageContainer className="grid gap-3 pb-4">
+        <ApplicationsTable journey={journey} />
         <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_400px]">
           <section className="relative overflow-hidden rounded-[10px] border border-[#dce5ef] bg-gradient-to-br from-[#eef5fc] to-[#e8efff] px-5 py-4">
             {/* The greeting is the page heading's title (AppShell); the welcome stays here. */}
-            <h2 className="break-words text-base font-extrabold text-navy-950">Welcome to Your Customer Self Service Portal</h2>
+            <h2 className="break-words text-base font-extrabold text-navy-950">Welcome to Your Customer Central</h2>
             <p className="mt-1 max-w-xl text-[13px] leading-5 text-slate-700">Follow Your Loans, Invoices and Requests, All in One Place.</p>
             <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800"><BadgeCheck size={15} aria-hidden="true" /> Your account is active.</p>
             <FileCheck2 size={80} strokeWidth={1.2} className="pointer-events-none absolute -bottom-3 right-6 hidden text-brand-600/15 sm:block" aria-hidden="true" />

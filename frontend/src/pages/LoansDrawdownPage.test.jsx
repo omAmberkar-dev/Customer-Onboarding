@@ -84,9 +84,9 @@ const pick = async (labelText, option) => {
 }
 const dialog = () => screen.getByRole('dialog')
 const sanctionTable = () => screen.getByRole('table', { name: 'Your Sanctions' })
-const sanctionRow = (no) => within(sanctionTable()).getByText(no, { selector: 'td' }).closest('tr')
+const sanctionRow = (no) => within(sanctionTable()).getByText(no, { selector: 'td button' }).closest('tr')
 const ddTable = () => screen.getByRole('table', { name: 'Drawdown Requests' })
-const ddRow = (id) => within(ddTable()).getByRole('cell', { name: id }).closest('tr')
+const ddRow = (id) => within(ddTable()).getByText(id, { selector: 'td button' }).closest('tr')
 // LAS's form, with its fields filled as a customer asks for a Credit Line – Regular drawdown of 25 lakh.
 const fillNew = async () => {
   await pick('Product Type', 'Credit Line – Regular')
@@ -124,7 +124,7 @@ describe('Loans & Drawdown (/drawdowns)', () => {
     // A sanction LAS will not draw on has no Request drawdown: LAS's reason is shown in its place.
     const blocked = sanctionRow('100422')
     expect(within(blocked).queryByRole('button', { name: /Request drawdown/ })).toBeNull()
-    expect(within(blocked).getByText(/permits one drawdown/)).toBeTruthy()
+    expect(screen.getByText(/permits one drawdown/)).toBeTruthy()
   })
 
   it('lists drawdowns with status pills, stage hints, remarks and source tags', async () => {
@@ -248,6 +248,17 @@ describe('Loans & Drawdown (/drawdowns)', () => {
     await renderPage()
     expect(screen.getByText(/LAS can’t be reached right now/)).toBeTruthy()
     expect(screen.queryByText(/No drawdown requests yet/)).toBeNull()
+  })
+
+  it('opens a drawdown’s Details, and its History tab, from its row', async () => {
+    await renderPage()
+    await click(within(ddRow('REQ-7')).getByRole('button', { name: 'Open details of drawdown request REQ-7' }))
+    expect(dialog().getAttribute('aria-label')).toBe('Drawdown request REQ-7')
+    expect(within(dialog()).getByText('Request No.')).toBeTruthy()
+    await click(within(dialog()).getByRole('tab', { name: 'History' }))
+    expect(within(dialog()).getByText('No changes recorded yet.')).toBeTruthy()
+    await click(within(dialog()).getByRole('button', { name: 'Close dialog' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 

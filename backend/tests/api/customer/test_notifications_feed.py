@@ -68,7 +68,8 @@ def test_each_las_stage_is_an_item_with_its_chip_and_page():
     assert set(items) == {
         "sanction-1000-12-raised", "sanction-1000-12-with_checker", "sanction-1000-12-returned_to_maker", "sanction-1000-11-approved",
         "drawdown-1000-501-raised", "drawdown-1000-501-with_checker", "drawdown-1000-501-disbursed", "drawdown-1000-503-not_approved",
-    }  # an old step, an undated one and an unknown key are left out
+        "drawdown-1000-503-unknown",
+    }  # an old step and an undated one are left out; a step LAS adds that has a label still reaches the bell
     back = items["sanction-1000-12-returned_to_maker"]
     assert (back["title"], back["stage"], back["tone"], back["workflow"], back["to"], back["kind"]) == (
         "Loan application 12 returned to your relationship manager for correction", "maker", "back", "loans", "/loans", "update")
@@ -574,3 +575,16 @@ def test_the_bell_keeps_at_most_fifty_items_actions_first(client, monkeypatch):
     items = bell(app, 84)["items"]
     assert len(items) == notifications_feed.MAX_ITEMS == 50
     assert [i["kind"] for i in items[:2]] == ["action", "action"]
+
+
+def test_las_steps_the_bell_did_not_name_still_reach_the_customer():
+    # The agreement and pledge steps LAS sends, and a maker's change LAS adds later: each shows, with its own label.
+    journey = {"onboarded": True, "drawdowns": [], "sanctions": [{"id": "1000-20", "sanctionNo": "", "requestNo": "20", "limit": 100,
+        "stageHistory": [
+            {"key": "agreement_offered", "label": "Approved: loan agreement sent to you to sign", "on": TODAY.isoformat()},
+            {"key": "pledged", "label": "Securities pledged", "on": TODAY.isoformat()},
+            {"key": "maker_edited", "label": "Your application was updated by the LAS maker: amount changed", "on": TODAY.isoformat()},
+        ]}]}
+    items = by_id(notifications_feed.journey_items(journey, TODAY))
+    assert {"sanction-1000-20-agreement_offered", "sanction-1000-20-pledged", "sanction-1000-20-maker_edited"} <= set(items)
+    assert items["sanction-1000-20-maker_edited"]["title"].endswith("updated by the LAS maker: amount changed")

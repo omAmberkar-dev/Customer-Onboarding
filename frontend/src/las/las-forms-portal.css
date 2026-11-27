@@ -573,3 +573,41 @@
 .las-scope .form-row.kpi-row > .field.kpi.field-end .readonly-value {
   text-align: right;
 }
+
+/* The drawdown's collateral table fits the popup (human, 2026-11-26): each column has its share of the width (Security, Product type,
+   ISIN, Issuer, Quantity, Collateral value, Total value, LTV %, Max loan); names wrap, the figures stay on one line. The table's own
+   fixed widths and minimum width are overridden here. */
+.las-scope table[aria-label="Sanction collateral"] {
+  min-width: 0 !important;
+  width: 100% !important;
+  table-layout: fixed !important;
+}
+.las-scope table[aria-label="Sanction collateral"] :is(th, td) {
+  min-width: 0 !important;
+  padding-left: 5px !important;
+  padding-right: 5px !important;
+  font-size: 11.5px;
+}
+.las-scope table[aria-label="Sanction collateral"] th:nth-child(1), .las-scope table[aria-label="Sanction collateral"] td:nth-child(1) { width: 17% !important; }
+.las-scope table[aria-label="Sanction collateral"] th:nth-child(2), .las-scope table[aria-label="Sanction collateral"] td:nth-child(2) { width: 11% !important; }
+.las-scope table[aria-label="Sanction collateral"] th:nth-child(3), .las-scope table[aria-label="Sanction collateral"] td:nth-child(3) { width: 11% !important; }
+.las-scope table[aria-label="Sanction collateral"] th:nth-child(4), .las-scope table[aria-label="Sanction collateral"] td:nth-child(4) { width: 12% !important; }
+.las-scope table[aria-label="Sanction collateral"] th:nth-child(5), .las-scope table[aria-label="Sanction collateral"] td:nth-child(5) { width: 8% !important; }
+.las-scope table[aria-label="Sanction collateral"] th:nth-child(6), .las-scope table[aria-label="Sanction collateral"] td:nth-child(6) { width: 9% !important; }
+.las-scope table[aria-label="Sanction collateral"] th:nth-child(7), .las-scope table[aria-label="Sanction collateral"] td:nth-child(7) { width: 14% !important; }
+.las-scope table[aria-label="Sanction collateral"] th:nth-child(8), .las-scope table[aria-label="Sanction collateral"] td:nth-child(8) { width: 5% !important; }
+.las-scope table[aria-label="Sanction collateral"] th:nth-child(9), .las-scope table[aria-label="Sanction collateral"] td:nth-child(9) { width: 13% !important; }
+.las-scope table[aria-label="Sanction collateral"] td.numeric {
+  white-space: nowrap;
+}
+.las-scope .table-wrap:has(> table[aria-label="Sanction collateral"]) {
+  overflow-x: hidden;
+}
+
+/* The popups stay on the screen: they never wider than the window, and their tables scroll inside them, not the popup (human, 2026-11-26). */
+.overlay.las-scope .modal {
+  max-width: calc(100vw - 24px);
+}
+.overlay.las-scope .modal.wide {
+  width: min(1080px, calc(100vw - 24px)) !important;
+}

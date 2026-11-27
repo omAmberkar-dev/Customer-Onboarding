@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Banknote, FileCheck2, ReceiptText, RefreshCw } from 'lucide-react'
+import { ArrowLeft, FileCheck2, RefreshCw } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/common/Button'
 import Loader from '../components/common/Loader'
 import { Bone, SkeletonCard, SkeletonKpis, SkeletonRegion, SkeletonTable } from '../components/common/Skeleton'
 import { Illustration } from '../components/common/Illustration'
-import LoanTracker from '../components/loans/LoanTracker'
+import LifecycleTrack from '../components/loans/LifecycleTrack'
+import { SANCTION_STAGES, sanctionRacers } from '../utils/loanTrack'
 import FacilitiesPanel from '../components/loans/FacilitiesPanel'
 import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
 import LoanApplications from '../components/loans/LoanApplications'
 import { CollateralHealth } from '../components/loans/Collateral'
-import { DrawdownCard, InvoiceCard, SanctionCard } from '../components/loans/LoanCards'
+import { SanctionCard } from '../components/loans/LoanCards'
 import { getMyLoans } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
 import useAutoRefresh from '../hooks/useAutoRefresh'
@@ -132,29 +133,17 @@ export default function MyLoansPage() {
             <EmptyState active={active} stage={stage} />
           ) : (
             <div className="grid gap-5">
+              <LifecycleTrack kicker="Application and sanction" title="Application to Sanction" stages={SANCTION_STAGES} racers={sanctionRacers(journey)} empty="No application yet." />
               {journey.customerNo && <p className="-mb-3 break-words text-[12.5px] text-slate-500">{journey.customerName ? `${journey.customerName} · ` : ''}Customer No. {journey.customerNo}</p>}
               <div id="loans-collateral" className="rounded-[10px]"><CollateralHealth journey={journey} /></div>
               {/* Applications the customer starts here (loan_applications.py); the backend accepts them from active customers. */}
               {active && <LoanApplications sanctions={journey.sanctions} />}
               <FacilitiesPanel />
-              <LoanTracker journey={journey} />
 
-              <div className="grid min-w-0 gap-5 xl:grid-cols-3 xl:items-start">
+              <div className="grid min-w-0 gap-5">
                 {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 xl:col-span-3">{error}</p>}
                 <Section icon={FileCheck2} title="Sanctions" items={journey.sanctions} empty="No Sanctions Yet.">
                   {journey.sanctions.map((s) => <div key={s.id} id={`loans-sanction-${s.id}`} className="rounded-[10px]"><SanctionCard sanction={s} onView={setViewing} /></div>)}
-                </Section>
-                <Section icon={Banknote} title="Drawdowns" items={journey.drawdowns} empty="No Drawdowns Yet.">
-                  {journey.drawdowns.map((d) => <DrawdownCard key={d.id} drawdown={d} onView={setViewing} />)}
-                </Section>
-                <Section
-                  icon={ReceiptText}
-                  title="Invoices"
-                  items={journey.invoices}
-                  empty="No Invoices Yet."
-                  notice={journey.invoicesAvailable ? '' : 'Your Invoices Can’t Be Shown Right Now. Please Check Again Later.'}
-                >
-                  {journey.invoices.map((i) => <InvoiceCard key={i.id} invoice={i} onView={setViewing} />)}
                 </Section>
               </div>
             </div>

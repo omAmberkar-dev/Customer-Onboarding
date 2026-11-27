@@ -137,17 +137,21 @@ function Register({ journey, focus, onFocus }) {
 
 // The loan tracker: LAS's Lifecycle (four phases, their steps and who acts) for this customer's own loans, from the
 // journey LAS sends (utils/loanTracker.js has the rules).
-export default function LoanTracker({ journey }) {
+export default function LoanTracker({ journey, phaseIds, title = 'From Application to Closure', kicker = 'Loan against securities' }) {
   const [focus, setFocus] = useState('all')
   const tracker = useMemo(() => trackerOf(journey, { sanctionId: focus }), [journey, focus])
+  // Only the phases a page is about (for example the drawdown lifecycle on the drawdown page); all four when none is given.
+  const shownPhases = phaseIds ? tracker.phases.filter((p) => phaseIds.includes(p.id)) : tracker.phases
+  const shownCurrent = shownPhases.some((p) => p.id === tracker.current) ? tracker.current : (shownPhases.find((p) => p.state !== 'done') || shownPhases[shownPhases.length - 1])?.id
+  const columns = { 2: 'xl:grid-cols-2', 3: 'xl:grid-cols-3', 4: 'xl:grid-cols-4' }[shownPhases.length] || ''
   const chosen = journey.sanctions.find((s) => s.id === focus)
   const chip = (active) => `inline-flex min-h-10 items-center sm:min-h-8 gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${active ? 'border-brand-600 bg-brand-600 text-white' : 'border-[#c5d5e5] bg-white text-navy-900 hover:border-brand-600 hover:bg-brand-50'}`
   return (
     <div className="grid min-w-0 grid-cols-1 gap-5">
       <section className="flex flex-col gap-4 rounded-xl border border-[#c9d7f5] bg-gradient-to-r from-[#eef5fc] to-[#eaf0ff] px-5 py-4 lg:flex-row lg:items-center lg:justify-between" aria-labelledby="tracker-title">
         <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-[11px] font-bold text-brand-700"><GitBranch size={13} aria-hidden="true" /> Loan against securities</p>
-          <h2 id="tracker-title" className="mt-0.5 flex items-center text-lg font-extrabold text-navy-950">From Application to Closure<InfoTip>Updated each time you open this page or press Refresh. Disbursed is the amount paid out to you; repayments are not deducted from it.</InfoTip></h2>
+          <p className="flex items-center gap-1.5 text-[11px] font-bold text-brand-700"><GitBranch size={13} aria-hidden="true" /> {kicker}</p>
+          <h2 id="tracker-title" className="mt-0.5 flex items-center text-lg font-extrabold text-navy-950">{title}<InfoTip>Updated each time you open this page or press Refresh. Disbursed is the amount paid out to you; repayments are not deducted from it.</InfoTip></h2>
           {chosen && <p className="mt-0.5 text-[12.5px] text-slate-600">{`Sanction Request No. ${chosen.requestNo}${chosen.sanctionNo ? ` · Sanction No. ${chosen.sanctionNo}` : ''}`}</p>}
         </div>
         <Totals totals={tracker.totals} />
@@ -164,13 +168,13 @@ export default function LoanTracker({ journey }) {
         </div>
       )}
 
-      <ol className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Your Loan Journey">
-        {tracker.phases.map((phase, index) => (
-          <Phase key={phase.id} phase={phase} index={index} current={phase.id === tracker.current} last={index === tracker.phases.length - 1} />
+      <ol className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${columns}`} aria-label="Your Loan Journey">
+        {shownPhases.map((phase, index) => (
+          <Phase key={phase.id} phase={phase} index={index} current={phase.id === shownCurrent} last={index === shownPhases.length - 1} />
         ))}
       </ol>
 
-      {journey.sanctions.length > 0 && <Register journey={journey} focus={focus} onFocus={setFocus} />}
+      {!phaseIds && journey.sanctions.length > 0 && <Register journey={journey} focus={focus} onFocus={setFocus} />}
     </div>
   )
 }

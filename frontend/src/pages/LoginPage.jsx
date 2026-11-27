@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { AlertCircle, ArrowRight, BadgeCheck, Building2, Check, Eye, EyeOff, Landmark, RefreshCw, ShieldCheck } from 'lucide-react'
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, RefreshCw, ShieldCheck } from 'lucide-react'
 import AppLogo from '../components/common/AppLogo'
-import { Illustration } from '../components/common/Illustration'
 import Loader from '../components/common/Loader'
 import SignupModal from '../components/auth/SignupModal'
 import useAuth from '../hooks/useAuth'
@@ -10,16 +9,16 @@ import { getLoginCaptcha, getVendorProfile, loginVendor } from '../api/vendorApi
 import { homeForStage } from '../utils/stages'
 
 const applicationSteps = [
-  ['1', 'Tell Us About Your Business', 'Company, Tax and Contact Information'],
-  ['2', 'Add Your Payment Details', 'Registered Address and Bank Details'],
-  ['3', 'Review and Submit', 'Check Your Information Before Sending'],
-  ['4', 'Manage and Track Your Business', 'Follow Your Loans, Documents and Updates in One Place'],
+  ['01', 'Business', 'Company, tax and contact details'],
+  ['02', 'Payment', 'Registered address and bank details'],
+  ['03', 'Review', 'Check everything before sending'],
+  ['04', 'Track', 'Loans, documents and updates in one place'],
 ]
 
-const readyItems = [
-  { icon: Building2, label: 'Company Details' },
-  { icon: BadgeCheck, label: 'PAN & GSTIN' },
-  { icon: Landmark, label: 'Bank Details' },
+const highlights = [
+  ['Simple Application', 'Guided steps, about 10–15 minutes'],
+  ['Save Progress', 'Pick up where you left off'],
+  ['Secure Details', 'Shared only with our onboarding team'],
 ]
 
 export default function LoginPage() {
@@ -121,61 +120,75 @@ export default function LoginPage() {
 
   return (
     <main className="vendor-login">
-      <section className="vendor-login__welcome">
-        <AppLogo light />
+      <section className="vendor-login__intro">
+        <AppLogo subtitle="Customer Onboarding" />
 
-        <div className="vendor-login__welcome-body">
-          {/* <div className="vendor-login__art"><Illustration name="onboarding" size={200} /></div>*/}
-          <span className="vendor-login__kicker">Customer Central</span>
-          <h1>Become a Customer.<br />Start Here.</h1>
-          <p>
-            Send Us the Information We Need to Create Your Customer Account. The Guided Application Is
-            Simple, Secure, and You Can Save Your Progress Along the Way.
-          </p>
+        <span className="vendor-login__pill"><i aria-hidden="true" />Loans · Invoices · Profile, One Place</span>
 
-          <ol className="vendor-login__steps">
-            {applicationSteps.map(([number, title, detail]) => (
-              <li key={number}>
-                <span>{number}</span>
-                <div><strong>{title}</strong><small>{detail}</small></div>
-              </li>
-            ))}
-          </ol>
+        <h1>Become a Customer.<span>Start Here.</span></h1>
+
+        <ul className="vendor-login__checks">
+          {highlights.map(([title, detail]) => (
+            <li key={title}><strong>{title}</strong> <span>{detail}</span></li>
+          ))}
+        </ul>
+
+        <div className="vendor-login__preview" aria-hidden="true">
+          <div className="vendor-login__preview-bar">
+            <span /><span /><span />
+            <em>preview / customer application</em>
+          </div>
+          <div className="vendor-login__preview-body">
+            <aside>
+              <b className="is-active">Application</b>
+              <b>Documents</b>
+              <b>Loans</b>
+              <b>Invoices</b>
+            </aside>
+            <div className="vendor-login__preview-main">
+              <div className="vendor-login__preview-cards">
+                <div><small>Steps</small><strong>4</strong></div>
+                <div><small>Progress</small><strong>Saved</strong></div>
+                <div><small>Access</small><strong>Secure</strong></div>
+              </div>
+              <table>
+                <thead><tr><th>Step</th><th>What You Add</th><th>Status</th></tr></thead>
+                <tbody>
+                  {applicationSteps.map(([number, title, detail]) => (
+                    <tr key={number}>
+                      <td>{title}</td>
+                      <td>{detail}</td>
+                      <td><span>{number === '01' ? 'Start' : 'Next'}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div className="vendor-login__float vendor-login__float--top"><ShieldCheck size={15} /> <span><strong>Secure login</strong><small>Encrypted session</small></span></div>
+          <div className="vendor-login__float vendor-login__float--bottom"><Lock size={15} /> <span><strong>Protected data</strong><small>Your details stay private</small></span></div>
         </div>
 
-        <div className="vendor-login__privacy">
-          <ShieldCheck size={18} />
-          <span><strong>Your Information Stays Protected.</strong> Details Are Securely Shared With Our Onboarding Team.</span>
+        <div className="vendor-login__cycle" aria-hidden="true">
+          <span>The Application</span>
+          {applicationSteps.map(([number, title]) => (
+            <b key={number}><i>{number}</i> {title}</b>
+          ))}
+        </div>
+
+        <div className="vendor-login__intro-foot">
+          <span>Customer Central</span>
+          <span>Fourth Signal Finance</span>
         </div>
       </section>
 
       <section className="vendor-login__panel">
         <form className="vendor-login__card" onSubmit={handleSubmit} noValidate>
-          <div className="vendor-login__start">
-            <span className="vendor-login__start-icon"><BadgeCheck size={24} /></span>
-            <span className="vendor-login__kicker">New Customer</span>
-            <h2>Start Your Application</h2>
-            <p>Have These Details Ready. Most Customers Finish in About 10–15 Minutes.</p>
-
-            <div className="vendor-login__ready-list">
-              {readyItems.map(({ icon: Icon, label }) => (
-                <span key={label}><Icon size={15} /> {label}</span>
-              ))}
-            </div>
-
-            <button type="button" className="vendor-login__primary" onClick={() => setSignupOpen(true)}>
-              Start Customer Application <ArrowRight size={18} />
-            </button>
-          </div>
-
-          <div className="vendor-login__divider"><span>Already Have an Account?</span></div>
+          <span className="vendor-login__lock"><Lock size={22} /></span>
+          <h2>Welcome Back</h2>
+          <p className="vendor-login__sub">Sign In to Continue to Customer Central.</p>
 
           <div className="vendor-login__signin">
-            <div className="vendor-login__signin-heading">
-              <div><h3>Login to Your Account</h3><p>Continue Your Application, or Access Invoices and Your Customer Profile.</p></div>
-              <Check size={17} aria-hidden="true" />
-            </div>
-
             <div className="vendor-login__field">
               <label htmlFor="login-email">Email Address</label>
               <input id="login-email" type="email" autoComplete="email" placeholder="you@company.com"
@@ -196,7 +209,7 @@ export default function LoginPage() {
             </div>
 
             <div className="vendor-login__field vendor-login__captcha-field">
-              <label htmlFor="login-captcha">Security Check <span aria-hidden="true">*</span></label>
+              <label htmlFor="login-captcha">Captcha <span aria-hidden="true">*</span></label>
               <div className="vendor-login__captcha-row">
                 <div className="vendor-login__captcha">
                   {captcha?.image && !captchaLoading ? (
@@ -214,7 +227,7 @@ export default function LoginPage() {
                   inputMode="text"
                   autoComplete="off"
                   spellCheck="false"
-                  placeholder="Enter the Code"
+                  placeholder="Enter the code"
                   value={captchaInput}
                   onChange={(event) => {
                     setCaptchaInput(event.target.value.toUpperCase())
@@ -244,10 +257,18 @@ export default function LoginPage() {
             )}
 
             <button type="submit" className="vendor-login__secondary" disabled={submitting}>
-              {submitting ? <><Loader /> Logging In…</> : <>Login <ArrowRight size={17} /></>}
+              {submitting ? <><Loader /> Logging In…</> : <>Sign In <ArrowRight size={17} /></>}
             </button>
           </div>
+
+          <div className="vendor-login__divider"><span>New Customer?</span></div>
+          <button type="button" className="vendor-login__start" onClick={() => setSignupOpen(true)}>
+            Start Customer Application <ArrowRight size={16} />
+          </button>
+
+          <p className="vendor-login__secure"><ShieldCheck size={15} /> Workspace login · Application data</p>
         </form>
+        <p className="vendor-login__foot">© Fourth Signal Finance Private Limited · <a href="mailto:Support@fourthsignal.com">Support@fourthsignal.com</a></p>
       </section>
       <SignupModal open={signupOpen} onClose={() => setSignupOpen(false)} onSignedUp={handleSignedUp} initialEmail={email.trim()} />
     </main>

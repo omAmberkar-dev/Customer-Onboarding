@@ -14,14 +14,14 @@ const CANT_SHOW = 'Can’t Be Shown'
 // carries its own rate.
 export default function FacilitiesPanel() {
   const { data, error, loading } = useFinance()
-  const [detailsOf, setDetailsOf] = useState('') // the sanction (facility) number whose details are open
+  const [detailsOf, setDetailsOf] = useState(null) // { no, tab }: the sanction (facility) number whose details are open, on Details or History
   if (loading && !data) return <SkeletonRegion label="Loading your facilities…"><SkeletonTable rows={2} cols={6} /></SkeletonRegion>
   if (error) return <Unavailable what="Your facility figures" />
   if (!data?.onboarded) return null
   if (!data.facilities?.length) return null // no approved sanction yet: nothing to show, so no empty panel
   const drawdownsOf = (f) => (data.drawdowns || []).filter((d) => d.sanctionNo && d.sanctionNo === f.sanctionNo)
   const columns = [
-    { key: 'sanctionNo', label: 'Sanction No.', render: (f) => <button type="button" onClick={(e) => { e.stopPropagation(); setDetailsOf(f.sanctionNo) }} aria-label={`Open details of sanction ${f.sanctionNo}`} className="font-bold text-brand-700 hover:underline">{f.sanctionNo}</button> },
+    { key: 'sanctionNo', label: 'Sanction No.', render: (f) => <button type="button" onClick={(e) => { e.stopPropagation(); setDetailsOf({ no: f.sanctionNo, tab: 'details' }) }} aria-label={`Open details of sanction ${f.sanctionNo}`} className="font-bold text-brand-700 hover:underline">{f.sanctionNo}</button> },
     { key: 'sanctionedAmount', label: 'Sanctioned', align: 'right', render: (f) => formatMoney(f.sanctionedAmount, f.currency) },
     { key: 'utilised', label: 'Utilised', align: 'right', render: (f) => formatMoney(f.utilised, f.currency) },
     { key: 'outstandingPrincipal', label: 'Outstanding', align: 'right', render: (f) => (f.outstandingPrincipal === null ? <span className="text-xs font-semibold text-slate-500">{CANT_SHOW}</span> : formatMoney(f.outstandingPrincipal, f.currency)), sort: (f) => f.outstandingPrincipal ?? -1 },
@@ -39,7 +39,7 @@ export default function FacilitiesPanel() {
     <Panel title="Your Sanctions" tip="Approved sanctions only. Utilised is the total drawn; Outstanding is the principal still to repay; Available is what you can still draw.">
       <DataTable columns={columns} rows={data.facilities} rowKey={(f) => f.id} minWidth={980} caption="Your sanctions" initialSort={{ key: 'sanctionDate', dir: 'desc' }} />
     </Panel>
-    {detailsOf && <SanctionDetailsDialog sanctionNo={detailsOf} onClose={() => setDetailsOf('')} />}
+    {detailsOf && <SanctionDetailsDialog sanctionNo={detailsOf.no} initialTab={detailsOf.tab} onClose={() => setDetailsOf(null)} />}
     </>
   )
 }

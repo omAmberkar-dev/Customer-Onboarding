@@ -13,7 +13,7 @@ export default function AppLogo({
     <Link
       to={to}
       className="inline-flex min-h-8 min-w-10 items-center gap-3 rounded-lg focus-visible:outline-none"
-      aria-label="Customer Self Service Portal Home"
+      aria-label="Customer Central Home"
     >
       <span
         className={`grid shrink-0 place-items-center ${compact ? "size-[38px]" : "size-11"}`}

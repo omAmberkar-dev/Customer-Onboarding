@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Bell, ChevronDown, ChevronRight, LifeBuoy, LogOut, Menu, PanelLeftClose, PanelLeftOpen, UserCog, X } from 'lucide-react'
+import { ArrowLeft, Bell, ChevronDown, ChevronRight, LifeBuoy, LogOut, Menu, UserCog, X } from 'lucide-react'
 import AppLogo from '../common/AppLogo'
 import FourthSignalMark from '../common/FourthSignalMark'
 import useAuth from '../../hooks/useAuth'
@@ -20,27 +20,10 @@ import { displayName } from '../../utils/customer'
  * actions) over the page. Styles: styles/shell.css.
  */
 
-// The sidebar folds itself away below 1400 px and opens from there; the toggle at its foot overrides that, and the choice is remembered.
-const RAIL_KEY = 'portal.rail'
-const WIDE_QUERY = '(min-width: 1400px)'
-const readRailPref = () => { try { const v = localStorage.getItem(RAIL_KEY); return v === 'open' || v === 'collapsed' ? v : null } catch { return null } }
+// The sidebar is always the icon rail: it opens over the page only while it is hovered or focused, and folds again when the pointer
+// leaves (the page never shifts; styles/shell.css).
 function useRail() {
-  const [pref, setPref] = useState(readRailPref)
-  const [wide, setWide] = useState(() => (typeof window.matchMedia === 'function' ? window.matchMedia(WIDE_QUERY).matches : true))
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return undefined
-    const query = window.matchMedia(WIDE_QUERY)
-    const onChange = () => setWide(query.matches)
-    query.addEventListener('change', onChange)
-    return () => query.removeEventListener('change', onChange)
-  }, [])
-  const rail = pref ?? (wide ? 'open' : 'collapsed')
-  const toggle = () => {
-    const next = rail === 'open' ? 'collapsed' : 'open'
-    setPref(next)
-    try { localStorage.setItem(RAIL_KEY, next) } catch { /* the choice just is not remembered */ }
-  }
-  return [rail, toggle]
+  return 'collapsed'
 }
 
 // The avatar's initials.
@@ -169,7 +152,7 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
   const location = useLocation()
   const [profileOpen, setProfileOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [rail, toggleRail] = useRail()
+  const rail = useRail()
   // Every section beyond following the application exists only once the customer is active.
   const isActive = stage === STAGES.active
   // While the application is being reviewed the customer can still look at what they submitted, but not change it.
@@ -250,9 +233,9 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
             onTouchEnd={onDrawerTouchEnd}
           >
             <div className="shell-sidebar__panel">
-              <Link to={homePath} className="shell-brand" aria-label="Customer Self Service Portal Home">
+              <Link to={homePath} className="shell-brand" aria-label="Customer Central Home">
                 <BrandMark />
-                <span className="shell-brand__text"><strong>Customer Self Service</strong><small>Portal</small></span>
+                <span className="shell-brand__text"><strong>Customer Central</strong><small>Loans Against Securities</small></span>
               </Link>
               <p className="shell-sidebar__heading">Workspace</p>
               <nav className="shell-nav" aria-label="Portal navigation">
@@ -261,10 +244,6 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
                 <hr className="shell-nav__rule" />
                 {NAV_ITEMS.filter((i) => i.group === 'account').map((item) => <NavEntry key={item.label} item={item} pathname={location.pathname} onProfile={openProfile} />)}
               </nav>
-              <button type="button" className="shell-rail-toggle" onClick={toggleRail} aria-pressed={rail === 'open'} title={rail === 'open' ? 'Collapse the sidebar' : 'Keep the sidebar open'}>
-                {rail === 'open' ? <PanelLeftClose aria-hidden="true" /> : <PanelLeftOpen aria-hidden="true" />}
-                <span className="shell-nav__label">{rail === 'open' ? 'Collapse sidebar' : 'Keep sidebar open'}</span>
-              </button>
               {/* A quiet entry to support at the foot of the rail. */}
               <Link to="/support" className="shell-help" title="Need Help? Contact Support">
                 <span className="shell-help__icon"><LifeBuoy aria-hidden="true" /></span>

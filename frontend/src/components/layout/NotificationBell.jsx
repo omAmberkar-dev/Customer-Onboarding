@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
-import { AlertTriangle, ArrowRight, Bell, CheckCircle2, Clock, Paperclip, Undo2, X, XCircle } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Bell, CheckCircle2, Clock, Undo2, X, XCircle } from 'lucide-react'
 import StatusBadge from '../common/StatusBadge'
 import { NOTIFICATION_CENTER_CHANGED_EVENT, getMyNotifications, getNotificationCenter, markNotificationCenterRead, markNotificationsRead } from '../../api/vendorApi'
 import { formatLoanDate } from '../../utils/loans'
@@ -181,7 +181,6 @@ export default function NotificationBell() {
   }
 
   const fresh = alert?.latest
-  const files = fresh?.files?.length || 0
   return (
     <div className="relative">
       {/* Not shown below 768 px: there the Notification Center is in the left navigation drawer (shell.css .shell-bell). */}
@@ -193,19 +192,16 @@ export default function NotificationBell() {
       <div role="status" aria-live="polite" className="contents">
         {alert && !open && (
           // On a phone the alert spans the screen under the header (8px each side); from sm up it hangs from the icon.
-          <div data-testid="nc-alert" className="fixed inset-x-2 top-16 z-40 rounded-[10px] border border-[#b7d4f5] bg-white p-3 shadow-[0_12px_32px_rgba(11,55,104,0.16)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-[22rem]">
-            <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-[#e8f1fc] text-brand-700"><Bell size={14} aria-hidden="true" /></span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-brand-700">{alert.count > 1 ? `${alert.count} new notifications` : 'New notification'}</p>
-                <p className="mt-0.5 break-words text-[12.5px] font-extrabold leading-5 text-navy-900">{fresh.subject}</p>
-                {files > 0 && (
-                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500"><Paperclip size={11} aria-hidden="true" />{files === 1 ? fresh.files[0].fileName : `${files} PDFs attached`}</p>
-                )}
-                <Link to="/notifications" onClick={dismiss} className="mt-1.5 inline-block text-[12px] font-semibold text-brand-700 hover:underline">Open in Notification Center</Link>
-              </div>
-              <button type="button" onClick={dismiss} className="interactive-icon -m-1 shrink-0" aria-label="Dismiss"><X size={15} /></button>
-            </div>
+          // A simple one-line notice: it says something new arrived, and a click opens the Notification Center for the details.
+          <div data-testid="nc-alert" className="fixed inset-x-2 top-16 z-40 flex items-center gap-2 rounded-lg border border-[#b7d4f5] bg-white py-2 pl-3 pr-1.5 shadow-[0_8px_24px_rgba(11,55,104,0.14)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-72">
+            <Link to="/notifications" onClick={dismiss} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+              <Bell size={14} className="shrink-0 text-brand-700" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-navy-900">
+                {alert.count > 1 ? `${alert.count} new notifications` : 'New notification'}
+                {alert.count === 1 && fresh?.subject ? <span className="font-normal text-slate-600"> · {fresh.subject}</span> : null}
+              </span>
+            </Link>
+            <button type="button" onClick={dismiss} className="interactive-icon shrink-0" aria-label="Dismiss"><X size={14} /></button>
           </div>
         )}
       </div>

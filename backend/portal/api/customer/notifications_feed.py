@@ -468,7 +468,14 @@ LAS_STEPS = {
     "not_approved": ("rejected", "rejected"),
     "disbursed": ("disbursed", "approved"),
     "settled": ("settled", "approved"),
+    # The agreement flow and the pledge (customer-journey.mjs STEP_LABELS), so the bell shows what the customer has done.
+    "agreement_offered": ("approved", "approved"),
+    "agreement_signed": ("approved", "approved"),
+    "pledged": ("approved", "approved"),
 }
+# A step LAS adds later that this list does not name yet (a maker's change, say) still reaches the bell as a maker update: LAS
+# only sends the customer's own steps (customer-journey.mjs), so none of them is hidden here.
+UNNAMED_STEP = ("maker", "pending")
 
 
 def _lower_first(text):
@@ -490,7 +497,7 @@ def journey_items(journey, today):
                 workflow, to = "drawdowns", "/drawdowns"
                 detail = [x.get("amount") is not None and _money(x["amount"]), x.get("drawdownNo") and f"Disbursement No. {x['drawdownNo']}"]
             for seq, step in enumerate(x.get("stageHistory") or []):
-                spec = LAS_STEPS.get(step.get("key"))
+                spec = LAS_STEPS.get(step.get("key")) or (UNNAMED_STEP if step.get("label") else None)
                 on = str(step.get("on") or "")[:10]
                 if not spec or not _recent(on, today):
                     continue

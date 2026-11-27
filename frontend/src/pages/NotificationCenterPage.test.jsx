@@ -332,7 +332,6 @@ describe('Notification Center', () => {
     const alert = screen.getByTestId('nc-alert')
     expect(alert.textContent).toContain('New notification')
     expect(alert.textContent).toContain(KEPT.subject)
-    expect(alert.textContent).toContain('Sanction_Memo_SN-78.pdf')
     expect(screen.getByRole('link', { name: 'Notification Center: 3 unread' })).toBeTruthy()
     expect(row(KEPT.subject)).toBeTruthy()
     await act(async () => { fireEvent.click(within(alert).getByRole('button', { name: 'Dismiss' })) })

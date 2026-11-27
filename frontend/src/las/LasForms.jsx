@@ -97,7 +97,8 @@ function portalDrawdownFields(fields, { sanction: p, data } = {}) {
       value: p?.customerId || '',
       label: () => (p?.partner ? `${unpadded(p.partner)} – ${p.partnerDesc || customerName}` : customerName),
     },
-    proposalId: { value: p?.id || '', label: () => `${unpadded(p?.sanctionNo) || p?.id || ''} – ${p?.sanctionName || customerName}` },
+    // The sanction number only: the customer's name is not repeated here (human, 2026-11-26).
+    proposalId: { value: p?.id || '', label: () => unpadded(p?.sanctionNo) || p?.id || '' },
   }
   const calcLabel = CALC_METHODS.find((o) => o.value === String(p?.interestCalc ?? ''))?.label || ''
   const endDate = p?.drawdownEndDate || endDateFor(p?.startDate, p?.endDate)

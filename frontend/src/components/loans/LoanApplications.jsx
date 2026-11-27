@@ -140,7 +140,7 @@ export default function LoanApplications({ sanctions = [] }) {
   const [loading, setLoading] = useState(true)
   const [formOpen, setFormOpen] = useState(false)
   const [notice, setNotice] = useState('')
-  const [detailsOf, setDetailsOf] = useState('') // the application number whose sanction details are open
+  const [detailsOf, setDetailsOf] = useState(null) // { id, tab }: the application whose sanction details are open, on Details or History
   const readiness = useReadiness()
   // LAS must hold the Demat details before a loan application (the Bank details do not matter here).
   const demat = gateOf(readiness.data, 'demat')
@@ -219,11 +219,11 @@ export default function LoanApplications({ sanctions = [] }) {
         ) : items.length === 0 ? (
           data?.lasUnavailable ? null : <p className="text-[13px] text-slate-500">No Loan Applications Yet.</p>
         ) : (
-          <ApplicationsTable items={items} onOpen={(app) => setDetailsOf(app.id)} />
+          <ApplicationsTable items={items} onOpen={(app, tab = 'details') => setDetailsOf({ id: app.id, tab })} />
         )}
       </div>
 
-      {detailsOf && <SanctionDetailsDialog applicationId={detailsOf} onClose={() => setDetailsOf('')} onResubmitted={afterResubmit} />}
+      {detailsOf && <SanctionDetailsDialog applicationId={detailsOf.id} initialTab={detailsOf.tab} onClose={() => setDetailsOf(null)} onResubmitted={afterResubmit} />}
 
       {/* LAS's own New loan application (src/las), with the signed-in customer fixed. */}
       {/* A 409 means LAS refused a second open application: reload, so the list is current. */}

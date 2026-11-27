@@ -1,6 +1,6 @@
 """The agreement hold: an active vendor with no agreement in force is on hold, and every write is refused until a new one starts.
 
-No grace period and no stored status: the state is derived from the dates of the agreements LAS Central reports as signed.
+No grace period and no stored status: the state is derived from the dates of the signed agreements in SAP (central_agreements.py).
 The same rule lives in the enterprise app (agreement_hold.py) - keep the two identical.
 
   * AGREEMENT_EXPIRY_HOLD (default true; false = never hold).
@@ -8,7 +8,7 @@ The same rule lives in the enterprise app (agreement_hold.py) - keep the two ide
   * A signed agreement is in force from its start date to its end date, both inclusive (today = the server date).
   * Nothing in force: reason 'expired' (nothing signed in the future; expired_on = the latest end) or 'between_agreements'
     (a signed one starts later; next_start).
-  * A release LAS Central grants (hold_released_until on its agreements list) lifts the hold until that date.
+  * A release (hold_released_until on the agreements listing, none in SAP yet) lifts the hold until that date.
 """
 import json
 import logging
@@ -18,7 +18,7 @@ from functools import wraps
 
 from flask import g, jsonify
 
-from portal.integrations import las_central
+from portal.integrations import sap_client
 from portal.services import central_agreements
 
 log = logging.getLogger(__name__)
@@ -91,7 +91,7 @@ def expiry_of(signed_rows, today):
 
 
 def _signed_rows(listing):
-    """Central's signed agreements as {start_iso, end_iso} periods (a superseded agreement that was signed still counts
+    """The signed agreements in SAP as {start_iso, end_iso} periods (a superseded agreement that was signed still counts
     for the time it covered)."""
     return [
         {"agreement_id": item.get("agreement_id"), "version": item.get("version"),
@@ -101,14 +101,14 @@ def _signed_rows(listing):
 
 
 def state_for(vendor_id, status, today=None):
-    """(hold, expiry) for one customer, from LAS Central's agreements. Fail-open: when Central cannot be reached the
-    customer is not put on hold (logged), so an outage at Central never freezes every customer."""
+    """(hold, expiry) for one customer, from the agreements in SAP. Fail-open: when SAP cannot be read the
+    customer is not put on hold (logged), so an outage never freezes every customer."""
     today = today or datetime.now(IST).date()
     try:
         listing = central_agreements.listing(vendor_id)
-    except las_central.CentralUnavailable as err:
-        log.warning("Agreement hold not evaluated for customer %s (LAS Central unavailable: %s)", vendor_id, err)
-        # TODO(human): decide what an outage at LAS Central means for the hold. Today it fails OPEN (nobody is held, the
+    except sap_client.SapError as err:
+        log.warning("Agreement hold not evaluated for customer %s (SAP unavailable: %s)", vendor_id, err.code)
+        # TODO(human): decide what an outage in SAP means for the hold. Today it fails OPEN (nobody is held, the
         # write goes through). Alternatives: fail closed (refuse writes with 423/503), or fail open only for a grace
         # window using the last listing seen. Return (hold_state, expiry) as evaluate()/expiry_of() do.
         return evaluate(status, [], None, today, False), None
@@ -121,13 +121,13 @@ UNSIGNED_MESSAGE = "Sign your agreement before you request a drawdown. You can s
 
 
 def has_signed(vendor_id):
-    """Whether LAS Central holds a signed agreement for the customer. Raises las_central.CentralUnavailable."""
+    """Whether SAP holds a signed agreement for the customer. Raises sap_client.SapError."""
     return any(isinstance(item, dict) and item.get("signed") for item in central_agreements.listing(vendor_id).get("items", []))
 
 
 def signed_guard(view):
     """Refuse the write with HTTP 423 until the customer has signed an agreement (drawdowns: the portal opens at onboarding
-    approval, money moves only under a signed agreement). Fails closed: when Central cannot say, the write waits (503), since
+    approval, money moves only under a signed agreement). Fails closed: when SAP cannot say, the write waits (503), since
     the drawdown could not be checked against an agreement. Put it under @auth.vendor_required."""
     @wraps(view)
     def wrapper(*args, **kwargs):
@@ -135,8 +135,8 @@ def signed_guard(view):
         if vendor is not None:
             try:
                 signed = has_signed(vendor["vendor_id"])
-            except las_central.CentralUnavailable as err:
-                log.warning("Agreement check unavailable for customer %s: %s", vendor["vendor_id"], err)
+            except sap_client.SapError as err:
+                log.warning("Agreement check unavailable for customer %s: %s", vendor["vendor_id"], err.code)
                 return jsonify({"error": "Your agreement can't be checked right now. Please try again in a little while.",
                                 "code": "las_unavailable"}), 503
             if not signed:

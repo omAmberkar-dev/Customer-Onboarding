@@ -1,84 +1,58 @@
-"""Loan applications a customer sends to LAS from the portal (2026-11-16).
+"""Loan applications a customer sends from the portal (2026-11-16).
 
-The portal keeps no loan applications of its own (there is no loan_application table any more). The customer's
-application is checked here and passed to LAS as it is; LAS creates it in SAP (ZFS_LAS_WEB_T001) with Status 01 =
-Pending, which is LAS's maker stage, and LAS's own maker / checker workflow decides it. The portal is only the customer's
-window: it sends the application and reads its status back from LAS. LAS's statuses are used everywhere:
+The portal keeps no loan applications of its own: SAP is the record. The customer's application is checked here and written to T001
+(entity LasSanction) with Status 01 = Pending, which is LAS's maker stage, with its collateral lines, and the portal link PortalCustomerId;
+LAS's own maker / checker workflow decides it, and SAP writes the history and the loan_application.submitted event in the same step. LAS's
+statuses are used everywhere:
 
     01 Pending     with LAS's maker / checker
     02 Approved    sanctionNo names the sanction
     03 Rejected    decisionRemark may say why; the customer can apply again
     04 Reversed    returned to LAS's own maker, who corrects it; shown to the customer as "Correction Required"
 
-There is no "return to customer / correct and resubmit": LAS's maker corrects a reversed application in LAS.
+An application returned to the CUSTOMER carries its return round (T024, items T025): `pushback` {status, round, remarks, items}; the customer
+corrects the flagged fields (a plain PATCH of T001, which SAP's return guard validates) and resubmits (PUT).
 
 Customer routes (signed in, active):
-    GET  /vendors/me/loan-applications   {"applications": [...], "lasUnavailable": bool}; LAS unreachable -> 200, empty list,
-                                         lasUnavailable true, so the page still renders
-    POST /vendors/me/loan-applications   checked here, then sent to LAS -> 201 {"application": {...}}; LAS's 400 / 409 / 422
-                                         text is passed through with its status; LAS unreachable -> 503
-    GET  /vendors/me/loan-applications/form
-                                         LAS's "New loan application" form data (company code, customer, collateral types,
-                                         the collateral master's securities with their LTV, defaults, rules), passed through
-                                         with lasUnavailable false; LAS's 422 (no SAP customer yet) -> 422 {"error"};
-                                         LAS unreachable -> 200 {"lasUnavailable": true}
-    GET  /vendors/me/fsdb/rates?isin=..&isin=..[&refresh=1][&date=YYYY-MM-DD]
-                                         FSDB's per-unit prices, LAS's /api/fsdb/rates answer unchanged
-                                         ({"rates": [...], "unavailable": [...]}); LAS's 400 -> 400 {"error"};
-                                         LAS unreachable -> 503 {"error", "lasUnavailable": true}
+    GET  /vendors/me/loan-applications   {"applications": [...], "lasUnavailable": bool}; SAP unreachable -> 200, empty list
+    POST /vendors/me/loan-applications   checked here, then written to SAP -> 201 {"application": {...}}; a 4xx from SAP passes through
+    PUT  /vendors/me/loan-applications/<key>   the corrections to a returned application -> 200
+    GET  /vendors/me/loan-applications/form   the "New loan application" form data: the collateral master's securities with their LTV,
+                                         the collateral types, defaults; SAP unreachable -> 200 {"lasUnavailable": true}
+    GET  /vendors/me/fsdb/rates         FSDB's per-unit prices. They live in FSDB, which only LAS reads; SAP has no copy, so this answers 503
+                                         until the prices are available in SAP (see PRICES_UNAVAILABLE).
 
-The form is LAS's own (Loans-Against-Securities src/forms/workflowForms.js proposalCreate): a start date, collateral lines
-(collateral type, a security from LAS's collateral master, a quantity; LAS values them at FSDB's price and the master's
-LTV), the Sanction Amount and the penal interest. LAS recomputes every value; the portal sends only what was chosen.
-
-LAS is called server to server exactly as customer_journey.py does (LAS_API_URL, X-Portal-Key = PORTAL_JOURNEY_KEY):
-    POST {LAS}/api/customer-portal/loan-applications   {"portalId", "startDate", "lines": [{"productType", "securityId",
-                                                        "quantity"}], "sanctionAmount", "penalInterest", "remarks"?}
-    GET  {LAS}/api/customer-portal/loan-applications?portalId=<vendor_id>
-    GET  {LAS}/api/customer-portal/loan-applications/form?portalId=<vendor_id>
-    GET  {LAS}/api/customer-portal/fsdb/rates?portalId=<vendor_id>&isin=..[&refresh=1][&date=..]
-portalId is always the signed-in customer's vendor id, never taken from the request.
+PROVISIONAL: the T001/T003 property names, the form's lookups (sap_loans.SERVICES security / collateral_type), the company code (SAP_COMPANY_CODE,
+else the code of the customer's earlier sanctions) and the T024/T025 entities are assumptions until the SAP services are built.
 """
 import logging
+import os
 import re
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, g, jsonify, request
 
-from portal.services import agreement_hold
-from portal.services import application_history
-from portal.services import customer_readiness, las_refusals
 from portal.core import auth
-from portal.api.customer import customer_journey
-from portal.api.customer.customer_journey import LasUnavailable
-from portal.core.db import get_connection
+from portal.integrations import sap_client
+from portal.services import agreement_hold, customer_readiness, rejections, sap_core, sap_loans
 
 log = logging.getLogger(__name__)
 
 bp = Blueprint("loan_applications", __name__)
 
-ENTITY = "loan_application"  # audit_log.entity_type only (entity_id = LAS's application id); no table of that name is used
+OBJ_TYPE = "LOAN_APP"  # T030 / T024 ObjType
 MAX_AMOUNT = Decimal("10000000000000")  # LAS's own cap (1e13)
 MAX_PENAL = Decimal("50")  # LAS: "Cannot be more than 50%."
 MAX_LINES = 50
-MAX_ISINS = 50  # LAS's /api/fsdb/rates MAX_ISINS
 _ISIN = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
-_QUANTITY = re.compile(r"^\d+(\.\d{1,3})?$")  # LAS's units(): up to 3 decimals (mutual fund units)
+_QUANTITY = re.compile(r"^\d+(\.\d{1,3})?$")  # up to 3 decimals (mutual fund units)
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-LAS_PATH = "/loan-applications"
-FORM_PATH = "/loan-applications/form"
-RATES_PATH = "/fsdb/rates"
-RATES_FAILED = "FSDB prices can't be read right now. Please try again in a little while."
-# LAS's status -> what the customer reads (statusText). 04 is LAS's "Reversed": back with LAS's own maker.
+PRICES_UNAVAILABLE = "Prices can't be read right now. Please try again in a little while."
+# SAP's status -> what the customer reads (statusText). 04 is LAS's "Reversed": back with LAS's own maker.
 STATUS_TEXT = {"01": "Pending", "02": "Approved", "03": "Rejected", "04": "Correction Required"}
-SEND_FAILED = "Your application could not be sent to LAS right now. Please try again in a little while."
-# Used only when LAS refuses without words of its own.
-REFUSED = {
-    400: "LAS could not accept this application. Please check the details and try again.",
-    409: "You already have a loan application pending with LAS.",
-    422: "Your loan account is still being set up with LAS. Please try again later.",
-}
+SEND_FAILED = "Your application could not be sent right now. Please try again in a little while."
+NOT_SET_UP = "Your loan account is still being set up. Please try again later."
 
 
 class Invalid(ValueError):
@@ -115,7 +89,7 @@ def _sanction_amount(value):
         raise Invalid("Sanction Amount (₹): Required.")
     amount = _number(value)
     if amount is None:
-        raise Invalid("Sanction Amount (₹): Enter an amount such as 2000000, 20,00,000, 10L or 1 crore.")
+        raise Invalid("Sanction Amount (₹): Enter an amount such as 2000000 or 20,00,000.")
     if amount < 1:
         raise Invalid("Sanction Amount (₹): Must be at least 1.")
     if amount > MAX_AMOUNT:
@@ -156,7 +130,7 @@ def _key(item, name, high):
 
 
 def _lines(items):
-    """The collateral lines as LAS's form checks them (CollateralLines.jsx / collateralProblem), in LAS's words."""
+    """The collateral lines as the form checks them, in the form's words."""
     if not isinstance(items, list) or not items:
         raise Invalid("Add at least one collateral.")
     if len(items) > MAX_LINES:
@@ -197,314 +171,325 @@ def validate(data):
     }
 
 
-def las_payload(vendor_id, values):
-    """What LAS's POST /api/customer-portal/loan-applications takes, from the checked values: only these keys (remarks
-    only when the customer gave some; LAS's own form has none)."""
-    payload = {
-        "portalId": vendor_id,
-        "startDate": values["start_date"].isoformat(),
-        "lines": values["lines"],
-        "sanctionAmount": float(values["sanction_amount"]),
-        "penalInterest": float(values["penal_interest"]),
+def _application(row, pushback=None):
+    """One T001 application as the customer reads it (statusText in the portal's words)."""
+    app = sap_loans.sanction_item(row)
+    app["statusText"] = STATUS_TEXT.get(app["status"], "")
+    app["pushback"] = pushback
+    if pushback:
+        app["statusText"] = pushback["status"]
+    return app
+
+
+def _company_code(customer, existing):
+    code = (os.getenv("SAP_COMPANY_CODE") or "").strip() or next((r.get("CompanyCode") for r in existing if r.get("CompanyCode")), "")
+    if not code:
+        raise sap_client.SapError("NOT_SET_UP", NOT_SET_UP, 422)
+    return code
+
+
+def sap_body(customer, values, company_code):
+    """The T001 row (with its T003 collateral lines) for a checked application."""
+    body = {
+        "CompanyCode": company_code, "CustomerCode": customer["business_partner"], "CustomerName": customer.get("vendor_legal_name") or "",
+        "CustomerType": customer.get("vendor_type") or "", "ProposalDate": date.today().isoformat(), "StartDate": values["start_date"].isoformat(),
+        "RequestedAmount": str(values["sanction_amount"]), "PenalInterest": str(values["penal_interest"]), "Currency": "INR", "Status": "01",
+        "Remark": values.get("remarks") or "", "PortalCustomerId": str(customer["vendor_id"]),
+        "CollateralLines": [{"ProductType": l["productType"], "Security": l["securityId"], "Quantity": str(l["quantity"])} for l in values["lines"]],
     }
-    if values.get("remarks"):
-        payload["remarks"] = values["remarks"]
-    return payload
+    return body
 
 
-def _application(app):
-    """One LAS application as the customer reads it: LAS's fields as they are, statusText in the portal's words."""
-    status = str(app.get("status") or "").strip()
-    status = status.zfill(2) if status.isdigit() else status  # 1 -> "01"
-    # An application LAS returned to the customer (Pushback to Customer) is still 01 in SAP; LAS's own words for where it is ("Returned to Customer",
-    # "Resubmitted by Customer") are what the customer reads, and its `pushback` (remarks, the fields to correct, the round) passes through unchanged.
-    own_words = app.get("pushback") and app.get("statusText")
-    return {**app, "status": status, "statusText": own_words or STATUS_TEXT.get(status) or app.get("statusText") or app.get("statusLabel") or ""}
-
-
-def _body(response):
+def _audit(action, application_id, detail):
+    """Best effort: a history row naming SAP's id. The application already exists in SAP, so a failure here is only logged."""
     try:
-        return response.json()
-    except ValueError:
+        sap_core.audit(OBJ_TYPE, application_id, action, actor_role="customer", after=detail)
+    except sap_client.SapError as err:
+        log.warning("LOAN_APPLICATION_AUDIT_FAILED vendor=%s id=%s: %s", g.vendor["vendor_id"], application_id, err.code)
+
+
+# --- returns (T024 round, T025 items) --------------------------------------------------------------------------------------
+
+def open_return(application_id):
+    """The open return to the customer of one application as {status, round, entityRound, remarks, items}, or None. The round and its items are
+    one read: T025 is the round's child composition (SAP, 2026-11-27)."""
+    rounds = sap_loans.rows("return", f"EntityType eq {sap_loans.q(OBJ_TYPE)} and EntityKey eq {sap_loans.q(application_id)} and Status eq '02'",
+                            top=1, orderby="RoundNo desc", expand=rejections.NAV_ITEMS)
+    if not rounds:
         return None
-
-
-def _audit_submitted(vendor_id, application, values):
-    """Best effort: an audit_log row naming LAS's id. The application already exists in LAS, so a failure here is only
-    logged, never turned into a failed submit."""
-    try:
-        conn = get_connection()
-        try:
-            cursor = conn.cursor()
-            application_history.audit(cursor, application.get("id") or "", "submitted_to_las", "customer", None, {
-                "portal_id": vendor_id, "las_id": application.get("id"), "status": application.get("status"),
-                "sanction_amount": str(values["sanction_amount"]), "lines": len(values["lines"]), "by": g.vendor.get("email"),
-            }, entity_type=ENTITY)
-            conn.commit()
-            cursor.close()
-        finally:
-            conn.close()
-    except Exception as err:  # noqa: BLE001 - see the docstring
-        log.warning("LOAN_APPLICATION_AUDIT_FAILED vendor=%s las_id=%s: %s", vendor_id, application.get("id"), err)
+    current = rounds[0]
+    items = sorted(current.get(rejections.NAV_ITEMS) or [], key=lambda i: str(i.get("ItemNo") or ""))
+    return {"status": "Returned to Customer", "round": current.get("RoundNo"), "entityRound": current.get("EntityRound"), "remarks": current.get("OverallRemark"),
+            "etag": current.get("@odata.etag"),
+            "items": [{"item_no": i.get("ItemNo"), "field_key": i.get("FieldKey"), "label": i.get("FieldLabel"), "remark": i.get("Remark"),
+                       "fixed": sap_loans._flag(i.get("Fixed")) or sap_loans._flag(i.get("ConfirmedUnchanged")), "etag": i.get("@odata.etag")} for i in items]}
 
 
 # --- customer routes --------------------------------------------------------------------------------------------------
+
+def _own_rows(customer):
+    return sap_loans.rows("sanction", sap_loans.customer_filter("sanction", customer), orderby="ProposalDate desc") if customer.get("business_partner") else []
+
 
 @bp.get("/vendors/me/loan-applications")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 def my_applications():
     vendor_id = g.vendor["vendor_id"]
     try:
-        response = customer_journey._las(LAS_PATH, params={"portalId": vendor_id})
-        body = _body(response) if response.status_code == 200 else None
-        applications = body.get("applications") if isinstance(body, dict) else None
-        if not isinstance(applications, list):
-            raise LasUnavailable(f"LAS answered HTTP {response.status_code} ({response.headers.get('Content-Type', '')}) for its applications")
-    except LasUnavailable as err:
-        # The page still renders; it says LAS can't be reached.
-        log.warning("LOAN_APPLICATIONS_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
+        customer = sap_loans.customer(vendor_id) or {}
+        apps = []
+        for row in _own_rows(customer):
+            item = sap_loans.sanction_item(row)
+            pushback = open_return(item["id"]) if item["status"] in ("01", "04") else None
+            apps.append(_application(row, pushback))
+    except sap_client.SapError as err:
+        # The page still renders; it says SAP can't be reached.
+        log.warning("LOAN_APPLICATIONS_SAP_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
         return jsonify({"applications": [], "lasUnavailable": True}), 200
-    return jsonify({"applications": [_application(a) for a in applications if isinstance(a, dict)], "lasUnavailable": False}), 200
-
-
-def _said(body, fallback):
-    said = body.get("error") if isinstance(body, dict) else None
-    return said.strip() if isinstance(said, str) and said.strip() else fallback
+    return jsonify({"applications": apps, "lasUnavailable": False}), 200
 
 
 @bp.get("/vendors/me/loan-applications/form")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 def application_form():
-    """LAS's "New loan application" form data for the signed-in customer, as LAS gives it."""
+    """The "New loan application" form data for the signed-in customer: the collateral master's securities and the collateral types."""
     vendor_id = g.vendor["vendor_id"]
     try:
-        response = customer_journey._las(FORM_PATH, params={"portalId": vendor_id})
-        body = _body(response)
-        if response.status_code == 422:
-            return jsonify({"error": _said(body, REFUSED[422])}), 422
-        if response.status_code != 200 or not isinstance(body, dict) or not isinstance(body.get("securities"), list):
-            raise LasUnavailable(f"LAS answered HTTP {response.status_code} ({response.headers.get('Content-Type', '')}) for the form")
-    except LasUnavailable as err:
-        log.warning("LOAN_APPLICATION_FORM_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
+        customer = sap_loans.customer(vendor_id) or {}
+        if not customer.get("business_partner"):
+            return jsonify({"error": NOT_SET_UP}), 422
+        securities = sap_core.cache_get("PICK:security")
+        if securities is None:
+            securities = [{"securityId": r.get("SecurityClass") or r.get("ClassId"), "name": r.get("Name") or r.get("Description"),
+                           "isin": r.get("Isin"), "ltv": r.get("Ltv"), "productType": r.get("ProductType")}
+                          for r in sap_loans.rows("security", "Status ne '2'", top=2000)]
+            sap_core.cache_put("PICK:security", "PICKLIST", securities, 600)
+        types = sap_core.cache_get("PICK:collateral_type")
+        if types is None:
+            types = [{"value": r.get("ProductType") or r.get("Code"), "label": r.get("Description") or r.get("Name")} for r in sap_loans.rows("collateral_type", None, top=200)]
+            sap_core.cache_put("PICK:collateral_type", "PICKLIST", types, 600)
+    except sap_client.SapError as err:
+        log.warning("LOAN_APPLICATION_FORM_SAP_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
         return jsonify({"lasUnavailable": True}), 200
-    return jsonify({**body, "lasUnavailable": False}), 200
+    return jsonify({"securities": securities, "collateralTypes": types, "customer": {"name": customer.get("vendor_legal_name"), "no": customer["business_partner"]},
+                    "defaults": {"penalInterest": None}, "lasUnavailable": False}), 200
 
 
 @bp.get("/vendors/me/fsdb/rates")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 def fsdb_rates():
-    """FSDB's prices of the named ISINs through LAS (GET /api/fsdb/rates), passed through unchanged."""
-    vendor_id = g.vendor["vendor_id"]
-    isins = [v.strip().upper() for raw in request.args.getlist("isin") for v in raw.split(",") if v.strip()]
-    if not isins:
-        return jsonify({"error": "Name the securities by their ISINs (isin=...)."}), 400
-    if len(isins) > MAX_ISINS:
-        return jsonify({"error": f"Ask for at most {MAX_ISINS} ISINs at a time."}), 400
-    if any(not _ISIN.match(isin) for isin in isins):
-        return jsonify({"error": "An ISIN must be 12 characters, like INE002A01018."}), 400
-    params = {"portalId": vendor_id, "isin": isins}
-    if request.args.get("refresh") == "1":
-        params["refresh"] = "1"
-    day = (request.args.get("date") or "").strip()
-    if _DAY.match(day):
-        params["date"] = day
-    try:
-        response = customer_journey._las(RATES_PATH, params=params)
-        body = _body(response)
-        if response.status_code == 400:
-            return jsonify({"error": _said(body, "FSDB could not read these securities.")}), 400
-        if response.status_code != 200 or not isinstance(body, dict):
-            raise LasUnavailable(f"LAS answered HTTP {response.status_code} ({response.headers.get('Content-Type', '')}) for FSDB rates")
-    except LasUnavailable as err:
-        log.warning("FSDB_RATES_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
-        return jsonify({"error": RATES_FAILED, "lasUnavailable": True}), 503
-    return jsonify(body), 200
+    """FSDB's prices are not in SAP and the portal reads nothing but SAP, so there is no source for them yet."""
+    log.warning("FSDB_RATES_NO_SOURCE vendor=%s: the prices live in FSDB, which only LAS reads", g.vendor["vendor_id"])
+    return jsonify({"error": PRICES_UNAVAILABLE, "lasUnavailable": True}), 503
 
 
 def _bad(err):
     return jsonify({"error": str(err)}), 400
 
 
+def origin_rows(customer, values, company, serial, submitted_at=None):
+    """The T050 loan-request row and its T051 collateral rows for a checked application, under the T001 key (company_code + sr_no). The form has
+    no purpose, tenure or form of financing, so those T050 fields are not sent."""
+    head = {
+        "CompanyCode": company, "SrNo": serial, "CustomerId": str(customer["vendor_id"]),
+        "SubmittedAt": submitted_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "RequestedAmount": str(values["sanction_amount"]),
+        "Currency": "INR", "StartDateCust": values["start_date"].isoformat(), "PenalInterestCust": str(values["penal_interest"]),
+        "Remarks": values.get("remarks") or "",
+    }
+    lines = [{"CompanyCode": company, "SrNo": serial, "LineNo": f"{number:03d}", "ProductType": line["productType"], "SecurityId": line["securityId"],
+              "Quantity": str(line["quantity"])} for number, line in enumerate(values["lines"], start=1)]
+    return head, lines
+
+
+def write_origin(customer, values, company, serial, submitted_at=None):
+    """POST the T050 row and then its T051 lines, with the SAME key as the T001 row just created (LAS Central's screens and the correction
+    flow read T050). Raises sap_client.SapError; the T001 row is never deleted, repair_origin completes a half-written one."""
+    head, lines = origin_rows(customer, values, company, serial, submitted_at)
+    sap_loans.post("origin", head)
+    for line in lines:
+        sap_loans.post("origin_line", line)
+
+
+def _values_of_sanction(row, line_rows):
+    """The checked-values dict (as validate returns it) rebuilt from a T001 row and its T003 lines, to complete an origin write that failed."""
+    def number(value):
+        try:
+            return Decimal(str(value))
+        except (InvalidOperation, TypeError):
+            return Decimal("0")
+    day = str(row.get("StartDate") or "")[:10]
+    return {
+        "start_date": date.fromisoformat(day) if _DAY.match(day) else date.today(), "sanction_amount": number(row.get("RequestedAmount")),
+        "penal_interest": number(row.get("PenalInterest")), "remarks": row.get("Remark") or "",
+        "lines": [{"productType": r.get("ProductType"), "securityId": r.get("Security"), "quantity": number(r.get("Quantity"))} for r in line_rows],
+    }
+
+
+def repair_origin(customer, row):
+    """Complete the T050/T051 rows of a pending application whose origin write failed earlier (no T050 row for its key): the data is read back
+    from T001/T003, so nothing has to be remembered. True when a repair was written, False when the origin was already there."""
+    company, serial = row.get("CompanyCode"), row.get("SrNo")
+    if not company or not serial:
+        return False
+    key = f"CompanyCode eq {sap_loans.q(company)} and SrNo eq {sap_loans.q(serial)}"
+    if sap_loans.rows("origin", key, top=1):
+        return False
+    lines = sap_loans.rows("sanction_line", key, top=MAX_LINES)
+    write_origin(customer, _values_of_sanction(row, lines), company, serial, submitted_at=str(row.get("ProposalDate") or "") or None)
+    log.info("LOAN_APPLICATION_ORIGIN_REPAIRED vendor=%s id=%s-%s", customer.get("vendor_id"), company, serial)
+    return True
+
+
+def create_application(vendor_id, data):
+    """Check and write a new application: (body, status). Shared by this module's route and LAS's own New loan application form (las_forms.py)."""
+    try:
+        values = validate(data)
+    except Invalid as err:
+        return {"error": str(err)}, 400
+    blocked = customer_readiness.guard(vendor_id, "demat")  # the Demat details must be on record before a loan application
+    if blocked:
+        return blocked[0].get_json(), blocked[1]
+    try:
+        customer = sap_loans.customer(vendor_id) or {}
+        if not customer.get("business_partner"):
+            return {"error": NOT_SET_UP}, 422
+        existing = _own_rows(customer)
+        pending = [r for r in existing if sap_loans.sanction_item(r)["status"] == "01"]
+        if pending:
+            repair_origin(customer, pending[0])   # an application whose T050 write failed earlier is completed here, then reported as pending
+            return {"error": "You already have a loan application pending."}, 409
+        company = _company_code(customer, existing)
+        created = sap_loans.post("sanction", sap_body(customer, values, company))
+        created_key = (created.get("CompanyCode") or company, created.get("SrNo")) if isinstance(created, dict) else (company, None)
+        if created_key[1]:
+            try:
+                write_origin(customer, values, *created_key)
+            except sap_client.SapError as err:
+                # T001 exists and stays: the customer's next try completes the origin from it (repair_origin) instead of starting again.
+                log.error("LOAN_APPLICATION_ORIGIN_FAILED vendor=%s id=%s-%s: %s %s", vendor_id, created_key[0], created_key[1], err.code, err.detail)
+                return {"error": "Your application was received but could not be completed. Please try again in a moment to complete it."}, 502
+        else:
+            log.error("LOAN_APPLICATION_NO_KEY vendor=%s: the T001 answer carried no SrNo, so T050/T051 were not written", vendor_id)
+    except sap_client.SapError as err:
+        log.warning("LOAN_APPLICATION_SAP_FAILED vendor=%s: %s", vendor_id, err.code)
+        return sap_loans.refusal(err, SEND_FAILED)
+    application = _application(created) if isinstance(created, dict) and created else {}
+    _audit("submitted", application.get("id") or "", {"sanction_amount": str(values["sanction_amount"]), "lines": len(values["lines"])})
+    log.info("LOAN_APPLICATION_SUBMITTED vendor=%s id=%s", vendor_id, application.get("id"))
+    return {"application": application or None}, 201
+
+
 @bp.post("/vendors/me/loan-applications")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 @agreement_hold.write_guard
 def submit_application():
-    vendor_id = g.vendor["vendor_id"]
-    try:
-        values = validate(request.get_json(silent=True))
-    except Invalid as err:
-        return _bad(err)
-    blocked = customer_readiness.guard(vendor_id, "demat")  # LAS must hold the Demat details before a loan application; a malformed one is refused first
-    if blocked:
-        return blocked
-    try:
-        response = customer_journey._las_post(LAS_PATH, json=las_payload(vendor_id, values))
-    except LasUnavailable as err:
-        log.warning("LOAN_APPLICATION_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
-        return jsonify({"error": SEND_FAILED}), 503
-    body = _body(response)
-    if response.status_code in (200, 201):
-        application = _application(body["application"]) if isinstance(body, dict) and isinstance(body.get("application"), dict) else {}
-        if not application:
-            log.warning("LOAN_APPLICATION_LAS_ANSWER_UNREADABLE vendor=%s: LAS answered HTTP %s without the application",
-                        vendor_id, response.status_code)
-        _audit_submitted(vendor_id, application, values)
-        log.info("LOAN_APPLICATION_SENT_TO_LAS vendor=%s las_id=%s", vendor_id, application.get("id"))
-        return jsonify({"application": application or None}), 201
-    if response.status_code == 409 and (missing := las_refusals.details_missing(body)):
-        log.info("LOAN_APPLICATION_DETAILS_MISSING vendor=%s kind=%s", vendor_id, missing["details"]["kind"])  # a refusal, not a failure
-        return jsonify(missing), 409
-    if response.status_code in REFUSED:
-        return jsonify({"error": _said(body, REFUSED[response.status_code])}), response.status_code
-    log.warning("LOAN_APPLICATION_LAS_FAILED vendor=%s: LAS answered HTTP %s: %s", vendor_id, response.status_code, response.text[:300])
-    return jsonify({"error": SEND_FAILED}), 503
+    body, status = create_application(g.vendor["vendor_id"], request.get_json(silent=True))
+    return jsonify(body), status
 
 
-# --- Pushback to Customer: correct and resubmit ----------------------------------------------------------------------------
-# LAS's maker or checker returned the application (LAS integrations/portal-loan-pushback.mjs): its `pushback` {status, round, remarks, items
-# [{field_key, label, remark}]} comes with the application in GET above. The items are LAS's Required Changes and the only thing that says which
-# fields the customer may change. The corrected application goes back as the same application (LAS: PUT /loan-applications/<key>).
-RETURNED = "Returned to Customer"
+# --- Returned to the customer: correct and resubmit ------------------------------------------------------------------------
+# The return's items are the Required Changes and the only thing that says which fields the customer may change. The corrected
+# values are a plain PATCH of T001 (the return guard in SAP validates it and marks the items fixed); fields confirmed as right are an
+# action on their item; the return is then answered with its resubmit action, which closes the round.
 KEY = re.compile(r"^[A-Za-z0-9]{1,10}-[A-Za-z0-9]{1,20}$")
-FIELD_LABELS = {"requestedAmount": "Loan amount", "tenureMonths": "Tenure", "startDate": "Start date", "purpose": "Purpose",
-                "collateral": "Securities offered", "remarks": "Remarks"}
-REFUSED_PUT = {**REFUSED, 404: "This loan application was not found.", 409: "This application is no longer waiting for your correction, so it can't be changed."}
-
-
-def _own_application(vendor_id, key):
-    """This customer's application `key` as LAS lists it (None when it is not theirs); LasUnavailable when LAS cannot be read."""
-    response = customer_journey._las(LAS_PATH, params={"portalId": vendor_id})
-    body = _body(response) if response.status_code == 200 else None
-    applications = body.get("applications") if isinstance(body, dict) else None
-    if not isinstance(applications, list):
-        raise LasUnavailable(f"LAS answered HTTP {response.status_code} for its applications")
-    return next((a for a in applications if isinstance(a, dict) and str(a.get("id")) == key), None)
+FIELD_LABELS = {"requestedAmount": "Loan amount", "startDate": "Start date", "penalInterest": "Penal interest", "remarks": "Remarks"}
+SAP_FIELD = {"requestedAmount": "RequestedAmount", "startDate": "StartDate", "penalInterest": "PenalInterest", "remarks": "Remark"}   # T001 (new application)
+# The customer's corrections go to the portal's own loan request, T050 (not T001: LAS handles that when it sees return.resubmitted).
+ORIGIN_FIELD = {"requestedAmount": "RequestedAmount", "startDate": "StartDateCust", "penalInterest": "PenalInterestCust", "remarks": "Remarks"}
 
 
 def _checked_change(field, value):
-    """One corrected value, checked as LAS will (the same limits as its checkedApplication), or Invalid with the customer's words."""
+    """One corrected value, checked as the form checks it, or Invalid with the customer's words."""
     label = FIELD_LABELS[field]
     if field == "requestedAmount":
-        amount = _number(value)
-        if amount is None or amount <= 0:
-            raise Invalid(f"{label}: enter an amount more than zero.")
-        if amount > MAX_AMOUNT or amount != amount.quantize(Decimal("0.01")):
-            raise Invalid(f"{label}: at most two decimal places, and not more than the limit.")
-        return float(amount)
-    if field == "tenureMonths":
-        if value in (None, ""):
-            return None
-        text = str(value).strip()
-        if isinstance(value, bool) or not text.isdigit() or not 1 <= int(text) <= 360:
-            raise Invalid(f"{label}: a whole number of months from 1 to 360.")
-        return int(text)
+        return str(_sanction_amount(value))
+    if field == "penalInterest":
+        return str(_penal_interest(value))
     if field == "startDate":
-        if value in (None, ""):
-            return None
-        text = str(value).strip()
-        try:
-            day = date.fromisoformat(text)
-        except ValueError:
-            raise Invalid(f"{label}: enter a date.") from None
-        if not _DAY.match(text) or day < date.today():
+        day = _start_date(value)
+        if day < date.today():
             raise Invalid(f"{label}: enter a date that is not in the past.")
-        return text
-    if field in ("purpose", "remarks"):
-        text = " ".join(str(value or "").split())
-        low, high = (3, 1000) if field == "purpose" else (0, 2000)
-        if not low <= len(text) <= high:
-            raise Invalid(f"{label}: between {low} and {high} characters." if low else f"{label}: at most {high} characters.")
-        return text
-    # collateral: the securities offered, as the first form lists them.
-    if not isinstance(value, list) or not value or len(value) > MAX_LINES:
-        raise Invalid(f"{label}: list at least one security (at most {MAX_LINES}).")
-    rows = []
-    for number, row in enumerate(value, start=1):
-        row = row if isinstance(row, dict) else {}
-        name = " ".join(str(row.get("security_name") or "").split())
-        isin = str(row.get("isin") or "").strip().upper()
-        quantity = str(row.get("quantity") or "").replace(",", "").strip()
-        if not 2 <= len(name) <= 120:
-            raise Invalid(f"Security {number}: enter its name.")
-        if isin and not _ISIN.match(isin):
-            raise Invalid(f"Security {number}: the ISIN must be 12 characters, like INE002A01018.")
-        if not _QUANTITY.match(quantity) or Decimal(quantity) <= 0:
-            raise Invalid(f"Security {number}: the quantity must be more than 0.")
-        rows.append({"security_name": name, "isin": isin or None, "quantity": quantity})
-    return rows
+        return day.isoformat()
+    text = " ".join(str(value or "").split())
+    if len(text) > 1000:
+        raise Invalid(f"{label}: at most 1000 characters.")
+    return text
 
 
-def _audit_resubmitted(vendor_id, key, pushback, changes, confirmed):
-    """Best effort: the correction in audit_log beside the pushback it answers (the earlier remarks also stay in LAS's own history)."""
-    try:
-        conn = get_connection()
-        try:
-            cursor = conn.cursor()
-            application_history.audit(cursor, key, "resubmitted_to_las", "customer", {
-                "pushback_round": pushback.get("round"), "remarks": pushback.get("remarks"), "items": pushback.get("items"),
-            }, {"changed": sorted(changes), "confirmed": sorted(confirmed), "by": g.vendor.get("email")}, entity_type=ENTITY)
-            conn.commit()
-            cursor.close()
-        finally:
-            conn.close()
-    except Exception as err:  # noqa: BLE001 - the application is already with LAS; only the portal's own note is lost
-        log.warning("LOAN_APPLICATION_RESUBMIT_AUDIT_FAILED vendor=%s las_id=%s: %s", vendor_id, key, err)
+def write_correction(company, serial, checked):
+    """PATCH the corrected values onto the application's T050 row (If-Match with the ETag just read). `checked` is {field: value} as
+    _checked_change returns it. Nothing happens when nothing changed. Raises sap_client.SapError (409 STALE_VERSION when T050 moved meanwhile;
+    NOT_FOUND when the application has no T050 row)."""
+    if not checked:
+        return
+    flt = f"CompanyCode eq {sap_loans.q(company)} and SrNo eq {sap_loans.q(serial)}"
+    found = sap_loans.rows("origin", flt, top=1)
+    if not found:
+        raise sap_client.SapError("NOT_FOUND", "This loan application was not found.", 404, f"no T050 row for {company}-{serial}")
+    body = {ORIGIN_FIELD[field]: (str(value) if not isinstance(value, str) else value) for field, value in checked.items()}
+    sap_loans.patch("origin", f"(CompanyCode={sap_loans.q(company)},SrNo={sap_loans.q(serial)})", body, found[0].get("@odata.etag") or "*")
 
 
 @bp.put("/vendors/me/loan-applications/<key>")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 @agreement_hold.write_guard
 def resubmit_application(key):
-    """{"changes": {field: value}, "confirmed": [field]}: the corrections to an application LAS returned. Only the fields in LAS's Required Changes
-    can be given; each must be corrected or confirmed as right; the rest of the application is sent exactly as LAS holds it."""
+    """{"changes": {field: value}, "confirmed": [field]}: the corrections to an application returned to the customer. Only the fields in the
+    return's items can be given; each must be corrected or confirmed as right."""
     vendor_id = g.vendor["vendor_id"]
+    not_found = {"error": "This loan application was not found."}
     if not KEY.match(key):
-        return jsonify({"error": REFUSED_PUT[404]}), 404
+        return jsonify(not_found), 404
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or not isinstance(data.get("changes", {}), dict) or not isinstance(data.get("confirmed", []), list):
         return _bad(Invalid("Request body must be JSON with the corrected fields."))
+    company, serial = sap_loans.key_of(key)
     try:
-        app = _own_application(vendor_id, key)
-    except LasUnavailable as err:
-        log.warning("LOAN_APPLICATION_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
-        return jsonify({"error": SEND_FAILED}), 503
-    if app is None:
-        return jsonify({"error": REFUSED_PUT[404]}), 404
-    pushback = app.get("pushback") or {}
-    if pushback.get("status") != RETURNED:
-        return jsonify({"error": REFUSED_PUT[409]}), 409
-    asked = {str(i.get("field_key")) for i in pushback.get("items") or [] if isinstance(i, dict)} & set(FIELD_LABELS)
-    changes = data.get("changes") or {}
-    confirmed = {str(f) for f in data.get("confirmed") or []}
-    outside = sorted((set(changes) | confirmed) - asked)
-    if outside:
-        names = ", ".join(FIELD_LABELS.get(f, f) for f in outside)
-        return jsonify({"error": f"Only the fields our team asked you to correct can be changed: {names} was not asked."}), 400
-    try:
-        checked = {field: _checked_change(field, value) for field, value in changes.items()}
-    except Invalid as err:
-        return _bad(err)
-    unchanged = {field for field in checked if checked[field] == app.get(field)}
-    open_items = sorted(field for field in asked if field not in confirmed and (field not in checked or field in unchanged))
-    if open_items:
-        names = ", ".join(FIELD_LABELS[f] for f in open_items)
-        return jsonify({"error": f"Correct, or confirm as right, each field our team asked about: {names}.", "fields": open_items}), 400
-    # The rest of the application is what LAS holds, unchanged; only the corrected fields differ.
-    payload = {"portalId": vendor_id, "currency": app.get("currency") or "INR", "requestedAmount": app.get("requestedAmount"),
-               "tenureMonths": app.get("tenureMonths"), "startDate": app.get("startDate"), "purpose": app.get("purpose") or "",
-               "collateral": app.get("collateral") or [], "remarks": app.get("remarks") or "", **checked}
-    try:
-        response = customer_journey._las_put(f"{LAS_PATH}/{key}", json=payload)
-    except LasUnavailable as err:
-        log.warning("LOAN_APPLICATION_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
-        return jsonify({"error": SEND_FAILED}), 503
-    body = _body(response)
-    if response.status_code == 200:
-        application = _application(body["application"]) if isinstance(body, dict) and isinstance(body.get("application"), dict) else {}
-        _audit_resubmitted(vendor_id, key, pushback, checked, confirmed)
-        log.info("LOAN_APPLICATION_RESUBMITTED_TO_LAS vendor=%s las_id=%s round=%s", vendor_id, key, pushback.get("round"))
-        return jsonify({"application": application or None}), 200
-    if response.status_code in REFUSED_PUT:
-        return jsonify({"error": _said(body, REFUSED_PUT[response.status_code])}), response.status_code
-    log.warning("LOAN_APPLICATION_RESUBMIT_FAILED vendor=%s: LAS answered HTTP %s: %s", vendor_id, response.status_code, response.text[:300])
-    return jsonify({"error": SEND_FAILED}), 503
+        customer = sap_loans.customer(vendor_id) or {}
+        flt = f"{sap_loans.customer_filter('sanction', customer)} and CompanyCode eq {sap_loans.q(company)} and SrNo eq {sap_loans.q(serial)}"
+        found = sap_loans.rows("sanction", flt, top=1) if customer.get("business_partner") else []
+        if not found:
+            return jsonify(not_found), 404  # also another customer's application: it answers as one that does not exist
+        row = found[0]
+        pushback = open_return(key)
+        if pushback is None:
+            return jsonify({"error": "This application is no longer waiting for your correction, so it can't be changed."}), 409
+        asked = {i["field_key"] for i in pushback["items"]} & set(FIELD_LABELS)
+        changes, confirmed = data.get("changes") or {}, {str(f) for f in data.get("confirmed") or []}
+        outside = sorted((set(changes) | confirmed) - asked)
+        if outside:
+            names = ", ".join(FIELD_LABELS.get(f, f) for f in outside)
+            return jsonify({"error": f"Only the fields our team asked you to correct can be changed: {names} was not asked."}), 400
+        try:
+            checked = {field: _checked_change(field, value) for field, value in changes.items()}
+        except Invalid as err:
+            return _bad(err)
+        open_items = sorted(field for field in asked if field not in confirmed and field not in checked)
+        if open_items:
+            names = ", ".join(FIELD_LABELS[f] for f in open_items)
+            return jsonify({"error": f"Correct, or confirm as right, each field our team asked about: {names}.", "fields": open_items}), 400
+        # Order matters (SAP): the corrected values are written to T050 FIRST, the round's resubmit LAST. The portal writes neither T001 nor
+        # T050's pushback status: LAS does that when it handles the return.resubmitted event.
+        write_correction(company, serial, checked)
+        by_field = {i["field_key"]: i for i in pushback["items"]}
+        rservice, rentity = sap_loans.SERVICES["return"]
+        round_no = str(pushback["round"] or "").zfill(3)   # round_no and item_no are 3-character strings in SAP's keys
+        round_path = f"{rentity}(entity_type={sap_loans.q(OBJ_TYPE)},entity_key={sap_loans.q(key)},round_no={sap_loans.q(round_no)})"
+        for field in sorted(confirmed):
+            item = by_field[field]
+            # reached through the round (Return/_Items) with the child's FULL composite key (verified, SAP 2026-11-27)
+            item_key = (f"entity_type={sap_loans.q(OBJ_TYPE)},entity_key={sap_loans.q(key)},round_no={sap_loans.q(round_no)},"
+                        f"item_no={sap_loans.q(str(item['item_no'] or '').zfill(3))}")
+            sap_client.request(rservice, "POST", f"{round_path}/{rejections.NAV_ITEMS}({item_key})/{rejections.CONFIRM_ACTION}",
+                               json={}, binding=sap_loans._binding(rservice))
+        # `resubmit` is an action on the round: SAP refuses UNANSWERED_ITEMS n while items are unanswered and ROUND_CLOSED when it is not open.
+        sap_client.request(rservice, "POST", f"{round_path}/resubmit", json={}, etag=pushback.get("etag") or "*", binding=sap_loans._binding(rservice))
+        # (no parameters: the round's resubmit touches nothing else; a customer's ONBOARDING return uses T009's resubmit instead, never both)
+        updated = _application({**row, **{SAP_FIELD[f]: v for f, v in checked.items()}})
+    except sap_client.SapError as err:
+        log.warning("LOAN_APPLICATION_RESUBMIT_FAILED vendor=%s: %s", vendor_id, err.code)
+        payload, status = sap_loans.refusal(err, SEND_FAILED)
+        return jsonify(payload), status
+    _audit("resubmitted", key, {"pushback_round": pushback.get("round"), "changed": sorted(checked), "confirmed": sorted(confirmed)})
+    log.info("LOAN_APPLICATION_RESUBMITTED vendor=%s id=%s round=%s", vendor_id, key, pushback.get("round"))
+    return jsonify({"application": updated}), 200

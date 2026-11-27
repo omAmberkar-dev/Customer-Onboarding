@@ -1,50 +1,42 @@
 """Loan Closure requests a customer raises in the portal (2026-11-23).
 
-The portal keeps no closure request of its own (no table): LAS is the record. A request is shape-checked here and passed to LAS, which
-applies its OWN Loan Closure rules to the facility (active, no dues, no principal owed, nothing ahead, no excess: services/closure.mjs),
-keeps the request for its maker, and reads the status back from SAP's closure row as the maker and checker act on it. The customer sees
-Pending with Maker, Pending with Checker, Approved or Rejected (with the reason). Once approved and done, the Loan Closure Letter and the
-No Dues Certificate LAS emailed are the very PDFs pushed to the Notification Center (type closure, application_ref = the request's id);
-this module lists them on the request, and they open through the Notification Center's own file route, so no PDF is kept twice.
+The portal keeps no closure request of its own: SAP is the record. A request is shape-checked here and created in T049 (entity
+LasClosureRequest, status REQUESTED) for LAS's maker, who initiates the closure (T021, linked by CustReqId) and whose checker decides it; SAP
+numbers the request (CL-), writes the history and the closure.requested event. The customer sees Pending with Maker, Pending with Checker,
+Approved or Rejected (with the reason), read back from T049 and T021. Once approved and done, the Loan Closure Letter and the No Dues
+Certificate LAS sent are the PDFs of the customer's communications (T033 type closure, application_ref = the request's id, files T034); this
+module lists them on the request, and they open through the Notification Center's own file route, so no PDF is kept twice.
 
 Customer routes (signed in, active):
     GET  /vendors/me/loan-closure/options    {facilities, unavailable}   the customer's active loans, each `eligible` or with its `reason`
     GET  /vendors/me/loan-closure/requests   {requests, unavailable}     newest first, each with `documents` once approved
-    POST /vendors/me/loan-closure/requests   {facilityId, note} -> 201 {request}; LAS's 400 / 409 words pass through with their status;
-                                             LAS unreachable -> 503
+    POST /vendors/me/loan-closure/requests   {facilityId, note} -> 201 {request}; SAP's 4xx words pass through with their status; unreachable -> 503
 
-LAS is called server to server (customer_journey._las / _las_post, X-Portal-Key):
-    GET {LAS}/api/customer-portal/closure-options?portalId=   GET {LAS}/api/customer-portal/closure-requests?portalId=
-    POST {LAS}/api/customer-portal/closure-requests
-portalId is always the signed-in customer's vendor id, never taken from the request, so a customer can only ever see or ask for their own loans.
+The customer id is always the signed-in customer's, so a customer can only ever see or ask for their own loans.
+PROVISIONAL: the T049/T021 property names and the eligibility rules (an approved sanction, no dues outstanding, no open request: LAS's own checks
+also on principal and excess are not available to the portal; SAP's validations must refuse what the portal cannot see).
 """
 import logging
 import re
+from datetime import datetime, timezone
 
 from flask import Blueprint, g, jsonify, request
 
-from portal.api.customer import customer_home, customer_journey
-from portal.api.customer.customer_journey import LasUnavailable
 from portal.core import auth
-from portal.core.db import get_connection
-from portal.services import agreement_hold, application_history
+from portal.integrations import sap_client
+from portal.services import agreement_hold, sap_core, sap_loans
 
 log = logging.getLogger(__name__)
 
 bp = Blueprint("customer_loan_closure", __name__)
 
-ENTITY = "loan_closure_request"  # audit_log.entity_type only (entity_id = LAS's id); the portal has no closure request table
-OPTIONS_PATH = "/closure-options"
-REQUESTS_PATH = "/closure-requests"
+OBJ_TYPE = "CLOSURE_REQ"
 MAX_NOTE = 200  # LAS's closure remark limit
 SEND_FAILED = "Your loan closure request could not be sent right now. Please try again in a little while."
-# Used only when LAS refuses without words of its own.
-REFUSED = {
-    400: "This loan closure request could not be accepted. Please check the details and try again.",
-    409: "A closure can't be requested for this loan right now.",
-}
+OPEN = ("REQUESTED", "INITIATED")
 _FACILITY = re.compile(r"^[\w-]{1,40}$")
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+CLOSURE_TEXT = {"01": "Pending with Checker", "02": "Approved", "03": "Rejected", "04": "Returned", "05": "Approved"}
 
 
 class Invalid(ValueError):
@@ -52,7 +44,7 @@ class Invalid(ValueError):
 
 
 def validate(data):
-    """The body LAS is sent (without portalId), or Invalid."""
+    """The values for SAP (without the customer), or Invalid."""
     if not isinstance(data, dict):
         raise Invalid("Request body must be JSON.")
     facility = data.get("facilityId")
@@ -70,58 +62,57 @@ def validate(data):
     return values
 
 
-def _body(response):
+def _facilities(customer, requests):
+    """The customer's approved sanctions as facilities, each eligible or with the reason it is not."""
+    dues = {}
+    for row in sap_loans.rows("due", sap_loans.customer_filter("due", customer), top=500):
+        item = sap_loans.due_item(row)
+        dues[item["sanctionNo"]] = dues.get(item["sanctionNo"], 0.0) + item["outstanding"]
+    open_for = {r.get("SanctionNo") for r in requests if str(r.get("Status") or "").upper() in OPEN}
+    out = []
+    for row in sap_loans.rows("sanction", sap_loans.customer_filter("sanction", customer) + " and Status eq '02'"):
+        item = sap_loans.sanction_item(row)
+        reason = None
+        if item["sanctionNo"] in open_for:
+            reason = "A closure request is already open for this loan."
+        elif dues.get(item["sanctionNo"], 0.0) > 0:
+            reason = "This loan still has dues to pay."
+        out.append({"id": item["id"], "sanctionNo": item["sanctionNo"], "companyCode": item["companyCode"], "srNo": item["srNo"],
+                    "currency": item["currency"], "eligible": reason is None, "reason": reason})
+    return out
+
+
+def _request_row(row, closure):
+    status = str(row.get("Status") or "").upper()
+    if status == "DECLINED":
+        text, remark = "Rejected", row.get("Remarks")
+    elif status == "INITIATED":
+        code = str((closure or {}).get("Zstatus") or "01").zfill(2)
+        text, remark = CLOSURE_TEXT.get(code, "Pending with Checker"), (closure or {}).get("ZapprRemarks")
+    else:
+        text, remark = "Pending with Maker", None
+    return {"id": row.get("ClosureReqId"), "sanctionNo": row.get("SanctionNo"), "facilityId": f"{row.get('CompanyCode')}-{row.get('SrNo')}",
+            "status": text, "note": row.get("Note") or None, "requestedAt": row.get("RequestedAt"), "reason": remark or None, "etag": row.get("@odata.etag")}
+
+
+def _documents_by_request(customer_id):
+    """{application_ref: [{index, fileName, size, notificationId}]}: the closure PDFs in this customer's communications. {} when they cannot be read."""
     try:
-        return response.json()
-    except ValueError:
-        return None
+        comms = sap_loans.rows("comm", f"CustomerId eq {sap_loans.q(customer_id)} and CommType eq 'closure'", top=200)
+        found = {}
+        for comm in comms:
+            atts = sap_loans.rows("comm_att", f"CommId eq {sap_loans.q(comm['CommId'])}", orderby="Seq asc", top=20)
+            for att in atts:
+                found.setdefault(comm.get("ApplicationRef"), []).append(
+                    {"index": int(att.get("Seq") or 0), "fileName": att.get("FileName"), "size": att.get("SizeBytes"), "notificationId": f"comm-{comm['CommId']}"})
+        return found
+    except sap_client.SapError as err:
+        log.warning("LOAN_CLOSURE_DOCUMENTS_UNAVAILABLE customer=%s: %s", customer_id, err.code)
+        return {}
 
 
-def _read(path, key, vendor_id):
-    """LAS's answer (a dict holding a list under `key`), or LasUnavailable."""
-    response = customer_journey._las(path, params={"portalId": vendor_id})
-    body = _body(response) if response.status_code == 200 else None
-    if not isinstance(body, dict) or not isinstance(body.get(key), list):
-        raise LasUnavailable(f"LAS answered HTTP {response.status_code} ({response.headers.get('Content-Type', '')}) for {path}")
-    return body
-
-
-def _documents_by_request(vendor_id):
-    """{application_ref: [{index, fileName, size, notificationId}]}: the closure PDFs kept in this customer's Notification Center.
-    {} when they can't be read: the list still loads, and the documents are in the Notification Center."""
-    def reader(cursor):
-        cursor.execute(
-            "SELECT n.notification_id, n.application_ref, a.seq, a.file_name, a.size_bytes FROM customer_notification n "
-            "JOIN customer_notification_attachment a ON a.notification_id = n.notification_id "
-            "WHERE n.vendor_id = %s AND n.type = 'closure' ORDER BY n.notification_id, a.seq",
-            (vendor_id,),
-        )
-        return cursor.fetchall()
-
-    rows, ok = customer_home._read("loan closure documents", reader)
-    found = {}
-    for row in (rows or []) if ok else []:
-        found.setdefault(row["application_ref"], []).append(
-            {"index": row["seq"], "fileName": row["file_name"], "size": row["size_bytes"], "notificationId": f"comm-{row['notification_id']}"})
-    return found
-
-
-def _audit(vendor_id, row, values):
-    """Best effort: an audit_log row naming LAS's id. The request already exists in LAS, so a failure is only logged."""
-    try:
-        conn = get_connection()
-        try:
-            cursor = conn.cursor()
-            application_history.audit(cursor, str(row.get("id") or ""), "submitted_to_las", "customer", None, {
-                "portal_id": vendor_id, "las_id": row.get("id"), "status": row.get("status"),
-                "facility": values["facilityId"], "sanction_no": row.get("sanctionNo"), "by": g.vendor.get("email"),
-            }, entity_type=ENTITY)
-            conn.commit()
-            cursor.close()
-        finally:
-            conn.close()
-    except Exception as err:  # noqa: BLE001 - see the docstring
-        log.warning("LOAN_CLOSURE_AUDIT_FAILED vendor=%s las_id=%s: %s", vendor_id, row.get("id"), err)
+def _requests(customer):
+    return sap_loans.rows("closure_req", sap_loans.customer_filter("closure_req", customer), orderby="RequestedAt desc", top=200) if customer.get("business_partner") else []
 
 
 @bp.get("/vendors/me/loan-closure/options")
@@ -129,11 +120,12 @@ def _audit(vendor_id, row, values):
 def closure_options():
     vendor_id = g.vendor["vendor_id"]
     try:
-        body = _read(OPTIONS_PATH, "facilities", vendor_id)
-    except LasUnavailable as err:
-        log.warning("LOAN_CLOSURE_OPTIONS_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
+        customer = sap_loans.customer(vendor_id) or {}
+        facilities = _facilities(customer, _requests(customer)) if customer.get("business_partner") else []
+    except sap_client.SapError as err:
+        log.warning("LOAN_CLOSURE_OPTIONS_SAP_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
         return jsonify({"facilities": [], "unavailable": True}), 200
-    return jsonify({"facilities": [f for f in body["facilities"] if isinstance(f, dict)], "unavailable": False}), 200
+    return jsonify({"facilities": facilities, "unavailable": False}), 200
 
 
 @bp.get("/vendors/me/loan-closure/requests")
@@ -141,15 +133,22 @@ def closure_options():
 def my_closure_requests():
     vendor_id = g.vendor["vendor_id"]
     try:
-        body = _read(REQUESTS_PATH, "requests", vendor_id)
-    except LasUnavailable as err:
-        log.warning("LOAN_CLOSURE_REQUESTS_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
+        customer = sap_loans.customer(vendor_id) or {}
+        rows = _requests(customer)
+        out = []
+        for row in rows:
+            closure = None
+            if str(row.get("Status") or "").upper() == "INITIATED":
+                found = sap_loans.rows("closure", f"CustReqId eq {sap_loans.q(row.get('ClosureReqId'))}", top=1)
+                closure = found[0] if found else None
+            out.append(_request_row(row, closure))
+    except sap_client.SapError as err:
+        log.warning("LOAN_CLOSURE_REQUESTS_SAP_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
         return jsonify({"requests": [], "unavailable": True}), 200
-    rows = [r for r in body["requests"] if isinstance(r, dict)]
-    documents = _documents_by_request(vendor_id) if any(r.get("status") == "Approved" for r in rows) else {}
-    for row in rows:
-        row["documents"] = documents.get(row.get("id"), []) if row.get("status") == "Approved" else []
-    return jsonify({"requests": rows, "unavailable": False}), 200
+    documents = _documents_by_request(vendor_id) if any(r["status"] == "Approved" for r in out) else {}
+    for row in out:
+        row["documents"] = documents.get(row["id"], []) if row["status"] == "Approved" else []
+    return jsonify({"requests": out, "unavailable": False}), 200
 
 
 @bp.post("/vendors/me/loan-closure/requests")
@@ -163,20 +162,23 @@ def submit_closure_request():
     except Invalid as err:
         return jsonify({"error": str(err)}), 400
     try:
-        response = customer_journey._las_post(REQUESTS_PATH, json={**values, "portalId": vendor_id})
-    except LasUnavailable as err:
-        log.warning("LOAN_CLOSURE_REQUEST_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
-        return jsonify({"error": SEND_FAILED}), 503
-    body = _body(response)
-    if response.status_code in (200, 201):
-        row = body["request"] if isinstance(body, dict) and isinstance(body.get("request"), dict) else {}
-        if not row:
-            log.warning("LOAN_CLOSURE_LAS_ANSWER_UNREADABLE vendor=%s: HTTP %s without the request", vendor_id, response.status_code)
-        _audit(vendor_id, row, values)
-        log.info("LOAN_CLOSURE_REQUEST_SUBMITTED vendor=%s las_id=%s", vendor_id, row.get("id"))
-        return jsonify({"request": {**row, "documents": []} if row else None}), 201
-    if response.status_code in REFUSED:
-        said = body.get("error") if isinstance(body, dict) else None
-        return jsonify({"error": said.strip() if isinstance(said, str) and said.strip() else REFUSED[response.status_code]}), response.status_code
-    log.warning("LOAN_CLOSURE_LAS_FAILED vendor=%s: LAS answered HTTP %s: %s", vendor_id, response.status_code, str(response.text)[:300])
-    return jsonify({"error": SEND_FAILED}), 503
+        customer = sap_loans.customer(vendor_id) or {}
+        facility = next((f for f in _facilities(customer, _requests(customer)) if f["id"] == values["facilityId"]), None) if customer.get("business_partner") else None
+        if facility is None:
+            return jsonify({"error": "Choose one of your loans to close."}), 409
+        if not facility["eligible"]:
+            return jsonify({"error": facility["reason"]}), 409
+        created = sap_loans.post("closure_req", {
+            "CompanyCode": facility["companyCode"], "SrNo": facility["srNo"], "SanctionNo": facility["sanctionNo"], "BusinessPartner": customer["business_partner"],
+            "CustomerId": str(vendor_id), "Note": values.get("note", ""), "Status": "REQUESTED", "RequestedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+    except sap_client.SapError as err:
+        log.warning("LOAN_CLOSURE_REQUEST_SAP_FAILED vendor=%s: %s", vendor_id, err.code)
+        payload, status = sap_loans.refusal(err, SEND_FAILED)
+        return jsonify(payload), status
+    row = _request_row(created, None) if isinstance(created, dict) and created else None
+    try:
+        sap_core.audit(OBJ_TYPE, (row or {}).get("id") or "", "requested", actor_role="customer", after={"facility": values["facilityId"]})
+    except sap_client.SapError as err:
+        log.warning("LOAN_CLOSURE_AUDIT_FAILED vendor=%s: %s", vendor_id, err.code)
+    log.info("LOAN_CLOSURE_REQUEST_SUBMITTED vendor=%s id=%s", vendor_id, (row or {}).get("id"))
+    return jsonify({"request": {**row, "documents": []} if row else None}), 201

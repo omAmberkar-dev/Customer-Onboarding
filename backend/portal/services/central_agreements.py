@@ -1,41 +1,120 @@
-"""The customer's agreements as LAS Central holds them, for every reader in the portal (home, notifications, the hold).
+"""The customer's agreements, for every reader in the portal (home, notifications, the hold, the Agreements page).
 
-The portal stores no agreement data (docs/LAS-AGREEMENT-INTEGRATION.md): each reader asks Central. A short per-worker
-cache (CACHE_SECONDS) keeps one page load from calling Central once per widget; signing clears the customer's entry.
-Readers that only decorate a page (home, notification feed) get [] / None when Central is unreachable, never an error.
+LAS Central no longer answers for them over HTTP (§17.3 #8): the portal reads SAP itself and the agreement stays authoritative in SAP.
+An agreement is a sanction's agreement documents in T015 (offered D04, signed D05; the type, version and SHA-256 travel in the
+document's Comments), the sanction's dates in T001, the renewal request in T048 and the signing evidence in T047. Nothing is stored
+here; one page load is kept from reading SAP once per widget by the SAP cache table T088 (scope AGREEMENT, CACHE_SECONDS).
+
+PROVISIONAL (not yet read from live SAP): the Comments layout (`type=D04;version=2;sha256=<hex>` or JSON), the T001 stage that means "agreement
+issued" (SancStage 10), the signatory (the customer's contact; designation SIGNATORY_DESIGNATION) and the T047/T048 property names.
+Readers that only decorate a page (home, notification feed) get [] / None when SAP is unreachable, never an error.
 """
+import json
 import logging
-import threading
-import time
-from datetime import date, datetime, timedelta, timezone
+import re
+from datetime import date, datetime, timezone
 
-from portal.integrations import las_central
+from portal.integrations import sap_client
+from portal.services import sap_core, sap_loans
 
 log = logging.getLogger(__name__)
 
 CACHE_SECONDS = 30
-IST = timezone(timedelta(hours=5, minutes=30))
-_lock = threading.Lock()
-_cache = {}  # vendor_id -> (monotonic time, body)
+AGREEMENT_STAGE = "10"            # T001 SancStage while the agreement awaits signature (appendix-las/agreements.md §3)
+TYPE_OFFERED, TYPE_SIGNED = "D04", "D05"
+SIGNATORY_DESIGNATION = "Authorised Signatory"
+
+
+def _key(vendor_id):
+    return f"AGR:{vendor_id}"
+
+
+def parse_comments(text):
+    """{type, version, sha256} from a T015 Comments value: JSON, or key=value pairs separated by ; , or spaces."""
+    text = str(text or "").strip()
+    if text.startswith("{"):
+        try:
+            data = json.loads(text)
+            return data if isinstance(data, dict) else {}
+        except ValueError:
+            return {}
+    return {k.lower(): v for k, v in re.findall(r"(\w+)=([^;,\s]+)", text)}
+
+
+def _day(value):
+    text = str(value or "")[:10]
+    return text if re.match(r"^\d{4}-\d{2}-\d{2}$", text) else None
+
+
+def _renewal(row):
+    if not row or str(row.get("State") or "").lower() != "requested":
+        return {"state": "none"}
+    return {"state": "requested", "requested_at": row.get("RequestedAt"), "note": row.get("Note") or None}
+
+
+def _build(vendor_id):
+    """{items: [...]} newest first, built from SAP (raises SapError)."""
+    me = sap_loans.customer(vendor_id) or {}
+    if not me.get("business_partner"):
+        return {"items": []}
+    mobile = (me.get("contact_no") or "").strip()
+    signatory = {"name": me.get("name") or me.get("vendor_legal_name") or "", "designation": SIGNATORY_DESIGNATION, "mobile": mobile}
+    items = []
+    for sanction in sap_loans.rows("sanction", sap_loans.customer_filter("sanction", me)):
+        where = f"CompanyCode eq {sap_loans.q(sanction['CompanyCode'])} and SrNo eq {sap_loans.q(sanction['SrNo'])}"
+        by_version = {}
+        for doc in sap_loans.rows("sanction_doc", where, orderby="CreatedDate asc"):
+            meta = parse_comments(doc.get("Comments"))
+            version = int(meta.get("version") or 1)
+            slot = by_version.setdefault(version, {})
+            kind = meta.get("type")
+            if kind == TYPE_OFFERED:
+                slot["offered"], slot["offered_meta"] = doc, meta
+            elif kind == TYPE_SIGNED:
+                slot["signed"], slot["signed_meta"] = doc, meta
+        if not by_version:
+            continue
+        newest = max(by_version)
+        renewals = {r.get("AgreementId"): r for r in sap_loans.rows("agr_renewal", f"CustomerId eq {sap_loans.q(vendor_id)}")}
+        for version, slot in by_version.items():
+            offered = slot.get("offered")
+            if offered is None and "signed" not in slot:
+                continue
+            agreement_id = f"{sanction['CompanyCode']}-{sanction['SrNo']}-{version}"
+            signed = slot.get("signed")
+            current = version == newest and str(sanction.get("SancStage") or "") == AGREEMENT_STAGE
+            status = "signed" if signed else ("sent" if current else "superseded")
+            meta = slot.get("offered_meta") or {}
+            items.append({
+                "agreement_id": agreement_id, "reference": sanction.get("SanctionNo") or agreement_id, "version": version, "status": status,
+                "tenure": None, "issued_at": (offered or signed).get("CreatedDate"), "effective_date": _day(sanction.get("StartDate")),
+                "end_date": _day(sanction.get("EndDate")), "issued_sha256": meta.get("sha256"), "signatory": signatory,
+                "document": {"filename": (offered or {}).get("FileName"), "byte_size": (offered or {}).get("FileSize"),
+                             "doc_number": (offered or {}).get("DocNumber"), "doc_version": (offered or {}).get("DocVersion") or "00"},
+                "signed": None if not signed else {
+                    "signed_at": signed.get("CreatedDate"), "signed_sha256": (slot.get("signed_meta") or {}).get("sha256"),
+                    "filename": signed.get("FileName"), "byte_size": signed.get("FileSize"), "doc_number": signed.get("DocNumber"),
+                    "doc_version": signed.get("DocVersion") or "00"},
+                "signature_blocks": None, "renewal": _renewal(renewals.get(agreement_id)),
+            })
+    items.sort(key=lambda item: str(item.get("issued_at") or ""), reverse=True)
+    return {"items": items, "hold_released_until": None}
 
 
 def listing(vendor_id, fresh=False):
-    """Central's {items, hold_released_until?} for this customer (raises CentralUnavailable)."""
-    now = time.monotonic()
+    """{items, hold_released_until} for this customer (raises sap_client.SapError)."""
     if not fresh:
-        with _lock:
-            hit = _cache.get(vendor_id)
-        if hit and now - hit[0] < CACHE_SECONDS:
-            return hit[1]
-    body = las_central.list_agreements(vendor_id)
-    with _lock:
-        _cache[vendor_id] = (now, body)
+        hit = sap_core.cache_get(_key(vendor_id))
+        if isinstance(hit, dict) and isinstance(hit.get("items"), list):
+            return hit
+    body = _build(vendor_id)
+    sap_core.cache_put(_key(vendor_id), "AGREEMENT", body, CACHE_SECONDS)
     return body
 
 
 def forget(vendor_id):
-    with _lock:
-        _cache.pop(vendor_id, None)
+    """Drop the customer's cached listing (signing, an event)."""
+    sap_core.cache_drop(_key(vendor_id))
 
 
 def items(vendor_id, fresh=False):
@@ -43,16 +122,16 @@ def items(vendor_id, fresh=False):
 
 
 def items_or_none(vendor_id):
-    """items() for decorative readers: None when Central cannot be reached (logged)."""
+    """items() for decorative readers: None when SAP cannot be read (logged)."""
     try:
         return items(vendor_id)
-    except las_central.CentralUnavailable as err:
-        log.warning("LAS Central agreements unavailable for customer %s: %s", vendor_id, err)
+    except sap_client.SapError as err:
+        log.warning("Agreements unavailable for customer %s: %s", vendor_id, err.code)
         return None
 
 
 def when(value):
-    """An ISO timestamp / date from Central as an aware datetime (UTC), or None."""
+    """An ISO timestamp / date as an aware datetime (UTC), or None."""
     if not value:
         return None
     text = str(value).strip().replace("Z", "+00:00")
@@ -67,13 +146,13 @@ def when(value):
 
 
 def local(moment):
-    """An aware moment as the naive IST time the portal's own rows use (so timelines sort together)."""
-    return moment.astimezone(IST).replace(tzinfo=None) if moment else None
+    """An aware moment as naive UTC, the way the portal's own rows are stored and sent (no zone marker). The frontend reads
+    zoneless times as UTC and shows them in IST (utils/serverTime.js), so converting to IST here would shift them twice."""
+    return moment.astimezone(timezone.utc).replace(tzinfo=None) if moment else None
 
 
 def events(vendor_id):
-    """Synthesised timeline rows {event_id, event_type: issued|signed, created_at, agreement_no, version, status, live},
-    the shape the notification readers used to read from agreement_event. [] when Central is unreachable."""
+    """Timeline rows {event_id, event_type: issued|signed, created_at, agreement_no, version, status, live}. [] when SAP is unreachable."""
     rows = []
     for item in items_or_none(vendor_id) or []:
         ref, version, status = item.get("reference") or item.get("agreement_id"), item.get("version"), item.get("status")

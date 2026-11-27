@@ -1,25 +1,18 @@
-"""The customer (vendor) record: its fields, the rules a submitted application is held to, duplicate checks,
-row serialisation and credentials. Shared by the onboarding, profile, account and invoice routes.
-
-Moved out of app.py (2026-11-17 restructure); behaviour unchanged."""
+"""The customer (vendor) record's rules: its fields, what a submitted application is held to, duplicate checks and credentials. Shared
+by the onboarding, profile and account routes. The record itself is SAP's T009 (services/sap_customers.py); nothing is stored here."""
 import hashlib
-import json
+import hmac
 import os
 import re
 import secrets
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
 
-from mysql.connector import Error as MySQLError
-
-from portal.core.db import get_connection
 from portal.services import demat
 
 
 # Deployed shared-services API (email + invoice OCR). Override with SHARED_SERVICES_URL in .env if needed.
 SHARED_SERVICES_URL = os.getenv("SHARED_SERVICES_URL", "https://fs-quad-shared.azurewebsites.net").rstrip("/")
 EMAIL_API_URL = f"{SHARED_SERVICES_URL}/api/email/send"
-INVOICE_OCR_API_URL = f"{SHARED_SERVICES_URL}/api/invoice/ocr"
 EMAIL_VERIFICATION_API_URL = f"{SHARED_SERVICES_URL}/api/email-verification"
 
 # The portal's public address, for the links in emails (PORTAL_PUBLIC_URL; the Vite dev server when unset).
@@ -33,13 +26,14 @@ ENTERPRISE_APP_URL = os.getenv("ENTERPRISE_APP_URL", FRONTEND_BASE_URL)
 MSME_INVOICE_TEMPLATE = "invoice_msme_received"
 MSME_EVENT_CODE = "INVOICE_MSME_RECEIVED"
 MSME_PAYMENT_DAYS = 45
-MAKER_VENDOR_ID = "maker"
 # The credentials email is the same template that used to go out when a checker approved a vendor (it already
 # carries the username, password and login link).
 SIGNUP_CREDENTIALS_TEMPLATE = "vendor_account_onboarding"
-SOURCE_SELF_SERVICE = "self_service"
-STATUS_REGISTERED = "registered"
-STATUS_PENDING = "Pending"
+# T009 Source for a customer who signed up in the portal (the old `source` text was "self_service"); any other value arrived from LAS.
+SOURCE_SELF_SERVICE = "SELF_SERVICE"
+# T009 PortalStatus codes under the names these always had: registered = 00 (signed up, form not submitted), Pending = 01 (with the maker).
+STATUS_REGISTERED = "00"
+STATUS_PENDING = "01"
 IST =timezone(timedelta(hours=5, minutes=30))
 
 VENDOR_FIELDS = [
@@ -72,30 +66,17 @@ VENDOR_FIELDS = [
     "status",
 ]
 
+# What a customer's own record carries to the browser (sap_customers.to_portal has more: SAP's own fields stay on the server). `status` is
+# the T009 PortalStatus code; the screens branch on `stage`. `created_at` is T009 RegisteredAt.
 VENDOR_RESPONSE_FIELDS = [
     "vendor_id",
     *VENDOR_FIELDS,
     "created_at",
-    "updated_at",
-    "sap_vendor",
     "source",
     "submission_round",
     "submitted_at",
     "returned_at",
-    "correction_fields",
 ]
-
-INVOICE_JSON_FIELDS = {
-    "vendor_gstin_data",
-    "customer_gstin_data",
-    "matched_invoice_ids",
-    "duplicate_reasons",
-    "score_breakdown",
-    "duplicate_check_data",
-    "raw_response",
-}
-
-LINE_ITEM_JSON_FIELDS = {"raw_item_data"}
 
 REQUIRED_FIELDS = [
     "vendor_legal_name",
@@ -200,56 +181,29 @@ def mandatory_document_types(vendor_type):
     return ["pan", "gstin"] if is_organization(vendor_type) else []
 
 
-def _clean_tax_id(value):
-    """Strip stray leading punctuation OCR sometimes captures (e.g. ':29AAD...')."""
-    if not isinstance(value, str):
-        return value
-    return value.strip().lstrip(":;.- 	").strip() or None
-
-
-# Who holds a PAN or an email. A PAN is claimed only by a SUBMITTED application: not a maker's saved draft (is_draft = 1), not a vendor
-# who has only signed up and is still filling the form ('registered'), not a rejected one. The email is the login, so any real account
-# holds it (a signed-up 'registered' vendor included), but not a maker's draft or a rejected application.
-PAN_CLAIMED_SQL = "is_draft = 0 AND LOWER(status) NOT IN ('registered', 'rejected')"
-EMAIL_HELD_SQL = "is_draft = 0 AND LOWER(status) <> 'rejected'"
-
-
 def pan_duplicate_check_enabled():
-    """Whether a PAN already held by a submitted vendor is refused (VENDOR_PAN_DUPLICATE_CHECK: true / 1 / yes / on).
+    """Whether a PAN already held by another customer is refused. On unless VENDOR_PAN_SAP_CHECK is off (the one switch now that the check
+    is a direct read of T009: the old portal-only VENDOR_PAN_DUPLICATE_CHECK is retired)."""
+    from portal.services import pan_registry
 
-    TODO: re-enable after testing. It is OFF by default for now (testing and demos reuse one vendor's PAN); the email checks, the PAN / GSTIN /
-    Aadhaar verification and the PAN-belongs-to-GSTIN checks are not affected by this switch."""
-    return (os.getenv("VENDOR_PAN_DUPLICATE_CHECK") or "").strip().lower() in ("1", "true", "yes", "on")
+    return pan_registry.sap_check_enabled()
 
 
 def _find_duplicate_identity(values, exclude_vendor_id=None):
-    """Return a message if the PAN or email in `values` already belongs to another vendor."""
-    checks = [
-        ("pan", "PAN", lambda v: str(v).strip().upper(), "UPPER(TRIM(pan))", PAN_CLAIMED_SQL),
-        ("email", "email", lambda v: str(v).strip().lower(), "LOWER(TRIM(email))", EMAIL_HELD_SQL),
-    ]
-    conn = cursor = None
-    try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        for field, label, normalise, column_sql, holds_sql in checks:
-            if not values.get(field) or not str(values[field]).strip():
-                continue
-            if field == "pan" and not pan_duplicate_check_enabled():
-                continue  # TODO: re-enable after testing
-            cursor.execute(
-                f"SELECT vendor_id FROM vendor WHERE {column_sql} = %s AND vendor_id <> %s AND {holds_sql} LIMIT 1",
-                (normalise(values[field]), exclude_vendor_id if exclude_vendor_id is not None else -1),
-            )
-            if cursor.fetchone():
-                return f"A customer with this {label} already exists."
-    except MySQLError:
-        return None  # the INSERT below will surface a real database problem
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
+    """Return a message if the PAN or e-mail in `values` already belongs to another customer in SAP, else None.
+
+    The e-mail is the login, so any live account holds it (a signed-up customer included, a rejected one not). A PAN is claimed only by a
+    submitted application. SAP not answering raises pan_registry.PanCheckUnavailable / sap_client.SapError: a duplicate is never guessed free."""
+    from portal.services import pan_registry, sap_customers
+
+    own = str(exclude_vendor_id) if exclude_vendor_id is not None else None
+    if str(values.get("email") or "").strip():
+        found = sap_customers.by_email(values["email"])
+        if found and found["vendor_id"] != own:
+            return "A customer with this email already exists."
+    if str(values.get("pan") or "").strip() and pan_duplicate_check_enabled():
+        if pan_registry.taken(values["pan"], own):
+            return "A customer with this PAN already exists."
     return None
 
 
@@ -330,118 +284,47 @@ def _validate_vendor_values(values, existing=None, draft=False):
     return demat.validation_error(final, draft=draft)
 
 
-def _serialize_row(row, json_fields=()):
-    """Convert DB-native types (Decimal, date/datetime, JSON text) to JSON-safe values."""
-    serialized = {}
-    for key, value in row.items():
-        if key in json_fields and isinstance(value, (str, bytes, bytearray)):
-            try:
-                serialized[key] = json.loads(value)
-            except (TypeError, ValueError):
-                serialized[key] = value
-        elif isinstance(value, Decimal):
-            serialized[key] = float(value)
-        elif isinstance(value, (datetime, date)):
-            serialized[key] = value.isoformat()
-        else:
-            serialized[key] = value
-    return serialized
-
-
-def _decimal_value(value):
-    """Convert OCR currency, percentage, and number strings to Decimal."""
-    if value is None or isinstance(value, bool):
-        return None
-    if isinstance(value, (int, float, Decimal)):
-        return Decimal(str(value))
-
-    text = str(value).strip()
-    if not text:
-        return None
-
-    negative = text.startswith("(") and text.endswith(")")
-    normalized = re.sub(r"[^0-9.\-]", "", text.replace(",", ""))
-    if not normalized or normalized in {"-", ".", "-."}:
-        return None
-    try:
-        result = Decimal(normalized)
-        return -result if negative and result > 0 else result
-    except InvalidOperation:
-        return None
-
-
-def _date_value(value):
-    if not value:
-        return None
-    if isinstance(value, datetime):
-        return value.date()
-    if isinstance(value, date):
-        return value
-    try:
-        return date.fromisoformat(str(value).strip()[:10])
-    except ValueError:
-        return None
-
-
-def _datetime_value(value):
-    if not value:
-        return None
-    if isinstance(value, datetime):
-        parsed = value
-    else:
-        try:
-            parsed = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
-        except ValueError:
-            return None
-    if parsed.tzinfo is not None:
-        parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
-    return parsed
-
-
-def _json_value(value):
-    return json.dumps(value, default=str, ensure_ascii=False)
-
-
-# SAP stores this value in the document's Reference field (BKPF-XBLNR), which is only 16
-# characters wide — anything longer is silently cut off in SAP (FB03 showed every invoice as
-# "INV-20261001-000"). The reference is therefore built to always fit in 16 characters, so the
-# value shown in the app is exactly what SAP stores.
-SAP_REFERENCE_MAX_LENGTH = 16
-
-
-def _generate_invoice_reference(invoice_id):
-    """Reference that traces an invoice from upload to its SAP posting:
-    INV + YYMMDD + 7-digit invoice id (e.g. INV2610010000032), 16 characters."""
-    return f"INV{datetime.now(IST).strftime('%y%m%d')}{int(invoice_id):07d}"
-
-
-def _normalized_invoice_number(value):
-    if not value:
-        return None
-    return re.sub(r"[^A-Z0-9]", "", str(value).upper()) or None
-
-
-def generate_unique_password(cursor):
-    """Return a six-digit password and its unused SHA-256 hash."""
-    for _ in range(100):
-        password = f"{secrets.randbelow(1_000_000):06d}"
-        password_hash = hashlib.sha256(password.encode("utf-8")).hexdigest()
-
-        cursor.execute(
-            "SELECT 1 FROM vendor WHERE password = %s LIMIT 1",
-            (password_hash,),
-        )
-        if cursor.fetchone() is None:
-            return password, password_hash
-
-    raise RuntimeError("Unable to generate a unique vendor password")
-
-
-# No look-alike characters (0/O, 1/l/I), since the vendor types this password in from an email.
+# No look-alike characters (0/O, 1/l/I), since the customer types this password in from an email.
 _PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+
+# T009 PortalPwdHash is CHAR 128. A new hash is "scrypt$<log2 N>$<r>$<p>$<salt hex>$<hash hex>" (111 characters). The hash an existing customer
+# has is the old unsalted SHA-256 hex (64 characters): it is still accepted, and replaced by a scrypt one at the next login (plan 17.1).
+_SCRYPT = {"n_log2": 14, "r": 8, "p": 1}
+_LEGACY_HASH = re.compile(r"^[0-9a-f]{64}$")
+
+
+def hash_password(password):
+    """The scrypt hash string kept in T009 PortalPwdHash."""
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=1 << _SCRYPT["n_log2"], r=_SCRYPT["r"], p=_SCRYPT["p"], dklen=32)
+    return f"scrypt${_SCRYPT['n_log2']}${_SCRYPT['r']}${_SCRYPT['p']}${salt.hex()}${digest.hex()}"
+
+
+def verify_password(password, stored):
+    """True when `password` is the one `stored` (a scrypt string or the legacy SHA-256 hex) was made from. Constant time."""
+    stored = str(stored or "")
+    if stored.startswith("scrypt$"):
+        try:
+            _, n_log2, r, p, salt, digest = stored.split("$")
+            computed = hashlib.scrypt(password.encode("utf-8"), salt=bytes.fromhex(salt), n=1 << int(n_log2), r=int(r), p=int(p), dklen=len(digest) // 2)
+            return hmac.compare_digest(computed.hex(), digest)
+        except (ValueError, TypeError):
+            return False
+    if _LEGACY_HASH.match(stored):
+        return hmac.compare_digest(hashlib.sha256(password.encode("utf-8")).hexdigest(), stored)
+    return False
+
+
+def needs_upgrade(stored):
+    """True for a hash that should be replaced after a successful login: the legacy SHA-256 hex, or scrypt with weaker settings."""
+    stored = str(stored or "")
+    if not stored.startswith("scrypt$"):
+        return True
+    parts = stored.split("$")
+    return len(parts) != 6 or parts[1:4] != [str(_SCRYPT["n_log2"]), str(_SCRYPT["r"]), str(_SCRYPT["p"])]
 
 
 def generate_password():
-    """A random 10-character password and its SHA-256 hash (the hash format login and the maker/checker app share)."""
+    """A random 10-character password and its hash (hash_password's scrypt string)."""
     password = "".join(secrets.choice(_PASSWORD_ALPHABET) for _ in range(10))
-    return password, hashlib.sha256(password.encode("utf-8")).hexdigest()
+    return password, hash_password(password)

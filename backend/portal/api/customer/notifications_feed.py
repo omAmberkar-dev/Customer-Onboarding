@@ -1,69 +1,37 @@
-"""The header bell: every stage of every workflow the signed-in customer has, after LAS Central's bell
-(Loans-Against-Securities src/layout/NotificationBell.jsx). Like it, every item is worked out from the records as they
-are now, so nothing is copied into a notification table; the one thing kept is which items the customer has read
-(customer_notification_read.sql).
+"""The header bell: the stages of the workflows the signed-in customer has, worked out from what SAP holds now (nothing is copied
+into a table; the one thing kept is which items the customer has read: the read marks T035, shared with the Notification Center).
 
     GET  /vendors/me/notifications          { items: [{ id, kind, tone, workflow, stage, title, detail, on, to, read }],
                                               unread, readState, unavailable }
     POST /vendors/me/notifications/read     { ids: [...] } marks those read; { all: true } marks every current item read
 
-kind is "action" (needs the customer, shown while it lasts) or "update"; tone is the icon (pending, back, rejected,
-approved, overdue); workflow groups the items (onboarding, agreement, loans, drawdowns, invoices, payments, repayments,
-change_requests); stage is the step's chip (submitted, maker, checker, authorizer, returned, approved, rejected, account,
-disbursed, settled, verifying, confirmed, allocated, issued, due, overdue, draft, agreement). Each id names its record and its stage, so a
-read mark stays with it.
+kind is "action" (needs the customer, shown while it lasts) or "update"; tone is the icon (pending, back, rejected, approved, overdue);
+workflow groups the items (onboarding, agreement, drawdowns, payments, repayments, refunds, closures, change_requests).
 
-The workflows and where each stage comes from (each source optional: one that cannot be read is named in `unavailable`
-and the rest still show):
+Sources (each optional: one that cannot be read is named in `unavailable` and the rest still show):
+    onboarding      the customer record (T009 status and dates) and its history (T030): submitted / resubmitted, returns, approvals
+    agreement       issued, signed (central_agreements.py, from T015 / T047)
+    change requests submitted, with the checker, approved / not approved (T044)
+    loans           payments being verified, confirmed or not accepted; the repayment due soon and an overdue amount (sap_loans.finance)
+    drawdowns       a drawdown disbursed (its transaction number, sap_loans.drawdown_item)
+    refunds         refund requests not approved (T054)
+    closures        a loan-closure request the customer submitted (T049)
 
-    onboarding      submitted / resubmitted for review, round N (vendor.submitted_at, and audit_log submitted / resubmitted
-                    for the earlier rounds); with the maker / with the checker / back with the maker / approved /
-                    not approved / agreement to sign (vendor.status, the stage it is in now); sent to the checker,
-                    approved, returned to the maker, not approved, corrected by the maker, documents added, customer
-                    account set up in SAP (audit_log, entity vendor, written by LAS through las_integration.py and by the
-                    review app); returned to you for correction, by role (vendor_rejection): "Corrections required", with
-                    the reviewer's remark to the customer, while it is open
-    agreement       issued, signed (read from LAS Central, services/central_agreements.py)
-    invoices        issued by LAS, with SAP's invoice number (journey.invoices; a bell item "<No.> was issued", opening the Invoice
-                    screen); uploaded (invoices.created_at); with the maker / checker / authorizer, approved (audit_log status_changed
-                    and invoices.status now); returned to you or to the maker, and not approved, with who did it by role
-                    (invoice_return; audit_log returned / rejected when that table cannot be read); corrected invoice
-                    submitted (audit_log replaced)
-    change requests submitted, sent to the checker, approved / not approved (vendor_update_request)
-    loans           (active customers only, from LAS) each sanction's and drawdown's stageHistory from LAS's journey
-                    (customer-journey.mjs): raised by the relationship manager, with the checker, updated and resent,
-                    returned to the relationship manager, approved / not approved, disbursed, settled; payments being
-                    verified, confirmed or not accepted, the repayment due within DUE_SOON_DAYS and an overdue amount,
-                    from LAS's finance answer (customer_finance); each day the bank applied part of a confirmed payment to
-                    the dues is an item of its own ("<amount> of your payment applied to your dues": allocated). The Maker's send to
-                    the Checker reads "Your Sanction Request <no.> has been submitted for approval by LAS Maker" / "Your Drawdown
-                    Request <no.> has been submitted for approval", each item naming its application (`ref`) and step (`step`) so the
-                    screens leave it out only where LAS itself pushed that step (an application or drawdown sent from the portal is
-                    never pushed by LAS)
-    refunds         (from LAS's refund requests) sent to the Checker, not approved; LAS pushes the request, the approval and a decline
-    closures        (from LAS's loan-closure requests) the customer's request submitted to the Maker; LAS pushes the Maker's initiate
-                    and the Checker's decision
-
-Updates show for RECENT_DAYS; an action, and the stage an application is in now, show while they last; at most
-MAX_ITEMS, what needs the customer first. Margin calls and document requests have no source yet (LAS keeps no live
-collateral valuation; there is no document request register), so the bell does not invent them.
+PROVISIONAL: the step history LAS used to send (the Maker's send to the Checker, the sanction and drawdown steps) and the allocation
+notices are not in SAP yet, so the bell does not show them. Invoices are not bell items any more: LAS's invoice notices are
+communications (T033) in the Notification Center.
 """
+import json
 import logging
 import re
-from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from flask import Blueprint, g, jsonify, request
-from mysql.connector import Error as MySQLError
 
 from portal.core import auth
-from portal.api.customer import customer_finance
-from portal.api.customer import customer_home
-from portal.api.customer import customer_journey
-from portal.api.customer import customer_loan_closure
-from portal.api.customer import customer_refund_requests
-from portal.core.db import get_connection
-from portal.services import central_agreements
+from portal.api.customer import customer_finance, customer_home
+from portal.integrations import sap_client
+from portal.services import central_agreements, sap_core, sap_customers, sap_loans
 
 log = logging.getLogger(__name__)
 
@@ -160,23 +128,49 @@ APPROVALS = {
 }
 
 
-def _onboarding_reader(cursor, vendor_id):
-    cursor.execute("SELECT status, submission_round, submitted_at, updated_at FROM vendor WHERE vendor_id = %s", (vendor_id,))
-    vendor = cursor.fetchone() or {}
-    cursor.execute(
-        f"SELECT id, action, actor, after_value, created_at FROM audit_log WHERE entity_type = 'vendor' AND entity_id = %s "
-        f"AND action IN ({', '.join(['%s'] * len(VENDOR_ACTIONS))})",
-        (str(vendor_id), *VENDOR_ACTIONS),
-    )
-    return {"vendor": vendor, "audit": cursor.fetchall()}
+# --- what SAP holds of the application (the customer record T009 and the history T030; the portal keeps nothing) -------------------
+
+STAGE_STATUS = {auth.STAGE_DRAFT: "registered", auth.STAGE_MAKER_REVIEW: "pending", auth.STAGE_CHECKER_REVIEW: "01",
+                auth.STAGE_RETURNED: "returned", auth.STAGE_ACTIVE: "active", auth.STAGE_REJECTED: "rejected",
+                auth.STAGE_CHANGE_REQUESTED: "change_req_maker"}
 
 
-def _rejections_reader(cursor, vendor_id):
-    cursor.execute(
-        "SELECT rejection_id, round_no, rejected_by_role, overall_remark, rejected_at, resubmitted_at FROM vendor_rejection WHERE vendor_id = %s",
-        (vendor_id,),
-    )
-    return cursor.fetchall()
+def _stamp(text):
+    """An SAP timestamp as the naive UTC text the bell's dates use, or None."""
+    return customer_home._iso(central_agreements.local(central_agreements.when(text))) if text else None
+
+
+def _json(value):
+    if isinstance(value, dict):
+        return value
+    try:
+        found = json.loads(value) if value else {}
+    except (TypeError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def _onboarding_records(vendor_id, stage):
+    """The application for the bell: the customer's status and dates (T009) and the vendor's history (T030). A return is open until
+    a later resubmission or correction. PROVISIONAL: the old return rows are not in SAP; a return is read from its T030 event."""
+    me = sap_customers.get(vendor_id) or {}
+    names = sap_core.P_EVENT
+    audit, rejections = [], []
+    for row in sap_core.history("CUSTOMER", vendor_id, top=500):
+        action, at = row.get(names["action"]), _stamp(row.get(names["at"]))
+        if action in VENDOR_ACTIONS:
+            audit.append({"id": row.get(names["seq_no"]), "action": action, "actor": row.get(names["actor_role"]),
+                          "after_value": row.get(names["after_json"]), "created_at": at})
+        if action in ("returned", "returned_for_correction"):
+            rejections.append({"rejection_id": row.get(names["seq_no"]), "round_no": row.get(names["round"]),
+                               "rejected_by_role": row.get(names["actor_role"]), "overall_remark": row.get(names["remark"]),
+                               "rejected_at": at, "resubmitted_at": None})
+    for r in rejections:
+        r["resubmitted_at"] = next((a["created_at"] for a in audit if a["action"] in ("resubmitted", "corrected")
+                                    and (a["created_at"] or "") > (r["rejected_at"] or "")), None)
+    vendor = {"status": STAGE_STATUS.get(stage, ""), "submission_round": me.get("submission_round") or 1,
+              "submitted_at": _stamp(me.get("submitted_at")), "updated_at": None}
+    return {"vendor": vendor, "audit": audit, "rejections": rejections}
 
 
 def _submitted_title(round_no):
@@ -214,7 +208,7 @@ def onboarding_items(records, rejections, stage, today):
     approved_seen = False
     sap_on = None
     for a in records.get("audit") or []:
-        after = customer_home._json(a.get("after_value")) or {}
+        after = _json(a.get("after_value")) or {}
         after_status = str(after.get("status") or "").strip().lower() if isinstance(after, dict) else ""
         on, at, role = _day(a["created_at"]), _at(a["created_at"]), _role(a.get("actor"))
         item_id, action = f"onb-a{a['id']}", a["action"]
@@ -276,8 +270,8 @@ AGREEMENT_EVENTS = {
 }
 
 
-def _agreement_reader(cursor, vendor_id):
-    """Issued / signed moments of the agreements LAS Central holds (the portal stores none)."""
+def _agreement_reader(vendor_id):
+    """Issued / signed moments of the agreements SAP holds (the portal stores none)."""
     return [{**r, "created_at": central_agreements.local(r["created_at"])} for r in central_agreements.events(vendor_id)]
 
 
@@ -302,136 +296,14 @@ def agreement_items(rows, stage, today):
     return items
 
 
-# --- invoices ---------------------------------------------------------------------------------------------------------
-
-# invoices.status (lower case) -> (stage, tone, how the step reads after "Invoice <no>").
-INVOICE_STAGES = {
-    "pending": ("maker", "pending", "is with the maker for review"),
-    "pending approval": ("checker", "pending", "was sent to the checker for approval"),
-    "sent for approval": ("checker", "pending", "was sent to the checker for approval"),
-    "pending authorization": ("authorizer", "pending", "is with the authorizer for final approval"),
-    "approved": ("approved", "approved", "was approved"),
-    "returned to vendor": ("returned", "back", "was returned to you for correction"),
-    "rejected": ("rejected", "rejected", "was not approved"),
-}
-INVOICE_ACTIONS = ("status_changed", "returned", "rejected", "replaced")
-
-
-def _invoice_reader(cursor, vendor_id):
-    ids = customer_home.deps["invoice_ids"](cursor, vendor_id)
-    invoices, audit = [], []
-    for start in range(0, len(ids), 200):
-        chunk = ids[start:start + 200]
-        marks = ", ".join(["%s"] * len(chunk))
-        cursor.execute(f"SELECT id, invoice_number, status, created_at, updated_at FROM invoices WHERE id IN ({marks})", chunk)
-        invoices += cursor.fetchall()
-        cursor.execute(
-            f"SELECT id, entity_id, action, actor, after_value, created_at FROM audit_log WHERE entity_type = 'invoice' "
-            f"AND entity_id IN ({marks}) AND action IN ({', '.join(['%s'] * len(INVOICE_ACTIONS))})",
-            (*[str(i) for i in chunk], *INVOICE_ACTIONS),
-        )
-        audit += cursor.fetchall()
-    return {"ids": ids, "invoices": invoices, "audit": audit}
-
-
-def _invoice_return_reader(ids):
-    def reader(cursor):
-        rows = []
-        for start in range(0, len(ids), 200):
-            chunk = ids[start:start + 200]
-            cursor.execute(
-                f"SELECT return_id, invoice_id, outcome, returned_by_role, returned_to, returned_at, resolved_at FROM invoice_return "
-                f"WHERE invoice_id IN ({', '.join(['%s'] * len(chunk))})",
-                chunk,
-            )
-            rows += cursor.fetchall()
-        return rows
-    return reader
-
-
-def invoice_items(records, returns, today):
-    """Each invoice's stages. `returns` is invoice_return's rows, or None when that table cannot be read."""
-    # "Invoice <no>", or "An invoice" for one uploaded without a number.
-    numbers = {str(i["id"]): f"Invoice {i['invoice_number']}" if i.get("invoice_number") else "An invoice" for i in records["invoices"]}
-    by_invoice = {str(i["id"]): [] for i in records["invoices"]}
-    status_of = {str(i["id"]): str(i.get("status") or "").strip().lower() for i in records["invoices"]}
-    for inv in records["invoices"]:
-        key = str(inv["id"])
-        by_invoice[key].append(_item(f"inv-{key}-uploaded", "invoices", "submitted", "pending", f"{numbers[key]} was uploaded",
-                                     _day(inv["created_at"]), "/invoices", at=_at(inv["created_at"])))
-
-    def back(key, item_id, outcome, role, returned_to, at, is_open=False):
-        number = numbers.get(key)
-        if outcome == "rejected":
-            return _item(item_id, "invoices", "rejected", "rejected", f"{number} was not approved", _day(at), "/invoices", [_by(role)], at=_at(at))
-        if returned_to == "maker":
-            return _item(item_id, "invoices", "maker", "back", f"{number} was sent back to the maker", _day(at), "/invoices", [_by(role)], at=_at(at))
-        return _item(item_id, "invoices", "returned", "back", f"{number} was returned to you for correction", _day(at), "/invoices",
-                     [_by(role)], kind="action" if is_open else "update", at=_at(at), pinned=is_open)
-
-    if returns is not None:
-        open_return = {}
-        for r in returns:
-            key = str(r["invoice_id"])
-            if r["outcome"] == "returned" and r.get("returned_to") == "vendor" and r.get("resolved_at") is None:
-                open_return[key] = max(open_return.get(key, ""), _at(r["returned_at"]))
-        for r in returns:
-            key = str(r["invoice_id"])
-            if key not in by_invoice:
-                continue
-            is_open = status_of[key] == "returned to vendor" and open_return.get(key) == _at(r["returned_at"]) and r.get("resolved_at") is None
-            by_invoice[key].append(back(key, f"inv-{key}-r{r['return_id']}", r["outcome"], _role(r.get("returned_by_role")),
-                                        r.get("returned_to"), r["returned_at"], is_open))
-    for a in records["audit"]:
-        key = str(a["entity_id"])
-        if key not in by_invoice:
-            continue
-        after = customer_home._json(a.get("after_value")) or {}
-        after = after if isinstance(after, dict) else {}
-        number, on, at = numbers.get(key), _day(a["created_at"]), _at(a["created_at"])
-        if a["action"] == "status_changed":
-            spec = INVOICE_STAGES.get(str(after.get("status") or "").strip().lower())
-            # A return or rejection is told by its own record, with who did it.
-            if spec and spec[0] not in ("returned", "rejected"):
-                stage_key, tone, phrase = spec
-                by_invoice[key].append(_item(f"inv-{key}-a{a['id']}", "invoices", stage_key, tone, f"{number} {phrase}", on, "/invoices", at=at))
-        elif a["action"] == "replaced":
-            by_invoice[key].append(_item(f"inv-{key}-a{a['id']}", "invoices", "submitted", "pending", f"A corrected copy of {number[0].lower() + number[1:]} was submitted",
-                                         on, "/invoices", at=at))
-        elif returns is None:
-            returned_to = str(after.get("returned_to") or "vendor").strip().lower()
-            is_open = a["action"] == "returned" and status_of[key] == "returned to vendor" and returned_to != "maker"
-            by_invoice[key].append(back(key, f"inv-{key}-a{a['id']}", "rejected" if a["action"] == "rejected" else "returned",
-                                        _role(a.get("actor")), returned_to, a["created_at"], is_open))
-    items = []
-    for inv in records["invoices"]:
-        key = str(inv["id"])
-        events = by_invoice[key]
-        if returns is None:
-            # Without invoice_return only the newest return can be the open one.
-            opens = sorted((e for e in events if e["kind"] == "action"), key=lambda e: e["_at"])
-            for e in opens[:-1]:
-                e.update(kind="update", _pinned=False)
-        newest = max(events, key=lambda e: e["_at"], default=None)
-        spec = INVOICE_STAGES.get(status_of[key])
-        if spec and not (newest and newest["stage"] == spec[0]) and not any(e["kind"] == "action" for e in events):
-            stage_key, tone, phrase = spec
-            action = stage_key == "returned"
-            changed = inv.get("updated_at") or inv["created_at"]
-            events.append(_item(f"inv-{key}-now-{stage_key}", "invoices", stage_key, tone, f"{numbers[key]} {phrase}", _day(changed),
-                                "/invoices", kind="action" if action else "update", at=_at(changed), pinned=action))
-        items += [e for e in events if e["_pinned"] or _recent(e["on"], today)]
-    return items
-
-
 # --- change requests --------------------------------------------------------------------------------------------------
 
-def _change_request_reader(cursor, vendor_id):
-    cursor.execute(
-        "SELECT request_id, status, requested_at, maker_actioned_at, checker_actioned_at FROM vendor_update_request WHERE vendor_id = %s",
-        (vendor_id,),
-    )
-    return cursor.fetchall()
+def _change_request_reader(vendor_id):
+    p = sap_loans.P_CHANGE_REQ
+    rows = sap_loans.rows("change_req", f"{p['customer']} eq {sap_loans.q(vendor_id)}", top=200, orderby=f"{p['requested_at']} desc")
+    return [{"request_id": r.get(p["id"]), "status": sap_loans.CHANGE_REQUEST_STATUS.get(str(r.get(p["status"]) or "").upper(), ""),
+             "requested_at": _stamp(r.get(p["requested_at"])), "maker_actioned_at": _stamp(r.get(p["maker_at"])),
+             "checker_actioned_at": _stamp(r.get(p["checker_at"]))} for r in rows]
 
 
 def change_request_items(rows, today):
@@ -456,63 +328,59 @@ def change_request_items(rows, today):
     return [i for i in items if i["_pinned"] or _recent(i["on"], today)]
 
 
-# --- loans (LAS) ------------------------------------------------------------------------------------------------------
+# --- drawdowns and loans (SAP) ----------------------------------------------------------------------------------------------
 
-# A LAS stageHistory step -> (chip, tone).
-LAS_STEPS = {
-    "raised": ("maker", "pending"),
-    "with_checker": ("checker", "pending"),
-    "resubmitted": ("checker", "pending"),
-    "returned_to_maker": ("maker", "back"),
-    "approved": ("approved", "approved"),
-    "not_approved": ("rejected", "rejected"),
-    "disbursed": ("disbursed", "approved"),
-    "settled": ("settled", "approved"),
-}
-
-
-def _lower_first(text):
-    return text[:1].lower() + text[1:] if text else text
-
-
-def journey_items(journey, today):
-    """Each sanction's and drawdown's dated steps from LAS's journey (customer-journey.mjs stageHistory)."""
+def drawdown_items(drawdowns, today):
+    """A drawdown SAP has disbursed (it carries a transaction number) and that started recently: "<amount> disbursed to you"."""
     items = []
-    if not journey or not journey.get("onboarded"):
-        return items
-    for kind, rows in (("sanction", journey.get("sanctions") or []), ("drawdown", journey.get("drawdowns") or [])):
-        for x in rows:
-            if kind == "sanction":
-                name = f"Sanction {x['sanctionNo']}" if x.get("sanctionNo") else f"Loan application {x.get('requestNo')}"
-                workflow, to, detail = "loans", "/loans", [x.get("limit") is not None and _money(x["limit"])]
-            else:
-                name = f"Drawdown request {x.get('requestNo')}"
-                workflow, to = "drawdowns", "/drawdowns"
-                detail = [x.get("amount") is not None and _money(x["amount"]), x.get("drawdownNo") and f"Disbursement No. {x['drawdownNo']}"]
-            for seq, step in enumerate(x.get("stageHistory") or []):
-                spec = LAS_STEPS.get(step.get("key"))
-                on = str(step.get("on") or "")[:10]
-                if not spec or not _recent(on, today):
-                    continue
-                chip, tone = spec
-                title, extra = f"{name} {_lower_first(step.get('label') or '')}", []
-                if step["key"] == "with_checker":
-                    # The Maker's send for approval, in the customer's words with the number they can quote (2026-11-24).
-                    title, extra = _submitted_for_approval(kind, x)
-                item = _item(f"{kind}-{x['id']}-{step['key']}", workflow, chip, tone, title, on, to, [*detail, *extra], at=f"{on}~{seq:02d}")
-                # Which application and step this is, so the screens can leave it out when LAS has pushed that very step.
-                item["ref"], item["step"] = str(x["id"]), step["key"]
-                items.append(item)
+    for d in drawdowns or []:
+        on = str(d.get("startDate") or "")[:10]
+        if not d.get("transactionNo") or not _recent(on, today):
+            continue
+        items.append(_item(f"disbursed-{d['transactionNo']}", "drawdowns", "disbursed", "approved", f"{_money(d['amount'])} disbursed to you",
+                           on, "/drawdowns", [f"Disbursement No. {d['transactionNo']}"]))
     return items
 
 
-def _submitted_for_approval(kind, x):
-    """(title, extra detail lines) for the Maker's send of a sanction request or a drawdown request to the Checker."""
-    no = x.get("requestNo")
-    extra = [no and f"Application ID {no}", x.get("sanctionNo") and f"Sanction No. {x['sanctionNo']}"]
-    if kind == "sanction":
-        return f"Your Sanction Request {no} has been submitted for approval by LAS Maker", extra
-    return f"Your Drawdown Request {no} has been submitted for approval", extra
+def _drawdowns(vendor_id):
+    me = sap_loans.customer(vendor_id) or {}
+    if not me.get("business_partner"):
+        return []
+    return [sap_loans.drawdown_item(r) for r in sap_loans.rows("drawdown", sap_loans.customer_filter("drawdown", me), orderby="StartDate desc")]
+
+
+def _finance(vendor_id, today):
+    """sap_loans.finance with what the bell reads: each schedule line's overdue status, the overdue amount and the next due
+    instalment (SAP's finance answer has no summary of its own)."""
+    body = sap_loans.finance(vendor_id)
+    schedule = []
+    for line in body.get("schedule") or []:
+        due = str(line.get("dueDate") or "")[:10]
+        outstanding = float(line.get("outstanding") or 0)
+        status = "overdue" if outstanding > 0 and due and due < today.isoformat() else line.get("status")
+        schedule.append({**line, "dueDate": due, "status": status})
+    unpaid = [line for line in schedule if float(line.get("outstanding") or 0) > 0]
+    overdue = round(sum(float(line["outstanding"]) for line in unpaid if line["status"] == "overdue"), 2)
+    upcoming = sorted((line for line in unpaid if line["status"] != "overdue" and line["dueDate"]), key=lambda line: line["dueDate"])
+    next_due = None
+    if upcoming:
+        day = upcoming[0]["dueDate"]
+        next_due = {"date": day, "total": round(sum(float(line["outstanding"]) for line in upcoming if line["dueDate"] == day), 2)}
+    return {**body, "onboarded": True, "schedule": schedule, "summary": {"overdue": overdue or None, "nextDue": next_due}}
+
+
+def _refund_requests(vendor_id):
+    """The customer's refund requests in SAP (T054), in the shape refund_items reads. PROVISIONAL: a request's step history is not
+    in SAP yet, so only its status and dates are read."""
+    return [{"id": r.get("RefundReqId"), "status": r.get("Status"), "amount": float(r.get("Amount") or 0),
+             "requestedAt": _stamp(r.get("RequestedAt")), "remark": r.get("Remarks"), "lines": [], "history": []}
+            for r in sap_loans.rows("refund_req", f"CustomerId eq {sap_loans.q(vendor_id)}", top=200, orderby="RequestedAt desc")]
+
+
+def _closure_requests(vendor_id):
+    """The customer's loan-closure requests in SAP (T049), in the shape closure_items reads."""
+    return [{"id": r.get("ClosureReqId"), "sanctionNo": r.get("SanctionNo"), "requestedAt": _stamp(r.get("RequestedAt")), "history": []}
+            for r in sap_loans.rows("closure_req", f"CustomerId eq {sap_loans.q(vendor_id)}", top=200, orderby="RequestedAt desc")]
 
 
 # --- refund and loan-closure requests (LAS) ---------------------------------------------------------------------------
@@ -568,41 +436,12 @@ def closure_items(requests, today):
     return items
 
 
-def las_invoice_items(journey, today):
-    """The invoices LAS issued (journey.invoices, with SAP's invoice number): "<No.> issued", dated by the invoice (else its due
-    date). The customer's own uploaded invoices are the invoice_items above; these open on the same Invoice screen."""
-    items = []
-    if not journey or not journey.get("onboarded"):
-        return items
-    for inv in journey.get("invoices") or []:
-        on = str(inv.get("invoiceDate") or inv.get("dueDate") or "")[:10]
-        if not _recent(on, today) or not inv.get("id"):
-            continue
-        name = f"Invoice {inv['invoiceNo']}" if inv.get("invoiceNo") else f"{inv.get('title') or 'Invoice'} invoice"
-        detail = [inv.get("amount") is not None and _money(inv["amount"]), inv.get("dueDate") and f"Due {inv['dueDate'][:10]}",
-                  inv.get("drawdownNo") and f"Drawdown {inv['drawdownNo']}"]
-        items.append(_item(f"lasinv-{inv['id']}", "invoices", "issued", "pending", f"{name} was issued", on, "/invoices", detail, at=f"{on}~"))
-    return items
-
-
-def finance_items(finance, today, with_stages=True):
+def finance_items(finance, today):
     """Payments and dues from LAS's finance answer (customer-finance.mjs); with_stages False adds the sanction, drawdown and
     disbursement news the journey would otherwise tell (when the journey could not be read)."""
     items = []
     if not finance or not finance.get("onboarded"):
         return items
-    if not with_stages:
-        for f in finance.get("facilities") or []:
-            if _recent(f.get("sanctionDate"), today):
-                items.append(_item(f"sanction-{f['sanctionNo']}", "loans", "approved", "approved", f"Sanction {f['sanctionNo']} approved",
-                                   f["sanctionDate"], "/loans", [_money(f["sanctionedAmount"])]))
-        for d in finance.get("drawdowns") or []:
-            if d.get("status") in ("approved", "disbursed") and _recent(d.get("approvedOn"), today):
-                items.append(_item(f"drawdown-{d['applicationNo']}", "drawdowns", "approved", "approved", f"Drawdown request {d['applicationNo']} approved",
-                                   d["approvedOn"], "/drawdowns", [_money(d["requestedAmount"]), d.get("disbursementNo") and f"Disbursement No. {d['disbursementNo']}"]))
-            if d.get("status") == "disbursed" and _recent(d.get("disbursedOn"), today):
-                items.append(_item(f"disbursed-{d['disbursementNo']}", "drawdowns", "disbursed", "approved", f"{_money(d['disbursedAmount'])} disbursed to you",
-                                   d["disbursedOn"], "/drawdowns", [f"Disbursement No. {d['disbursementNo']}"]))
     for p in finance.get("payments") or []:
         status, on = p.get("status"), p.get("paymentDate") or ""
         ref = [p.get("reference") and f"Ref. {p['reference']}"]
@@ -654,123 +493,60 @@ def _allocation_items(payment, today):
     return items
 
 
-def _journey(vendor_id):
-    """LAS's journey for this customer (customer-journey.mjs), or None when it cannot be read; the reason is logged."""
-    try:
-        response = customer_journey._las("/journey", params={"portalId": vendor_id})
-        body = response.json() if response.status_code == 200 else None
-    except (customer_journey.LasUnavailable, ValueError) as err:
-        log.warning("NOTIFICATION_JOURNEY_UNAVAILABLE vendor=%s: %s", vendor_id, err)
-        return None
-    if not isinstance(body, dict):
-        log.warning("NOTIFICATION_JOURNEY_UNAVAILABLE vendor=%s: LAS answered HTTP %s", vendor_id, response.status_code)
-        return None
-    return body
-
-
 # --- the feed ---------------------------------------------------------------------------------------------------------
 
 def _read_ids(vendor_id):
-    """The ids this customer has read, or None while the table is not there (customer_notification_read.sql not run)."""
-    conn = cursor = None
+    """The ids this customer has read (T035 read marks), or None when SAP cannot be read (logged)."""
     try:
-        conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute("SELECT notification_id FROM customer_notification_read WHERE vendor_id = %s", (vendor_id,))
-        return {row[0] for row in cursor.fetchall()}
-    except MySQLError as err:
-        log.warning("NOTIFICATION_READ_STATE_UNAVAILABLE vendor=%s: %s", vendor_id, err)
-        return None
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
-
-
-def _requests(module, vendor_id):
-    """The customer's requests as LAS lists them (refunds, loan closures), or None when LAS cannot be asked; the reason is logged."""
-    try:
-        return module._read(module.REQUESTS_PATH, "requests", vendor_id)["requests"]
-    except customer_journey.LasUnavailable as err:
-        log.warning("NOTIFICATION_REQUESTS_UNAVAILABLE vendor=%s %s: %s", vendor_id, module.__name__.rsplit(".", 1)[-1], err)
+        return sap_loans.read_marks(vendor_id)
+    except sap_client.SapError as err:
+        log.warning("NOTIFICATION_READ_STATE_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
         return None
 
 
-def _items():
-    vendor_id, stage = g.vendor["vendor_id"], g.vendor["stage"]
-    if stage != auth.STAGE_ACTIVE:
-        return _feed(vendor_id, stage, None)
-    # LAS only knows an active customer; its reads (SAP behind them) run side by side.
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        las = {"refund_requests": pool.submit(_requests, customer_refund_requests, vendor_id),
-               "closure_requests": pool.submit(_requests, customer_loan_closure, vendor_id)}
-        return _feed(vendor_id, stage, pool.submit(_journey, vendor_id), las)
+def _iso_now():
+    return customer_home._iso(datetime.now(timezone.utc))
 
 
-# The LAS request lists the bell reads, by the name `unavailable` gives them, with how each makes its items.
-LAS_REQUESTS = {"refund_requests": refund_items, "closure_requests": closure_items}
-
-
-def _feed(vendor_id, stage, journey, las=None):
-    """The items and the sources that could not be read; `journey` is the pending LAS journey read (active customers), `las` the
-    pending reads of LAS's refund and loan-closure requests ({name: future})."""
-    today = date.today()
+def _feed(vendor_id, stage, today):
+    """The items and the sources that could not be read."""
     items, unavailable = [], []
-    active = journey is not None
 
     def read(name, reader):
-        found, ok = customer_home._read(name, lambda cursor: reader(cursor, vendor_id))
+        found, ok = customer_home._read(name, reader)
         if not ok:
             unavailable.append(name)
         return found if ok else None
 
-    records = read("onboarding", _onboarding_reader)
+    records = read("onboarding", lambda: _onboarding_records(vendor_id, stage))
     if records is not None:
-        rejections, ok = customer_home._read("onboarding", lambda cursor: _rejections_reader(cursor, vendor_id))
-        if not ok and "onboarding" not in unavailable:
-            unavailable.append("onboarding")
-        items += onboarding_items(records, rejections or [], stage, today)
-    agreements = read("agreement", _agreement_reader)
+        items += onboarding_items(records, records["rejections"], stage, today)
+    agreements = read("agreement", lambda: _agreement_reader(vendor_id))
     if agreements is not None:
         signing = agreement_items(agreements, stage, today)
         if any(i["kind"] == "action" for i in signing):
             # The agreement's own item asks for the signature; the application's stage need not ask again.
-            items = [i for i in items if not (i["id"].startswith("onb-now-agreement"))]
+            items = [i for i in items if not i["id"].startswith("onb-now-agreement")]
         items += signing
-    if active:
-        invoices = read("invoice", _invoice_reader)
-        if invoices is not None:
-            returns, ok = customer_home._read("invoice", _invoice_return_reader(invoices["ids"])) if invoices["ids"] else ([], True)
-            items += invoice_items(invoices, returns if ok else None, today)
-        changes = read("change_request", _change_request_reader)
+    communications = read("communications", lambda: _communications(vendor_id))
+    if communications is not None:
+        items += communication_items(communications, today)
+    if stage == auth.STAGE_ACTIVE:
+        changes = read("change_request", lambda: _change_request_reader(vendor_id))
         if changes is not None:
             items += change_request_items(changes, today)
-        finance, status = customer_finance._finance()
-        try:
-            journey_body = journey.result()
-        except Exception as err:  # noqa: BLE001 - whatever went wrong, the rest of the bell still shows
-            log.warning("NOTIFICATION_JOURNEY_UNAVAILABLE vendor=%s: %s", vendor_id, err)
-            journey_body = None
-        if journey_body is None:
-            unavailable.append("loan_stages")
-        else:
-            items += journey_items(journey_body, today)
-            items += las_invoice_items(journey_body, today)
-        if status == 200:
-            items += finance_items(finance, today, with_stages=journey_body is not None)
-        else:
-            unavailable.append("loans")
-        for name, pending in (las or {}).items():
-            try:
-                rows = pending.result()
-            except Exception as err:  # noqa: BLE001 - a request list that cannot be read never hides the rest of the bell
-                log.warning("NOTIFICATION_REQUESTS_UNAVAILABLE vendor=%s %s: %s", vendor_id, name, err)
-                rows = None
-            if rows is None:
-                unavailable.append(name)
-            else:
-                items += LAS_REQUESTS[name](rows, today)
+        finance = read("loans", lambda: _finance(vendor_id, today))
+        if finance is not None:
+            items += finance_items(finance, today)
+        drawdowns = read("drawdowns", lambda: _drawdowns(vendor_id))
+        if drawdowns is not None:
+            items += drawdown_items(drawdowns, today)
+        refunds = read("refund_requests", lambda: _refund_requests(vendor_id))
+        if refunds is not None:
+            items += refund_items(refunds, today)
+        closures = read("closure_requests", lambda: _closure_requests(vendor_id))
+        if closures is not None:
+            items += closure_items(closures, today)
     # What needs the customer first, then the rest; newest first within each; at most MAX_ITEMS.
     unique = {}
     for item in items:
@@ -786,6 +562,31 @@ def _feed(vendor_id, stage, journey, las=None):
     return items, unavailable
 
 
+def _communications(vendor_id):
+    """The customer's communications in SAP (T033), newest first (imported here: notification_center imports this module)."""
+    from portal.api.customer import notification_center
+    return notification_center._communications(vendor_id, limit=MAX_ITEMS)
+
+
+def communication_items(rows, today):
+    """A communication LAS sent the customer recently (T033 SentAt): one bell item, id comm-<n>, the id its read mark is kept under
+    in the Notification Center. PROVISIONAL: the bell does not yet compare against a 'last checked' time; it shows recent ones."""
+    from portal.api.customer import notification_center
+    items = []
+    for row in rows or []:
+        on = _day(row.get("sent_at"))
+        if not _recent(on, today):
+            continue
+        items.append(_item(f"comm-{row['notification_id']}", "communications", "notice", "update", row.get("subject") or "New notice",
+                           on, notification_center._record_link(row), [row.get("sent_to") and f"Sent to {row['sent_to']}"],
+                           at=_at(row.get("sent_at"))))
+    return items
+
+
+def _items():
+    return _feed(g.vendor["vendor_id"], g.vendor["stage"], date.today())
+
+
 @bp.get("/vendors/me/notifications")
 @auth.vendor_required()
 def my_notifications():
@@ -793,40 +594,28 @@ def my_notifications():
     read = _read_ids(g.vendor["vendor_id"])
     for item in items:
         item["read"] = bool(read and item["id"] in read)
-    return jsonify({"items": items, "unread": sum(not i["read"] for i in items), "readState": read is not None, "unavailable": unavailable}), 200
+    return jsonify({"items": items, "unread": sum(not i["read"] for i in items), "readState": read is not None,
+                    "unavailable": unavailable}), 200
 
 
 @bp.post("/vendors/me/notifications/read")
 @auth.vendor_required()
 def mark_read():
     data = request.get_json(silent=True) or {}
+    vendor_id = g.vendor["vendor_id"]
     if data.get("all") is True:
         ids = [i["id"] for i in _items()[0]]
     else:
         ids = data.get("ids")
         if not isinstance(ids, list) or not ids or len(ids) > MAX_IDS or not all(isinstance(i, str) and _ID.match(i) for i in ids):
             return jsonify({"error": f"Send the ids to mark read (1 to {MAX_IDS})."}), 400
-    vendor_id = g.vendor["vendor_id"]
     already = _read_ids(vendor_id)
     if already is None:
         return jsonify({"error": "Read status can't be saved right now."}), 503
     new = [i for i in dict.fromkeys(ids) if i not in already]
-    conn = cursor = None
     try:
-        conn = get_connection()
-        cursor = conn.cursor()
-        for item_id in new:
-            cursor.execute(
-                "INSERT INTO customer_notification_read (vendor_id, notification_id, read_at) VALUES (%s, %s, NOW())",
-                (vendor_id, item_id),
-            )
-        conn.commit()
-    except MySQLError as err:
-        log.warning("NOTIFICATION_MARK_READ_FAILED vendor=%s: %s", vendor_id, err)
+        sap_loans.mark_read(vendor_id, new, _iso_now())
+    except sap_client.SapError as err:
+        log.warning("NOTIFICATION_MARK_READ_FAILED vendor=%s: %s", vendor_id, err.code)
         return jsonify({"error": "Read status can't be saved right now."}), 503
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
     return jsonify({"marked": len(new)}), 200

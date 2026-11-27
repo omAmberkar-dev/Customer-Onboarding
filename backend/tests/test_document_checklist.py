@@ -178,53 +178,94 @@ def test_every_configured_type_id_has_the_shared_format():
     assert {"pan", "aadhaar", "gstin", "bank", "cin", "other"} <= set(dc.known_types())
 
 
-# ---- The store: audit_log, no portal table ----------------------------------------------------------------------------------
+# ---- The store: SAP (T023 people, T009 legal entity type), faked here -----------------------------------------------------------
 
-class FakeLog:
+class FakeSap:
+    """Stands in for sap_client / sap_customers: T023 rows kept per customer (row by row, as SAP has no replace action), the T009 legal
+    entity type, and a count of writes."""
+
     def __init__(self):
-        self.rows = []
+        self.people, self.entity, self.writes = {}, "", 0
 
-    def latest(self, vendor_id, action):
-        rows = [r for r in self.rows if r[0] == vendor_id and r[1] == action]
-        return json.loads(json.dumps(rows[-1][2])) if rows else None
+    def query(self, service, entity, **kwargs):
+        customer = kwargs["filter"].split("'")[1]
+        return [dict(row) for row in self.people.get(customer, [])], None
 
-    def write(self, vendor_id, action, after, cursor=None):
-        self.rows.append((vendor_id, action, json.loads(json.dumps(after, default=str))))
+    def post(self, service, path, body, **kwargs):
+        self.writes += 1
+        self.people.setdefault(body["RequestID"], []).append(dict(body))
+        return {}, None
+
+    def patch(self, service, path, body, etag, **kwargs):
+        self.writes += 1
+        customer, number = path.split("'")[1], path.split("'")[3]
+        for row in self.people[customer]:
+            if row["RowNo"] == number:
+                row.update(body)
+        return {}, None
+
+    def delete(self, service, path, etag, **kwargs):
+        self.writes += 1
+        customer, number = path.split("'")[1], path.split("'")[3]
+        self.people[customer] = [row for row in self.people[customer] if row["RowNo"] != number]
+        return {}, None
+
+    def get(self, request_id):
+        return {"legal_entity_type": self.entity, "etag": "W/1"}
+
+    def patch_customer(self, request_id, values, etag):
+        self.writes += 1
+        self.entity = values["legal_entity_type"]
+        return {}, "W/2"
 
 
 @pytest.fixture()
 def log(monkeypatch):
-    fake = FakeLog()
-    monkeypatch.setattr(ki, "_latest", fake.latest)
-    monkeypatch.setattr(ki, "_write", fake.write)
+    from portal.integrations import sap_client
+    from portal.services import sap_customers
+    fake = FakeSap()
+    monkeypatch.setattr(sap_client, "query", fake.query)
+    monkeypatch.setattr(sap_client, "post", fake.post)
+    monkeypatch.setattr(sap_client, "patch", fake.patch)
+    monkeypatch.setattr(sap_client, "delete", fake.delete)
+    monkeypatch.setattr(sap_customers, "get", fake.get)
+    monkeypatch.setattr(sap_customers, "patch", fake.patch_customer)
     return fake
 
 
-def test_the_people_round_trip_through_the_log_and_an_unchanged_save_writes_nothing(log):
+def test_the_people_round_trip_through_sap_and_an_unchanged_save_writes_nothing(log):
     payload = [{"pan": PAN_A, "name": "Asha Rao", "mobile": "9876543210", "address": {"addressLine1": "1 MG Road", "city": "Pune", "state": "MH", "pinCode": "411001"}}]
-    kept, error = ki.save(7, "Partnership", payload)
-    assert error is None and len(log.rows) == 1
-    assert ki.load(7)[0]["pan"] == PAN_A and ki.load(7)[0]["mobile"] == "+919876543210"
-    ki.save(7, "Partnership", payload)
-    assert len(log.rows) == 1  # autosave does not fill the log
+    kept, error = ki.save("CR1", "Partnership", payload)
+    assert error is None and log.writes == 1 and len(log.people["CR1"]) == 1
+    assert ki.load("CR1")[0]["pan"] == PAN_A and ki.load("CR1")[0]["mobile"] == "+919876543210"
+    ki.save("CR1", "Partnership", payload)
+    assert log.writes == 1  # autosave does not write to SAP again
 
 
 def test_absent_keeps_empty_clears_and_a_changed_pan_loses_verification(log):
     proof = ki.issue_attestation(ki.CHECK_PAN, PAN_A)
-    ki.save(7, "Partnership", [{"pan": PAN_A, "name": "Asha Rao", "attestation": proof}])
-    assert ki.load(7)[0]["pan_verified"] == 1
-    ki.save(7, "Partnership", [{"pan": PAN_A, "name": "Asha Rao"}])
-    assert ki.load(7)[0]["pan_verified"] == 1                   # the same PAN stays verified
-    ki.save(7, "Partnership", [{"pan": PAN_B, "name": "Asha Rao"}])
-    assert ki.load(7)[0]["pan_verified"] == 0                   # a changed PAN loses it
-    ki.replace(7, [])
-    assert ki.load(7) == []
+    ki.save("CR1", "Partnership", [{"pan": PAN_A, "name": "Asha Rao", "attestation": proof}])
+    assert ki.load("CR1")[0]["pan_verified"] == 1
+    ki.save("CR1", "Partnership", [{"pan": PAN_A, "name": "Asha Rao"}])
+    assert ki.load("CR1")[0]["pan_verified"] == 1               # the same PAN stays verified
+    ki.save("CR1", "Partnership", [{"pan": PAN_B, "name": "Asha Rao"}])
+    assert ki.load("CR1")[0]["pan_verified"] == 0               # a changed PAN loses it
+    ki.replace("CR1", [])
+    assert ki.load("CR1") == []
+
+
+def test_a_shorter_list_updates_in_place_then_deletes_the_rest_and_never_passes_through_empty(log):
+    people = [{"pan": PAN_A, "name": "Asha Rao"}, {"pan": PAN_B, "name": "Ben Rao"}]
+    ki.save("CR1", "Partnership", people)
+    assert [r["RowNo"] for r in log.people["CR1"]] == ["01", "02"]
+    ki.save("CR1", "Partnership", people[:1])
+    assert [r["RowNo"] for r in log.people["CR1"]] == ["01"] and log.people["CR1"][0]["Pan"] == PAN_A
 
 
 def test_the_legal_entity_type_is_kept_as_listed_and_only_written_when_it_changes(log):
-    ki.save_entity(7, "pvt ltd")
-    assert ki.load_entity(7) == "Private limited company" and len(log.rows) == 1
-    ki.save_entity(7, "Private limited company")
-    assert len(log.rows) == 1
-    ki.save_entity(7, "")
-    assert ki.load_entity(7) == "" and len(log.rows) == 2
+    ki.save_entity("CR1", "pvt ltd")
+    assert ki.load_entity("CR1") == "Private limited company" and log.writes == 1
+    ki.save_entity("CR1", "Private limited company")
+    assert log.writes == 1
+    ki.save_entity("CR1", "")
+    assert ki.load_entity("CR1") == "" and log.writes == 2

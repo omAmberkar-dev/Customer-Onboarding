@@ -1,17 +1,13 @@
 """Profile update requests by an active customer, reviewed by LAS's maker and checker.
 
-Moved out of app.py (2026-11-17 restructure); behaviour unchanged."""
+The customer's record is read from SAP's T009 (sap_customers); the request is a T044 change request (update_requests). Nothing is stored
+here. Moved out of app.py (2026-11-17 restructure); behaviour unchanged."""
 
-from flask import Blueprint, jsonify, request
-from mysql.connector import Error as MySQLError
+from flask import Blueprint, g, jsonify, request
 
 from portal.core import auth
-from portal.core.db import error_response, get_connection
-from portal.services import agreement_hold, update_requests
-from portal.api.las import change_requests_review
-from portal.integrations import las_mail, shared_services, verification
-from portal.services import demat, vendors
-from portal.api.onboarding import onboarding
+from portal.integrations import las_mail, sap_client, shared_services, verification
+from portal.services import agreement_hold, demat, sap_customers, update_requests, vendors
 from portal.integrations.shared_services import _now_ist_text
 from portal.services.vendors import FRONTEND_BASE_URL, MAKER_EMAIL, REVIEW_DAYS, SUPPORT_EMAIL, clear_hidden_msme_fields
 
@@ -28,9 +24,9 @@ PROFILE_FIELDS = [
 
 
 def _requestable():
-    """The fields a customer may ask to change: the profile's, and the Demat details when this database holds them (demat_account.sql). The same
-    request, review and audit as every other detail: Demat and Bank changes are rows of the one Change Requests list (2026-11-25)."""
-    return [*PROFILE_FIELDS, *onboarding._demat_fields()]
+    """The fields a customer may ask to change: the profile's, and the Demat details (T009 fields). The same request, review and audit as
+    every other detail: Demat and Bank changes are rows of the one Change Requests list (2026-11-25)."""
+    return [*PROFILE_FIELDS, *demat.FIELDS]
 
 
 # Details that come from the GSTIN / PAN registration and are therefore fixed once set: the portal greys
@@ -53,73 +49,63 @@ def update_vendor():
 @agreement_hold.write_guard
 def create_update_request():
     data = request.get_json(silent=True) or {}
-    vendor_id = data.get("vendor_id")
     details = data.get("details")
-    if vendor_id is None or not isinstance(details, dict):
+    if data.get("vendor_id") in (None, "") or not isinstance(details, dict):
         return jsonify({"error": "vendor_id and details are required"}), 400
+    vendor_id = g.vendor["vendor_id"]
 
-    conn = cursor = None
     try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT * FROM vendor WHERE vendor_id = %s", (vendor_id,))
-        vendor = cursor.fetchone()
-    except MySQLError as err:
-        return error_response(err)
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
+        vendor = sap_customers.get(vendor_id)
+        if vendor is None:
+            return jsonify({"error": "Customer not found"}), 404
+        if vendor["stage"] != auth.STAGE_ACTIVE:
+            return jsonify({"error": "Only active customers can request profile updates"}), 409
 
-    if vendor is None:
-        return jsonify({"error": "Customer not found"}), 404
-    if auth.stage_for(vendor.get("status")) != auth.STAGE_ACTIVE:
-        return jsonify({"error": "Only active customers can request profile updates"}), 409
+        if update_requests.get_open_request(vendor_id):
+            return jsonify({"error": "You already have an update request awaiting review."}), 409
 
-    if update_requests.get_open_request(vendor_id):
-        return jsonify({"error": "You already have an update request awaiting review."}), 409
+        # Details may change only before disbursement; when LAS cannot confirm that, not now (update_requests.disbursement_lock).
+        locked, reason = update_requests.disbursement_lock(vendor_id)
+        if locked:
+            return jsonify({"error": reason, "code": "details_locked"}), 409
 
-    # Details may change only before disbursement; when LAS cannot confirm that, not now (change_requests_review.py).
-    locked, reason = change_requests_review.disbursement_lock(vendor_id)
-    if locked:
-        return jsonify({"error": reason, "code": "details_locked"}), 409
+        requested = {field: details[field] for field in _requestable() if field in details}
+        # Demat values are kept without spaces and in capitals (as saved at onboarding), so an unchanged one is not read as changed.
+        for field in demat.FIELDS:
+            if field in requested and isinstance(requested[field], str):
+                requested[field] = demat.normalise(requested[field]) or None
+        # A changed MSME status drops the field it no longer calls for: a registered MSME its CIN, any other status its Udyam number
+        # (every customer type, 2026-11-16). An unchanged status leaves the stored values alone, so an edit elsewhere never quietly
+        # removes an older record's CIN or Udyam number.
+        if "msme_status" in requested and _norm(requested["msme_status"]) != _norm(vendor.get("msme_status")):
+            clear_hidden_msme_fields(requested, requested["msme_status"])
+        validation_error = vendors._validate_vendor_values(requested, vendor) or demat.validation_error(
+            {**{f: vendor.get(f) for f in demat.FIELDS}, **{f: requested[f] for f in demat.FIELDS if f in requested}})
+        if validation_error:
+            return jsonify({"error": validation_error}), 400
 
-    requested = {field: details[field] for field in _requestable() if field in details}
-    # Demat values are kept without spaces and in capitals (as saved at onboarding), so an unchanged one is not read as changed.
-    for field in demat.FIELDS:
-        if field in requested and isinstance(requested[field], str):
-            requested[field] = demat.normalise(requested[field]) or None
-    # A changed MSME status drops the field it no longer calls for: a registered MSME its CIN, any other status its Udyam number
-    # (every customer type, 2026-11-16). An unchanged status leaves the stored values alone, so an edit elsewhere never quietly
-    # removes an older record's CIN or Udyam number.
-    if "msme_status" in requested and _norm(requested["msme_status"]) != _norm(vendor.get("msme_status")):
-        clear_hidden_msme_fields(requested, requested["msme_status"])
-    validation_error = vendors._validate_vendor_values(requested, vendor) or demat.validation_error(
-        {**{f: vendor.get(f) for f in demat.FIELDS}, **{f: requested[f] for f in demat.FIELDS if f in requested}})
-    if validation_error:
-        return jsonify({"error": validation_error}), 400
+        if not _norm(requested.get("gstin", vendor.get("gstin"))):
+            return jsonify({"error": "GSTIN is required"}), 400
 
-    if not _norm(requested.get("gstin", vendor.get("gstin"))):
-        return jsonify({"error": "GSTIN is required"}), 400
+        changed = [f for f in requested if _norm(requested[f]) != _norm(vendor.get(f))]
+        locked_fields = [f for f in changed if f in LOCKED_PROFILE_FIELDS and _norm(vendor.get(f))]
+        if locked_fields:
+            return jsonify({"error": "These details can't be changed: " + ", ".join(locked_fields)}), 400
+        if not changed:
+            return jsonify({"error": "No changes to submit."}), 400
 
-    changed = [f for f in requested if _norm(requested[f]) != _norm(vendor.get(f))]
-    locked = [f for f in changed if f in LOCKED_PROFILE_FIELDS and _norm(vendor.get(f))]
-    if locked:
-        return jsonify({"error": "These details can't be changed: " + ", ".join(locked)}), 400
-    if not changed:
-        return jsonify({"error": "No changes to submit."}), 400
+        # What was changed and can be verified (an Aadhaar, Udyam or bank account number, ...) must verify now, as it must on the form; what
+        # was left alone is not checked again. Fails closed when the verification service is down.
+        refused = verification.enforce_on_submit({**vendor, **requested}, only=verification.services_changed(changed))
+        if refused:
+            message, status = refused
+            return jsonify({"error": message}), status
 
-    # What was changed and can be verified (an Aadhaar, Udyam or bank account number, ...) must verify now, as it must on the form; what
-    # was left alone is not checked again. Fails closed when the verification service is down.
-    refused = verification.enforce_on_submit({**vendor, **requested}, only=verification.services_changed(changed))
-    if refused:
-        message, status = refused
-        return jsonify({"error": message}), status
-
-    old_values = {f: vendor.get(f) for f in changed}
-    new_values = {f: requested[f] for f in changed}
-    row = update_requests.create_request(vendor_id, old_values, new_values, changed, vendor.get("email"))
+        old_values = {f: vendor.get(f) for f in changed}
+        new_values = {f: requested[f] for f in changed}
+        row = update_requests.create_request(vendor_id, old_values, new_values, changed, vendor.get("email"))
+    except sap_client.SapError as err:
+        return auth.error_response(err)
 
     # Same acknowledgement + "awaiting review" emails a new registration triggers, reused until
     # dedicated update-request templates exist. shared_services._send_email never raises.
@@ -153,11 +139,14 @@ def create_update_request():
 @bp.get("/vendors/update-requests")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 def list_update_requests():
-    vendor_id = request.args.get("vendor_id")
-    if not vendor_id:
+    if not request.args.get("vendor_id"):
         return jsonify({"error": "vendor_id is required"}), 400
     # The LAS users who reviewed it are internal: the customer sees the steps and their dates, not who took them.
-    rows = [{k: v for k, v in row.items() if k not in ("maker_actor", "checker_actor")} for row in update_requests.list_requests(int(vendor_id))]
+    try:
+        rows = [{k: v for k, v in row.items() if k not in ("maker_actor", "checker_actor")}
+                for row in update_requests.list_requests(g.vendor["vendor_id"])]
+    except sap_client.SapError as err:
+        return auth.error_response(err)
     return jsonify(rows), 200
 
 

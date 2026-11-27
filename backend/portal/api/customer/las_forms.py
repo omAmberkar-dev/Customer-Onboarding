@@ -1,103 +1,91 @@
-"""LAS's own New loan application and New drawdown forms in the portal (2026-11-16).
+"""LAS's own New loan application and New drawdown forms in the portal (2026-11-16), served from SAP.
 
-The customer fills in LAS's own forms (frontend/src/las: LAS's form code, copied as it is); their API calls
-come here and go to LAS, which answers with its own handlers for this customer only
-(LAS: controllers/customer-portal-las-forms.controller.mjs). The portal keeps none of it.
+The customer fills in LAS's own forms (frontend/src/las: LAS's form code, copied as it is). Their API calls used to be relayed to LAS; they now
+read SAP directly (SAP-SCHEMA-PLAN §17.3 #8) and the portal keeps none of it.
 
 Customer routes (signed in, active):
-    GET  /vendors/me/las/<path>          one of LAS's read APIs the forms call (ALLOWED, LAS's path under /api/), with the
-                                         same query; LAS's answer and status as they are (the Customer list: this customer)
-    GET  /vendors/me/las-drawdown-context   the drawdown form's workspace: this customer's approved sanctions, what each may
-                                         still draw, their earlier drawdowns, products, the customer record
-    POST /vendors/me/las-sanctions       {"body": <LAS's New loan application as its form submits it>} -> LAS runs its own
-                                         proposalCreate for this customer (the customer fixed by LAS) and the application
-                                         sits with LAS's maker, then its checker -> 201 {"application"}
-LAS's 400 / 404 / 409 / 422 words are passed through with their status; LAS unreachable -> 503.
+    GET  /vendors/me/las/<path>          one of the lookups the forms call (ALLOWED), answered from SAP and kept in the SAP cache table T088
+                                         (scope PICKLIST) for LOOKUP_SECONDS; the Customer list is this customer only
+    GET  /vendors/me/las-drawdown-context   the drawdown form's workspace: this customer's approved sanctions, what each may still draw, their
+                                         earlier drawdowns, the form's fields and choices, the customer record
+    POST /vendors/me/las-sanctions       {"body": <the New loan application as its form submits it>} -> the application is written to SAP like
+                                         a portal application (loan_applications.create_application) -> 201 {"application"}
+A refusal from SAP (4xx) is passed on with its words and status; SAP unreachable -> 503.
 
-LAS is called server to server as customer_journey.py does (LAS_API_URL, X-Portal-Key = PORTAL_JOURNEY_KEY):
-    GET  {LAS}/api/customer-portal/las/<path>?portalId=…   GET {LAS}/api/customer-portal/las-drawdown-context?portalId=
-    POST {LAS}/api/customer-portal/sanctions {"portalId", "body"}
-portalId is always the signed-in customer's vendor id, never taken from the request.
+FSDB (fsdb/rates, fsdb/tickers) holds market prices that only LAS reads: SAP has no copy, so those two lookups answer 503 (see
+loan_applications.PRICES_UNAVAILABLE). PROVISIONAL: the SAP services behind the other lookups are assumptions (LOOKUPS), not read from live SAP.
 """
 import json
 import logging
 
 from flask import Blueprint, g, jsonify, request
 
-from portal.services import agreement_hold, customer_readiness, las_refusals
+from portal.api.customer import drawdowns, loan_applications
 from portal.core import auth
-from portal.api.customer import customer_journey
-from portal.api.customer.customer_journey import LasUnavailable
+from portal.integrations import sap_client
+from portal.services import agreement_hold, sap_core, sap_loans
 
 log = logging.getLogger(__name__)
 
 bp = Blueprint("las_forms", __name__)
 
-# LAS's read APIs the two forms call (src/las/src/api/endpoints.js), by their path under LAS's /api/. Nothing else is asked
-# of LAS through here; LAS keeps the same list (customer-portal-las-forms.controller.mjs MIRRORED).
-ALLOWED = (
-    "sap/company-codes",
-    "sap/business-partners",
-    "sap/product-types",
-    "sap/sanction-collateral-types",
-    "sap/fee-flow-types",
-    "sap/collateral-master",
-    "fsdb/rates",
-    "fsdb/tickers",
-)
-PASS_THROUGH = (400, 404, 409, 422)
+LOOKUP_SECONDS = 600
+# lookup path (as the forms call it) -> (service, entity set) in SAP; None = no source in SAP.
+LOOKUPS = {
+    "sap/company-codes": ("zfs_sd_lassanction", "LasCompanyCode"),
+    "sap/business-partners": "customer",
+    "sap/product-types": ("zfs_sd_lassanction", "LasProductType"),
+    "sap/sanction-collateral-types": ("zfs_sd_lassanction", "LasCollateralType"),
+    "sap/fee-flow-types": ("zapi_fs_las_web_t005_o4", "LasFeeFlowType"),
+    "sap/collateral-master": ("zfs_sd_trmsecclass", "Stock"),
+    "fsdb/rates": None,
+    "fsdb/tickers": None,
+}
+ALLOWED = tuple(LOOKUPS)
 LIST_UNAVAILABLE = "This list can't be loaded right now. Please try again in a little while."
 CONTEXT_UNAVAILABLE = "Your sanctions can't be loaded right now. Please try again in a little while."
-SEND_FAILED = "Your loan application could not be sent to LAS right now. Please try again in a little while."
 MAX_BODY = 200_000
 
 
-def _answer(response, fallback, ok=(200, 201)):
-    """LAS's JSON answer as it is when it is one of `ok` or a refusal the customer may read; else None."""
-    try:
-        body = response.json()
-    except ValueError:
-        return None
-    if response.status_code in ok and isinstance(body, dict):
-        return jsonify(body), response.status_code
-    if response.status_code == 409 and (missing := las_refusals.details_missing(body)):
-        log.info("LAS_DETAILS_MISSING vendor=%s kind=%s", g.vendor["vendor_id"], missing["details"]["kind"])  # a refusal, not a failure
-        return jsonify(missing), 409
-    if response.status_code in PASS_THROUGH:
-        message = body.get("error") if isinstance(body, dict) else None
-        return jsonify({"error": message or fallback}), response.status_code
-    return None
-
-
 def _unavailable(what, message, err):
-    log.warning("LAS_FORMS_UNAVAILABLE %s vendor=%s: %s", what, g.vendor["vendor_id"], err)
+    log.warning("LAS_FORMS_UNAVAILABLE %s vendor=%s: %s", what, g.vendor["vendor_id"], getattr(err, "code", err))
     return jsonify({"error": message}), 503
 
 
 @bp.get("/vendors/me/las/<path:las_path>")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 def las_lookup(las_path):
-    if las_path not in ALLOWED:
+    if las_path not in LOOKUPS:
         return jsonify({"error": "Not found."}), 404
-    params = [(key, value) for key, value in request.args.items(multi=True) if key != "portalId"]
-    params.append(("portalId", str(g.vendor["vendor_id"])))
+    source = LOOKUPS[las_path]
+    if source is None:
+        return _unavailable(las_path, LIST_UNAVAILABLE, "no source in SAP")
     try:
-        response = customer_journey._las(f"/las/{las_path}", params=params)
-    except LasUnavailable as err:
+        if source == "customer":  # the Customer list: only this customer, never anyone else's
+            me = sap_loans.customer(g.vendor["vendor_id"]) or {}
+            return jsonify({"items": [{"businessPartner": me["business_partner"], "name": me.get("vendor_legal_name")}] if me.get("business_partner") else []}), 200
+        key = f"PICK:{las_path}"
+        items = sap_core.cache_get(key)
+        if items is None:
+            service, entity = source
+            items, _ = sap_client.query(service, entity, binding=sap_loans._binding(service), top=2000)
+            sap_core.cache_put(key, "PICKLIST", items, LOOKUP_SECONDS)
+    except sap_client.SapError as err:
         return _unavailable(las_path, LIST_UNAVAILABLE, err)
-    answer = _answer(response, LIST_UNAVAILABLE, ok=(200,))
-    return answer or _unavailable(las_path, LIST_UNAVAILABLE, f"LAS answered HTTP {response.status_code}")
+    return jsonify({"items": items}), 200
 
 
 @bp.get("/vendors/me/las-drawdown-context")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 def las_drawdown_context():
+    vendor_id = g.vendor["vendor_id"]
     try:
-        response = customer_journey._las("/las-drawdown-context", params={"portalId": g.vendor["vendor_id"]})
-    except LasUnavailable as err:
+        options = drawdowns._options(vendor_id)
+        me = sap_loans.customer(vendor_id) or {}
+        earlier = [sap_loans.drawdown_item(r) for r in sap_loans.rows("drawdown", sap_loans.customer_filter("drawdown", me))] if me.get("business_partner") else []
+    except sap_client.SapError as err:
         return _unavailable("drawdown-context", CONTEXT_UNAVAILABLE, err)
-    answer = _answer(response, CONTEXT_UNAVAILABLE, ok=(200,))
-    return answer or _unavailable("drawdown-context", CONTEXT_UNAVAILABLE, f"LAS answered HTTP {response.status_code}")
+    return jsonify({**options, "drawdowns": earlier, "customer": {"businessPartner": me.get("business_partner"), "name": me.get("vendor_legal_name")}}), 200
 
 
 @bp.post("/vendors/me/las-sanctions")
@@ -110,17 +98,5 @@ def las_sanction():
         return jsonify({"error": "The application is missing."}), 400
     if len(json.dumps(form, default=str)) > MAX_BODY:
         return jsonify({"error": "The application is too large."}), 400
-    vendor_id = g.vendor["vendor_id"]
-    blocked = customer_readiness.guard(vendor_id, "demat")  # the Demat details come before a loan application
-    if blocked:
-        return blocked
-    try:
-        response = customer_journey._las_post("/sanctions", json={"portalId": str(vendor_id), "body": form})
-    except LasUnavailable as err:
-        return _unavailable("sanction", SEND_FAILED, err)
-    answer = _answer(response, "LAS could not accept this loan application. Please check the details and try again.", ok=(201,))
-    if answer:
-        if response.status_code == 201:
-            log.info("LAS_SANCTION_SUBMITTED vendor=%s las=%s", vendor_id, (response.json().get("application") or {}).get("id"))
-        return answer
-    return _unavailable("sanction", SEND_FAILED, f"LAS answered HTTP {response.status_code}")
+    body, status = loan_applications.create_application(g.vendor["vendor_id"], form)
+    return jsonify(body), status

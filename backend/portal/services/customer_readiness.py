@@ -1,47 +1,43 @@
-"""What LAS's record of a customer must hold before the portal lets them apply (human, 2026-11-21: "the request must reach LAS for
-update and once that is done then only the further flow goes"): the Demat details before a sanction (loan application), the Bank
-account details before a drawdown. They are optional at onboarding. LAS is the source of truth, not the portal's own vendor row:
+"""What the customer's record in SAP must hold before the portal lets them apply (human, 2026-11-21): the Demat details before a sanction (loan
+application), the Bank account details before a drawdown. They are optional at onboarding. SAP's T009 is the record, read directly:
 
-    GET {LAS}/api/customer-portal/readiness?portalId=
-        200 {found, demat: {missing: [{key, label}], request: null | {id, status, requestedAt, remark}}, bank: {same}}
-        request.status: "Requested" (with LAS's maker), "Applied", "Declined" (remark = the reason); found false = nothing missing
-    POST {LAS}/api/customer-portal/details-update-requests {portalId, kind, values} -> 201 {request}   (customer_readiness.py, api)
+    GET /vendors/me/readiness       { demat: {ready, missing, request}, bank: {...} }
+    sanction and drawdown submits   refused 409 with the shape of the refusal the screens already know (code CUSTOMER_DETAILS_MISSING)
+                                    while a detail is missing
 
-    GET /vendors/me/readiness       { demat: {ready, missing, request}, bank: {...}, unavailable }
-    sanction and drawdown submits   refused 409 with the shape of LAS's own refusal (code CUSTOMER_DETAILS_MISSING) while LAS says missing
+A kind is ready when every one of its T009 fields has a value (DEMAT_KEYS / BANK_KEYS). `request` is the customer's latest details request of
+that kind (T044 change request, Kind DEMAT or BANK): "Requested" while it waits with LAS's maker or checker, "Applied", or "Declined" with the
+reason as `remark`. A request the customer sends is a T044 row (create_request); LAS's maker applies it to T009, and the screens' Apply
+buttons open once T009 holds the values.
 
-When LAS cannot be reached, or does not have the route yet, readiness is UNAVAILABLE and nothing is blocked on a guess: LAS still
-enforces its own CUSTOMER_DETAILS_MISSING refusal on the sanction and the drawdown, and the portal passes it through (las_refusals.py).
-LAS's answer is kept for CACHE_SECONDS per customer so the guard and the screen do not both ask; a request sent to LAS clears it.
+Nothing is cached: readiness is one read of T009 (and one of T044 only while something is missing). When SAP cannot say, the guard refuses
+with a plain 503: with LAS no longer in between to enforce its own rule, nothing is let through on a guess.
+
+T044's service, entity and composition names are provisional (constants below), to the contract proposed to LASCC-Re-Architecture.
 """
 import logging
-import threading
-import time
 
 from flask import jsonify
 
-from portal.api.customer import customer_journey
-from portal.api.customer.customer_journey import LasUnavailable
+from portal.integrations import sap_client
+from portal.services import sap_customers, update_requests
 
 log = logging.getLogger(__name__)
 
 CODE = "CUSTOMER_DETAILS_MISSING"
-PATH = "/readiness"
 KINDS = ("demat", "bank")
-CACHE_SECONDS = 15
 TITLES = {"demat": "Demat details", "bank": "Bank account details"}
 BEFORE = {"demat": "applying for a loan", "bank": "requesting a drawdown"}
+# kind -> ((customer field, label shown), ...): the T009 fields that must hold a value
+FIELDS = {
+    "demat": (("demat_id", "Demat ID"), ("dp_id", "DP ID"), ("bo_id", "BO ID"), ("depository", "Depository")),
+    "bank": (("account_holder_name", "Account holder name"), ("bank_name", "Bank name"), ("branch_name", "Branch"),
+             ("bank_account_no", "Account number"), ("ifsc_code", "IFSC")),
+}
 
-_lock = threading.Lock()
-_cache = {}  # vendor_id -> (monotonic expiry, state)
-
-
-def clear_cache(vendor_id=None):
-    with _lock:
-        if vendor_id is None:
-            _cache.clear()
-        else:
-            _cache.pop(str(vendor_id), None)
+# T044 change requests (service zfs_sd_lasonb): the names and the header-then-values writing live in services/update_requests.py.
+OPEN_STATUSES = ("REQUESTED", "FORWARDED")
+_STATUS_WORDS = {"REQUESTED": "Requested", "FORWARDED": "Requested", "APPLIED": "Applied", "REJECTED": "Declined", "RETURNED": "Declined", "CANCELLED": "Declined"}
 
 
 def message(kind, missing, request=None):
@@ -53,67 +49,67 @@ def message(kind, missing, request=None):
 
 
 def refusal(kind, missing, request=None):
-    """The 409 answer, in the shape LAS's own refusal is passed on in (las_refusals.details_missing)."""
+    """The 409 answer, in the shape the screens know (las_refusals.details_missing)."""
     return {"error": message(kind, missing, request), "details": {"code": CODE, "kind": kind, "missing": missing}}
 
 
-def _missing(items):
-    out = []
-    for item in items:
-        if isinstance(item, dict) and (item.get("key") or item.get("label")):
-            out.append({"key": str(item.get("key") or ""), "label": str(item.get("label") or item.get("key") or "")})
-    return out
+def _missing(vendor, kind):
+    return [{"key": key, "label": label} for key, label in FIELDS[kind] if not str((vendor or {}).get(key) or "").strip()]
 
 
-def _request(item):
-    if not isinstance(item, dict) or not item.get("status"):
+def _request_of(row):
+    if not row:
         return None
-    return {"id": item.get("id"), "status": str(item["status"]), "requestedAt": item.get("requestedAt"),
-            "remark": item.get("remark") if isinstance(item.get("remark"), str) else ""}
+    H = update_requests.P_HEADER
+    status = str(row.get(H["status"]) or "").upper()
+    reason = row.get(H["customer_reason"])
+    return {"id": row.get(H["change_req_id"]), "status": _STATUS_WORDS.get(status, status.title()), "requestedAt": row.get(H["requested_at"]) or None,
+            "remark": reason if isinstance(reason, str) else ""}
 
 
-def _read(vendor_id):
-    """LAS's readiness as {demat: {ready, missing, request}, bank: {...}}, or LasUnavailable."""
-    response = customer_journey._las(PATH, params={"portalId": vendor_id})
-    try:
-        body = response.json() if response.status_code == 200 else None
-    except ValueError:
-        body = None
-    if not isinstance(body, dict) or not isinstance(body.get("found"), bool):
-        raise LasUnavailable(f"LAS answered HTTP {response.status_code} ({response.headers.get('Content-Type', '')}) for {PATH}")
+def latest_request(vendor_id, kind):
+    """The customer's latest details request of this kind ({id, status, requestedAt, remark}), or None."""
+    H = update_requests.P_HEADER
+    rows, _ = sap_client.query(
+        update_requests.SERVICE, update_requests.ENTITY_HEADER, binding=update_requests.BINDING, top=1, orderby=f"{H['requested_at']} desc",
+        filter=(f"{H['customer_id']} eq {sap_client.odata_string(vendor_id)} and {H['kind']} eq {sap_client.odata_string(kind.upper())}"))
+    return _request_of(rows[0] if rows else None)
+
+
+def readiness(vendor_id, vendor=None):
+    """{demat: {ready, missing, request}, bank: {...}} as T009 holds the record. Raises sap_client.SapError when SAP cannot say (NOT_FOUND when
+    there is no such customer). Pass the customer's record as `vendor` when the caller has just read it."""
+    vendor = vendor if vendor is not None else sap_customers.get(vendor_id)
+    if vendor is None:
+        raise sap_client.SapError("NOT_FOUND", "Not found.", 404)
     state = {}
     for kind in KINDS:
-        part = body.get(kind) if body["found"] else {}
-        part = part if isinstance(part, dict) else {}
-        if body["found"] and not isinstance(part.get("missing"), list):
-            raise LasUnavailable(f"LAS's readiness has no {kind} section")
-        missing = _missing(part.get("missing") or [])
-        state[kind] = {"ready": not missing, "missing": missing, "request": _request(part.get("request"))}
+        missing = _missing(vendor, kind)
+        state[kind] = {"ready": not missing, "missing": missing, "request": latest_request(vendor_id, kind) if missing else None}
     return state
 
 
-def readiness(vendor_id):
-    """{demat: {ready, missing, request}, bank: {...}} as LAS holds the record, or None when LAS cannot say."""
-    key = str(vendor_id)
-    now = time.monotonic()
-    with _lock:
-        hit = _cache.get(key)
-        if hit and hit[0] > now:
-            return hit[1]
+def create_request(vendor_id, kind, values, requested_by):
+    """Send the customer's Demat or Bank details to the maker as a T044 change request (header, then one T045 row per value; SAP writes the
+    T030 event). Returns {id, kind, status, requestedAt}. SapError CR_OPEN (409) when one is already open."""
+    vendor = sap_customers.get(vendor_id) or {}
+    rows = [{"field_key": key, "t009_field": sap_customers.FIELD_MAP[key], "old_value": str(vendor.get(key) or "")[:255], "new_value": str(value)[:255]}
+            for key, value in values.items()]
+    created = update_requests.create_with_values(vendor_id, kind.upper(), requested_by, rows)
+    request = _request_of({update_requests.P_HEADER["status"]: created.get("sap_status"), update_requests.P_HEADER["change_req_id"]: created.get("request_id"),
+                           update_requests.P_HEADER["requested_at"]: created.get("requested_at")}) or {}
+    return {"id": request.get("id"), "kind": kind, "status": request.get("status") or "Requested", "requestedAt": request.get("requestedAt")}
+
+
+def guard(vendor_id, kind, vendor=None):
+    """None when the customer may go on (ready); else the (response, status) to return from the submit route: 409 with the refusal while a
+    detail is missing, 503 when SAP cannot say."""
     try:
-        state = _read(vendor_id)
-    except LasUnavailable as err:
-        # Info, not a warning: nothing fails (the submit goes on to LAS, which warns itself if it is really down, and enforces its own rule).
-        log.info("READINESS_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
-        return None
-    with _lock:
-        _cache[key] = (time.monotonic() + CACHE_SECONDS, state)
-    return state
-
-
-def guard(vendor_id, kind):
-    """None when the customer may go on (ready, or LAS cannot say); else the (response, 409) to return from the submit route."""
-    state = readiness(vendor_id)
-    if state is None or state[kind]["ready"]:
+        state = readiness(vendor_id, vendor)
+    except sap_client.SapError as err:
+        log.warning("READINESS_SAP_UNAVAILABLE vendor=%s: %s %s", vendor_id, err.code, err.detail)
+        body, status = err.as_response()
+        return jsonify(body), status
+    if state[kind]["ready"]:
         return None
     return jsonify(refusal(kind, state[kind]["missing"], state[kind]["request"])), 409

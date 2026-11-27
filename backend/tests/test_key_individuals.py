@@ -43,7 +43,8 @@ def test_entity_types_are_listed_in_the_spelling_of_the_list():
 def test_a_valid_list_is_tidied():
     rows, error = ki.validate("Partnership", [person(pan="abcpd1234e", aadhaar="1234 1234 1234", mobile="98765 43210")])
     assert error is None
-    assert rows[0]["pan"] == PAN_A and rows[0]["aadhaar"] == "XXXX XXXX 1234" and rows[0]["mobile"] == "+919876543210"
+    # The Aadhaar is kept in full in SAP (owner decision); the browser sees it masked (to_api).
+    assert rows[0]["pan"] == PAN_A and rows[0]["aadhaar"] == "123412341234" and rows[0]["mobile"] == "+919876543210"
     assert rows[0]["address_line1"] == "1 MG Road" and rows[0]["pin_code"] == "411001"
 
 
@@ -72,8 +73,8 @@ def test_a_draft_row_with_nothing_entered_saves():
     assert error is None and len(rows) == 2 and rows[0]["pan"] == ""
 
 
-def test_aadhaar_mask_round_trips_and_an_empty_one_clears():
-    assert ki.validate("Partnership", [person(aadhaar="XXXX XXXX 1234")])[0][0]["aadhaar"] == "XXXX XXXX 1234"
+def test_a_masked_aadhaar_echoed_back_is_not_set_and_an_empty_one_clears():
+    assert "aadhaar" not in ki.validate("Partnership", [person(aadhaar="XXXX XXXX 1234")])[0][0]  # echoed back: unchanged
     assert ki.validate("Partnership", [person(aadhaar="")])[0][0]["aadhaar"] == ""
     assert "aadhaar" not in ki.validate("Partnership", [person()])[0][0]  # left out: not set here
 
@@ -173,10 +174,10 @@ def test_a_complete_verified_list_with_nothing_optional_filled_is_done():
 
 
 def test_a_customer_that_arrived_from_las_is_exempt_through_the_one_switch(monkeypatch):
-    assert ki.requirements("Partnership", [], source="las") == []
-    assert ki.requirements("Partnership", [], source="self_service") == ["At least one Partner is required"]
+    assert ki.requirements("Partnership", [], source="MAKER") == []
+    assert ki.requirements("Partnership", [], source="SELF_SERVICE") == ["At least one Partner is required"]
     monkeypatch.setattr(ki, "EXEMPT_LAS_ARRIVALS", False)
-    assert ki.requirements("Partnership", [], source="las") == ["At least one Partner is required"]
+    assert ki.requirements("Partnership", [], source="MAKER") == ["At least one Partner is required"]
 
 
 def test_the_api_shape_has_the_masked_aadhaar_the_address_block_and_no_attestation():
@@ -185,11 +186,3 @@ def test_the_api_shape_has_the_masked_aadhaar_the_address_block_and_no_attestati
     assert shaped["panVerifiedAt"].startswith("2026-11-24") and "attestation" not in shaped
 
 
-def test_to_las_shape_for_las_pull():
-    rows = [{"pan": "ABCDE1234F", "name": "A", "mobile": "+919876543210", "address_line1": "x", "city": "Pune", "pin_code": "411001",
-             "pan_verified": 1, "pan_verified_at": "2026-11-24T10:00:00", "aadhaar": "XXXX XXXX 1234"},
-            {"pan": "ABCDE1235G", "name": "B"}]
-    out = ki.to_las(rows)
-    assert out[0]["pan_verified"] is True and out[0]["aadhaar_masked"] == "XXXX XXXX 1234"
-    assert out[0]["address"]["address_line_1"] == "x" and out[0]["address"]["pin_code"] == "411001"
-    assert "pan_verified" not in out[1] and "aadhaar_masked" not in out[1]

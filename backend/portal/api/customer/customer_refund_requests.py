@@ -1,50 +1,40 @@
 """Refund requests a customer raises in the portal (2026-11-20).
 
-The portal keeps no refund requests of its own (no table): LAS is the record. The request is shape-checked here and passed to
-LAS, which recomputes the refundable excess itself, puts the request with its maker, who forwards it to the checker or declines
-it. The checker's approval is pushed back and listed by customer_refunds.py (the Refunds page); this module does not touch that.
+The portal keeps no refund requests of its own: SAP is the record (T054 header, T055 receipt lines). The request is shape-checked here and created
+in T054 (Source customer, Status Requested) with its lines in one deep create; LAS's maker forwards it to the checker or declines it, and SAP writes
+the history and the refund.requested event. The checker's approval is listed by customer_refunds.py (the Refunds page); this module does not touch that.
 
 Customer routes (signed in, active):
-    GET  /vendors/me/refund-options    {receipts, asOf, unavailable}   LAS unreachable -> 200, receipts [], unavailable true
-    GET  /vendors/me/refund-requests   {requests, unavailable}         LAS unreachable -> 200, requests [], unavailable true
-    POST /vendors/me/refund-requests   {lines: [{receiptId, amount}], note} -> 201 {request}; LAS's 400 / 409 words pass
-                                       through with their status; LAS unreachable -> 503
+    GET  /vendors/me/refund-options    {receipts, asOf, notAvailable, unavailable}   the confirmed receipts with an unapplied amount not already claimed
+    GET  /vendors/me/refund-requests   {requests, unavailable}                       SAP unreachable -> 200, [], unavailable true
+    POST /vendors/me/refund-requests   {lines: [{receiptId, amount}], note} -> 201 {request}; SAP's 4xx words pass through with their status
 
-LAS is called server to server (customer_journey._las / _las_post, X-Portal-Key):
-    GET {LAS}/api/customer-portal/refund-options?portalId=   GET {LAS}/api/customer-portal/refund-requests?portalId=
-    POST {LAS}/api/customer-portal/refund-requests
-portalId is always the signed-in customer's vendor id, never taken from the request.
+The customer id is always the signed-in customer's, never taken from the request.
+PROVISIONAL: the T054/T055 property names and the "refundable excess" rule (a confirmed receipt's amount not applied to dues and not claimed in an open
+request): LAS recomputed it with its own allocation logic, which the portal cannot see; SAP's validations must refuse what the portal cannot.
 """
 import logging
 import re
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, g, jsonify, request
 
-from portal.api.customer import customer_journey
-from portal.api.customer.customer_journey import LasUnavailable
 from portal.core import auth
-from portal.core.db import get_connection
-from portal.services import agreement_hold
-from portal.services import application_history
+from portal.integrations import sap_client
+from portal.services import agreement_hold, sap_core, sap_loans
 
 log = logging.getLogger(__name__)
 
 bp = Blueprint("customer_refund_requests", __name__)
 
-ENTITY = "refund_request"  # audit_log.entity_type only (entity_id = LAS's id); the portal has no refund request table
-OPTIONS_PATH = "/refund-options"
-REQUESTS_PATH = "/refund-requests"
+OBJ_TYPE = "REFUND_REQ"
+OPEN = ("Requested", "Pending", "Approving")
 MAX_LINES = 50
 MAX_ID = 60
 MAX_NOTE = 500
 MAX_AMOUNT = Decimal("1000000000000")
 SEND_FAILED = "Your refund request could not be sent right now. Please try again in a little while."
-# Used only when LAS refuses without words of its own.
-REFUSED = {
-    400: "This refund request could not be accepted. Please check the details and try again.",
-    409: "A refund can't be requested for these receipts right now.",
-}
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 
 
@@ -53,7 +43,7 @@ class Invalid(ValueError):
 
 
 def validate(data):
-    """The body LAS is sent (without portalId), or Invalid."""
+    """The values for SAP (without the customer), or Invalid."""
     if not isinstance(data, dict):
         raise Invalid("Request body must be JSON.")
     lines = data.get("lines")
@@ -100,39 +90,39 @@ def validate(data):
     return values
 
 
-def _body(response):
-    try:
-        return response.json()
-    except ValueError:
-        return None
+def _claimed(customer_id):
+    """{receipt id: amount} already claimed by this customer's open refund requests."""
+    claimed = {}
+    for request_row in sap_loans.rows("refund_req", f"CustomerId eq {sap_loans.q(customer_id)}", top=200):
+        if str(request_row.get("Status")) not in OPEN:
+            continue
+        for line in sap_loans.rows("refund_line", f"RefundReqId eq {sap_loans.q(request_row['RefundReqId'])}", top=200):
+            key = f"{line.get('ReceiptCompanyCode')}-{line.get('ReceiptSrNo')}"
+            claimed[key] = claimed.get(key, 0.0) + float(line.get("RefundAmount") or 0)
+    return claimed
 
 
-def _read(path, key, vendor_id):
-    """LAS's answer (a dict holding a list under `key`), or LasUnavailable."""
-    response = customer_journey._las(path, params={"portalId": vendor_id})
-    body = _body(response) if response.status_code == 200 else None
-    if not isinstance(body, dict) or not isinstance(body.get(key), list):
-        raise LasUnavailable(f"LAS answered HTTP {response.status_code} ({response.headers.get('Content-Type', '')}) for {path}")
-    return body
+def _options(customer, customer_id):
+    """(receipts offered, receipts not offered with the reason). Raises sap_client.SapError."""
+    claimed = _claimed(customer_id)
+    offered, not_available = [], []
+    for row in sap_loans.rows("receipt", sap_loans.customer_filter("receipt", customer), orderby="ZrecDate desc", top=500):
+        item = sap_loans.receipt_item(row)
+        if item["status"] != "confirmed" or item["unapplied"] <= 0:
+            continue
+        free = round(item["unapplied"] - claimed.get(item["receiptId"], 0.0), 2)
+        if free <= 0:
+            not_available.append({"receiptId": item["receiptId"], "srNo": item["receiptNo"], "date": item["paymentDate"], "amount": item["amount"],
+                                  "reason": "This receipt is already in an open refund request."})
+            continue
+        offered.append({**item, "available": free, "refundable": free})
+    return offered, not_available
 
 
-def _audit(vendor_id, row, values):
-    """Best effort: an audit_log row naming LAS's id. The request already exists in LAS, so a failure is only logged."""
-    try:
-        conn = get_connection()
-        try:
-            cursor = conn.cursor()
-            application_history.audit(cursor, str(row.get("id") or ""), "submitted_to_las", "customer", None, {
-                "portal_id": vendor_id, "las_id": row.get("id"), "status": row.get("status"),
-                "receipts": [line["receiptId"] for line in values["lines"]], "amount": sum(line["amount"] for line in values["lines"]),
-                "by": g.vendor.get("email"),
-            }, entity_type=ENTITY)
-            conn.commit()
-            cursor.close()
-        finally:
-            conn.close()
-    except Exception as err:  # noqa: BLE001 - see the docstring
-        log.warning("REFUND_REQUEST_AUDIT_FAILED vendor=%s las_id=%s: %s", vendor_id, row.get("id"), err)
+def _request_item(row):
+    return {"id": row.get("RefundReqId"), "status": row.get("Status"), "amount": float(row.get("Amount") or 0), "currency": row.get("Currency") or "INR",
+            "note": row.get("Note") or None, "requestedAt": row.get("RequestedAt"), "source": row.get("Source"),
+            "reason": row.get("Remarks") or None, "etag": row.get("@odata.etag")}
 
 
 @bp.get("/vendors/me/refund-options")
@@ -140,24 +130,12 @@ def _audit(vendor_id, row, values):
 def refund_options():
     vendor_id = g.vendor["vendor_id"]
     try:
-        body = _read(OPTIONS_PATH, "receipts", vendor_id)
-    except LasUnavailable as err:
-        log.warning("REFUND_OPTIONS_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
+        customer = sap_loans.customer(vendor_id) or {}
+        offered, not_available = _options(customer, vendor_id) if customer.get("business_partner") else ([], [])
+    except sap_client.SapError as err:
+        log.warning("REFUND_OPTIONS_SAP_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
         return jsonify({"receipts": [], "asOf": None, "notAvailable": [], "unavailable": True}), 200
-    receipts = [r for r in body["receipts"] if isinstance(r, dict)]
-    return jsonify({"receipts": receipts, "asOf": body.get("asOf"), "notAvailable": _not_available(body.get("notAvailable")), "unavailable": False}), 200
-
-
-def _not_available(rows):
-    """The receipts LAS did not offer, each with its reason: only the fields the customer reads (an older LAS sends none)."""
-    if not isinstance(rows, list):
-        return []
-    out = []
-    for row in rows[:20]:
-        if isinstance(row, dict) and isinstance(row.get("reason"), str) and row["reason"].strip():
-            out.append({"receiptId": row.get("receiptId"), "srNo": row.get("srNo"), "date": row.get("date"),
-                        "amount": row.get("amount"), "reason": row["reason"].strip()[:300]})
-    return out
+    return jsonify({"receipts": offered, "asOf": date.today().isoformat(), "notAvailable": not_available[:20], "unavailable": False}), 200
 
 
 @bp.get("/vendors/me/refund-requests")
@@ -165,11 +143,11 @@ def _not_available(rows):
 def my_refund_requests():
     vendor_id = g.vendor["vendor_id"]
     try:
-        body = _read(REQUESTS_PATH, "requests", vendor_id)
-    except LasUnavailable as err:
-        log.warning("REFUND_REQUESTS_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
+        rows = sap_loans.rows("refund_req", f"CustomerId eq {sap_loans.q(vendor_id)}", orderby="RequestedAt desc", top=200)
+    except sap_client.SapError as err:
+        log.warning("REFUND_REQUESTS_SAP_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
         return jsonify({"requests": [], "unavailable": True}), 200
-    return jsonify({"requests": [r for r in body["requests"] if isinstance(r, dict)], "unavailable": False}), 200
+    return jsonify({"requests": [_request_item(r) for r in rows], "unavailable": False}), 200
 
 
 @bp.post("/vendors/me/refund-requests")
@@ -183,20 +161,49 @@ def submit_refund_request():
     except Invalid as err:
         return jsonify({"error": str(err)}), 400
     try:
-        response = customer_journey._las_post(REQUESTS_PATH, json={**values, "portalId": vendor_id})
-    except LasUnavailable as err:
-        log.warning("REFUND_REQUEST_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
-        return jsonify({"error": SEND_FAILED}), 503
-    body = _body(response)
-    if response.status_code in (200, 201):
-        row = body["request"] if isinstance(body, dict) and isinstance(body.get("request"), dict) else {}
-        if not row:
-            log.warning("REFUND_REQUEST_LAS_ANSWER_UNREADABLE vendor=%s: HTTP %s without the request", vendor_id, response.status_code)
-        _audit(vendor_id, row, values)
-        log.info("REFUND_REQUEST_SUBMITTED vendor=%s las_id=%s", vendor_id, row.get("id"))
-        return jsonify({"request": row or None}), 201
-    if response.status_code in REFUSED:
-        said = body.get("error") if isinstance(body, dict) else None
-        return jsonify({"error": said.strip() if isinstance(said, str) and said.strip() else REFUSED[response.status_code]}), response.status_code
-    log.warning("REFUND_REQUEST_LAS_FAILED vendor=%s: LAS answered HTTP %s: %s", vendor_id, response.status_code, str(response.text)[:300])
-    return jsonify({"error": SEND_FAILED}), 503
+        customer = sap_loans.customer(vendor_id) or {}
+        offered, _ = _options(customer, vendor_id) if customer.get("business_partner") else ([], [])
+        by_id = {r["receiptId"]: r for r in offered}
+        lines = []
+        for number, line in enumerate(values["lines"], start=1):
+            receipt = by_id.get(line["receiptId"])
+            if receipt is None:
+                return jsonify({"error": "A receipt in your request can't be refunded right now."}), 409
+            if line["amount"] > receipt["available"]:
+                return jsonify({"error": "A refund amount is more than that receipt has left to refund."}), 409
+            company, serial = sap_loans.key_of(line["receiptId"])
+            lines.append({"LineNo": f"{number:03d}", "ReceiptCompanyCode": company, "ReceiptSrNo": serial, "ReceiptDate": receipt["paymentDate"],
+                          "SanctionNo": receipt["sanctionNo"], "DisbursementNo": receipt["disbursementNo"], "UtrNo": receipt["reference"],
+                          "ReceiptAmount": str(receipt["amount"]), "KeptForDues": str(round(receipt["amount"] - receipt["available"], 2)),
+                          "RefundAmount": str(line["amount"])})
+        created = sap_loans.post("refund_req", {
+            "CompanyCode": lines[0]["ReceiptCompanyCode"], "AsOf": date.today().isoformat(), "BusinessPartner": customer["business_partner"],
+            "CustomerId": str(vendor_id), "CustomerName": customer.get("vendor_legal_name") or "", "Amount": str(round(sum(l["amount"] for l in values["lines"]), 2)),
+            "Currency": "INR", "Status": "Requested", "Source": "customer", "Note": values.get("note", ""),
+            "RequestedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        # T054 / T055 are flat entities (no composition, SAP 2026-11-27): the header first, then one T055 row per line.
+        refund_id = (created or {}).get("RefundReqId")
+        if not refund_id:
+            raise sap_client.SapError("SAP_NO_KEY", "We couldn't record your request. Please try again.", 502,
+                                      "T054 answered without refund_req_id: SAP numbering for T054 is not live yet")
+        try:
+            for line in lines:
+                sap_loans.post("refund_line", {"RefundReqId": refund_id, **line})
+        except sap_client.SapError:
+            try:  # the request is not complete: withdraw the header (best effort) so no half request is left for the checker
+                sap_loans.delete("refund_req", f"(RefundReqId={sap_loans.q(refund_id)})", created.get("@odata.etag"))
+            except sap_client.SapError as undo:
+                log.error("REFUND_REQUEST_UNDO_FAILED id=%s: %s", refund_id, undo.code)
+            raise
+    except sap_client.SapError as err:
+        log.warning("REFUND_REQUEST_SAP_FAILED vendor=%s: %s", vendor_id, err.code)
+        payload, status = sap_loans.refusal(err, SEND_FAILED)
+        return jsonify(payload), status
+    row = _request_item(created) if isinstance(created, dict) and created else None
+    try:
+        sap_core.audit(OBJ_TYPE, (row or {}).get("id") or "", "requested", actor_role="customer",
+                       after={"receipts": [l["receiptId"] for l in values["lines"]], "amount": sum(l["amount"] for l in values["lines"])})
+    except sap_client.SapError as err:
+        log.warning("REFUND_REQUEST_AUDIT_FAILED vendor=%s: %s", vendor_id, err.code)
+    log.info("REFUND_REQUEST_SUBMITTED vendor=%s id=%s", vendor_id, (row or {}).get("id"))
+    return jsonify({"request": row}), 201

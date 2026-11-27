@@ -3,10 +3,8 @@ the Udyam number for a registered MSME and the CIN for any other MSME status, wh
 and year of establishment, an Individual's Aadhaar number and date of birth (at least 21 years old)."""
 from datetime import date
 
-import app as portal
 from portal.api.onboarding import onboarding  # noqa: E402
 from portal.services import vendors  # noqa: E402
-from conftest import APP_MODULES, patch_app  # noqa: E402,F401
 
 CIN = "U12345MH2014PTC123456"
 BASE = {"vendor_type": "Organization", "msme_status": "Not registered", "cin": CIN, "gstin": "27ABCDE1234F1Z5", "year_established": "2014"}
@@ -49,8 +47,6 @@ def test_the_msme_status_alone_decides_between_cin_and_udyam_for_every_type():
 
 
 def test_the_field_the_msme_status_does_not_call_for_is_dropped(monkeypatch):
-    patch_app(monkeypatch, "_demat_fields", lambda: ())  # both read the database's columns otherwise
-    patch_app(monkeypatch, "_birth_date_fields", lambda: ())
     assert vendors.clear_hidden_msme_fields({"cin": CIN, "udyam_number": "U-1"}, "Registered") == {"cin": None, "udyam_number": "U-1"}
     for status in ("Not registered", "Not applicable", None):
         assert vendors.clear_hidden_msme_fields({"cin": CIN, "udyam_number": "U-1"}, status) == {"cin": CIN, "udyam_number": None}

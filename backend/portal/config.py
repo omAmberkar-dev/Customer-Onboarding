@@ -10,6 +10,8 @@ that uses them; this file holds what the application as a whole needs, and check
                             default 1 in production
     MAX_UPLOAD_MB           largest request body accepted (default 50)
     LOG_LEVEL               INFO by default
+    SAP_STORAGE             on = the portal reads and writes SAP; off (default) = the API answers 503 (see portal/__init__.py)
+    SAP_BASE_URL, SAP_CLIENT, SAP_USERNAME, SAP_PASSWORD   the single SAP technical user (portal/integrations/sap_client.py)
 """
 import logging
 import os
@@ -25,8 +27,7 @@ log = logging.getLogger(__name__)
 
 DEV_ORIGINS = [r"http://(localhost|127\.0\.0\.1):\d+"]
 # Without these the portal cannot run in production at all.
-REQUIRED_IN_PRODUCTION = ("AUTH_SECRET_KEY", "DB_HOST", "DB_USER", "DB_PASSWORD", "DB_NAME", "LAS_INTEGRATION_KEY",
-                          "PORTAL_JOURNEY_KEY", "LAS_API_URL", "PORTAL_PUBLIC_URL", "CORS_ORIGINS")
+REQUIRED_IN_PRODUCTION = ("AUTH_SECRET_KEY", "SAP_BASE_URL", "SAP_CLIENT", "SAP_USERNAME", "SAP_PASSWORD", "PORTAL_PUBLIC_URL", "CORS_ORIGINS")
 
 
 def _flag(name, default):
@@ -49,12 +50,11 @@ class Settings:
         self.log_level = (os.getenv("LOG_LEVEL") or "INFO").upper()
 
     def missing(self):
-        """The required production settings that are not set."""
-        if os.getenv("DB_ENGINE", "mysql").lower() == "sqlite":
-            required = [n for n in REQUIRED_IN_PRODUCTION if not n.startswith("DB_")]
-        else:
-            required = REQUIRED_IN_PRODUCTION
-        return [name for name in required if not (os.getenv(name) or "").strip()]
+        """The required production settings that are not set (SAP_USER is accepted in place of SAP_USERNAME)."""
+        missing = [name for name in REQUIRED_IN_PRODUCTION if not (os.getenv(name) or "").strip()]
+        if "SAP_USERNAME" in missing and (os.getenv("SAP_USER") or "").strip():
+            missing.remove("SAP_USERNAME")
+        return missing
 
 
 def load():

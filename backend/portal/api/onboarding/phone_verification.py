@@ -1,34 +1,29 @@
 """Phone number verification at signup: a 6-digit code sent over WhatsApp through the shared service.
 
-Unlike email verification (where the shared service owns the code), the WhatsApp endpoint only delivers a message, so this
-module owns the whole lifecycle: it makes the code, keeps a keyed hash of it in `phone_verification` (see
-phone_verification.sql), sends it with the approved template, and counts attempts, expiry and resends.
+Unlike email verification (where the shared service owns the code), the WhatsApp endpoint only delivers a message, so this module makes the
+code and sends it with the approved template; the verification itself (a keyed hash of the code, attempts, expiry, resend and hourly limits,
+single use) is a row of SAP's T031 (services/sap_verification.py). Nothing is kept in this process.
 
-The browser only ever holds the `verification_id`. Signup re-checks it on the server with `verified_phone_error`.
+The browser only ever holds the `verification_id`. Signup re-checks it on the server with `verified_phone_error` and uses it up with
+`consume_verification`.
 """
-import hashlib
-import hmac
 import logging
 import os
 import re
-import secrets
-import uuid
 from datetime import datetime, timedelta, timezone
 
 import requests
 from flask import Blueprint, jsonify, request
-from mysql.connector import Error as MySQLError
 
-from portal.core.db import get_connection
+from portal.integrations import sap_client
+from portal.services import sap_verification
 
 log = logging.getLogger(__name__)
 bp = Blueprint("phone_verification", __name__)
 
 CODE_LENGTH = 6
-MAX_ATTEMPTS = 5
-VALID_MINUTES = 10
+VALID_MINUTES = sap_verification.VALID_SECONDS // 60
 RESEND_SECONDS = 60
-MAX_SENDS_PER_HOUR = 5
 SEND_TIMEOUT_SECONDS = 30
 
 SHARED_SERVICES_URL = os.getenv("SHARED_SERVICES_URL", "https://fs-quad-shared.azurewebsites.net").rstrip("/")
@@ -39,9 +34,6 @@ OTP_TEMPLATE_LANGUAGE = os.getenv("WHATSAPP_OTP_TEMPLATE_LANGUAGE", "en_US")
 
 PHONE_RE = re.compile(r"^\+[1-9][0-9]{7,14}$")
 CODE_RE = re.compile(rf"^[0-9]{{{CODE_LENGTH}}}$")
-
-# Without AUTH_SECRET_KEY the key is per process: a restart only invalidates codes that are at most VALID_MINUTES old.
-_HASH_KEY = (os.getenv("AUTH_SECRET_KEY") or secrets.token_hex(32)).encode()
 
 UNAVAILABLE = "Phone verification is unavailable right now. Please try again shortly."
 NOT_VERIFIED = "Verify your phone number before continuing."
@@ -62,10 +54,6 @@ def normalise_phone(value):
     return re.sub(r"[\s\-]", "", str(value or ""))
 
 
-def _hash_code(verification_id, code):
-    return hmac.new(_HASH_KEY, f"{verification_id}:{code}".encode(), hashlib.sha256).hexdigest()
-
-
 def _reply(success, message=None, http_status=200, **extra):
     """`extra` goes into the body, including its own `status` field (pending / verified / expired ...)."""
     body = {"success": success, **extra}
@@ -81,32 +69,6 @@ def _wait_reply(message, seconds):
     response = _reply(False, message, 429, retry_after=seconds)
     response.headers["Retry-After"] = str(seconds)
     return response
-
-
-def _wait_text(seconds):
-    seconds = max(1, int(seconds))
-    return f"{seconds} seconds" if seconds <= 90 else f"{-(-seconds // 60)} minutes"
-
-
-def _status_of(row):
-    if row["verified_at"] is not None:
-        return "verified"
-    if row["superseded_at"] is not None:
-        return "superseded"
-    if int(row["attempts"]) >= MAX_ATTEMPTS:
-        return "locked"
-    if not row["live"]:
-        return "expired"
-    return "pending"
-
-
-def _load(cursor, verification_id):
-    cursor.execute(
-        "SELECT verification_id, phone, code_hash, attempts, verified_at, superseded_at, (expires_at > NOW()) AS live "
-        "FROM phone_verification WHERE verification_id = %s",
-        (verification_id,),
-    )
-    return cursor.fetchone()
 
 
 def _send_whatsapp(phone, code, verification_id):
@@ -152,6 +114,11 @@ def _send_whatsapp(phone, code, verification_id):
     raise CodeNotSent("We couldn't send the code to WhatsApp. Please check the number and try again.", 502)
 
 
+def _unavailable(err):
+    log.warning("Phone verification could not use SAP: %s %s", err.code, err.detail)
+    return _reply(False, UNAVAILABLE, 503)
+
+
 @bp.post("/vendors/phone-verification/send")
 def send_code():
     data = request.get_json(silent=True)
@@ -159,51 +126,20 @@ def send_code():
     if not PHONE_RE.match(phone):
         return _reply(False, "Enter a valid phone number with its country code.", 400)
 
-    conn = cursor = None
+    # SAP registers the code first and applies the resend gap and the hourly limit atomically; then the message goes out; a message that
+    # cannot be sent drops the registered code again (so a failed send does not use up the customer's hourly allowance).
+    code = sap_verification.new_code(CODE_LENGTH)
     try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute(
-            "SELECT COUNT(*) AS sends, TIMESTAMPDIFF(SECOND, MAX(created_at), NOW()) AS since_last_s, "
-            "TIMESTAMPDIFF(SECOND, MIN(created_at), NOW()) AS since_first_s "
-            "FROM phone_verification WHERE phone = %s AND created_at > NOW() - INTERVAL 1 HOUR",
-            (phone,),
-        )
-        recent = cursor.fetchone() or {}
-        sends = int(recent.get("sends") or 0)
-        if sends and int(recent["since_last_s"]) < RESEND_SECONDS:
-            wait = RESEND_SECONDS - int(recent["since_last_s"])
-            return _wait_reply(f"Please wait {_wait_text(wait)} before asking for another code.", wait)
-        if sends >= MAX_SENDS_PER_HOUR:
-            wait = 3600 - int(recent["since_first_s"])
-            return _wait_reply(f"Too many codes were requested for this number. Try again in {_wait_text(wait)}.", wait)
-
-        verification_id = str(uuid.uuid4())
-        code = f"{secrets.randbelow(10 ** CODE_LENGTH):0{CODE_LENGTH}d}"
-        try:
-            _send_whatsapp(phone, code, verification_id)
-        except CodeNotSent as err:
-            return _reply(False, err.message, err.status)
-
-        # The message is out: the older code stops working and the new one is recorded.
-        cursor.execute(
-            "UPDATE phone_verification SET superseded_at = NOW() WHERE phone = %s AND verified_at IS NULL AND superseded_at IS NULL",
-            (phone,),
-        )
-        cursor.execute(
-            "INSERT INTO phone_verification (verification_id, phone, code_hash, expires_at) "
-            "VALUES (%s, %s, %s, DATE_ADD(NOW(), INTERVAL %s MINUTE))",
-            (verification_id, phone, _hash_code(verification_id, code), VALID_MINUTES),
-        )
-        conn.commit()
-    except MySQLError:
-        log.exception("Phone verification send failed")
-        return _reply(False, UNAVAILABLE, 503)
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
+        verification_id = sap_verification.register(sap_verification.CHANNEL_PHONE, phone, sap_verification.PURPOSE_SIGNUP_PHONE, code)
+    except sap_client.SapError as err:
+        if err.code == "OTP_RATE_LIMITED":
+            return _wait_reply("Please wait a little before asking for another code.", RESEND_SECONDS)
+        return _unavailable(err)
+    try:
+        _send_whatsapp(phone, code, verification_id)
+    except CodeNotSent as err:
+        sap_verification.discard(verification_id)
+        return _reply(False, err.message, err.status)
 
     resend_at = datetime.now(timezone.utc) + timedelta(seconds=RESEND_SECONDS)
     return _reply(
@@ -230,116 +166,54 @@ def verify_otp():
     if not CODE_RE.match(otp):
         return _reply(False, f"Enter the {CODE_LENGTH}-digit code.", 400, status="pending")
 
-    conn = cursor = None
     try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        row = _load(cursor, verification_id)
-        if row is None:
-            return _reply(False, "This verification was not found. Send a new code.", 404, status="not_found")
-        status = _status_of(row)
-        if status == "verified":
-            return _reply(True, "Phone number verified.", status="verified")
-        if status != "pending":
-            return _dead_reply(status)
-
-        # Count the attempt first, conditionally, so guesses made in parallel cannot get past the limit.
-        cursor.execute(
-            "UPDATE phone_verification SET attempts = attempts + 1 WHERE verification_id = %s AND attempts < %s "
-            "AND verified_at IS NULL AND superseded_at IS NULL AND expires_at > NOW()",
-            (verification_id, MAX_ATTEMPTS),
-        )
-        counted = cursor.rowcount == 1
-        conn.commit()
-        if not counted:  # it changed under us (expired, locked, replaced): say what it is now
-            row = _load(cursor, verification_id)
-            status = _status_of(row) if row else "expired"
-            return _reply(True, "Phone number verified.", status="verified") if status == "verified" else _dead_reply(status if status != "pending" else "expired")
-
-        if hmac.compare_digest(_hash_code(verification_id, otp), str(row["code_hash"])):
-            cursor.execute(
-                "UPDATE phone_verification SET verified_at = NOW() WHERE verification_id = %s AND verified_at IS NULL AND superseded_at IS NULL",
-                (verification_id,),
-            )
-            conn.commit()
-            return _reply(True, "Phone number verified.", status="verified")
-
-        remaining = MAX_ATTEMPTS - (int(row["attempts"]) + 1)
-        if remaining <= 0:
+        outcome = sap_verification.check(verification_id, sap_verification.PURPOSE_SIGNUP_PHONE, otp)
+        left = None
+        if outcome == "wrong":
+            record = sap_verification.row(verification_id)
+            left = max(0, sap_verification.MAX_ATTEMPTS - (record["attempts"] if record else sap_verification.MAX_ATTEMPTS))
+    except sap_client.SapError as err:
+        return _unavailable(err)
+    if outcome == "verified":
+        return _reply(True, "Phone number verified.", status="verified")
+    if outcome == "wrong":
+        if left <= 0:
             return _dead_reply("locked")
-        return _reply(False, "That code is not correct.", 400, status="pending", attempts_remaining=remaining)
-    except MySQLError:
-        log.exception("Phone verification check failed")
-        return _reply(False, UNAVAILABLE, 503)
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
+        return _reply(False, "That code is not correct.", 400, status="pending", attempts_remaining=left)
+    if outcome == "not_found":
+        return _reply(False, "This verification was not found. Send a new code.", 404, status="not_found")
+    return _dead_reply({"already_used": "superseded"}.get(outcome, outcome))
 
 
 @bp.get("/vendors/phone-verification/<verification_id>/status")
 def verification_status(verification_id):
-    conn = cursor = None
     try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        row = _load(cursor, verification_id)
-    except MySQLError:
-        log.exception("Phone verification status failed")
-        return _reply(False, UNAVAILABLE, 503)
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
-    if row is None:
+        record = sap_verification.row(verification_id)
+    except sap_client.SapError as err:
+        return _unavailable(err)
+    if record is None:
         return _reply(False, "This verification was not found.", 404, status="not_found")
-    return _reply(True, status=_status_of(row))
-
-
-def is_phone_verified(phone):
-    """Whether this exact phone number has a completed verification on record (the table is the source of truth). False when there is none or the
-    table cannot be read: the form then shows "Not verified" rather than claiming a result it could not check."""
-    number = normalise_phone(phone)
-    if not number:
-        return False
-    conn = cursor = None
-    try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT 1 AS ok FROM phone_verification WHERE phone = %s AND verified_at IS NOT NULL LIMIT 1", (number,))
-        return cursor.fetchone() is not None
-    except MySQLError:
-        log.exception("Phone verification status lookup failed")
-        return False
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
+    return _reply(True, status=sap_verification.state(record))
 
 
 def verified_phone_error(verification_id, phone):
-    """Return (message, http_status) unless `verification_id` is a verified verification of exactly this phone number.
+    """Return (message, http_status) unless `verification_id` is a verified verification of exactly this phone number, not used before.
 
-    The table is the source of truth, so signup checks it on the server whatever the browser claims.
-    """
+    SAP is the source of truth, so signup checks it on the server whatever the browser claims. (A code is used up by consume_verification
+    once the customer exists, so one verified phone cannot back several sign-ups.)"""
     if not isinstance(verification_id, str) or not verification_id.strip():
         return NOT_VERIFIED, 403
-    conn = cursor = None
     try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        row = _load(cursor, verification_id.strip())
-    except MySQLError:
-        log.exception("Phone verification lookup failed")
+        record = sap_verification.row(verification_id.strip())
+    except sap_client.SapError as err:
+        log.warning("Phone verification lookup failed: %s %s", err.code, err.detail)
         return UNAVAILABLE, 503
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
-    if row is None or _status_of(row) != "verified" or row["phone"] != normalise_phone(phone):
+    if (record is None or record["channel"] != sap_verification.CHANNEL_PHONE or sap_verification.state(record) != "verified"
+            or record["consumed"] or record["address"] != normalise_phone(phone)):
         return NOT_VERIFIED, 403
     return None
+
+
+def consume_verification(verification_id, phone):
+    """Use the verification up once the customer exists: True when SAP took it (verified for this phone, not used before)."""
+    return sap_verification.consume(verification_id.strip(), sap_verification.CHANNEL_PHONE, normalise_phone(phone))

@@ -10,7 +10,9 @@ the page. Now:
                                every id is good for ONE attempt (right or wrong) and for CAPTCHA_TTL_SECONDS
 
 The id is signed with the portal's session key (auth.py AUTH_SECRET_KEY), so a code issued by this backend survives a restart
-and cannot be forged; ids already tried are remembered in this process until they expire.
+and cannot be forged; an id already tried is remembered in SAP (T032, key type CAPTCHA_NONCE: the insert is the use, a duplicate
+means it was used) until it expires, so one attempt per id holds on every worker. verify raises sap_client.SapError when SAP cannot
+be reached: the caller answers 503 and the sign-in does not go on.
 """
 import base64
 import hashlib
@@ -18,14 +20,13 @@ import hmac
 import io
 import random
 import secrets
-import threading
-import time
 
 from flask import Blueprint, jsonify
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from portal.core import auth
+from portal.services import sap_core
 
 bp = Blueprint("login_captcha", __name__)
 
@@ -37,8 +38,7 @@ EXPIRED = "The security code has expired. Use the new code shown."
 WRONG = "The security code does not match. Please try again with the new code."
 
 _serializer = URLSafeTimedSerializer(auth._secret, salt="login-captcha")
-_used = {}
-_lock = threading.Lock()
+NONCE_KEY_TYPE = "CAPTCHA_NONCE"
 
 
 def _digest(nonce, answer):
@@ -91,14 +91,9 @@ def issue():
     return {"captcha_id": _serializer.dumps({"n": nonce, "h": _digest(nonce, code)}), "image": _render(code)}
 
 
-def _forget_old(now):
-    for nonce, until in list(_used.items()):
-        if until < now:
-            del _used[nonce]
-
-
 def verify(captcha_id, answer):
-    """None when `answer` is the code of `captcha_id`; else the reason for the customer. One attempt per id, right or wrong."""
+    """None when `answer` is the code of `captcha_id`; else the reason for the customer. One attempt per id, right or wrong.
+    Raises sap_client.SapError when SAP cannot record the use (nothing is let through on a guess)."""
     if not isinstance(captcha_id, str) or not captcha_id.strip() or not isinstance(answer, str) or not answer.strip():
         return MISSING
     try:
@@ -110,12 +105,8 @@ def verify(captcha_id, answer):
     nonce, expected = (payload or {}).get("n"), (payload or {}).get("h")
     if not isinstance(nonce, str) or not isinstance(expected, str):
         return WRONG
-    now = time.time()
-    with _lock:
-        _forget_old(now)
-        if nonce in _used:
-            return WRONG
-        _used[nonce] = now + CAPTCHA_TTL_SECONDS
+    if not sap_core.claim(NONCE_KEY_TYPE, nonce, ttl_seconds=CAPTCHA_TTL_SECONDS):
+        return WRONG
     given = "".join(answer.split()).upper()
     return None if hmac.compare_digest(_digest(nonce, given), expected) else WRONG
 

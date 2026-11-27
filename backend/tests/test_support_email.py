@@ -6,8 +6,6 @@ import smtplib
 import pytest
 
 from portal.integrations import support_email
-from portal.api.customer import support_requests
-from tests.api.customer.test_support_requests import BODY, env  # noqa: F401 - the Support endpoint fixture
 
 PARAMS = {
     "request_id": "SUP-85-20261028180000", "customer_id": "85", "customer_name": "Aditya Birla Capital Limited",
@@ -102,19 +100,3 @@ def test_configured_needs_host_user_and_password(smtp, monkeypatch):
     assert support_email.configured() is True
     monkeypatch.setenv("SMTP_PASS", " ")
     assert support_email.configured() is False
-
-
-def test_the_endpoint_uses_smtp_when_set_and_says_sent_only_when_it_was(env, smtp, monkeypatch):  # noqa: F811
-    monkeypatch.delenv("SUPPORT_REQUEST_TEMPLATE")  # SMTP alone is enough
-    env.group = []
-    monkeypatch.setenv("SUPPORT_REQUEST_RECIPIENTS", "neekhat.a@bank.test,om.a@bank.test")
-    r = env.post()
-    assert r.status_code == 200 and r.get_json()["sent"] is True
-    [msg] = smtp.instances[0].messages
-    assert (msg["To"], msg["Cc"]) == ("neekhat.a@bank.test", "om.a@bank.test")
-    assert r.get_json()["request_id"] in msg["Subject"] and BODY["message"] in msg.get_body(("plain",)).get_content()
-    assert env.sent == []  # the shared email service was not used
-
-    smtp.fail_login = True
-    r = env.post({**BODY, "message": "A different question about invoices."})
-    assert r.status_code == 502 and "sent" not in r.get_json()

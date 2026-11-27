@@ -1,27 +1,27 @@
-"""Signing an agreement LAS Central issued, without storing anything (docs/LAS-AGREEMENT-INTEGRATION.md, section 4).
+"""Signing an agreement, with the codes and the limits kept in SAP, not in this process (SAP-SCHEMA-PLAN §4.2, §4.3, §6.1).
 
-The portal keeps no agreement data, so the WhatsApp code and its proof travel as signed, short-lived tokens:
+The WhatsApp code is a T031 verification (purpose AGREEMENT): the portal sends the code and registers only an HMAC of it, SAP counts the
+attempts and the resend wait atomically. The proof that a code was right travels as a signed, short-lived token and is single use
+because T047's creation claims its proof id in SAP (T032 OTP_PROOF) in the same step as the signature. Limits per hour are T032 hits.
 
-    send    -> otp_token   = sign({vid, agreement_id, issued_sha256, phone, code_hmac, nonce})          valid OTP_TTL s
-    verify  -> proof_token = sign({vid, agreement_id, issued_sha256, phone, verified_at, proof_id})     valid PROOF_TTL s
-    sign    -> the proof must match the session's customer, the agreement, Central's CURRENT issued_sha256 and signatory
-               phone; Central refuses a proof_id it has seen before (single use) and an issued_sha256 that is not current
-               (a re-issue invalidates every code sent for the old document).
+    send    -> otp_token   = sign({vid, agreement_id, issued_sha256, phone, nonce, verification_id})         valid OTP_TTL s
+    verify  -> proof_token = sign({vid, agreement_id, issued_sha256, phone, verified_at, proof_id})          valid PROOF_TTL s
+    sign    -> the proof must match the session's customer, the agreement's CURRENT issued_sha256 and the signatory's phone.
 
-Attempt counts, resend waits and rate limits are kept in this worker's memory: approximate across gunicorn workers and
-restarts (documented trade-off of "the portal stores nothing"). The code itself is never stored, only an HMAC of it.
+The code itself is never stored, only an HMAC of it. Nothing here keeps state between requests.
 """
 import hashlib
 import hmac
 import os
 import re
 import secrets
-import threading
-import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+
+from portal.integrations import sap_client
+from portal.services import sap_core
 
 CODE_LENGTH = 6
 OTP_TTL = int(os.getenv("AGREEMENT_OTP_TTL_SECONDS") or 600)
@@ -46,51 +46,29 @@ class SigningError(Exception):
         self.code, self.message, self.status, self.extra = code, message, status, extra
 
 
-# --- in-memory limits ------------------------------------------------------------------------------------------------
-_lock = threading.Lock()
-_hits = {}       # key -> [monotonic times] (sliding one-hour windows)
-_attempts = {}   # otp nonce -> wrong guesses
-_next_send = {}  # (vid, agreement_id) -> monotonic time the next code may be sent
-
-
-def _prune(now):
-    for key in [k for k, times in _hits.items() if not times or now - times[-1] > 3600]:
-        _hits.pop(key, None)
-    for key in [k for k, at in _next_send.items() if at < now]:
-        _next_send.pop(key, None)
-    if len(_attempts) > 10000:
-        _attempts.clear()
-
-
-def allow(key, limit, window=3600, now=None):
-    """True (and the call is counted) while `key` has made fewer than `limit` calls in the last `window` seconds."""
-    now = time.monotonic() if now is None else now
-    with _lock:
-        _prune(now)
-        recent = [t for t in _hits.get(key, []) if now - t < window]
-        if len(recent) >= limit:
-            _hits[key] = recent
-            return False
-        recent.append(now)
-        _hits[key] = recent
-        return True
-
-
-def reset_limits():
-    with _lock:
-        _hits.clear()
-        _attempts.clear()
-        _next_send.clear()
+# --- limits (T032, atomic in SAP) -------------------------------------------------------------------------------------
+def allow(scope, subject, limit, window=3600):
+    """True (and the call is counted) while `subject` has made at most `limit` calls of this kind in the last `window` seconds. An SAP
+    outage refuses the call (SigningError sap_unavailable) rather than letting it through uncounted."""
+    try:
+        return not sap_core.hit("RATE", f"{scope}:{subject}", window_seconds=window, maximum=limit)["blocked"]
+    except sap_client.SapError as err:
+        raise SigningError("sap_unavailable", "Signing is unavailable right now. Please try again in a few minutes.", 503) from err
 
 
 # --- phone -----------------------------------------------------------------------------------------------------------
 def normalise_mobile(mobile):
-    """Central's {dialCode, number} (or a bare 10-digit Indian number) as E.164, or None when it is not a mobile."""
+    """{dialCode, number} (or a bare 10-digit Indian number) as E.164, or None when it is not a mobile."""
     if isinstance(mobile, dict):
         dial = re.sub(r"\D", "", str(mobile.get("dialCode") or "91"))
         number = re.sub(r"\D", "", str(mobile.get("number") or ""))
     else:
-        dial, number = "91", re.sub(r"\D", "", str(mobile or ""))
+        raw = str(mobile or "").strip()
+        digits = re.sub(r"\D", "", raw)
+        if raw.startswith("+") and len(digits) > 10:
+            dial, number = digits[:-10], digits[-10:]
+        else:
+            dial, number = "91", digits[-10:] if len(digits) > 10 else digits
     phone = f"+{dial}{number}"
     return phone if re.fullmatch(r"\+[1-9][0-9]{7,14}", phone) and len(number) >= 6 else None
 
@@ -108,60 +86,56 @@ def _code_hmac(nonce, code):
     return hmac.new(_secret.encode(), f"{nonce}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
-def issue_code(vid, agreement_id, issued_sha256, phone, now=None):
-    """A new 6-digit code and its otp_token. Raises SigningError otp_resend_wait / rate_limited."""
-    now = time.monotonic() if now is None else now
-    key = (vid, agreement_id)
-    with _lock:
-        wait = _next_send.get(key, 0) - now
-    if wait > 0:
-        raise SigningError("otp_resend_wait", "Please wait before asking for a new code.", 429, retry_after_seconds=int(wait) + 1)
-    if not allow(("otp-send", vid), SENDS_PER_HOUR, now=now):
-        raise SigningError("rate_limited", "Too many codes were requested. Please try again later.", 429)
-    with _lock:
-        _next_send[key] = now + RESEND_AFTER
+def issue_code(vid, agreement_id, issued_sha256, phone):
+    """(code, otp_token, verification_id). SAP applies the resend wait and the hourly limit (SigningError otp_resend_wait / rate_limited)."""
+    allow("agr-otp-send", vid, SENDS_PER_HOUR)
     code = f"{secrets.randbelow(10 ** CODE_LENGTH):0{CODE_LENGTH}d}"
     nonce = uuid.uuid4().hex
-    token = _otp_tokens.dumps({"v": int(vid), "a": agreement_id, "h": issued_sha256, "p": phone, "c": _code_hmac(nonce, code), "n": nonce})
-    return code, token
+    try:
+        verification_id = sap_core.register_code("PHONE", phone, "AGREEMENT", _code_hmac(nonce, code), subject_ref=f"{vid}:{agreement_id}", ttl_seconds=OTP_TTL)
+    except sap_client.SapError as err:
+        if err.code in ("OTP_RATE_LIMITED", "OTP_RESEND_WAIT"):
+            raise SigningError("otp_resend_wait", "Please wait before asking for a new code.", 429, retry_after_seconds=RESEND_AFTER) from err
+        raise SigningError("sap_unavailable", "Signing is unavailable right now. Please try again in a few minutes.", 503) from err
+    token = _otp_tokens.dumps({"v": str(vid), "a": agreement_id, "h": issued_sha256, "p": phone, "n": nonce, "i": verification_id})
+    return code, token, verification_id
 
 
-def release_resend_wait(vid, agreement_id):
-    """The WhatsApp send failed: the customer must not be made to wait for a code that never went out."""
-    with _lock:
-        _next_send.pop((vid, agreement_id), None)
+def release_resend_wait(verification_id):
+    """The WhatsApp send failed: drop the registered code so the customer is not made to wait for one that never went out."""
+    try:
+        sap_core.discard(verification_id)
+    except sap_client.SapError:
+        pass
 
 
 def verify_code(vid, agreement_id, otp_token, otp, now_utc=None):
-    """The proof_token for a correct code. Raises SigningError otp_expired / otp_attempts_exceeded / invalid_otp."""
+    """The proof_token for a correct code. Raises SigningError otp_expired / otp_attempts_exceeded / invalid_otp / otp_required."""
     try:
         data = _otp_tokens.loads(str(otp_token or ""), max_age=OTP_TTL)
     except SignatureExpired:
         raise SigningError("otp_expired", "This code has expired. Send a new one.", 410)
     except BadSignature:
         raise SigningError("otp_required", "Send a code to your mobile first.", 403)
-    if data.get("v") != int(vid) or data.get("a") != agreement_id:
+    if data.get("v") != str(vid) or data.get("a") != agreement_id:
         raise SigningError("otp_required", "Send a code to your mobile first.", 403)
-    nonce = data["n"]
-    with _lock:
-        used = _attempts.get(nonce, 0)
-        if used >= MAX_ATTEMPTS:
-            locked = True
-        else:
-            locked = False
-            _attempts[nonce] = used + 1  # counted BEFORE comparing, so parallel guesses cannot pass the limit
-    if locked:
-        raise SigningError("otp_attempts_exceeded", "Too many incorrect attempts. Send a new code.", 429)
     code = re.sub(r"\s", "", str(otp or ""))
-    if not re.fullmatch(rf"[0-9]{{{CODE_LENGTH}}}", code) or not hmac.compare_digest(_code_hmac(nonce, code), data["c"]):
-        left = MAX_ATTEMPTS - (used + 1)
-        if left <= 0:
-            raise SigningError("otp_attempts_exceeded", "Too many incorrect attempts. Send a new code.", 429)
-        raise SigningError("invalid_otp", "That code is not correct.", 400, attempts_remaining=left)
-    with _lock:
-        _attempts[nonce] = MAX_ATTEMPTS  # a code verifies once
+    if not re.fullmatch(rf"[0-9]{{{CODE_LENGTH}}}", code):
+        raise SigningError("invalid_otp", "That code is not correct.", 400)
+    try:
+        sap_core.verify(data["i"], _code_hmac(data["n"], code))
+    except sap_client.SapError as err:
+        if err.code in ("OTP_EXPIRED", "OTP_SUPERSEDED"):
+            raise SigningError("otp_expired", "This code has expired. Send a new one.", 410) from err
+        if err.code == "OTP_ALREADY_USED":
+            raise SigningError("otp_required", "Send a code to your mobile first.", 403) from err
+        if err.code == "OTP_LOCKED":
+            raise SigningError("otp_attempts_exceeded", "Too many incorrect attempts. Send a new code.", 429) from err
+        if err.code == "OTP_INVALID":
+            raise SigningError("invalid_otp", "That code is not correct.", 400) from err
+        raise SigningError("sap_unavailable", "Signing is unavailable right now. Please try again in a few minutes.", 503) from err
     verified_at = (now_utc or datetime.now(timezone.utc)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-    proof = _proof_tokens.dumps({"v": int(vid), "a": agreement_id, "h": data["h"], "p": data["p"], "t": verified_at, "id": uuid.uuid4().hex})
+    proof = _proof_tokens.dumps({"v": str(vid), "a": agreement_id, "h": data["h"], "p": data["p"], "t": verified_at, "id": uuid.uuid4().hex})
     return proof, verified_at
 
 
@@ -171,7 +145,7 @@ def check_proof(vid, agreement_id, proof_token, issued_sha256, phone):
         data = _proof_tokens.loads(str(proof_token or ""), max_age=PROOF_TTL)
     except (BadSignature, SignatureExpired):
         raise SigningError("otp_required", "Verify your mobile again to sign.", 403)
-    if (data.get("v"), data.get("a"), data.get("h"), data.get("p")) != (int(vid), agreement_id, issued_sha256, phone):
+    if (data.get("v"), data.get("a"), data.get("h"), data.get("p")) != (str(vid), agreement_id, issued_sha256, phone):
         raise SigningError("otp_required", "Verify your mobile again to sign.", 403)
     return {"verified_at": data["t"], "proof_id": data["id"]}
 

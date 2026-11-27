@@ -1,24 +1,28 @@
-"""Vendor session tokens, login throttling and the route guard for the vendor portal.
+"""Customer session tokens, login throttling and the route guard for the portal. The customer record is SAP's (T009, sap_customers).
 
-Until now the portal trusted whatever `vendor_id` the browser sent. A signed token ties every request to the
-vendor who logged in, and the guard also enforces which stage of the lifecycle may use an endpoint:
+A signed token ties every request to the customer who logged in (their RequestID, a string such as CR00000001), and the guard also
+enforces which stage of the lifecycle may use an endpoint:
 
-  registered / returned -> may fill in and submit the onboarding form
-  agreement             -> may read and sign (or decline) the vendor agreement
-  agreement_signed      -> waits for the checker's final approval (read-only)
-  active                -> may use invoices and profile change requests
+  draft / returned      -> may fill in and submit the onboarding form
+  maker_review / checker_review -> wait for the review (read-only)
+  active                -> everything else (loans, documents, profile change requests); agreements never gate the portal
+  change_requested      -> a change request of the customer's details is with the maker or checker
+
+The stage comes from T009 PortalStatus (ZDO_LAS_PSTAT, plan §10.1), read from SAP on every call, so a customer who is returned or
+approved is moved at once. Nothing is stored here: the login throttle is the T032 table (sap_core), not process memory.
 """
+import hashlib
 import logging
 import os
 import secrets
-import time
+from datetime import datetime, timezone
 from functools import wraps
 
 from flask import g, jsonify, request
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
-from mysql.connector import Error as MySQLError
 
-from portal.core.db import error_response, get_connection
+from portal.integrations import sap_client
+from portal.services import sap_core
 
 log = logging.getLogger(__name__)
 
@@ -28,85 +32,82 @@ _secret = os.getenv("AUTH_SECRET_KEY")
 if not _secret:
     # Tokens still work, but every restart logs everyone out. Set AUTH_SECRET_KEY in .env to keep sessions.
     _secret = secrets.token_hex(32)
-    log.warning("AUTH_SECRET_KEY is not set; using a temporary key. Vendor sessions end when the server restarts.")
+    log.warning("AUTH_SECRET_KEY is not set; using a temporary key. Customer sessions end when the server restarts.")
 _serializer = URLSafeTimedSerializer(_secret, salt="vendor-portal-session")
 
-# Lifecycle stages a vendor can be in, derived from vendor.status (the single source of truth).
+# Lifecycle stages a customer can be in, derived from T009 PortalStatus (sap_customers.STAGE_OF_PORTAL_STATUS).
 STAGE_DRAFT = "draft"                    # signed up, form not submitted
 STAGE_MAKER_REVIEW = "maker_review"
 STAGE_CHECKER_REVIEW = "checker_review"
-STAGE_APPROVED = "approved"              # checker approved, SAP vendor being created
+STAGE_APPROVED = "approved"              # kept for callers; the portal opens at approval, so no status maps to it any more
 STAGE_ACTIVE = "active"
-STAGE_RETURNED = "returned"              # sent back to the vendor with reasons
-STAGE_REJECTED = "rejected"              # final rejection (legacy / maker-created vendors)
-STAGE_CHANGE_REQUESTED = "change_requested"  # vendor asked to change details; waiting for the reviewer to send it back
-STAGE_AGREEMENT = "agreement"                # checker issued the vendor agreement; the vendor must review and sign it
-STAGE_AGREEMENT_SIGNED = "agreement_signed"  # vendor signed; waiting for the checker's final approval
+STAGE_RETURNED = "returned"              # sent back to the customer with the fields to correct
+STAGE_REJECTED = "rejected"              # final rejection
+STAGE_CHANGE_REQUESTED = "change_requested"  # the customer asked to change details; waiting for the review
+STAGE_AGREEMENT = "agreement"                # kept for callers; no status maps to it (agreements no longer gate the portal)
+STAGE_AGREEMENT_SIGNED = "agreement_signed"  # kept for callers; likewise
 
-# vendor.status after the LAS checker approves onboarding: waiting for LAS Central to issue the agreement.
-STATUS_APPROVED = "approved"
-# vendor.status while the agreement LAS Central issued awaits signature / was signed (onboarding only; a renewal never changes
-# the status). Set by the las.agreement.sent.v1 notice (api/las_events.py) and by signing (api/agreements.py).
-STATUS_AGREEMENT_SENT = "agreement_sent"
-STATUS_AGREEMENT_SIGNED = "agreement_signed"
-STATUS_ACTIVE = "active"  # the first agreement is signed: the portal is open (a legacy agreement_signed row is treated the same)
-
-
-# vendor.status while the vendor's request to change details is open; the value records whose queue it is in.
-STATUS_CHANGE_REQ_MAKER = "change_req_maker"      # was Pending
-STATUS_CHANGE_REQ_CHECKER = "change_req_checker"  # was 01
+# T009 PortalStatus codes (ZDO_LAS_PSTAT). The STATUS_* names are the ones the portal always used; their values are now the SAP codes, so
+# `vendor["status"] == auth.STATUS_ACTIVE` still reads right.
+STATUS_DRAFT = "00"
+STATUS_MAKER_REVIEW = "01"
+STATUS_APPROVED = "02"
+STATUS_REJECTED = "03"
+STATUS_RETURNED = "04"
+STATUS_CHECKER_REVIEW = "05"
+STATUS_RESUBMITTED = "06"
+STATUS_AGREEMENT_SENT = "07"
+STATUS_AGREEMENT_SIGNED = "08"
+STATUS_ACTIVE = "09"
+STATUS_CHANGE_REQ_MAKER = "10"
+STATUS_CHANGE_REQ_CHECKER = "11"
 STATUSES_CHANGE_REQUESTED = (STATUS_CHANGE_REQ_MAKER, STATUS_CHANGE_REQ_CHECKER)
 
 
 def stage_for(status, submission_round=0):
-    """Map vendor.status to a lifecycle stage."""
-    value = str(status or "").strip().lower()
-    if value == "registered":
-        return STAGE_DRAFT
-    if value == "returned":
-        return STAGE_RETURNED
-    if value == "active":
-        return STAGE_ACTIVE
-    # Once LAS approves onboarding the portal is open (2026-11-18): agreements no longer gate it. The customer applies for
-    # sanctions straight away and signs agreements from the Agreements page; only drawdowns wait for a signed agreement
-    # (agreement_hold.signed_guard).
-    if value in ("02", "approved", STATUS_AGREEMENT_SENT):
-        return STAGE_ACTIVE
-    if value in ("01", "sent for approval"):
-        return STAGE_CHECKER_REVIEW
-    if value in STATUSES_CHANGE_REQUESTED:
-        return STAGE_CHANGE_REQUESTED
-    if value == STATUS_AGREEMENT_SIGNED:
-        # Signing the first agreement unlocks the portal (2026-11-18). A customer left at this status by the earlier flow is unlocked too;
-        # every later agreement is managed on the Agreements page, never as a gate.
-        return STAGE_ACTIVE
-    if value in ("pending", ""):
-        return STAGE_MAKER_REVIEW
-    return STAGE_REJECTED  # Rejected, Pending Correction, Returned to Vendor, ...
+    """Map a T009 PortalStatus code to a lifecycle stage. An unknown or blank code opens nothing (treated as rejected)."""
+    from portal.services import sap_customers  # a cycle at import time: sap_customers reads the stage names above
+
+    return sap_customers.stage_for(status)
+
+
+def error_response(err):
+    """The JSON a route answers for a SapError: its plain words and code with the status the client chose (409 for a stale record,
+    503 when SAP cannot be reached). The SAP detail is in the log, never in the answer."""
+    body, status = err.as_response()
+    return jsonify(body), status
 
 
 def issue_token(vendor_id, email):
-    return _serializer.dumps({"vid": int(vendor_id), "email": email})
+    return _serializer.dumps({"vid": str(vendor_id), "email": email})
+
+
+def _token(max_age=TOKEN_MAX_AGE_SECONDS):
+    """(payload, issued_at as epoch seconds) of a valid bearer token, or (None, None)."""
+    header = request.headers.get("Authorization", "")
+    if not header.lower().startswith("bearer "):
+        return None, None
+    try:
+        payload, issued = _serializer.loads(header[7:].strip(), max_age=max_age, return_timestamp=True)
+    except (BadSignature, SignatureExpired):
+        return None, None
+    if not isinstance(payload, dict) or not payload.get("vid"):
+        return None, None
+    return payload, issued.replace(tzinfo=timezone.utc).timestamp() if isinstance(issued, datetime) else float(issued)
 
 
 def _token_payload():
-    header = request.headers.get("Authorization", "")
-    if not header.lower().startswith("bearer "):
-        return None
-    try:
-        return _serializer.loads(header[7:].strip(), max_age=TOKEN_MAX_AGE_SECONDS)
-    except (BadSignature, SignatureExpired):
-        return None
+    return _token()[0]
 
 
 def current_vendor_id():
-    """The vendor id from a valid token, or None (for public endpoints that behave differently when signed in)."""
+    """The customer's RequestID from a valid token, or None (for public endpoints that behave differently when signed in)."""
     payload = _token_payload()
-    return payload["vid"] if payload else None
+    return str(payload["vid"]) if payload else None
 
 
 def _requested_vendor_id():
-    """The vendor id the caller is asking about, wherever this endpoint takes it."""
+    """The customer id the caller is asking about, wherever this endpoint takes it."""
     candidates = [
         (request.view_args or {}).get("vendor_id"),
         request.args.get("vendor_id") or request.args.get("vendor"),
@@ -121,16 +122,29 @@ def _requested_vendor_id():
     return None
 
 
-def vendor_required(*allowed_stages):
-    """Require a valid vendor token (and, when given, one of `allowed_stages`).
+def _changed_after(password_changed_at, issued_at):
+    """Whether the password changed after this token was issued (a token from before a password change is dead)."""
+    if not password_changed_at:
+        return False
+    try:
+        changed = datetime.fromisoformat(str(password_changed_at).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if changed.tzinfo is None:
+        changed = changed.replace(tzinfo=timezone.utc)
+    return changed.timestamp() > issued_at + 1  # a second of slack: the token issued with the change itself must live
 
-    Sets `g.vendor` to the vendor's current {vendor_id, email, status, stage}; the status is read from the
-    database on every call, so a vendor who is returned or approved is moved immediately.
+
+def vendor_required(*allowed_stages):
+    """Require a valid customer token (and, when given, one of `allowed_stages`).
+
+    Sets `g.vendor` to the customer's current {vendor_id, email, status (the PortalStatus code), stage, submission_round, source}, read
+    from SAP on every call (one light $select). SAP not answering is a plain 503, never a pass.
     """
     def decorator(view):
         @wraps(view)
         def wrapper(*args, **kwargs):
-            payload = _token_payload()
+            payload, issued_at = _token()
             if payload is None:
                 return jsonify({"error": "Please sign in again.", "code": "unauthenticated"}), 401
 
@@ -138,27 +152,19 @@ def vendor_required(*allowed_stages):
             if requested is not None and str(requested) != str(payload["vid"]):
                 return jsonify({"error": "You can only access your own account.", "code": "forbidden"}), 403
 
-            conn = cursor = None
-            try:
-                conn = get_connection()
-                cursor = conn.cursor(dictionary=True)
-                cursor.execute(
-                    "SELECT vendor_id, email, status, submission_round FROM vendor WHERE vendor_id = %s",
-                    (payload["vid"],),
-                )
-                vendor = cursor.fetchone()
-            except MySQLError as err:
-                return error_response(err)
-            finally:
-                if cursor is not None:
-                    cursor.close()
-                if conn is not None:
-                    conn.close()
+            from portal.services import sap_customers
 
-            if vendor is None:
+            try:
+                row = sap_customers.get_auth_row(payload["vid"])
+            except sap_client.SapError as err:
+                return error_response(err)
+            if row is None or _changed_after(row.get("password_changed_at"), issued_at):
                 return jsonify({"error": "Please sign in again.", "code": "unauthenticated"}), 401
 
-            vendor["stage"] = stage_for(vendor["status"], vendor.get("submission_round"))
+            vendor = {
+                "vendor_id": row["vendor_id"], "email": row.get("email"), "status": row.get("status"), "stage": row["stage"],
+                "submission_round": row.get("submission_round"), "source": row.get("source"), "etag": row.get("etag"),
+            }
             if allowed_stages and vendor["stage"] not in allowed_stages:
                 return jsonify({
                     "error": "This isn't available for your account yet.",
@@ -172,35 +178,29 @@ def vendor_required(*allowed_stages):
 
 
 # --- login throttling -------------------------------------------------------------------------------------
-# In-memory (per process): enough to stop online guessing of the short vendor passwords on a single server.
+# T032 (sap_core), so the count is the same on every worker and survives a restart. Per e-mail and client address, 5 failures in a 15 minute
+# window. A separate counter guards the password change (PWD_CHANGE_FAIL), so a stolen session cannot spend the login's tries.
 _MAX_FAILURES = 5
 _WINDOW_SECONDS = 15 * 60
-_failures = {}
+_TRIES_ALLOWED = _MAX_FAILURES - 1   # SAP's Hit blocks the try AFTER `limit`: the 5th failure is the first one refused
+LOGIN = "LOGIN_FAIL"
+PASSWORD_CHANGE = "PWD_CHANGE_FAIL"
 
 
 def _throttle_key(email):
-    return (str(email or "").strip().lower(), request.remote_addr)
+    return hashlib.sha256(f"{str(email or '').strip().lower()}|{request.remote_addr}".encode("utf-8")).hexdigest()
 
 
-def login_blocked_for(email):
-    """Seconds the caller must still wait, or 0."""
-    entry = _failures.get(_throttle_key(email))
-    if not entry:
-        return 0
-    count, first = entry
-    if time.time() - first > _WINDOW_SECONDS:
-        _failures.pop(_throttle_key(email), None)
-        return 0
-    return int(_WINDOW_SECONDS - (time.time() - first)) if count >= _MAX_FAILURES else 0
+def login_blocked_for(email, scope=LOGIN):
+    """Seconds the caller must still wait, or 0. Raises sap_client.SapError when SAP cannot be asked (the route answers 503)."""
+    return sap_core.blocked(scope, _throttle_key(email), maximum=_TRIES_ALLOWED, window_seconds=_WINDOW_SECONDS)
 
 
-def record_login_failure(email):
-    key = _throttle_key(email)
-    count, first = _failures.get(key, (0, time.time()))
-    if time.time() - first > _WINDOW_SECONDS:
-        count, first = 0, time.time()
-    _failures[key] = (count + 1, first)
+def record_login_failure(email, scope=LOGIN):
+    """Count one failure; returns the seconds to wait when this was the one that blocks (else 0)."""
+    result = sap_core.hit(scope, _throttle_key(email), window_seconds=_WINDOW_SECONDS, maximum=_TRIES_ALLOWED)
+    return result["retry_after"] if result["blocked"] else 0
 
 
-def clear_login_failures(email):
-    _failures.pop(_throttle_key(email), None)
+def clear_login_failures(email, scope=LOGIN):
+    sap_core.clear(scope, _throttle_key(email))

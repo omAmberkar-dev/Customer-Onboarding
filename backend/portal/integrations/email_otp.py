@@ -4,31 +4,30 @@ keeps the shared service. The rules are the WhatsApp code's (phone_verification.
 
     send     a 6-digit code; only a keyed hash of it is kept; a newer code for the same address supersedes the older one
     limits   valid 10 minutes, 5 attempts, a new code after 60 s, 5 codes an hour per address
-    verify   the attempt is counted first, then the code compared in constant time
+    verify   the attempt is counted first, then the code compared
     status   pending | verified | expired | locked | superseded | not_found, with the address
+
+The code's record is a row of SAP's T031 (services/sap_verification.py), which applies the limits atomically; nothing is kept in this
+process. The address and the code are never logged.
 
 request(method, path, json=...) answers like the shared service's HTTP API (a response with .status_code, .ok, .headers and
 .json()), so shared_services._email_verification_request can hand it to every caller unchanged: the onboarding and sign-up
-routes, the sign-up's verified-email check and the agreement signing code. Kept in this process's memory (one gunicorn
-process; gunicorn.conf.py): a restart only drops codes at most 10 minutes old. Never logged: the address and the code.
+routes, the sign-up's verified-email check and the agreement signing code.
 """
-import hashlib
-import hmac
+import logging
 import os
 import re
-import secrets
-import threading
-import time
-import uuid
+from urllib.parse import unquote
 
-from portal.integrations import las_mail
+from portal.integrations import las_mail, sap_client
+from portal.services import sap_verification
+
+log = logging.getLogger(__name__)
 
 CODE_LENGTH = 6
-MAX_ATTEMPTS = 5
-VALID_SECONDS = 10 * 60
+MAX_ATTEMPTS = sap_verification.MAX_ATTEMPTS
+VALID_SECONDS = sap_verification.VALID_SECONDS
 RESEND_SECONDS = 60
-MAX_SENDS_PER_HOUR = 5
-KEEP_SECONDS = 24 * 60 * 60
 UNAVAILABLE = "Email verification is unavailable right now. Please try again shortly."
 _DEAD = {
     "expired": ("This code has expired. Send a new one.", 410),
@@ -37,9 +36,6 @@ _DEAD = {
 }
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _CODE = re.compile(rf"^\d{{{CODE_LENGTH}}}$")
-_KEY = (os.getenv("AUTH_SECRET_KEY") or secrets.token_hex(32)).encode("utf-8")
-_records = {}  # verification id -> {email, hash, attempts, at, verified_at, superseded_at}
-_lock = threading.Lock()
 
 
 def enabled():
@@ -63,97 +59,70 @@ def _reply(ok, message=None, http_status=200, **extra):
     return Answer(http_status, {"success": ok, **({"message": message} if message else {}), **extra})
 
 
-def _hash(verification_id, code):
-    return hmac.new(_KEY, f"email:{verification_id}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
+def _unavailable(err):
+    log.warning("Email verification could not use SAP: %s %s", err.code, err.detail)
+    return _reply(False, UNAVAILABLE, 503)
 
 
-def _status(record, now):
-    if record["verified_at"]:
-        return "verified"
-    if record["superseded_at"]:
-        return "superseded"
-    if record["attempts"] >= MAX_ATTEMPTS:
-        return "locked"
-    if now - record["at"] >= VALID_SECONDS:
-        return "expired"
-    return "pending"
-
-
-def _wait_text(seconds):
-    return f"{seconds} seconds" if seconds <= 90 else f"{-(-seconds // 60)} minutes"
-
-
-def send_code(address, now=None, send=None):
-    """Emails a new code to `address`. `send(to, message)` is las_mail.send (replaced in tests)."""
+def send_code(address, send=None):
+    """Emails a new code to `address`. `send(to, message)` is las_mail.send (replaced in tests). SAP registers the code first (and refuses
+    a resend inside 60 s or a sixth in the hour: OTP_RATE_LIMITED); a message that cannot be sent drops the code again."""
     send = send or las_mail.send
     email = str(address or "").strip().lower()
     if not _EMAIL.match(email) or len(email) > 254:
         return _reply(False, "Enter a valid email address.", 400)
-    t = now if now is not None else time.time()
-    with _lock:
-        for key in [k for k, r in _records.items() if t - r["at"] > KEEP_SECONDS]:
-            del _records[key]
-        recent = [r for r in _records.values() if r["email"] == email and t - r["at"] < 3600]
-        if recent:
-            last = max(r["at"] for r in recent)
-            if t - last < RESEND_SECONDS:
-                wait = max(1, int(RESEND_SECONDS - (t - last) + 0.999))
-                return Answer(429, {"success": False, "message": f"Please wait {_wait_text(wait)} before asking for another code.",
-                                    "retry_after": wait}, wait)
-            if len(recent) >= MAX_SENDS_PER_HOUR:
-                wait = max(1, int(3600 - (t - min(r["at"] for r in recent)) + 0.999))
-                return Answer(429, {"success": False, "message": f"Too many codes were requested for this address. Try again in {_wait_text(wait)}.",
-                                    "retry_after": wait}, wait)
-    verification_id = uuid.uuid4().hex
-    code = f"{secrets.randbelow(10 ** CODE_LENGTH):0{CODE_LENGTH}d}"
+    code = sap_verification.new_code(CODE_LENGTH)
+    try:
+        verification_id = sap_verification.register(sap_verification.CHANNEL_EMAIL, email, sap_verification.PURPOSE_SIGNUP_EMAIL, code)
+    except sap_client.SapError as err:
+        if err.code == "OTP_RATE_LIMITED":
+            return Answer(429, {"success": False, "message": "Please wait a little before asking for another code.", "retry_after": RESEND_SECONDS},
+                          RESEND_SECONDS)
+        return _unavailable(err)
     if not send([email], las_mail.verification_code(code, VALID_SECONDS // 60)):
+        sap_verification.discard(verification_id)
         return _reply(False, UNAVAILABLE, 503)
-    with _lock:
-        # The email is out: an older pending code for this address stops working.
-        for r in _records.values():
-            if r["email"] == email and not r["verified_at"] and not r["superseded_at"]:
-                r["superseded_at"] = t
-        _records[verification_id] = {"email": email, "hash": _hash(verification_id, code), "attempts": 0, "at": t,
-                                     "verified_at": 0, "superseded_at": 0}
-    return _reply(True, "We sent a code to your email.", 200, verification_id=verification_id, status="pending",
-                  resend_available_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t + RESEND_SECONDS)),
-                  expires_in_seconds=VALID_SECONDS)
+    return _reply(True, "We sent a code to your email.", 200, verification_id=verification_id, status="pending", expires_in_seconds=VALID_SECONDS)
 
 
-def verify_code(verification_id, otp, now=None):
+def verify_code(verification_id, otp):
     vid = str(verification_id or "").strip()
     code = str(otp or "").strip()
     if not vid:
         return _reply(False, "verification_id and otp are required", 400)
     if not _CODE.match(code):
         return _reply(False, f"Enter the {CODE_LENGTH}-digit code.", 400, status="pending")
-    t = now if now is not None else time.time()
-    with _lock:
-        record = _records.get(vid)
-        if record is None:
-            return _reply(False, "This verification was not found. Send a new code.", 404, status="not_found")
-        state = _status(record, t)
-        if state == "verified":
-            return _reply(True, "Email address verified.", 200, status="verified", email=record["email"])
-        if state != "pending":
-            return _reply(False, _DEAD[state][0], _DEAD[state][1], status=state)
-        record["attempts"] += 1  # counted first, so guesses cannot get past the limit
-        if hmac.compare_digest(_hash(vid, code), record["hash"]):
-            record["verified_at"] = t
-            return _reply(True, "Email address verified.", 200, status="verified", email=record["email"])
-        left = MAX_ATTEMPTS - record["attempts"]
-    if left <= 0:
-        return _reply(False, _DEAD["locked"][0], _DEAD["locked"][1], status="locked")
-    return _reply(False, "That code is not correct.", 400, status="pending", attempts_remaining=left)
+    try:
+        outcome = sap_verification.check(vid, sap_verification.PURPOSE_SIGNUP_EMAIL, code)
+        record = sap_verification.row(vid) if outcome in ("verified", "wrong") else None
+    except sap_client.SapError as err:
+        return _unavailable(err)
+    if outcome == "verified":
+        return _reply(True, "Email address verified.", 200, status="verified", email=(record or {}).get("address", ""))
+    if outcome == "wrong":
+        left = max(0, MAX_ATTEMPTS - (record["attempts"] if record else MAX_ATTEMPTS))
+        if left <= 0:
+            return _reply(False, _DEAD["locked"][0], _DEAD["locked"][1], status="locked")
+        return _reply(False, "That code is not correct.", 400, status="pending", attempts_remaining=left)
+    if outcome == "not_found":
+        return _reply(False, "This verification was not found. Send a new code.", 404, status="not_found")
+    state = {"already_used": "superseded"}.get(outcome, outcome)
+    return _reply(False, _DEAD[state][0], _DEAD[state][1], status=state)
 
 
-def code_status(verification_id, now=None):
-    t = now if now is not None else time.time()
-    with _lock:
-        record = _records.get(str(verification_id or "").strip())
-        if record is None:
-            return _reply(False, "This verification was not found.", 404, status="not_found")
-        return _reply(True, None, 200, status=_status(record, t), email=record["email"])
+def code_status(verification_id):
+    try:
+        record = sap_verification.row(str(verification_id or "").strip())
+    except sap_client.SapError as err:
+        return _unavailable(err)
+    if record is None or record["channel"] != sap_verification.CHANNEL_EMAIL:
+        return _reply(False, "This verification was not found.", 404, status="not_found")
+    return _reply(True, None, 200, status=sap_verification.state(record), email=record["address"])
+
+
+def consume(verification_id, email):
+    """Use a verified e-mail code up once the customer exists (signup). True when SAP took it. Only for codes made here (enabled())."""
+    return sap_verification.consume(str(verification_id or "").strip(), sap_verification.CHANNEL_EMAIL, str(email or "").strip().lower())
 
 
 def request(method, path, json=None, **_):
@@ -165,11 +134,5 @@ def request(method, path, json=None, **_):
         return verify_code(body.get("verification_id"), body.get("otp"))
     match = re.fullmatch(r"/([^/]+)/status", path or "")
     if method == "GET" and match:
-        from urllib.parse import unquote
         return code_status(unquote(match.group(1)))
     return _reply(False, "Not found.", 404)
-
-
-def clear():
-    with _lock:
-        _records.clear()

@@ -38,6 +38,17 @@ export async function createUpdateRequest(vendorId, details) {
   return body
 }
 
+// The customer's field rules (T040 via the backend): [{ field_key, label, group, locked_for_customer, editable_by_customer }], or
+// null when the route does not answer yet, so the screens fall back to their built-in field map.
+export async function getFieldRules() {
+  try {
+    const response = await authFetch('/vendors/me/field-rules')
+    if (!response.ok) return null
+    const body = await response.json().catch(() => null)
+    return Array.isArray(body) ? body : Array.isArray(body?.rules) ? body.rules : null
+  } catch { return null }
+}
+
 export async function getUpdateRequests(vendorId) {
   const params = new URLSearchParams({ vendor_id: String(vendorId) })
   const response = await authFetch(`/vendors/update-requests?${params}`)

@@ -1,15 +1,15 @@
-"""Stamps the customer's e-signature into the agreement PDF LAS Central issued, and appends a signing certificate page.
+"""Stamps the customer's e-signature into the agreement PDF issued by LAS (read from SAP DMS), and appends a signing certificate page.
 
-Ported from DSA-SSP (backend/app/agreements/pdf_signing.py). LAS Central issues a finished PDF with an empty reserved area
+Ported from DSA-SSP (backend/app/agreements/pdf_signing.py). LAS issues a finished PDF with an empty reserved area
 (`signature_blocks.customer`, PDF points, origin bottom-left, 1-based page). This module
 
   * draws the signature image and a two-line caption inside that rectangle (every other page object is untouched),
   * appends a "Certificate of Electronic Signing" page (who, how, when, from where, the OTP evidence and the SHA-256 of
     the agreement as issued),
-  * puts the signature on the certificate page instead when Central sent no usable block, so signing never fails on a
+  * puts the signature on the certificate page instead when SAP holds no usable block, so signing never fails on a
     template problem.
 
-Everything happens in memory: the portal keeps no copy (docs/LAS-AGREEMENT-INTEGRATION.md).
+Everything happens in memory: the portal keeps no copy (the signed PDF goes to SAP, see api/customer/agreements.py).
 """
 
 from __future__ import annotations

@@ -1,8 +1,8 @@
 """Drawdowns: drawdown requests a customer raises in the portal against an approved sanction (2026-11-16).
 
-The portal keeps no drawdowns of its own (no table): LAS / SAP is the record. The customer's request is shape-checked here
-and passed to LAS, which runs the same checks as its own Drawdowns screen (drawdownRequest / drawdownTerms) and puts
-the request with its maker, then its checker. LAS's statuses are used everywhere:
+The portal keeps no drawdowns of its own: SAP (T004, entity LasDrawdown) is the record. The customer's request is shape-checked here and
+written to T004 with the portal link (PortalCustomerId, PortalStage 'maker', PortalRound); LAS's maker and then its checker take it from
+there, and SAP writes the history and the drawdown.requested event in the same step. LAS's statuses are used everywhere:
 
     01 Pending                   with LAS's maker ("maker") or checker ("checker")
     02 Approved                  transactionNo names SAP's deal
@@ -11,55 +11,55 @@ the request with its maker, then its checker. LAS's statuses are used everywhere
                                  request (PUT), never a new one
 
 Customer routes (signed in, active):
-    GET /vendors/me/drawdowns/options   LAS's approved sanctions with what each may still draw, the form's fields, choices
-                                        and defaults; LAS unreachable -> 200 with empty data and lasUnavailable true
-    GET /vendors/me/drawdowns           all the customer's drawdowns (portal and LAS raised); LAS unreachable -> 200, empty
-                                        list, lasUnavailable true
-    POST /vendors/me/drawdowns          shape-checked against LAS's "fields", then sent to LAS -> 201 {"drawdown"}
+    GET /vendors/me/drawdowns/options   the approved sanctions with what each may still draw, the form's fields, choices and defaults;
+                                        SAP unreachable -> 200 with empty data and lasUnavailable true
+    GET /vendors/me/drawdowns           all the customer's drawdowns (portal and LAS raised); SAP unreachable -> 200, empty list
+    POST /vendors/me/drawdowns          shape-checked, then written to SAP -> 201 {"drawdown"}
     PUT /vendors/me/drawdowns/<id>      a returned request, corrected -> 200 {"drawdown"}
-On a POST / PUT, LAS's 400 / 404 / 409 / 422 words are passed through with their status; LAS unreachable -> 503.
+A refusal from SAP (4xx) is passed on with its words and status; SAP unreachable -> 503.
 
-LAS is called server to server as customer_journey.py does (LAS_API_URL, X-Portal-Key = PORTAL_JOURNEY_KEY):
-    GET  {LAS}/api/customer-portal/drawdowns/options?portalId=   GET {LAS}/api/customer-portal/drawdowns?portalId=
-    POST {LAS}/api/customer-portal/drawdowns                     PUT {LAS}/api/customer-portal/drawdowns/<id>
-portalId is always the signed-in customer's vendor id, never taken from the request.
+PROVISIONAL: the T004 property names (BusinessPartner, ProductType, DrawdownAmount, PrincipleRepayment*, Portal*), the form's field list
+(FIELDS: SAP has no field catalogue and LAS's own list is not available to the portal) and the headroom rule (the sanction's MaxLoanAmount
+less the customer's pending and approved drawdowns on it) are assumptions until the SAP service and its validations are built.
 """
 import logging
 import re
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, g, jsonify, request
 
-from portal.services import agreement_hold
-from portal.services import application_history
-from portal.services import customer_readiness, las_refusals
 from portal.core import auth
-from portal.api.customer import customer_journey
-from portal.api.customer.customer_journey import LasUnavailable
-from portal.core.db import get_connection
+from portal.integrations import sap_client
+from portal.services import agreement_hold, customer_readiness, sap_core, sap_loans
 
 log = logging.getLogger(__name__)
 
 bp = Blueprint("drawdowns", __name__)
 
-ENTITY = "drawdown_request"  # audit_log.entity_type only (entity_id = LAS's id); the portal has no drawdown table
-LAS_PATH = "/drawdowns"
+OBJ_TYPE = "DRAWDOWN"  # T030 ObjType
 MAX_AMOUNT = Decimal("1000000000000")
-MAX_TEXT = 1000
+MAX_TEXT = 255
 _ID = re.compile(r"^[\w.-]{1,64}$")
 NUMBER_TYPES = {"amount", "number", "percent", "decimal", "money", "integer", "currency"}
-STATUS_TEXT = {"01": "Pending", "02": "Approved", "03": "Rejected", "04": "Returned for Correction"}
-EMPTY_OPTIONS = {"sanctions": [], "choices": {}, "defaults": {}, "fields": []}
-SEND_FAILED = "Your drawdown request could not be sent to LAS right now. Please try again in a little while."
-# Used only when LAS refuses without words of its own.
-REFUSED = {
-    400: "LAS could not accept this drawdown request. Please check the details and try again.",
-    404: "We couldn't find that drawdown request.",
-    409: "LAS can't take this drawdown request for this sanction right now.",
-    422: "Your loan account is still being set up with LAS. Please try again later.",
+STATUS_TEXT = sap_loans.STATUS_TEXT
+CHOICES = {
+    "principalRepaymentType": [{"value": "01", "label": "Installment"}, {"value": "02", "label": "Bullet"},
+                               {"value": "03", "label": "EMI"}, {"value": "04", "label": "User Defined"}],
+    "principalRepaymentFreq": [{"value": "01", "label": "Monthly"}, {"value": "02", "label": "Quarterly"},
+                               {"value": "03", "label": "Semi-Annually"}, {"value": "04", "label": "Annually"}],
 }
-REFUSED_PUT = {**REFUSED, 409: "This drawdown request is no longer returned for correction, so it can't be changed."}
+FIELDS = [
+    {"key": "amount", "label": "Drawdown amount", "type": "amount", "required": True},
+    {"key": "startDate", "label": "Start date", "type": "date", "required": True},
+    {"key": "endDate", "label": "End date", "type": "date", "required": True},
+    {"key": "principalRepaymentType", "label": "Principal repayment", "type": "select", "required": False},
+    {"key": "principalRepaymentFreq", "label": "Repayment frequency", "type": "select", "required": False},
+    {"key": "remarks", "label": "Remarks", "type": "text", "required": False},
+]
+EMPTY_OPTIONS = {"sanctions": [], "choices": {}, "defaults": {}, "fields": []}
+SEND_FAILED = "Your drawdown request could not be sent right now. Please try again in a little while."
+NOT_FOUND = "We couldn't find that drawdown request."
 
 
 class Invalid(ValueError):
@@ -100,12 +100,9 @@ def _date(value, label):
         raise Invalid(f"Enter {label} as a date.") from None
 
 
-MAKER_ONLY = ("rate", "interestCalc")
-
-
 def validate(fields, data, new=True):
-    """The values LAS is sent, checked for shape against LAS's own field list (types and required keys), or Invalid.
-    LAS itself checks the limits, dates against the sanction and the product rules."""
+    """The values SAP is sent, checked for shape against the form's field list (types and required keys), or Invalid.
+    SAP's own validations check the limits, the dates against the sanction and the product rules."""
     if not isinstance(data, dict):
         raise Invalid("Request body must be JSON.")
     values = {}
@@ -115,13 +112,7 @@ def validate(fields, data, new=True):
             raise Invalid("Choose the sanction to draw from.")
         values["sanctionId"] = sanction.strip() if isinstance(sanction, str) else sanction
     for field in fields:
-        if not isinstance(field, dict) or not isinstance(field.get("key"), str) or not field["key"].strip():
-            continue
         key = field["key"]
-        # The interest rate and calculation method are the LAS maker's (2026-11-17): never required from, nor taken
-        # from, the customer; LAS fills them in and the maker sets them at Verify & forward.
-        if key in ("portalId", "sanctionId") or key in MAKER_ONLY:
-            continue
         label = field.get("label") or key
         kind = str(field.get("type") or "text").lower()
         raw = data.get(key)
@@ -133,8 +124,11 @@ def validate(fields, data, new=True):
             values[key] = _number(raw, label, positive=key == "amount" or kind == "amount")
         elif kind == "date":
             values[key] = _date(raw, label).isoformat()
-        elif kind in ("boolean", "checkbox"):
-            values[key] = bool(raw)
+        elif kind == "select":
+            allowed = {c["value"] for c in CHOICES.get(key, [])}
+            if str(raw) not in allowed:
+                raise Invalid(f"{label} is not valid.")
+            values[key] = str(raw)
         else:
             if not isinstance(raw, (str, int, float)) or isinstance(raw, bool):
                 raise Invalid(f"{label} is not valid.")
@@ -144,56 +138,44 @@ def validate(fields, data, new=True):
             values[key] = text
     if values.get("startDate") and values.get("endDate") and values["endDate"] < values["startDate"]:
         raise Invalid("The drawdown end date cannot be before its start date.")
-    # Fees & Charges are the LAS maker's, never the customer's (2026-11-16): none is sent from here.
+    # The interest rate and calculation method and the Fees & Charges are the LAS maker's, never the customer's: none is sent from here.
     return values
 
 
 def _drawdown(item):
-    """One LAS drawdown as the customer reads it: LAS's fields as they are, the status as LAS's two-digit code."""
+    """One drawdown as the customer reads it: the status as SAP's two-digit code with its text."""
     status = str(item.get("status") or "").strip()
     status = status.zfill(2) if status.isdigit() else status
     return {**item, "status": status, "statusText": STATUS_TEXT.get(status) or item.get("statusText") or ""}
 
 
-def _body(response):
-    try:
-        return response.json()
-    except ValueError:
-        return None
+def _open_amount(drawdowns, sanction_no):
+    """What the customer already has pending, approved or returned on one sanction (a rejected request frees its share)."""
+    return sum(d["amount"] for d in drawdowns if d.get("sanctionNo") == sanction_no and d["status"] in ("01", "02", "04"))
 
 
 def _options(vendor_id):
-    """LAS's drawdown options for this customer, or LasUnavailable."""
-    response = customer_journey._las(f"{LAS_PATH}/options", params={"portalId": vendor_id})
-    body = _body(response) if response.status_code == 200 else None
-    if not isinstance(body, dict) or not isinstance(body.get("sanctions"), list) or not isinstance(body.get("fields"), list):
-        raise LasUnavailable(f"LAS answered HTTP {response.status_code} ({response.headers.get('Content-Type', '')}) for drawdown options")
-    return {
-        "sanctions": [s for s in body["sanctions"] if isinstance(s, dict)],
-        "choices": body.get("choices") if isinstance(body.get("choices"), dict) else {},
-        "defaults": body.get("defaults") if isinstance(body.get("defaults"), dict) else {},
-        "fields": [f for f in body["fields"] if isinstance(f, dict)],
-    }
+    """The approved sanctions with their headroom, and the form's fields; raises sap_client.SapError."""
+    me = sap_loans.customer(vendor_id) or {}
+    if not me.get("business_partner"):
+        return {**EMPTY_OPTIONS, "fields": FIELDS, "choices": CHOICES}
+    sanctions = [sap_loans.sanction_item(r) for r in sap_loans.rows("sanction", sap_loans.customer_filter("sanction", me) + " and Status eq '02'")]
+    drawdowns = [sap_loans.drawdown_item(r) for r in sap_loans.rows("drawdown", sap_loans.customer_filter("drawdown", me))]
+    for s in sanctions:
+        s["available"] = max(s["maxLoanAmount"] - _open_amount(drawdowns, s["sanctionNo"]), 0.0)
+    return {"sanctions": sanctions, "choices": CHOICES, "defaults": {}, "fields": FIELDS}
 
 
-def _audit(vendor_id, action, drawdown, values):
-    """Best effort: an audit_log row naming LAS's id. The request already exists in LAS, so a failure here is only
-    logged, never turned into a failed submit."""
+def _audit(action, drawdown_id, values):
+    """Best effort: a history row naming SAP's id. The request already exists in SAP, so a failure here is only logged."""
     try:
-        conn = get_connection()
-        try:
-            cursor = conn.cursor()
-            application_history.audit(cursor, str(drawdown.get("id") or ""), action, "customer", None, {
-                "portal_id": vendor_id, "las_id": drawdown.get("id"), "status": drawdown.get("status"),
-                "sanction_id": values.get("sanctionId") or drawdown.get("sanctionId"), "amount": values.get("amount"),
-                "by": g.vendor.get("email"),
-            }, entity_type=ENTITY)
-            conn.commit()
-            cursor.close()
-        finally:
-            conn.close()
-    except Exception as err:  # noqa: BLE001 - see the docstring
-        log.warning("DRAWDOWN_AUDIT_FAILED vendor=%s las_id=%s: %s", vendor_id, drawdown.get("id"), err)
+        sap_core.audit(OBJ_TYPE, drawdown_id, action, actor_role="customer", after={"sanction_id": values.get("sanctionId"), "amount": values.get("amount")})
+    except sap_client.SapError as err:
+        log.warning("DRAWDOWN_AUDIT_FAILED vendor=%s drawdown=%s: %s", g.vendor["vendor_id"], drawdown_id, err.code)
+
+
+def _now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 # --- customer routes --------------------------------------------------------------------------------------------------
@@ -204,8 +186,8 @@ def drawdown_options():
     vendor_id = g.vendor["vendor_id"]
     try:
         options = _options(vendor_id)
-    except LasUnavailable as err:
-        log.warning("DRAWDOWN_OPTIONS_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
+    except sap_client.SapError as err:
+        log.warning("DRAWDOWN_OPTIONS_SAP_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
         return jsonify({**EMPTY_OPTIONS, "lasUnavailable": True}), 200
     return jsonify({**options, "lasUnavailable": False}), 200
 
@@ -215,57 +197,33 @@ def drawdown_options():
 def my_drawdowns():
     vendor_id = g.vendor["vendor_id"]
     try:
-        response = customer_journey._las(LAS_PATH, params={"portalId": vendor_id})
-        body = _body(response) if response.status_code == 200 else None
-        items = body.get("drawdowns") if isinstance(body, dict) else None
-        if not isinstance(items, list):
-            raise LasUnavailable(f"LAS answered HTTP {response.status_code} ({response.headers.get('Content-Type', '')}) for its drawdowns")
-    except LasUnavailable as err:
-        log.warning("DRAWDOWNS_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
+        me = sap_loans.customer(vendor_id) or {}
+        found = sap_loans.rows("drawdown", sap_loans.customer_filter("drawdown", me), orderby="StartDate desc") if me.get("business_partner") else []
+    except sap_client.SapError as err:
+        log.warning("DRAWDOWNS_SAP_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
         return jsonify({"drawdowns": [], "lasUnavailable": True}), 200
-    return jsonify({"drawdowns": [_drawdown(d) for d in items if isinstance(d, dict)], "lasUnavailable": False}), 200
+    return jsonify({"drawdowns": [_drawdown(sap_loans.drawdown_item(r)) for r in found], "lasUnavailable": False}), 200
 
 
-def _send(vendor_id, method, path, values, refused, action, ok_status):
-    """Pass the checked values to LAS and answer the customer as LAS answered."""
-    try:
-        send = customer_journey._las_post if method == "post" else customer_journey._las_put
-        response = send(path, json={**values, "portalId": vendor_id})
-    except LasUnavailable as err:
-        log.warning("DRAWDOWN_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
-        return jsonify({"error": SEND_FAILED}), 503
-    body = _body(response)
-    if response.status_code in (200, 201):
-        drawdown = _drawdown(body["drawdown"]) if isinstance(body, dict) and isinstance(body.get("drawdown"), dict) else {}
-        if not drawdown:
-            log.warning("DRAWDOWN_LAS_ANSWER_UNREADABLE vendor=%s: LAS answered HTTP %s without the drawdown", vendor_id, response.status_code)
-        _audit(vendor_id, action, drawdown, values)
-        log.info("DRAWDOWN_%s vendor=%s las_id=%s", action.upper(), vendor_id, drawdown.get("id"))
-        return jsonify({"drawdown": drawdown or None}), ok_status
-    if response.status_code == 409 and (missing := las_refusals.details_missing(body)):
-        log.info("DRAWDOWN_DETAILS_MISSING vendor=%s kind=%s", vendor_id, missing["details"]["kind"])  # a refusal, not a failure
-        return jsonify(missing), 409
-    if response.status_code in refused:
-        said = body.get("error") if isinstance(body, dict) else None
-        return jsonify({"error": said.strip() if isinstance(said, str) and said.strip() else refused[response.status_code]}), response.status_code
-    log.warning("DRAWDOWN_LAS_FAILED vendor=%s: LAS answered HTTP %s: %s", vendor_id, response.status_code, response.text[:300])
-    return jsonify({"error": SEND_FAILED}), 503
-
-
-def _checked(vendor_id, new):
-    """The request's values checked against LAS's current fields: (values, None) or (None, error response)."""
+def _checked(new):
+    """The request's values checked against FIELDS: (values, None) or (None, error response)."""
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return None, (jsonify({"error": "Request body must be JSON."}), 400)
     try:
-        fields = _options(vendor_id)["fields"]
-    except LasUnavailable as err:
-        log.warning("DRAWDOWN_OPTIONS_LAS_UNAVAILABLE vendor=%s: %s", vendor_id, err)
-        return None, (jsonify({"error": SEND_FAILED}), 503)
-    try:
-        return validate(fields, data, new=new), None
+        return validate(FIELDS, data, new=new), None
     except Invalid as err:
         return None, (jsonify({"error": str(err)}), 400)
+
+
+def _body_for_sap(values, sanction, customer):
+    return {
+        "BusinessPartner": customer["business_partner"], "SanctionNo": sanction["sanctionNo"], "CompanyCode": sanction["companyCode"],
+        "ProductType": sanction.get("productType") or "", "DrawdownAmount": str(values["amount"]), "Currency": sanction["currency"],
+        "StartDate": values["startDate"], "EndDate": values["endDate"], "PrincipleRepaymentType": values.get("principalRepaymentType", ""),
+        "PrincipleRepaymentFreq": values.get("principalRepaymentFreq", ""), "Remark": values.get("remarks", ""), "Status": "01",
+        "PortalCustomerId": str(customer["vendor_id"]), "PortalStage": "maker", "PortalRound": 1, "PortalSubmittedAt": _now(),
+    }
 
 
 @bp.post("/vendors/me/drawdowns")
@@ -277,10 +235,25 @@ def submit_drawdown():
     blocked = customer_readiness.guard(vendor_id, "bank")  # the Bank details come before a drawdown
     if blocked:
         return blocked
-    values, failed = _checked(vendor_id, new=True)
+    values, failed = _checked(new=True)
     if failed:
         return failed
-    return _send(vendor_id, "post", LAS_PATH, values, REFUSED, "submitted_to_las", 201)
+    try:
+        options = _options(vendor_id)
+        sanction = next((s for s in options["sanctions"] if str(s["id"]) == str(values["sanctionId"])), None)
+        if sanction is None:
+            return jsonify({"error": "Choose one of your approved sanctions to draw from."}), 409
+        if values["amount"] > sanction["available"]:
+            return jsonify({"error": "The amount is more than this sanction still allows you to draw."}), 409
+        body = sap_loans.post("drawdown", _body_for_sap(values, sanction, sap_loans.customer(vendor_id)))
+    except sap_client.SapError as err:
+        log.warning("DRAWDOWN_SAP_FAILED vendor=%s: %s", vendor_id, err.code)
+        payload, status = sap_loans.refusal(err, SEND_FAILED)
+        return jsonify(payload), status
+    drawdown = _drawdown(sap_loans.drawdown_item(body)) if isinstance(body, dict) and body else {}
+    _audit("submitted", drawdown.get("id") or "", values)
+    log.info("DRAWDOWN_SUBMITTED vendor=%s id=%s", vendor_id, drawdown.get("id"))
+    return jsonify({"drawdown": drawdown or None}), 201
 
 
 @bp.put("/vendors/me/drawdowns/<drawdown_id>")
@@ -292,9 +265,31 @@ def resubmit_drawdown(drawdown_id):
     blocked = customer_readiness.guard(vendor_id, "bank")  # the Bank details come before a drawdown
     if blocked:
         return blocked
-    if not _ID.match(drawdown_id):
-        return jsonify({"error": REFUSED[404]}), 404
-    values, failed = _checked(vendor_id, new=False)
+    company, serial = sap_loans.key_of(drawdown_id)
+    if not _ID.match(drawdown_id) or not company:
+        return jsonify({"error": NOT_FOUND}), 404
+    values, failed = _checked(new=False)
     if failed:
         return failed
-    return _send(vendor_id, "put", f"{LAS_PATH}/{drawdown_id}", values, REFUSED_PUT, "resubmitted_to_las", 200)
+    try:
+        me = sap_loans.customer(vendor_id) or {}
+        flt = f"{sap_loans.customer_filter('drawdown', me)} and CompanyCode eq {sap_loans.q(company)} and SrNo eq {sap_loans.q(serial)}"
+        found = sap_loans.rows("drawdown", flt, top=1) if me.get("business_partner") else []
+        if not found:
+            return jsonify({"error": NOT_FOUND}), 404  # also another customer's request: it answers as one that does not exist
+        row = found[0]
+        if sap_loans.drawdown_item(row)["status"] != "04":
+            return jsonify({"error": "This drawdown request is no longer returned for correction, so it can't be changed."}), 409
+        change = {"DrawdownAmount": str(values["amount"]) if "amount" in values else row.get("DrawdownAmount"),
+                  "StartDate": values.get("startDate", row.get("StartDate")), "EndDate": values.get("endDate", row.get("EndDate")),
+                  "Remark": values.get("remarks", ""), "Status": "01", "PortalStage": "maker",
+                  "PortalRound": int(row.get("PortalRound") or 1) + 1, "PortalSubmittedAt": _now()}
+        sap_loans.patch("drawdown", f"(CompanyCode={sap_loans.q(company)},SrNo={sap_loans.q(serial)})", change, row.get("@odata.etag") or "*")
+        updated = sap_loans.drawdown_item({**row, **change})
+    except sap_client.SapError as err:
+        log.warning("DRAWDOWN_SAP_FAILED vendor=%s: %s", vendor_id, err.code)
+        payload, status = sap_loans.refusal(err, SEND_FAILED)
+        return jsonify(payload), status
+    _audit("resubmitted", drawdown_id, values)
+    log.info("DRAWDOWN_RESUBMITTED vendor=%s id=%s", vendor_id, drawdown_id)
+    return jsonify({"drawdown": _drawdown(updated)}), 200

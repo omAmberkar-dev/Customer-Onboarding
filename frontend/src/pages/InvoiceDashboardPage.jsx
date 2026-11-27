@@ -10,9 +10,9 @@ import { getMyLoans } from '../api/vendorApi'
 // SAP's invoice number, amount, due date, payment status and the PDF to view or download. They are LAS's own records and appear
 // here as soon as LAS issues them (LasInvoices.jsx).
 //
-// The supplier-portal days' own-invoice upload and Invoice Inbox (OCR of PDFs the customer uploads, components/invoices/
-// InvoiceUploader, InvoiceList, hooks/useInvoiceUploads, backend invoices.py) are not shown here any more (human, 2026-11-19: a
-// loan customer does not upload invoices). The components, hooks and backend routes are kept, just no longer shown, in case they are wanted again.
+// The supplier-portal days' own-invoice upload and Invoice Inbox (OCR of PDFs the customer uploads) are gone: the feature is
+// retired (human, 2026-11-19: a loan customer does not upload invoices; the owner discarded the invoice data 2026-11-25), and its
+// components, hooks and API module are deleted.
 export default function InvoiceDashboardPage() {
   const [journey, setJourney] = useState(null)
   useEffect(() => { let ignore = false; getMyLoans().then((j) => { if (!ignore) setJourney(j) }).catch(() => {}); return () => { ignore = true } }, [])

@@ -1,14 +1,14 @@
-"""Money with LAS: the signed-in customer's facilities, drawdowns, dues, payments and transactions, read from LAS's
-customer finance API (Loans-Against-Securities server/integrations/customer-finance.mjs), and their statements.
+"""Money with LAS: the signed-in customer's facilities, drawdowns, dues, payments and transactions, read from SAP, and their statements.
 
-    GET /vendors/me/finance                       what LAS answers, as it answered (LAS words it for the customer)
+    GET /vendors/me/finance                       the customer's transactions (T004 disbursements, T007 receipts), repayment schedule (T008
+                                                  dues) and payments (T007), for the signed-in customer only
     GET /vendors/me/finance/statement             a statement of one section as PDF or Excel (.xlsx), with the
                                                   same filters as the screen: section=transactions|schedule|payments,
                                                   format=pdf|xlsx, from, to (YYYY-MM-DD), disbursement, type, status
 
-LAS reads SAP for it; this backend never does. The portal id sent to LAS is always the signed-in customer's (the same
-server-to-server key and failure handling as My loans, customer_journey.py), so one customer can never ask for
-another's. Every figure is LAS's: nothing here adds, nets or estimates an amount; a statement only lists rows.
+Customer Central reads SAP OData directly (services/sap_loans.py; the entity names there are provisional). The customer id is always the
+signed-in customer's, so one customer can never ask for another's. Every figure is SAP's: nothing here adds, nets or estimates an
+amount; a statement only lists rows.
 """
 import io
 import logging
@@ -20,7 +20,8 @@ from xml.sax.saxutils import escape
 from flask import Blueprint, Response, g, jsonify, request
 
 from portal.core import auth
-from portal.api.customer import customer_journey
+from portal.integrations import sap_client
+from portal.services import sap_loans
 
 log = logging.getLogger(__name__)
 
@@ -86,23 +87,19 @@ ALLOCATION_LABELS = {
 }
 
 
+UNAVAILABLE = "Your finance details can't be loaded right now. Please try again in a little while."
+
+
 def _finance():
-    """LAS's answer for the signed-in customer as (body, status); the empty answer before onboarding is approved."""
+    """The finance answer for the signed-in customer as (body, status); the empty answer before onboarding is approved."""
     if g.vendor["stage"] != auth.STAGE_ACTIVE:
         return {"onboarded": False, "stage": g.vendor["stage"]}, 200
     try:
-        response = customer_journey._las("/finance", params={"portalId": g.vendor["vendor_id"]})
-    except customer_journey.LasUnavailable as err:
-        log.warning("MY_FINANCE_UNAVAILABLE vendor=%s: %s", g.vendor["vendor_id"], err)
-        return {"error": customer_journey.UNAVAILABLE}, 503
-    try:
-        body = response.json() if response.status_code == 200 else None
-    except ValueError:
-        body = None
-    if not isinstance(body, dict):
-        log.warning("MY_FINANCE_UNAVAILABLE vendor=%s: LAS answered HTTP %s", g.vendor["vendor_id"], response.status_code)
-        return {"error": customer_journey.UNAVAILABLE}, 503
-    return {**body, "stage": g.vendor["stage"]}, 200
+        body = sap_loans.finance(g.vendor["vendor_id"])
+    except sap_client.SapError as err:
+        log.warning("MY_FINANCE_UNAVAILABLE vendor=%s: %s", g.vendor["vendor_id"], err.code)
+        return {"error": UNAVAILABLE}, 503
+    return {**body, "onboarded": True, "stage": g.vendor["stage"]}, 200
 
 
 @bp.get("/vendors/me/finance")

@@ -17,14 +17,14 @@ vi.mock('../api/vendorApi', async (importOriginal) => (await import('../test/ven
 const PAST = {
   round_no: 1, rejected_by_role: 'maker', overall_remark: 'Upload a clearer bank proof.', rejected_at: '2026-10-20T10:00:00',
   resubmitted_at: '2026-10-21T09:00:00',
-  items: [{ field_key: 'doc_bank', field_label: 'Bank account proof', reason_label: 'Document unclear or unreadable', remark: null, fixed: true }],
+  items: [{ field_key: 'doc_bank', field_label: 'Bank account proof', remark: 'Document unclear or unreadable', fixed: true }],
 }
 const RETURNED = {
   vendor_id: 84, vendor_legal_name: 'Osprey Securities Pvt Ltd', email: 'o@x.test', stage: 'returned', submission_round: 2,
   submitted_at: '2026-10-21T09:00:00',
   rejection: {
     rejection_id: 5, round_no: 2, rejected_by_role: 'checker', overall_remark: 'Please correct the PAN.', rejected_at: '2026-10-30T10:00:00',
-    items: [{ item_id: 9, field_key: 'pan', field_label: 'PAN', reason_label: 'PAN invalid or does not match GSTIN', remark: 'Typo', fixed: false }],
+    items: [{ item_id: 9, field_key: 'pan', field_label: 'PAN', remark: 'PAN invalid or does not match GSTIN: Typo', fixed: false }],
   },
   correction_history: [PAST],
 }

@@ -13,7 +13,7 @@ def _doc(doc_type, holder=""):
 
 
 def _error(monkeypatch, documents, entity, people=None):
-    monkeypatch.setattr(document_routes, "_documents_for", lambda vendor_id: documents)
+    monkeypatch.setattr(document_routes, "documents_for", lambda vendor_id: documents)
     vendor = {"vendor_type": "Organization", "legal_entity_type": entity}
     return onboarding._mandatory_documents_error(1, "Organization", vendor, people or [])
 

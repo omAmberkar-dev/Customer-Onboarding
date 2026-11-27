@@ -1,29 +1,36 @@
 """Self-service signup and the onboarding form: signup, the customer's record and progress, the draft, the submit,
 identity verification, email / PAN availability and email verification codes.
 
-Moved out of app.py (2026-11-17 restructure); behaviour unchanged."""
+The customer's record is SAP's T009 (services/sap_customers.py). Every read and write here goes there: a write sends the ETag the
+request read (If-Match), so a record changed meanwhile answers 409. The submit and the resubmit are SAP's own actions: they write the
+round's snapshot (T041), move the customer's documents to submitted (T017) and write the event (T030) in the same step as the status
+change. SAP has no transaction that spans the portal's several writes, so a submit is made of ordered steps: the values are saved first,
+then the key individuals and the legal entity type, then the action. A failure part-way leaves the saved values in place and the
+status unchanged, and the customer can simply submit again.
+
+Moved out of app.py (2026-11-17 restructure); behaviour unchanged where SAP does not change it.
+"""
 import logging
-import json
 import re
+from datetime import datetime, timezone
 from urllib.parse import quote
 
 from flask import Blueprint, g, jsonify, request
-from mysql.connector import Error as MySQLError
 
 from portal.core import auth
-from portal.core.db import error_response, get_connection
-from portal.integrations import verification
-from portal.services import agreement_hold, application_history, demat, document_checklist, key_individuals, rejections
-from portal.api.customer import agreements
-from portal.api.customer import change_requests
+from portal.integrations import email_otp, las_mail, sap_client, verification
+from portal.integrations import shared_services
+from portal.integrations.shared_services import _email_verification_request, _relay_email_verification, _send_registration_emails
+from portal.api.customer import agreements, change_requests
 from portal.api.customer import documents as document_routes
 from portal.api.onboarding import phone_verification
-from portal.api.customer import profile
-from portal.integrations import shared_services
-from portal.services import pan_registry, vendors
-from portal.integrations.shared_services import _email_verification_request, _relay_email_verification, _send_registration_emails
-from portal.integrations import las_mail
-from portal.services.vendors import EMAIL_HELD_SQL, FRONTEND_BASE_URL, PAN_CLAIMED_SQL, REQUIRED_FIELDS, SIGNUP_CREDENTIALS_TEMPLATE, SOURCE_SELF_SERVICE, STATUS_PENDING, STATUS_REGISTERED, SUPPORT_EMAIL, VENDOR_RESPONSE_FIELDS, _serialize_row, clear_hidden_msme_fields, generate_password, iso_date, mandatory_document_types, pan_duplicate_check_enabled
+from portal.services import agreement_hold, application_history, demat, document_checklist, key_individuals, pan_registry, rejections
+from portal.services import sap_customers, vendors
+from portal.services.sap_documents import DOCUMENT_TYPES
+from portal.services.vendors import (
+    FRONTEND_BASE_URL, REQUIRED_FIELDS, SIGNUP_CREDENTIALS_TEMPLATE, SUPPORT_EMAIL, VENDOR_RESPONSE_FIELDS, clear_hidden_msme_fields,
+    generate_password, iso_date, mandatory_document_types, pan_duplicate_check_enabled,
+)
 
 log = logging.getLogger(__name__)
 bp = Blueprint("onboarding", __name__)
@@ -38,63 +45,65 @@ def get_vendors():
 
 # --- Self-service signup, onboarding form and progress ------------------------------------------------------
 #
-# Lifecycle (vendor.status):  registered -> Pending (maker) -> 01 (checker) -> 02 -> active
+# Lifecycle (T009 PortalStatus, sap_customers.stage_for):  00 draft -> 01 maker review -> 05 checker review -> 02 approved (portal open)
 #                                  ^                |
-#                                  +---- returned <-+   (maker or checker sends it back with reasons)
-# A vendor signs up with a verified email + phone and is emailed credentials straight away. They log in, fill
-# in the rest of the form (saved as a draft), and submit; maker and checker then review exactly as for any
-# new vendor. A return puts the vendor back in the form with the flagged fields highlighted; resubmitting
-# starts the maker -> checker review again.
+#                                  +---- 04 returned <-+   (maker or checker sends it back with the fields to correct)
+# A customer signs up with a verified email and phone and is emailed credentials straight away. They log in, fill in the rest of the
+# form (saved as a draft), and submit; maker and checker then review. A return puts the customer back in the form with the flagged
+# fields marked; resubmitting starts the review again.
 
-# Form fields a vendor fills in during onboarding. The email is the login name and is fixed at signup.
+# Form fields a customer fills in during onboarding. The email is the login name and is fixed at signup.
 ONBOARDING_FIELDS = [
     "vendor_legal_name", "contact_no", "vendor_type", "year_established", "currency",
     "msme_status", "udyam_number", "assigned_rm", "gstin", "pan", "aadhaar_no", "cin",
     "street", "city", "district", "region", "postal_code",
     "account_holder_name", "bank_name", "branch_name", "bank_account_no", "ifsc_code",
 ]
-_demat_columns = None
-# An Individual's date of birth (date_of_birth.sql). Worked out with the demat columns, from the same read of the vendor table.
+# An Individual's date of birth (T009 DateOfBirth).
 BIRTH_DATE_FIELDS = ("date_of_birth",)
-_birth_date_columns = ()
+# Everything the form sends. The demat fields and the date of birth are T009 fields now (sap_customers.FIELD_MAP).
+FORM_FIELDS = (*ONBOARDING_FIELDS, *demat.FIELDS, *BIRTH_DATE_FIELDS)
+# What the browser may read of the customer's record (no SAP admin fields, no secrets).
+RESPONSE_FIELDS = (*VENDOR_RESPONSE_FIELDS, *demat.FIELDS, *BIRTH_DATE_FIELDS, "stage", "legal_entity_type", "email_verified_at", "phone_verified_at")
 
 
 def _demat_fields():
-    """The demat columns, or () while the vendor table does not have them (demat_account.sql not run on this database).
-
-    Lets the portal run against a database without them: the demat values are then neither read nor saved. A found result
-    is kept for the life of the process, so restart the backend after running the migration.
-    """
-    global _demat_columns, _birth_date_columns
-    if _demat_columns is None:
-        conn = get_connection()
-        try:
-            cursor = conn.cursor()
-            cursor.execute("SELECT * FROM vendor LIMIT 0")
-            cursor.fetchall()
-            columns = {column[0] for column in cursor.description}
-            _demat_columns = demat.FIELDS if columns.issuperset(demat.FIELDS) else ()
-            _birth_date_columns = BIRTH_DATE_FIELDS if columns.issuperset(BIRTH_DATE_FIELDS) else ()
-        finally:
-            conn.close()
-    return _demat_columns
+    """The demat fields the customer's record holds (T009). Kept as a function for the callers that asked for it."""
+    return demat.FIELDS
 
 
 def _birth_date_fields():
-    """("date_of_birth",), or () while the vendor table does not have it (date_of_birth.sql not run on this database).
-
-    Without it the date of birth is neither read nor saved, but the submit still checks the one the form sends (an Individual's
-    is required, at least MIN_AGE years old and matching the Aadhaar record). Restart the backend after running the migration."""
-    _demat_fields()
-    return _birth_date_columns
+    """The date of birth field the customer's record holds (T009 DateOfBirth)."""
+    return BIRTH_DATE_FIELDS
 
 
-def _legal_entity_in(data, vendor_id, vendor_type, draft):
+def demat_fallback(vendor_id):
+    """Kept for callers: the demat values live on T009 now, so there is no fallback store and nothing is returned here."""
+    return {}
+
+
+def _utc_now_text():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _demat_payload(data):
+    """The demat values present in `data`, normalised as T009 holds them ("" -> None)."""
+    values = {}
+    for field in demat.FIELDS:
+        if field in data:
+            value = data[field]
+            value = demat.normalise(value) if isinstance(value, str) else value
+            values[field] = value or None
+    return values
+
+
+def _legal_entity_in(data, vendor_id, vendor_type, draft, vendor=None):
     """The legal entity type the customer will have: (entity, provided, error). An Organization's is one of key_individuals.LEGAL_ENTITY_TYPES (any
     accepted spelling), kept as listed; an Individual has none. When the request does not carry it the one kept stays. It is required on submit
-    only while vendors.REQUIRE_LEGAL_ENTITY_TYPE is on. It is not a vendor column: it is kept with the key individuals (key_individuals.save_entity)."""
+    only while vendors.REQUIRE_LEGAL_ENTITY_TYPE is on. It is not a vendor column: it is kept with the key individuals (key_individuals.save_entity).
+    `vendor` is the customer's record when the caller has just read it."""
     try:
-        kept = key_individuals.load_entity(vendor_id)
+        kept = key_individuals.load_entity(vendor_id, vendor)
     except key_individuals.KeyIndividualsUnavailable:
         log.warning("The legal entity type of vendor %s could not be read; treated as not set", vendor_id)
         kept = ""
@@ -110,69 +119,6 @@ def _legal_entity_in(data, vendor_id, vendor_type, draft):
     return entity, provided, ""
 
 
-# While the vendor table has no demat columns (demat_account.sql not run), the demat values the customer sends are kept as
-# audit_log rows instead (user, 2026-11-16: "pass them through the API; SAP has the fields"), and read back from there for the
-# customer's form and for LAS (las_integration). Once the columns exist they are used and these rows are no longer written.
-DEMAT_FALLBACK_ACTION = "demat_details_saved"
-
-
-def _demat_payload(data):
-    """The demat values present in `data`, normalised as the columns would hold them ("" → None)."""
-    values = {}
-    for field in demat.FIELDS:
-        if field in data:
-            value = data[field]
-            value = demat.normalise(value) if isinstance(value, str) else value
-            values[field] = value or None
-    return values
-
-
-def _save_demat_fallback(vendor_id, values, cursor=None):
-    """Keep `values` in audit_log when the vendor table cannot hold them. With `cursor`, inside the caller's transaction."""
-    if not values or _demat_fields():
-        return
-    if cursor is not None:
-        application_history.audit(cursor, vendor_id, DEMAT_FALLBACK_ACTION, "vendor", None, values)
-        return
-    conn = get_connection()
-    try:
-        own = conn.cursor()
-        application_history.audit(own, vendor_id, DEMAT_FALLBACK_ACTION, "vendor", None, values)
-        conn.commit()
-        own.close()
-    finally:
-        conn.close()
-
-
-def demat_fallback(vendor_id):
-    """The demat values kept in audit_log for the vendor, later rows over earlier ones; {} when there are none, when the vendor
-    table has the columns (they are the record then), or when audit_log cannot be read (logged)."""
-    if _demat_fields():
-        return {}
-    conn = cursor = None
-    values = {}
-    try:
-        conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT after_value FROM audit_log WHERE entity_type = 'vendor' AND entity_id = %s AND action = %s ORDER BY id",
-            (str(vendor_id), DEMAT_FALLBACK_ACTION),
-        )
-        for (after,) in cursor.fetchall():
-            row = json.loads(after) if isinstance(after, (str, bytes, bytearray)) else after
-            if isinstance(row, dict):
-                values.update({field: row[field] for field in demat.FIELDS if field in row})
-    except (MySQLError, ValueError) as err:
-        log.warning("DEMAT_FALLBACK_UNREADABLE vendor=%s: %s", vendor_id, err)
-        return {}
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
-    return values
-
-
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 PHONE_PATTERN = re.compile(r"^\+?[0-9][0-9 \-]{6,18}$")
 
@@ -181,7 +127,7 @@ def _key_individuals_view(vendor_id, vendor):
     """What the form needs of the key individuals: the people as saved (masked Aadhaar, panVerified), their role wording ({singular, plural}, or
     None when this customer has none), and what is still missing as sentences (the same list the submit guard reads)."""
     try:
-        entity = "" if vendors.is_individual(vendor.get("vendor_type")) else key_individuals.load_entity(vendor_id)
+        entity = "" if vendors.is_individual(vendor.get("vendor_type")) else key_individuals.load_entity(vendor_id, vendor)
         role = key_individuals.role_of(entity)
         rows = key_individuals.load(vendor_id) if role else []
     except key_individuals.KeyIndividualsUnavailable:
@@ -196,53 +142,64 @@ def _key_individuals_view(vendor_id, vendor):
 
 
 def _vendor_with_progress(vendor_id):
-    """The vendor's own record plus what the portal needs to show: lifecycle stage and any open return."""
-    conn = cursor = None
-    try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute(
-            f"SELECT {', '.join([*VENDOR_RESPONSE_FIELDS, *_demat_fields(), *_birth_date_fields()])} FROM vendor WHERE vendor_id = %s LIMIT 1", (vendor_id,)
-        )
-        row = cursor.fetchone()
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
+    """The customer's own record plus what the portal needs to show: lifecycle stage and any open return. None when SAP has no such customer.
+    Raises sap_client.SapError when SAP cannot say (the route answers with it)."""
+    row = sap_customers.get(vendor_id)
     if row is None:
         return None
 
-    vendor = _serialize_row(row)
-    # Demat values kept in audit_log while the vendor table has no demat columns, so the form shows what was entered.
-    for field, value in demat_fallback(vendor_id).items():
-        vendor.setdefault(field, value)
-    vendor.update(_key_individuals_view(vendor_id, vendor))
-    # The phone number's real verification result (the WhatsApp code at signup), for the Request Customer screen's status.
-    vendor["phone_verified"] = phone_verification.is_phone_verified(vendor.get("contact_no"))
-    vendor["stage"] = auth.stage_for(vendor.get("status"), vendor.get("submission_round"))
+    vendor = {name: row.get(name) for name in RESPONSE_FIELDS}
+    vendor["created_at"] = row.get("registered_at")
+    vendor["phone_verified"] = bool(row.get("phone_verified_at"))
+    vendor.update(_key_individuals_view(vendor_id, row))
+    vendor["stage"] = row["stage"]
     vendor["rejection"] = (
         rejections.get_open_rejection(vendor_id) if vendor["stage"] in (auth.STAGE_RETURNED, auth.STAGE_REJECTED) else None
     )
     # The returns already corrected and resubmitted (the open one is `rejection`); reviewer roles only, never names.
     try:
         vendor["correction_history"] = rejections.correction_history(vendor_id)
-    except MySQLError:
+    except sap_client.SapError:
         log.exception("Could not read the correction history for vendor %s", vendor_id)
         vendor["correction_history"] = []
     vendor["change_request"] = change_requests._change_request_of(vendor) if vendor["stage"] == auth.STAGE_CHANGE_REQUESTED else None
-    vendor.pop("correction_fields", None)
     # The agreement LAS Central issued that awaits the customer's signature, if any (None when Central cannot be reached).
     vendor["agreement"] = agreements.open_agreement_summary(vendor_id, vendor["stage"])
     # On hold (no agreement in force) and the agreement's expiry, from the agreements Central reports as signed.
     vendor["agreement_hold"], vendor["agreement_expiry"] = agreement_hold.state_for(vendor_id, vendor.get("status"))
-    # The rejecter's name is internal; the vendor only learns whether it was the maker's or checker's review.
     return vendor
+
+
+def _discard_signup(customer):
+    """Undo a signup whose credentials e-mail could not be sent (the old rollback). The new T009 row is deleted with the ETag SAP returned for
+    it. PROVISIONAL: assumes the T009 entity accepts DELETE for a customer who has not submitted anything yet."""
+    vendor_id = customer.get("vendor_id")
+    if not customer.get("etag"):
+        log.error("SIGNUP_NOT_ROLLED_BACK vendor=%s: SAP returned no ETag", vendor_id)
+        return
+    try:
+        sap_client.delete(sap_customers.SERVICE, sap_client.entity_path(sap_customers.ENTITY_SET, RequestID=str(vendor_id)), customer["etag"],
+                          binding=sap_customers.BINDING)
+    except sap_client.SapError as err:
+        log.error("SIGNUP_NOT_ROLLED_BACK vendor=%s: %s %s", vendor_id, err.code, err.detail)
+
+
+def _use_up_verifications(data, email, contact_no):
+    """Use the e-mail and phone codes up now that the customer exists, so one verified code backs one sign-up. A refusal is logged only:
+    the account is already made."""
+    try:
+        if email_otp.enabled() and str(data.get("verification_id") or "").strip():
+            if not email_otp.consume(data.get("verification_id"), email):
+                log.warning("SIGNUP_EMAIL_CODE_NOT_CONSUMED")
+        if not phone_verification.consume_verification(data.get("phone_verification_id"), contact_no):
+            log.warning("SIGNUP_PHONE_CODE_NOT_CONSUMED")
+    except sap_client.SapError as err:
+        log.warning("SIGNUP_CODES_NOT_CONSUMED: %s %s", err.code, err.detail)
 
 
 @bp.post("/vendors/signup")
 def signup_vendor():
-    """Create a vendor account from a verified email and a verified phone number, and email the login credentials."""
+    """Create a customer account from a verified email and a verified phone number, and email the login credentials."""
     data = request.get_json(silent=True) or {}
     email = str(data.get("email") or "").strip()
     contact_no = str(data.get("contact_no") or "").strip()
@@ -252,7 +209,7 @@ def signup_vendor():
     if not PHONE_PATTERN.match(contact_no) or len(contact_no) > 20:
         return jsonify({"error": "Enter a valid phone number."}), 400
 
-    # The email must have been verified through the shared service for this very address.
+    # The email must have been verified for this very address.
     verification_error = shared_services._verified_email_error(data.get("verification_id"), email)
     if verification_error:
         return jsonify({"error": verification_error[0]}), verification_error[1]
@@ -262,69 +219,55 @@ def signup_vendor():
     if phone_error:
         return jsonify({"error": phone_error[0]}), phone_error[1]
 
-    if vendors._find_duplicate_identity({"email": email}):
-        return jsonify({
-            "error": "An account with this email already exists. Please sign in instead.",
-            "code": "email_exists",
-        }), 409
-
+    email_exists = {"error": "An account with this email already exists. Please sign in instead.", "code": "email_exists"}
     password, password_hash = generate_password()
-    conn = cursor = None
+    now = _utc_now_text()
     try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute(
-            "INSERT INTO vendor (email, contact_no, status, source, registered_at, password) "
-            "VALUES (%s, %s, %s, %s, NOW(), %s)",
-            (email, contact_no, STATUS_REGISTERED, SOURCE_SELF_SERVICE, password_hash),
+        # A customer whose earlier application was rejected may apply again: sap_customers.by_email skips rejected rows, and SAP clears the old
+        # row's password when it is rejected, so the new account is the only one this email can sign in to.
+        if sap_customers.by_email(email) is not None:
+            return jsonify(email_exists), 409
+        customer = sap_customers.create(
+            {"email": email, "contact_no": contact_no}, secrets={"password_hash": password_hash},
+            verified={"email_verified_at": now, "phone_verified_at": now},
         )
-        vendor_id = cursor.lastrowid
-        # A vendor whose earlier application was rejected is applying again: that application stays as history, but its
-        # login is retired so the new account is the only one this email can sign in to.
-        cursor.execute(
-            "UPDATE vendor SET password = NULL WHERE LOWER(TRIM(email)) = %s AND LOWER(status) = 'rejected' AND vendor_id <> %s",
-            (email.lower(), vendor_id),
+    except sap_client.SapError as err:
+        if err.code == "EMAIL_TAKEN":
+            return jsonify(email_exists), 409
+        return auth.error_response(err)
+
+    # Send the credentials before the codes are used up: if the email cannot go out the account is undone, and the customer can try again.
+    # Customer creation's email in LAS's template (2026-11-17, las_mail.account_created); the shared service's
+    # vendor_account_onboarding template without SMTP.
+    sent = shared_services._send_customer_email(email, las_mail.account_created(email, password, FRONTEND_BASE_URL, SUPPORT_EMAIL))
+    if sent is None:
+        sent = shared_services._send_email(
+            email,
+            "Your Customer Self Service Portal account is ready",
+            SIGNUP_CREDENTIALS_TEMPLATE,
+            {
+                "vendor_name": "Customer",  # required by the older template; the dedicated one ignores it
+                "username": email,
+                "password": password,
+                "login_url": FRONTEND_BASE_URL,
+                "support_email": SUPPORT_EMAIL,
+            },
         )
+    if not sent:
+        _discard_signup(customer)
+        return jsonify({"error": "We couldn't send your login details. Please try again in a moment."}), 502
+    _use_up_verifications(data, email, contact_no)
 
-        # Send the credentials before committing: if the email cannot go out the vendor would have an account
-        # they can never get into, so the signup is rolled back and they can simply try again.
-        # Customer creation's email in LAS's template (2026-11-17, las_mail.account_created); the shared service's
-        # vendor_account_onboarding template without SMTP.
-        sent = shared_services._send_customer_email(email, las_mail.account_created(email, password, FRONTEND_BASE_URL, SUPPORT_EMAIL))
-        if sent is None:
-            sent = shared_services._send_email(
-                email,
-                "Your Customer Self Service Portal account is ready",
-                SIGNUP_CREDENTIALS_TEMPLATE,
-                {
-                    "vendor_name": "Customer",  # required by the older template; the dedicated one ignores it
-                    "username": email,
-                    "password": password,
-                    "login_url": FRONTEND_BASE_URL,
-                    "support_email": SUPPORT_EMAIL,
-                },
-            )
-        if not sent:
-            conn.rollback()
-            return jsonify({"error": "We couldn't send your login details. Please try again in a moment."}), 502
-        conn.commit()
-    except MySQLError as err:
-        if conn is not None:
-            conn.rollback()
-        return error_response(err)
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
-
-    return jsonify({"message": "Account created. Your login details have been emailed to you.", "vendor_id": vendor_id}), 201
+    return jsonify({"message": "Account created. Your login details have been emailed to you.", "vendor_id": customer["vendor_id"]}), 201
 
 
 @bp.get("/vendors/me")
 @auth.vendor_required()
 def get_my_vendor():
-    vendor = _vendor_with_progress(g.vendor["vendor_id"])
+    try:
+        vendor = _vendor_with_progress(g.vendor["vendor_id"])
+    except sap_client.SapError as err:
+        return auth.error_response(err)
     if vendor is None:
         return jsonify({"error": "Customer not found"}), 404
     return jsonify(vendor), 200
@@ -333,7 +276,7 @@ def get_my_vendor():
 def _onboarding_values(data):
     """The editable onboarding fields present in `data`, cleaned."""
     values = {}
-    for field in (*ONBOARDING_FIELDS, *_demat_fields(), *_birth_date_fields()):
+    for field in FORM_FIELDS:
         if field not in data:
             continue
         value = data[field]
@@ -351,39 +294,15 @@ def _onboarding_values(data):
     return values
 
 
-def _save_onboarding(vendor_id, vendor_row, values, cursor=None):
-    """Write `values` to the vendor row and tell the open return which flagged fields the vendor has now changed.
-
-    With `cursor`, inside the caller's transaction (the submit), which commits it."""
-    if values:
-        assignments = ", ".join(f"{field} = %s" for field in values)
-        # `name` mirrors the legal name (the enterprise app and SAP read it).
-        if "vendor_legal_name" in values:
-            assignments += ", name = %s"
-        params = [*values.values()]
-        if "vendor_legal_name" in values:
-            params.append(values["vendor_legal_name"])
-        if cursor is not None:
-            cursor.execute(f"UPDATE vendor SET {assignments} WHERE vendor_id = %s", [*params, vendor_id])
-        else:
-            conn = get_connection()
-            try:
-                conn.cursor().execute(f"UPDATE vendor SET {assignments} WHERE vendor_id = %s", [*params, vendor_id])
-                conn.commit()
-            finally:
-                conn.close()
-    changed = [field for field, value in values.items() if profile._norm(value) != profile._norm(vendor_row.get(field))]
-    rejections.mark_fixed(vendor_id, changed, cursor=cursor)
-
-
-def _load_vendor_row(vendor_id):
-    conn = get_connection()
-    try:
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT * FROM vendor WHERE vendor_id = %s", (vendor_id,))
-        return cursor.fetchone()
-    finally:
-        conn.close()
+def _save_onboarding(vendor_id, vendor_row, values):
+    """Write `values` to the customer's T009 row, with the ETag `vendor_row` was read with (If-Match): a record changed since then answers
+    409 (STALE_VERSION). `name` mirrors the legal name (the enterprise app and SAP read it). Raises sap_client.SapError."""
+    if not values:
+        return
+    body = dict(values)
+    if "vendor_legal_name" in body:
+        body["name"] = body["vendor_legal_name"]
+    sap_customers.patch(vendor_id, body, vendor_row["etag"])
 
 
 KEY_INDIVIDUALS_UNAVAILABLE = "Key individuals can't be saved right now. Please try again later."
@@ -400,16 +319,16 @@ def _key_individuals_in(data, entity):
     return True, rows, error
 
 
-def _store_key_individuals(vendor_id, entity, entity_provided, data, present, cursor=None):
+def _store_key_individuals(vendor_id, entity, entity_provided, data, present):
     """Keep the legal entity type and the request's key individuals (whole list; verified only from an attestation or the same PAN already
     verified). Switching to a type with none (or to an Individual) in a draft does NOT erase the rows: they are kept, unused, so switching
     back does not lose the people or their PAN verification (a switch is often a slip). Only the submit clears them."""
     if not (entity_provided or present):
         return  # nothing about the people in this request: nothing is read or written (the form's autosave stays as light as before)
-    key_individuals.save_entity(vendor_id, entity, cursor=cursor)
+    key_individuals.save_entity(vendor_id, entity)
     if key_individuals.has_key_individuals(entity):
         if present:
-            key_individuals.save(vendor_id, entity, data["keyIndividuals"], cursor=cursor)
+            key_individuals.save(vendor_id, entity, data["keyIndividuals"])
 
 
 @bp.put("/vendors/me/draft")
@@ -422,37 +341,35 @@ def save_my_draft():
         return jsonify({"error": "Request body must be JSON"}), 400
 
     vendor_id = g.vendor["vendor_id"]
-    # A returned application takes only the fields LAS's return names (Required Changes); the rest of what was sent is ignored.
-    if g.vendor["stage"] == auth.STAGE_RETURNED:
-        data = rejections.restrict_to_open_return(vendor_id, data)
-    values = _onboarding_values(data)
-    # Drafts may be incomplete, so only the values actually provided are validated.
-    provided = {field: value for field, value in values.items() if value is not None}
-    validation_error = vendors._validate_vendor_values(provided, draft=True)
-    before_row = _load_vendor_row(vendor_id)
-    entity, entity_provided, entity_error = _legal_entity_in(data, vendor_id, values.get("vendor_type", before_row.get("vendor_type")), draft=True)
-    validation_error = validation_error or entity_error
-    ki_present, _, ki_error = _key_individuals_in(data, entity)
-    validation_error = validation_error or ki_error
-    # Without the demat columns the demat values are not in `values`: they are checked here and kept in audit_log.
-    demat_values = {} if _demat_fields() else _demat_payload(data)
-    if not validation_error and demat_values:
-        validation_error = demat.validation_error(demat_values, draft=True)
-    if validation_error:
-        return jsonify({"error": validation_error}), 400
-    # No duplicate-PAN check here: saving progress (and logging out) must always work, so the draft keeps exactly what was entered.
-    # The PAN is checked again when the vendor continues past the first step and when the application is submitted.
-
     try:
+        before_row = sap_customers.get(vendor_id)
+        if before_row is None:
+            return jsonify({"error": "Customer not found"}), 404
+        # A returned application takes only the fields LAS's return names (Required Changes); the rest of what was sent is ignored.
+        if g.vendor["stage"] == auth.STAGE_RETURNED:
+            data = rejections.restrict_to_open_return(vendor_id, data)
+        values = _onboarding_values(data)
+        # Drafts may be incomplete, so only the values actually provided are validated.
+        provided = {field: value for field, value in values.items() if value is not None}
+        validation_error = vendors._validate_vendor_values(provided, draft=True)
+        entity, entity_provided, entity_error = _legal_entity_in(
+            data, vendor_id, values.get("vendor_type", before_row.get("vendor_type")), draft=True, vendor=before_row)
+        validation_error = validation_error or entity_error
+        ki_present, _, ki_error = _key_individuals_in(data, entity)
+        validation_error = validation_error or ki_error
+        if validation_error:
+            return jsonify({"error": validation_error}), 400
+        # No duplicate-PAN check here: saving progress (and logging out) must always work, so the draft keeps exactly what was entered.
+        # The PAN is checked again when the customer continues past the first step and when the application is submitted.
+
         _save_onboarding(vendor_id, before_row, values)
-        _save_demat_fallback(vendor_id, demat_values)
         _store_key_individuals(vendor_id, entity, entity_provided, data, ki_present)
         return jsonify(_vendor_with_progress(vendor_id)), 200
     except key_individuals.KeyIndividualsUnavailable:
         log.exception("Saving the key individuals of vendor %s failed", vendor_id)
         return jsonify({"error": KEY_INDIVIDUALS_UNAVAILABLE}), 503
-    except MySQLError as err:
-        return error_response(err)
+    except sap_client.SapError as err:
+        return auth.error_response(err)
 
 
 def _entity_documents_error(vendor, people, documents):
@@ -470,17 +387,16 @@ def _entity_documents_error(vendor, people, documents):
 def _mandatory_documents_error(vendor_id, vendor_type, vendor=None, people=None):
     """Why the application cannot be submitted for its documents, or None: the mandatory types (mandatory_document_types) each
     need an uploaded file, and for an Organization with a legal entity type its entity and key individual documents
-    (_entity_documents_error). When document storage is not configured, or cannot be read, nothing can be checked (as LAS, whose
-    mandatory types come from SAP and are none when SAP is not set up), and the form's own check is what stands."""
+    (_entity_documents_error). When document storage cannot be read, nothing can be checked and the form's own check stands."""
     try:
-        documents = document_routes._documents_for(vendor_id)
+        documents = document_routes.documents_for(vendor_id)
     except Exception:  # noqa: BLE001 - storage being unreachable must not stop the submit (the snapshot below says the same)
         log.exception("Could not list the documents of vendor %s to check the mandatory ones", vendor_id)
         return None
     if documents is None:
         return None
     uploaded = {document.get("type") for document in documents}
-    missing = [document_routes.DOCUMENT_TYPES[key][0] for key in mandatory_document_types(vendor_type, (vendor or {}).get("legal_entity_type")) if key not in uploaded]
+    missing = [DOCUMENT_TYPES[key][0] for key in mandatory_document_types(vendor_type, (vendor or {}).get("legal_entity_type")) if key not in uploaded]
     if not missing:
         if vendor and vendor.get("legal_entity_type") in document_checklist.CONFIG["entity_documents"] and vendors.is_organization(vendor_type):
             return _entity_documents_error(vendor, people, documents)
@@ -494,31 +410,30 @@ def _mandatory_documents_error(vendor_id, vendor_type, vendor=None, people=None)
 @auth.vendor_required(auth.STAGE_DRAFT, auth.STAGE_RETURNED)
 @agreement_hold.write_guard
 def submit_my_application():
-    """Submit (or resubmit after a return) the application to the maker. Review then runs as for any new vendor."""
+    """Submit (or resubmit after a return) the application to the maker. Review then runs as for any new customer."""
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Request body must be JSON"}), 400
 
     vendor_id = g.vendor["vendor_id"]
+    returned = g.vendor["stage"] == auth.STAGE_RETURNED
     try:
-        before = _load_vendor_row(vendor_id)
+        before = sap_customers.get(vendor_id)
+        if before is None:
+            return jsonify({"error": "Customer not found"}), 404
         details = data.get("details") or {}
         # A resubmission carries only the corrections LAS asked for (its Required Changes); every other field keeps what was submitted.
-        if g.vendor["stage"] == auth.STAGE_RETURNED:
+        if returned:
             details = rejections.restrict_to_open_return(vendor_id, details)
             data = {key: value for key, value in data.items() if key != "keyIndividuals"}
         values = _onboarding_values(details)
         # The field the (final) MSME status does not call for is dropped even when the status itself was not resent.
         values.update(clear_hidden_msme_fields({}, values.get("msme_status", before.get("msme_status"))))
-        final = {**{field: before.get(field) for field in ONBOARDING_FIELDS}, **values}
+        final = {**{field: before.get(field) for field in FORM_FIELDS}, **values}
         final["email"] = before["email"]
-
-        # The date of birth as saved (date_of_birth.sql) or, while the column is missing, as the form sends it: checked either way.
-        if _birth_date_fields():
-            final["date_of_birth"] = values["date_of_birth"] if "date_of_birth" in values else (iso_date(before.get("date_of_birth")) or None)
-        else:
-            sent_birth = str(details.get("date_of_birth") or "").strip()
-            final["date_of_birth"] = (iso_date(sent_birth) or sent_birth) or None
+        # The date of birth as saved, or as the form sends it: checked either way.
+        if "date_of_birth" not in values:
+            final["date_of_birth"] = iso_date(before.get("date_of_birth")) or None
 
         # The PAN is not required of an Organization whose legal entity type is Other (a given one is still checked).
         pan_free = vendors.pan_optional(final.get("vendor_type"), _legal_entity_in(details, vendor_id, final.get("vendor_type"), draft=True)[0])
@@ -526,13 +441,8 @@ def submit_my_application():
         if missing:
             return jsonify({"error": f"Missing required field(s): {', '.join(missing)}", "fields": missing}), 400
         validation_error = vendors._validate_vendor_values({k: v for k, v in final.items() if v is not None and not (k == "pan" and pan_free and not str(v).strip())})
-        # Without the demat columns: what is kept in audit_log, updated with what this submit sends, checked as on submit.
-        demat_sent = {} if _demat_fields() else _demat_payload(details)
-        demat_final = {} if _demat_fields() else {**demat_fallback(vendor_id), **demat_sent}
-        if not validation_error and demat_final:
-            validation_error = demat.validation_error(demat_final)
         # The legal entity type and the key individuals (partners, directors, co-parceners, trustees): what the submit sends, else what is kept.
-        entity, entity_provided, entity_error = _legal_entity_in(details, vendor_id, final.get("vendor_type"), draft=False)
+        entity, entity_provided, entity_error = _legal_entity_in(details, vendor_id, final.get("vendor_type"), draft=False, vendor=before)
         validation_error = validation_error or entity_error
         ki_source = details if "keyIndividuals" in details else data
         ki_present, ki_rows, ki_error = _key_individuals_in(ki_source, entity)
@@ -547,16 +457,13 @@ def submit_my_application():
             if missing_people:
                 return jsonify({"error": "Complete the " + key_individuals.role_of(entity)[1].lower() + ": " + "; ".join(missing_people) + ".",
                                 "field": "keyIndividuals", "missing": missing_people}), 400
-        duplicate_error = vendors._find_duplicate_identity({"pan": final.get("pan")}, exclude_vendor_id=vendor_id)
-        if duplicate_error:
-            return jsonify({"error": duplicate_error}), 409
-        # The same PAN must not already be an existing customer's in SAP (pan_registry, through LAS). Unchecked is refused.
-        if pan_registry.sap_check_enabled() and str(final.get("pan") or "").strip():
-            try:
-                if pan_registry.taken_in_sap(final.get("pan"), vendor_id):
-                    return jsonify({"error": pan_registry.TAKEN, "code": "PAN_TAKEN"}), 409
-            except pan_registry.PanCheckUnavailable:
-                return jsonify({"error": pan_registry.UNAVAILABLE, "code": "PAN_CHECK_UNAVAILABLE"}), 503
+        # The same PAN must not already be an existing customer's (pan_registry: T009 itself). Unchecked is refused. A blank PAN (Organization of type Other) is not checked.
+        try:
+            pan_taken = pan_duplicate_check_enabled() and bool(str(final.get("pan") or "").strip()) and pan_registry.taken(final.get("pan"), vendor_id)
+        except pan_registry.PanCheckUnavailable:
+            return jsonify({"error": pan_registry.UNAVAILABLE, "code": "PAN_CHECK_UNAVAILABLE"}), 503
+        if pan_taken:
+            return jsonify({"error": pan_registry.TAKEN, "code": "PAN_TAKEN"}), 409
         # The real guarantee behind the form's Verify buttons: PAN (and GSTIN / Aadhaar when given) must verify now.
         verification_error = verification.enforce_on_submit(final)
         if verification_error:
@@ -566,82 +473,52 @@ def submit_my_application():
         if documents_error:
             return jsonify({"error": documents_error, "field": "documents"}), 400
 
-        # The documents go to LAS now, while the customer is still looking at the form: LAS holds them through the maker's and checker's
-        # review and stores them in SAP at the approval. If LAS cannot take them nothing is submitted; the files stay as a draft here.
-        pushed = False
-        if document_routes.push_enabled():
-            try:
-                document_routes.push_documents_to_las(vendor_id, (before.get("submission_round") or 0) + 1)
-                pushed = True
-            except document_routes.DocumentPushError as err:
-                log.error("DOCUMENT_PUSH_FAILED vendor=%s: %s", vendor_id, err)
-                return jsonify({"error": "We couldn't send your documents to the bank's system right now, so nothing was submitted. "
-                                         "Your application is saved; please try again in a few minutes."}), 503
+        # Step 1: the values, with the ETag this request read (a second submit meanwhile answers 409 from SAP).
+        _save_onboarding(vendor_id, before, values)
+        # Step 2: the key individuals and the legal entity type.
+        if entity_provided:
+            key_individuals.save_entity(vendor_id, entity)
+        if people is not None and ki_present:
+            key_individuals.replace(vendor_id, people)
+        elif entity_provided and not key_individuals.has_key_individuals(entity):
+            key_individuals.replace(vendor_id, [])
+        # A flagged field the customer checked and kept as it was (the return may have been about a document, or the value was right) is
+        # confirmed here: SAP's resubmit refuses while a flagged item is neither fixed nor confirmed.
+        confirmed = data.get("confirmed_fields")
+        if isinstance(confirmed, list):
+            rejections.confirm_unchanged(vendor_id, [str(key) for key in confirmed])
 
-        # What was submitted in this round is kept (vendor_submission), so a later resubmission never overwrites it.
-        current = {**before, **values}
-        submitted = {field: current.get(field) for field in ("email", *ONBOARDING_FIELDS, *_demat_fields(), *_birth_date_fields())}
-        submitted.update(demat_final)
+        # Step 3: what was submitted in this round (T041 is written by SAP from these texts), then the status action.
         try:
-            documents = document_routes._documents_for(vendor_id)
+            documents = document_routes.documents_for(vendor_id)
         except Exception:  # noqa: BLE001 - storage being unreachable must not stop the submit; the record says the list is unknown
             log.exception("Could not list the documents of vendor %s for the submission record", vendor_id)
             documents = None
-
-        # One transaction: the status moves only from the one the guard read (a second submit at the same moment gets 409, not a
-        # second round, and saves nothing), the values are saved, the open return is told what was fixed and closed, and the
-        # round's record and audit row are written with it.
-        conn = get_connection()
-        try:
-            cursor = conn.cursor(dictionary=True)
-            cursor.execute(
-                "UPDATE vendor SET status = %s, submission_round = submission_round + 1, "
-                "submitted_at = NOW(), is_draft = 0 WHERE vendor_id = %s AND status = %s",
-                (STATUS_PENDING, vendor_id, g.vendor["status"]),
-            )
-            if cursor.rowcount != 1:
-                conn.rollback()
-                return jsonify({"error": "Your application was already submitted. Refresh to see where it stands."}), 409
-            _save_onboarding(vendor_id, before, values, cursor=cursor)
-            _save_demat_fallback(vendor_id, demat_sent, cursor=cursor)
-            if entity_provided:
-                key_individuals.save_entity(vendor_id, entity, cursor=cursor)
-            if people is not None and ki_present:
-                key_individuals.replace(vendor_id, people, cursor=cursor)
-            elif entity_provided and not key_individuals.has_key_individuals(entity):
-                key_individuals.replace(vendor_id, [], cursor=cursor)
-            # A flagged field the vendor checked and kept as it was (the rejection may have been about a document,
-            # or the value was right) still counts as dealt with.
-            confirmed = data.get("confirmed_fields")
-            if isinstance(confirmed, list):
-                rejections.mark_fixed(vendor_id, [str(key) for key in confirmed], cursor=cursor)
-            cursor.execute("SELECT submission_round FROM vendor WHERE vendor_id = %s", (vendor_id,))
-            round_no = cursor.fetchone()["submission_round"]
-            rejections.mark_resubmitted(vendor_id, cursor=cursor)
-            kept = application_history.record_submission(cursor, vendor_id, round_no, submitted, documents)
-            application_history.audit(
-                cursor, vendor_id, "resubmitted" if round_no > 1 else "submitted", "vendor",
-                {"status": g.vendor["status"]}, {"status": STATUS_PENDING, "round": round_no, "snapshot": kept},
-            )
-            conn.commit()
-        except MySQLError:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
+        submitted = {field: final.get(field) for field in ("email", *FORM_FIELDS)}
+        submitted["legal_entity_type"] = entity
+        submitted["key_individuals"] = key_individuals.to_api(people or [])
+        details_json, documents_json = application_history.snapshot(submitted, documents)
+        current = sap_customers.get(vendor_id)  # the ETag after the writes above
+        if current is None:
+            return jsonify({"error": "Customer not found"}), 404
+        action = sap_customers.resubmit if returned else sap_customers.submit
+        action(vendor_id, current.get("etag"), details_json=details_json, documents_json=documents_json,
+               gstin_at_submit=final.get("gstin") or "")
         vendor = _vendor_with_progress(vendor_id)
+    except application_history.PayloadTooLarge as err:
+        return jsonify({"error": str(err)}), 413
     except key_individuals.KeyIndividualsUnavailable:
         log.exception("Saving the key individuals of vendor %s failed", vendor_id)
         return jsonify({"error": KEY_INDIVIDUALS_UNAVAILABLE}), 503
-    except MySQLError as err:
-        return error_response(err)
+    except sap_client.SapError as err:
+        if err.code == "INVALID_TRANSITION":
+            return jsonify({"error": "Your application was already submitted. Refresh to see where it stands."}), 409
+        if err.code == "ROUND_CLOSED":
+            return jsonify({"error": "This return is already closed. Refresh to see where your application stands."}), 409
+        if err.code == "UNANSWERED_ITEMS":
+            return jsonify({"error": "Answer every item the reviewer flagged before you resubmit.", "code": "UNANSWERED_ITEMS"}), 409
+        return auth.error_response(err)
 
-    if pushed:
-        # LAS holds the files now; the portal keeps each file's record only. A failure leaves the bytes here, which LAS also still reads.
-        try:
-            document_routes.release_pushed(vendor_id)
-        except Exception:  # noqa: BLE001
-            log.exception("Could not release the pushed documents of vendor %s", vendor_id)
     _send_registration_emails(
         vendor_id,
         vendor.get("vendor_legal_name") or vendor.get("name"),
@@ -712,31 +589,14 @@ def check_vendor_email():
         return jsonify({"error": "email is required"}), 400
 
     normalized_email = email.strip().lower()
-
-    conn = None
-    cursor = None
     try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
+        found = sap_customers.by_email(normalized_email)
+    except sap_client.SapError as err:
+        return auth.error_response(err)
 
-        cursor.execute(
-            f"SELECT vendor_id FROM vendor WHERE LOWER(TRIM(email)) = %s AND {EMAIL_HELD_SQL} LIMIT 1",
-            (normalized_email,),
-        )
-        vendor = cursor.fetchone()
-
-        if vendor:
-            return jsonify({"message": "Email exists", "code": 200,"exists": True, "data": []}), 200
-        else:
-            return jsonify({"message": "Email not found", "code": 200, "exists": False, "data": []}), 200
-
-    except MySQLError as err:
-        return error_response(err)
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
+    if found:
+        return jsonify({"message": "Email exists", "code": 200, "exists": True, "data": []}), 200
+    return jsonify({"message": "Email not found", "code": 200, "exists": False, "data": []}), 200
 
 
 @bp.post("/vendors/email-verification/send")
@@ -772,10 +632,9 @@ def email_verification_status(verification_id):
 
 @bp.post("/vendors/check-pan")
 def check_vendor_pan():
-    """Whether the PAN is already a customer's: first among the portal's own applications (VENDOR_PAN_DUPLICATE_CHECK),
-    then among SAP's existing customers through LAS (pan_registry; VENDOR_PAN_SAP_CHECK, on by default). The form lets
-    the customer go on only on {"exists": false}; SAP not answering is a 503, so an unchecked PAN never passes as free.
-    SAP is asked only for a signed-in customer (the onboarding form), never for an anonymous caller."""
+    """Whether the PAN is already a customer's, among SAP's customers (pan_registry, on by default). The form lets the customer go on only on
+    {"exists": false}; SAP not answering is a 503, so an unchecked PAN never passes as free for a signed-in customer. SAP is asked only for a
+    signed-in customer (the onboarding form): an anonymous caller gets the answer without a lookup, and the submit checks the PAN again."""
     data = request.get_json(silent=True) or {}
 
     pan = data.get("pan")
@@ -787,30 +646,9 @@ def check_vendor_pan():
     taken = {"message": "PAN exists", "code": 200, "exists": True, "data": []}
     free = {"message": "PAN not found", "code": 200, "exists": False, "data": []}
 
-    if pan_duplicate_check_enabled():
-        conn = None
-        cursor = None
+    if own_id is not None and pan_duplicate_check_enabled() and pan_registry.PAN_PATTERN.match(normalized_pan):
         try:
-            conn = get_connection()
-            cursor = conn.cursor(dictionary=True)
-            # A vendor filling in their own form must not be told their own saved PAN is a duplicate.
-            cursor.execute(
-                f"SELECT vendor_id FROM vendor WHERE UPPER(TRIM(pan)) = %s AND vendor_id <> %s AND {PAN_CLAIMED_SQL} LIMIT 1",
-                (normalized_pan, own_id if own_id is not None else -1),
-            )
-            if cursor.fetchone():
-                return jsonify(taken), 200
-        except MySQLError as err:
-            return error_response(err)
-        finally:
-            if cursor is not None:
-                cursor.close()
-            if conn is not None:
-                conn.close()
-
-    if own_id is not None and pan_registry.sap_check_enabled() and pan_registry.PAN_PATTERN.match(normalized_pan):
-        try:
-            if pan_registry.taken_in_sap(normalized_pan, own_id):
+            if pan_registry.taken(normalized_pan, own_id):
                 return jsonify(taken), 200
         except pan_registry.PanCheckUnavailable:
             return jsonify({"error": pan_registry.UNAVAILABLE, "code": "PAN_CHECK_UNAVAILABLE"}), 503

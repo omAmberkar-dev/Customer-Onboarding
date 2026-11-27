@@ -1,4 +1,4 @@
-// The portal's API, by area (src/api/*.js). Everything is re-exported here, so a screen imports from '../api/vendorApi'
+﻿// The portal's API, by area (src/api/*.js). Everything is re-exported here, so a screen imports from '../api/vendorApi'
 // whatever area a call belongs to, and the tests mock this one module.
 export * from './client'
 export * from './verification'
@@ -6,7 +6,6 @@ export * from './documents'
 export * from './auth'
 export * from './onboarding'
 export * from './profile'
-export * from './invoices'
 export * from './agreements'
 export * from './loans'
 export * from './home'

@@ -4,7 +4,7 @@ import { aadhaarDigits, formatAadhaar } from '../utils/formatters'
 import { dematText } from '../utils/demat'
 import { customerTypeOf, isIndividual } from '../data/vendorTypes'
 import { peopleFromApi, peopleToApi, roleOf } from '../utils/keyIndividuals'
-import { API_BASE_URL, authFetch, jsonRequest } from './client'
+import { API_BASE_URL, agreementError, authFetch, jsonRequest } from './client'
 
 export async function signupVendor({ email, phone, verificationId, phoneVerificationId }) {
   const response = await fetch(`${API_BASE_URL}/vendors/signup`, jsonRequest('POST', {
@@ -27,9 +27,8 @@ export async function signupVendor({ email, phone, verificationId, phoneVerifica
 // Saves the onboarding form as it stands (partial is fine). Resolves to the vendor's refreshed record.
 export async function saveOnboardingDraft(formData) {
   const response = await authFetch('/vendors/me/draft', jsonRequest('PUT', toVendorPayload(formData)))
-  const body = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(body?.error || 'Unable to save your progress.')
-  return body
+  if (!response.ok) throw await agreementError(response, 'Unable to save your progress.')
+  return response.json().catch(() => null)
 }
 
 // Submits (or resubmits) the application for review. `confirmedFields` are flagged fields the vendor checked
@@ -39,9 +38,9 @@ export async function submitOnboarding(formData, confirmedFields = []) {
     details: toVendorPayload(formData),
     confirmed_fields: confirmedFields,
   }))
-  const body = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(body?.error || 'Failed to submit your application. Please try again.')
-  return body
+  // The error carries status and code (409 STALE_VERSION, ROUND_CLOSED, UNANSWERED_ITEMS ...); the screen words it with conflictMessage.
+  if (!response.ok) throw await agreementError(response, 'Failed to submit your application. Please try again.')
+  return response.json().catch(() => null)
 }
 
 // Fired after a request is sent so any open Change Requests screen refreshes immediately.

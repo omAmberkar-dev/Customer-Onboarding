@@ -33,6 +33,15 @@ export const FORM_FIELD_BY_KEY = {
   ifsc_code: 'ifsc',
 }
 
+// What the customer may edit, from the server's field rules (GET /vendors/me/field-rules, from the T040 catalogue): a flat array of
+// { field_key, label, group, locked_for_customer, editable_by_customer }. `rules` is null until the route answers (or when it is
+// not there), and then every mapped field counts as editable, as before. A key the rules do not list is editable too.
+export function isEditableKey(key, rules) {
+  if (!Array.isArray(rules)) return true
+  const rule = rules.find((entry) => entry.field_key === key)
+  return !rule || (Boolean(rule.editable_by_customer) && !rule.locked_for_customer)
+}
+
 export const DOCUMENT_STEP = 3
 export const isDocumentKey = (key) => typeof key === 'string' && key.startsWith('doc_')
 export const documentTypeOf = (key) => key.slice(4)
@@ -45,19 +54,22 @@ export function stepOfFlag(name, isDocument) {
 }
 
 // Turns the open return into what the form needs: { fields, documents }, each { [formFieldName | documentType]: flag }
-// where a flag is { label, reasons: [{ label, remark }] }. Several reasons on one field merge into one flag.
-export function buildFlags(rejection) {
+// where a flag is { label, remarks: [string], fixed }. A return item is { field_key, field_label, remark, value_shown, fixed,
+// confirmed_unchanged }: the reviewer's reason is the free-text remark (there is no reason code or label). Several items on one
+// field merge into one flag.
+export function buildFlags(rejection, rules = null) {
   const fields = {}
   const documents = {}
   for (const item of rejection?.items || []) {
     const document = isDocumentKey(item.field_key)
     const key = document ? documentTypeOf(item.field_key) : FORM_FIELD_BY_KEY[item.field_key]
-    if (!key) continue // a general ("Other") reason has no field to highlight
+    if (!key || (!document && !isEditableKey(item.field_key, rules))) continue // a general remark, or a field the customer cannot edit, has nothing to highlight
     const target = document ? documents : fields
-    // `fixed` is the server's record that the vendor already dealt with every reason on this field (saved earlier).
-    const entry = (target[key] ||= { label: item.field_label, reasons: [], fixed: true })
-    entry.fixed = entry.fixed && Boolean(item.fixed)
-    entry.reasons.push({ label: item.reason_label, remark: item.remark || '' })
+    // `fixed` is the server's record that the vendor already dealt with every item on this field: changed it, or confirmed it
+    // is correct as entered (saved earlier).
+    const entry = (target[key] ||= { label: item.field_label, remarks: [], fixed: true })
+    entry.fixed = entry.fixed && Boolean(item.fixed || item.confirmed_unchanged)
+    if (item.remark) entry.remarks.push(item.remark)
   }
   return { fields, documents }
 }

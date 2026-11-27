@@ -1,120 +1,78 @@
-"""My loans: the signed-in customer's loan journey and documents, read from LAS (Loans Against Securities).
+"""My loans: the signed-in customer's loan journey and documents, read from SAP.
 
-Once the customer is onboarded (vendor.status active) and LAS has created their SAP customer, LAS's maker and checker
-carry the loan on in SAP: application, sanction, drawdowns, invoices. LAS answers for one customer at a time through its
-customer journey API (Loans-Against-Securities server/controllers/customer-portal.controller.mjs), which this backend
-calls server to server with the shared key in X-Portal-Key (PORTAL_JOURNEY_KEY, the same value in both .env files). The
-browser never sees the key, and only ever asks about its own account: the vendor id is the signed-in one's.
+Customer Central reads SAP OData directly (SAP-SCHEMA-PLAN §17.3 #8); LAS Central is not in the path. Once the customer is active and SAP
+has a business partner for them, their sanctions (T001), drawdowns (T004) and LAS invoices (T010) are read for the customer's own id
+only (services/sap_loans.py; the id is the signed-in one's, never taken from the request).
 
     GET /vendors/me/loans                                  the journey (an empty one before onboarding is approved)
     GET /vendors/me/loans/invoices                         the customer's LAS invoices (Invoice screen): SAP's invoice number,
-                                                           amount, due date and payment status (LAS customer-journey.mjs)
-    GET /vendors/me/loans/documents/<kind>/<doc_id>       a Sanction Memo, Drawdown Memo or invoice PDF, streamed through;
-                                                           inline to view, ?download=1 to save (Content-Disposition attachment)
+                                                           amount, due date and posting status
+    GET /vendors/me/loans/documents/<kind>/<doc_id>       a Sanction Memo or Drawdown Memo PDF (T015, from SAP DMS); inline to view,
+                                                           ?download=1 to save it (Content-Disposition attachment)
 
-LAS's documents are view and download only here: no portal route uploads, edits, replaces or deletes one.
-
-Only the journey itself is passed on as LAS gave it (LAS already words it for the customer); any failure is logged here
-with its reason and answered in plain words.
+SAP's documents are view and download only here: no portal route uploads, edits, replaces or deletes one. A failure is logged with its
+reason and answered in plain words. The customer's own uploaded invoices are a retired feature and are gone.
 """
 import logging
 import re
 
-from flask import Blueprint, Response, g, jsonify, request, stream_with_context
+from flask import Blueprint, Response, g, jsonify, request
 
 from portal.core import auth
-from portal.integrations import las_client
+from portal.integrations import sap_client
+from portal.services import sap_loans
 
 log = logging.getLogger(__name__)
 
 bp = Blueprint("customer_journey", __name__)
 
-DOCUMENT_KINDS = ("sanction", "drawdown", "invoice")
-_DOC_ID = re.compile(r"^[\w-]{1,200}$")
+DOCUMENT_KINDS = ("sanction", "drawdown")
+_DOC_ID = re.compile(r"^[\w.-]{1,40}$")
 UNAVAILABLE = "Your loan details can't be loaded right now. Please try again in a little while."
 NOT_FOUND = "We couldn't find that document."
 
-
-# The LAS client lives in portal/integrations/las_client.py (deployed LAS first, LAS_API_URL_FALLBACK next); these
-# names are kept for the routes that call LAS through this module.
-LasUnavailable = las_client.LasUnavailable
-
-
-def _las(path, **kwargs):
-    """GET {LAS}/api/customer-portal<path> with the shared key."""
-    return las_client.get(path, **kwargs)
-
-
-def _las_post(path, **kwargs):
-    """POST {LAS}/api/customer-portal<path> with the shared key (e.g. json=...)."""
-    return las_client.post(path, **kwargs)
-
-
-def _las_put(path, **kwargs):
-    """PUT {LAS}/api/customer-portal<path> with the shared key (e.g. json=...)."""
-    return las_client.put(path, **kwargs)
+# Kept so the modules that still name it (document / readiness code) read the same failure: it is the SAP client's error.
+LasUnavailable = sap_client.SapError
 
 
 def _unavailable(err):
-    log.warning("MY_LOANS_UNAVAILABLE vendor=%s: %s", g.vendor["vendor_id"], err)
+    log.warning("MY_LOANS_UNAVAILABLE vendor=%s: %s", g.vendor["vendor_id"], getattr(err, "code", err))
     return jsonify({"error": UNAVAILABLE}), 503
 
 
-def _not_onboarded(stage):
-    return {"onboarded": False, "stage": stage, "steps": [], "sanctions": [], "drawdowns": [], "invoices": [], "invoicesAvailable": True}
+def journey(vendor_id, stage):
+    """The My loans answer for one customer (raises sap_client.SapError). Also read by the notification bell."""
+    if stage != auth.STAGE_ACTIVE:
+        return {"onboarded": False, "stage": stage, "steps": [], "sanctions": [], "drawdowns": [], "invoices": [], "invoicesAvailable": True}
+    return {**sap_loans.journey(vendor_id, stage), "stage": stage}
 
 
 @bp.get("/vendors/me/loans")
 @auth.vendor_required()
 def my_loans():
-    stage = g.vendor["stage"]
-    # Before the customer is active LAS has no SAP customer for them, so there is nothing to ask.
-    if stage != auth.STAGE_ACTIVE:
-        return jsonify(_not_onboarded(stage)), 200
     try:
-        response = _las("/journey", params={"portalId": g.vendor["vendor_id"]})
-    except LasUnavailable as err:
+        return jsonify(journey(g.vendor["vendor_id"], g.vendor["stage"])), 200
+    except sap_client.SapError as err:
         return _unavailable(err)
-    try:
-        journey = response.json() if response.status_code == 200 else None
-    except ValueError:
-        journey = None
-    if not isinstance(journey, dict):
-        return _unavailable(f"LAS answered HTTP {response.status_code} ({response.headers.get('Content-Type', '')})")
-    return jsonify({**journey, "stage": stage}), 200
 
 
 @bp.get("/vendors/me/loans/invoices")
 @auth.vendor_required()
 def my_las_invoices():
-    """The invoices LAS's maker and checker issued to this customer, as LAS words them; empty before onboarding is approved.
-    Read only: the portal never creates, edits or deletes one, and the customer's own uploaded invoices stay at /invoices."""
+    """The invoices LAS's maker and checker issued to this customer; empty before onboarding is approved. Read only."""
     stage = g.vendor["stage"]
     if stage != auth.STAGE_ACTIVE:
         return jsonify({"onboarded": False, "stage": stage, "invoices": [], "invoicesAvailable": True, "statusAvailable": True}), 200
     try:
-        response = _las("/invoices", params={"portalId": g.vendor["vendor_id"]})
-    except LasUnavailable as err:
+        body = sap_loans.journey(g.vendor["vendor_id"], stage)
+    except sap_client.SapError as err:
         return _unavailable(err)
-    try:
-        body = response.json() if response.status_code == 200 else None
-    except ValueError:
-        body = None
-    if not isinstance(body, dict) or not isinstance(body.get("invoices"), list):
-        return _unavailable(f"LAS answered HTTP {response.status_code} ({response.headers.get('Content-Type', '')}) for the invoices")
-    return jsonify({**body, "stage": stage}), 200
+    return jsonify({"invoices": body["invoices"], "invoicesAvailable": body["invoicesAvailable"], "statusAvailable": True, "onboarded": True, "stage": stage}), 200
 
 
-_FILE_NAME = re.compile(r'filename\*?=(?:UTF-8\'\')?"?([^";]+)"?', re.I)
-
-
-def _file_name(disposition, kind, doc_id):
-    """LAS's name for the file (letters, digits, . _ - only), else <kind>_<doc id>.pdf."""
-    match = _FILE_NAME.search(disposition or "")
-    name = re.sub(r"[^\w.-]+", "_", match.group(1).strip())[:150].strip("._") if match else ""
-    if not name:
-        name = f"{kind}_{doc_id}"
-    return name if name.lower().endswith(".pdf") else f"{name}.pdf"
+def _file_name(name, kind, doc_id):
+    clean = re.sub(r"[^\w.-]+", "_", str(name or "")).strip("._")[:150] or f"{kind}_{doc_id}"
+    return clean if clean.lower().endswith(".pdf") else f"{clean}.pdf"
 
 
 @bp.get("/vendors/me/loans/documents/<kind>/<doc_id>")
@@ -123,28 +81,21 @@ def my_loan_document(kind, doc_id):
     if kind not in DOCUMENT_KINDS or not _DOC_ID.match(doc_id):
         return jsonify({"error": NOT_FOUND}), 404
     try:
-        response = _las(f"/documents/{kind}/{doc_id}", params={"portalId": g.vendor["vendor_id"]}, stream=True)
-    except LasUnavailable as err:
+        # The document must be one of this customer's own T015 rows: it is looked up in their sanctions' documents, never by id alone.
+        own = next((d for d in sap_loans.sanction_documents(g.vendor["vendor_id"]) if str(d.get("DocNumber")).lstrip("0") == doc_id.lstrip("0")), None)
+        if own is None:
+            return jsonify({"error": NOT_FOUND}), 404
+        content, mime, name = sap_loans.dms_content("sanction_doc", own["DocNumber"], own.get("DocVersion") or "00")
+    except sap_client.SapError as err:
+        if err.code == "NOT_FOUND":
+            return jsonify({"error": NOT_FOUND}), 404
         return _unavailable(err)
-    if response.status_code == 404:
-        response.close()
+    if not content.startswith(b"%PDF-"):
+        log.warning("MY_LOANS_DOCUMENT_NOT_PDF vendor=%s doc=%s", g.vendor["vendor_id"], doc_id)
         return jsonify({"error": NOT_FOUND}), 404
-    if response.status_code != 200 or not response.headers.get("Content-Type", "").startswith("application/pdf"):
-        response.close()
-        return _unavailable(f"LAS answered HTTP {response.status_code} ({response.headers.get('Content-Type', '')}) for {kind} {doc_id}")
-
-    def chunks():
-        try:
-            yield from response.iter_content(chunk_size=64 * 1024)
-        finally:
-            response.close()
-
     disposition = "attachment" if request.args.get("download") in ("1", "true") else "inline"
-    headers = {
-        "Content-Disposition": f'{disposition}; filename="{_file_name(response.headers.get("Content-Disposition"), kind, doc_id)}"',
+    return Response(content, status=200, mimetype="application/pdf", headers={
+        "Content-Disposition": f'{disposition}; filename="{_file_name(name, kind, doc_id)}"',
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
-    }
-    if response.headers.get("Content-Length"):
-        headers["Content-Length"] = response.headers["Content-Length"]
-    return Response(stream_with_context(chunks()), status=200, mimetype="application/pdf", headers=headers)
+    })

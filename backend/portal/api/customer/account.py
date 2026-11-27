@@ -1,17 +1,32 @@
-"""Signing in and changing the password.
+"""Signing in and changing the password. The customer is SAP's T009 (sap_customers); the password is T009 PortalPwdHash.
 
-Moved out of app.py (2026-11-17 restructure); behaviour unchanged."""
-import hashlib
-import hmac
+A password hash made before this moved to SAP is the old unsalted SHA-256 hex; it is still accepted, and the first successful login saves a
+scrypt hash in its place (plan 17.1). Changing the password sets PwdChangedAt, which ends every token issued before it (auth.vendor_required),
+so the response carries a fresh token for the session that changed it."""
+from datetime import datetime, timezone
 
 from flask import Blueprint, g, jsonify, request
-from mysql.connector import Error as MySQLError
 
 from portal.core import auth
-from portal.core.db import error_response, get_connection
 from portal.api.onboarding import login_captcha
+from portal.integrations import sap_client
+from portal.services import sap_customers, vendors
 
+import logging
+
+log = logging.getLogger(__name__)
 bp = Blueprint("account", __name__)
+
+
+def _too_many(wait):
+    response = jsonify({"error": "Too many failed attempts. Please try again in a few minutes."})
+    response.status_code = 429
+    response.headers["Retry-After"] = str(wait)
+    return response
+
+
+def _now_iso():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @bp.post("/vendors/login")
@@ -27,44 +42,32 @@ def login_vendor():
     if not isinstance(password, str) or not password:
         return jsonify({"error": "password is required"}), 400
 
-    wait = auth.login_blocked_for(email)
-    if wait:
-        response = jsonify({"error": "Too many failed attempts. Please try again in a few minutes."})
-        response.status_code = 429
-        response.headers["Retry-After"] = str(wait)
-        return response
-
-    # The security check, issued and checked here (login_captcha.py), before the password is looked at: no sign-in
-    # without it, whatever calls this endpoint.
-    captcha_problem = login_captcha.verify(data.get("captcha_id"), data.get("captcha"))
-    if captcha_problem:
-        return jsonify({"error": captcha_problem, "code": "captcha_invalid", "field": "captcha"}), 400
-
-    conn = None
-    cursor = None
     try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # Any vendor with credentials can sign in; what they can do afterwards depends on their stage.
-        cursor.execute(
-            "SELECT vendor_id, email, password, status, submission_round FROM vendor "
-            "WHERE LOWER(TRIM(email)) = %s AND password IS NOT NULL "
-            "ORDER BY (LOWER(status) = 'rejected'), vendor_id DESC LIMIT 1",
-            (email.strip().lower(),),
-        )
-        vendor = cursor.fetchone()
+        wait = auth.login_blocked_for(email)
+        if wait:
+            return _too_many(wait)
 
-        submitted_hash = hashlib.sha256(password.encode("utf-8")).hexdigest()
-        stored_hash = vendor.get("password") if vendor else None
-        if not stored_hash or not hmac.compare_digest(str(stored_hash), submitted_hash):
+        # The security check, issued and checked here (login_captcha.py), before the password is looked at: no sign-in
+        # without it, whatever calls this endpoint.
+        captcha_problem = login_captcha.verify(data.get("captcha_id"), data.get("captcha"))
+        if captcha_problem:
+            return jsonify({"error": captcha_problem, "code": "captcha_invalid", "field": "captcha"}), 400
+
+        # Any customer with credentials can sign in; what they can do afterwards depends on their stage. A rejected customer is found too (a live
+        # account is preferred), so they are told their application was not approved.
+        vendor = sap_customers.by_email(email, include_secrets=True, include_rejected=True)
+        stored_hash = vendor.get("password_hash") if vendor else None
+        if not stored_hash or not vendors.verify_password(password, stored_hash):
             auth.record_login_failure(email)
             return jsonify({"error": "Invalid email or password"}), 401
 
         auth.clear_login_failures(email)
-        stage = auth.stage_for(vendor["status"], vendor.get("submission_round"))
+        stage = vendor["stage"]
         if stage == auth.STAGE_REJECTED:
-            # No session for a rejected application. The vendor is told why and can start a new application.
+            # No session for a rejected application. The customer is told why and can start a new application.
             return jsonify({"error": "Your application was not approved.", "code": "application_rejected"}), 403
+        if vendors.needs_upgrade(stored_hash):
+            _upgrade_hash(vendor, password)
         return jsonify(
             {
                 "message": "Login successful",
@@ -75,13 +78,18 @@ def login_vendor():
                 "token": auth.issue_token(vendor["vendor_id"], vendor["email"]),
             }
         ), 200
-    except MySQLError as err:
-        return error_response(err)
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
+    except sap_client.SapError as err:
+        return auth.error_response(err)
+
+
+def _upgrade_hash(vendor, password):
+    """Replace a legacy hash with a scrypt one. Not part of the sign-in: a failure (a stale ETag after a parallel edit, SAP slow) is only
+    logged, and the customer is upgraded at the next login. PwdChangedAt is NOT touched: it would end the session just issued."""
+    try:
+        sap_customers.patch(vendor["vendor_id"], {}, vendor.get("etag") or "*", secrets={"password_hash": vendors.hash_password(password)})
+    except sap_client.SapError as err:
+        log.warning("PASSWORD_HASH_UPGRADE_SKIPPED vendor=%s: %s", vendor["vendor_id"], err.code)
+
 
 _PASSWORD_MIN_LENGTH = 8
 _PASSWORD_MAX_LENGTH = 64
@@ -95,7 +103,7 @@ _PASSWORD_CHANGE_STAGES = (
 @bp.post("/vendors/me/password")
 @auth.vendor_required(*_PASSWORD_CHANGE_STAGES)
 def change_vendor_password():
-    """A signed-in vendor (any stage except rejected) chooses their own password, e.g. instead of the emailed one."""
+    """A signed-in customer (any stage except rejected) chooses their own password, e.g. instead of the emailed one."""
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Request body must be JSON"}), 400
@@ -112,38 +120,23 @@ def change_vendor_password():
 
     vendor_id = g.vendor["vendor_id"]
     email = g.vendor["email"]
-    # The same throttle as the login: a stolen session must not be able to guess the current password.
-    wait = auth.login_blocked_for(email)
-    if wait:
-        response = jsonify({"error": "Too many failed attempts. Please try again in a few minutes."})
-        response.status_code = 429
-        response.headers["Retry-After"] = str(wait)
-        return response
-
-    conn = None
-    cursor = None
     try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT password FROM vendor WHERE vendor_id = %s", (vendor_id,))
-        row = cursor.fetchone()
-        stored_hash = row.get("password") if row else None
-        submitted_hash = hashlib.sha256(current.encode("utf-8")).hexdigest()
-        if not stored_hash or not hmac.compare_digest(str(stored_hash), submitted_hash):
-            auth.record_login_failure(email)
+        # Its own counter (PWD_CHANGE_FAIL): a stolen session must not be able to guess the current password, and must not spend the login's tries.
+        wait = auth.login_blocked_for(email, auth.PASSWORD_CHANGE)
+        if wait:
+            return _too_many(wait)
+
+        row = sap_customers.by_email(email, include_secrets=True, include_rejected=True)
+        if row is None or row["vendor_id"] != vendor_id:
+            row = sap_customers.get(vendor_id, include_secrets=True)
+        stored_hash = (row or {}).get("password_hash")
+        if not stored_hash or not vendors.verify_password(current, stored_hash):
+            auth.record_login_failure(email, auth.PASSWORD_CHANGE)
             return jsonify({"error": "Current password is incorrect"}), 403
 
-        auth.clear_login_failures(email)
-        cursor.execute(
-            "UPDATE vendor SET password = %s WHERE vendor_id = %s",
-            (hashlib.sha256(new.encode("utf-8")).hexdigest(), vendor_id),
-        )
-        conn.commit()
-        return jsonify({"message": "Your password has been changed."}), 200
-    except MySQLError as err:
-        return error_response(err)
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
+        auth.clear_login_failures(email, auth.PASSWORD_CHANGE)
+        sap_customers.patch(vendor_id, {}, row.get("etag") or "*",
+                            secrets={"password_hash": vendors.hash_password(new), "password_changed_at": _now_iso()})
+        return jsonify({"message": "Your password has been changed.", "token": auth.issue_token(vendor_id, email)}), 200
+    except sap_client.SapError as err:
+        return auth.error_response(err)

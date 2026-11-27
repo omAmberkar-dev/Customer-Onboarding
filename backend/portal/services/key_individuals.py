@@ -5,9 +5,10 @@ Document Grouping" feature guide, A1-A6 and B1-B4, B7).
   * save validation with the guide's exact messages, only for what has been entered, so a draft always saves;
   * the signed attestation that proves a PAN was verified (the browser never says so itself);
   * the completion gate, as one list of sentences the review card, the next-step guard and the submit guard all read;
-  * the store: whole-list save, the masked Aadhaar only, verification that survives only the same PAN.
+  * the store: whole-list save, verification that survives only the same PAN.
 
-The rules are pure functions; only the store at the end touches the database: audit_log, no table of its own (SAP is the only database)."""
+The rules are pure functions; only the store at the end touches SAP: the people are T023 (LasKeyIndividual) and the legal entity type is
+T009 LegalEntityType (plan §3.3). The Aadhaar is kept in full in SAP (owner decision: no masking) and shown to the browser masked."""
 import base64
 import hashlib
 import hmac
@@ -18,9 +19,7 @@ import re
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from mysql.connector import Error as MySQLError
-
-from portal.core.db import get_connection
+from portal.integrations import sap_client
 from portal.services.vendors import EXEMPT_LAS_ARRIVALS, SOURCE_SELF_SERVICE
 
 log = logging.getLogger(__name__)
@@ -182,10 +181,13 @@ def validate(entity_type, payload):
         row = {"pan": pan, "name": name[:100], "attestation": item.get("attestation")}
         if "aadhaar" in item:
             aadhaar = str(item.get("aadhaar") or "").strip()
-            masked = mask_aadhaar(aadhaar) if aadhaar else ""
-            if masked is None:
-                return None, f"{who}: Aadhaar must be 12 digits"
-            row["aadhaar"] = masked  # "" clears; a key that is absent is not set here (merge_with_stored keeps what the PAN held)
+            if not aadhaar:
+                row["aadhaar"] = ""  # "" clears
+            elif not AADHAAR_MASK_RE.match(aadhaar):  # a masked value is the browser echoing what it was shown: unchanged, so the key is not set
+                digits = re.sub(r"[\s-]", "", aadhaar)
+                if not re.fullmatch(r"\d{12}", digits):
+                    return None, f"{who}: Aadhaar must be 12 digits"
+                row["aadhaar"] = digits  # kept in full (SAP); to_api masks it for the browser
         mobile = str(item.get("mobile") or "").strip()
         row["mobile"] = ""
         if mobile:
@@ -253,79 +255,71 @@ def requirements(entity_type, rows, source=SOURCE_SELF_SERVICE):
     return problems
 
 
-# ---- The store: audit_log, no portal table (decision B, human 2026-11-24) ----------------------------------------------------------
-# SAP is the only database. Until the customer sends the request there is no SAP row to hold what has been typed, so the draft is kept the way
-# the demat fallback keeps its values: one audit_log row per change (entity_type 'vendor'), the latest row of an action being the current value.
-# Nothing is migrated in the portal; at Send request the people and the entity type go to LAS, which writes them to SAP.
-ACTION_PEOPLE = "key_individuals_saved"
-ACTION_ENTITY = "legal_entity_type_saved"
+# ---- The store: SAP (T023 for the people, T009 for the legal entity type) --------------------------------------------------------------
+# T023: table fields request_id*, row_no* (numc 2), pan, person_name, aadhaar, mobile, address_line1..3, district, city, state_name, pin_code,
+# pan_verified, pan_verified_date, pan_verified_time (SAP, 2026-11-27). Its service is ZFS_SD_LASKEYIND (view ZFS_R_LASKEYINDTP); the binding
+# name and whether its properties are CamelCase or snake_case are NOT known yet, so the service, binding and property names below are
+# PROVISIONAL (one place to correct). There is no "replace all" action: replace() writes row by row (see there).
+SERVICE = "zfs_sd_laskeyind"
+BINDING = "zfs_sb_laskeyind_o4_api"   # PROVISIONAL
+ENTITY = "LasKeyIndividual"           # PROVISIONAL
 _COLUMNS = ("row_no", "pan", "name", "aadhaar", "mobile", "address_line1", "address_line2", "address_line3", "district", "city", "state",
             "pin_code", "pan_verified", "pan_verified_at")
+# portal column -> T023 property (PROVISIONAL style). pan_verified_at is two fields in SAP: date and time.
+_SAP = {"request_id": "RequestID", "row_no": "RowNo", "pan": "Pan", "name": "PersonName", "aadhaar": "Aadhaar", "mobile": "Mobile",
+        "address_line1": "AddressLine1", "address_line2": "AddressLine2", "address_line3": "AddressLine3", "district": "District",
+        "city": "City", "state": "StateName", "pin_code": "PinCode", "pan_verified": "PanVerified", "pan_verified_date": "PanVerifiedDate",
+        "pan_verified_time": "PanVerifiedTime"}
 
 
 class KeyIndividualsUnavailable(Exception):
-    """audit_log cannot be read or written right now."""
+    """SAP cannot be read or written right now."""
+
+
+def _unavailable(err):
+    log.warning("KEY_INDIVIDUALS_SAP %s %s", err.code, err.detail)
+    return KeyIndividualsUnavailable(err.message)
+
+
+def _from_sap(row):
+    out = {column: row.get(_SAP[column]) for column in _COLUMNS if column != "pan_verified_at"}
+    flag = row.get(_SAP["pan_verified"])
+    out["pan_verified"] = 1 if flag is True or str(flag or "").strip().upper() == "X" else 0
+    day, clock = row.get(_SAP["pan_verified_date"]), row.get(_SAP["pan_verified_time"])
+    out["pan_verified_at"] = f"{day}T{clock}" if day and clock and str(day) != "0000-00-00" else (day or None)
+    for column in _COLUMNS:
+        if out[column] == "":
+            out[column] = None if column == "pan_verified_at" else ""
+    out["row_no"] = int(out["row_no"] or 0)
+    return out
+
+
+def _to_sap(row, request_id, row_no):
+    body = {_SAP[column]: ("" if row.get(column) is None else row.get(column))
+            for column in _COLUMNS if column not in ("row_no", "pan_verified", "pan_verified_at")}
+    body[_SAP["request_id"]], body[_SAP["row_no"]] = str(request_id), f"{row_no:02d}"
+    body[_SAP["pan_verified"]] = "X" if row.get("pan_verified") else ""
+    moment = row.get("pan_verified_at")
+    text = moment.isoformat() if hasattr(moment, "isoformat") else (str(moment) if moment else "")
+    day, _, clock = text.partition("T")
+    body[_SAP["pan_verified_date"]] = day or None
+    body[_SAP["pan_verified_time"]] = clock[:8] or None
+    return body
 
 
 def available():
-    """Always: audit_log is the portal's own, existing table."""
+    """Whether the store can be used at all: SAP is configured for it (the calls themselves raise KeyIndividualsUnavailable)."""
     return True
-
-
-def _latest(vendor_id, action):
-    """The `after_value` of the latest audit row of `action` for the customer: a dict, or None when there is none."""
-    conn = None
-    try:
-        conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT after_value FROM audit_log WHERE entity_type = 'vendor' AND entity_id = %s AND action = %s ORDER BY id DESC LIMIT 1",
-            (str(vendor_id), action),
-        )
-        row = cursor.fetchone()
-    except MySQLError as err:
-        raise KeyIndividualsUnavailable(str(err)) from err
-    finally:
-        if conn is not None:
-            conn.close()
-    if not row:
-        return None
-    after = row[0]
-    try:
-        after = json.loads(after) if isinstance(after, (str, bytes, bytearray)) else after
-    except ValueError:
-        return None
-    return after if isinstance(after, dict) else None
-
-
-def _write(vendor_id, action, after, cursor=None):
-    from portal.services import application_history  # a cycle otherwise: application_history reads vendors
-
-    if cursor is not None:
-        application_history.audit(cursor, vendor_id, action, "vendor", None, after)
-        return
-    conn = None
-    try:
-        conn = get_connection()
-        own = conn.cursor()
-        application_history.audit(own, vendor_id, action, "vendor", None, after)
-        conn.commit()
-        own.close()
-    except MySQLError as err:
-        if conn is not None:
-            conn.rollback()
-        raise KeyIndividualsUnavailable(str(err)) from err
-    finally:
-        if conn is not None:
-            conn.close()
 
 
 def load(vendor_id):
     """The customer's key individuals in the order entered, each row a dict of the stored columns ([] when none)."""
-    after = _latest(vendor_id, ACTION_PEOPLE) or {}
-    rows = after.get("rows") if isinstance(after.get("rows"), list) else []
-    return [{**{column: row.get(column) for column in _COLUMNS}, "pan_verified": 1 if row.get("pan_verified") else 0}
-            for row in rows if isinstance(row, dict)]
+    try:
+        rows, _ = sap_client.query(SERVICE, ENTITY, binding=BINDING, orderby=f"{_SAP['row_no']} asc", top=MAX_INDIVIDUALS + 1,
+                                   filter=f"{_SAP['request_id']} eq {sap_client.odata_string(vendor_id)}")
+    except sap_client.SapError as err:
+        raise _unavailable(err) from err
+    return [_from_sap(row) for row in rows]
 
 
 def _plain_rows(rows):
@@ -334,11 +328,31 @@ def _plain_rows(rows):
 
 def replace(vendor_id, rows, cursor=None, current=None):
     """Make `rows` the customer's whole list (an empty list clears it). Nothing is written when it is what is already kept, so the form's
-    autosave does not fill the log. With `cursor`, inside the caller's transaction."""
+    autosave does not fill SAP. SAP has no replace action, so it is written row by row and never goes through an empty list: rows 1..n are
+    updated in place (or created), then any row beyond n is deleted. A failure part-way leaves a mix of old and new rows, never nothing.
+    `cursor` is accepted for older callers and ignored (SAP has no transaction to join)."""
     plain = _plain_rows(rows)
     if _plain_rows(current if current is not None else load(vendor_id)) == plain:
         return
-    _write(vendor_id, ACTION_PEOPLE, {"rows": plain}, cursor=cursor)
+    try:
+        existing, _ = sap_client.query(SERVICE, ENTITY, binding=BINDING, top=MAX_INDIVIDUALS + 50,
+                                       filter=f"{_SAP['request_id']} eq {sap_client.odata_string(vendor_id)}")
+        by_number = {int(row.get(_SAP["row_no"]) or 0): row for row in existing}
+        for number, row in enumerate(rows, start=1):
+            body = _to_sap(row, vendor_id, number)
+            old = by_number.get(number)
+            if old is None:
+                sap_client.post(SERVICE, ENTITY, body, binding=BINDING)
+            else:
+                path = sap_client.entity_path(ENTITY, **{_SAP["request_id"]: str(vendor_id), _SAP["row_no"]: f"{number:02d}"})
+                payload = {key: value for key, value in body.items() if key not in (_SAP["request_id"], _SAP["row_no"])}
+                sap_client.patch(SERVICE, path, payload, old.get("@odata.etag") or "*", binding=BINDING)
+        for number, old in by_number.items():
+            if number > len(rows):
+                path = sap_client.entity_path(ENTITY, **{_SAP["request_id"]: str(vendor_id), _SAP["row_no"]: f"{number:02d}"})
+                sap_client.delete(SERVICE, path, old.get("@odata.etag") or "*", binding=BINDING)
+    except sap_client.SapError as err:
+        raise _unavailable(err) from err
 
 
 def save(vendor_id, entity_type, payload, stored=None, cursor=None, now=None):
@@ -349,53 +363,49 @@ def save(vendor_id, entity_type, payload, stored=None, cursor=None, now=None):
     if stored is None:
         stored = load(vendor_id)
     kept = merge_with_stored(rows, stored, now)
-    replace(vendor_id, kept, cursor=cursor, current=stored)
+    replace(vendor_id, kept, current=stored)
     return kept, None
 
 
-def load_entity(vendor_id):
-    """The legal entity type kept for the customer, as listed in LEGAL_ENTITY_TYPES ("" when none)."""
-    return entity_type_of((_latest(vendor_id, ACTION_ENTITY) or {}).get("legal_entity_type"))
+def load_entity(vendor_id, vendor=None):
+    """The legal entity type kept for the customer (T009 LegalEntityType), as listed in LEGAL_ENTITY_TYPES ("" when none). Pass the customer's
+    record as `vendor` when the caller has just read it, to save the read."""
+    from portal.services import sap_customers
+
+    try:
+        row = vendor if vendor is not None else sap_customers.get(vendor_id)
+    except sap_client.SapError as err:
+        raise _unavailable(err) from err
+    return entity_type_of((row or {}).get("legal_entity_type"))
 
 
-def save_entity(vendor_id, entity_type, cursor=None, current=None):
-    """Keep the legal entity type ("" for none, an Individual's). Nothing is written when it has not changed."""
+def save_entity(vendor_id, entity_type, cursor=None, current=None, etag=None):
+    """Keep the legal entity type ("" for none, an Individual's) on T009. Nothing is written when it has not changed. `etag` is the customer's
+    current ETag when the caller has it (the record is read again for it otherwise). Returns the new ETag, or None when nothing was written."""
+    from portal.services import sap_customers
+
     entity_type = entity_type_of(entity_type)
-    if (load_entity(vendor_id) if current is None else current) == entity_type:
-        return
-    _write(vendor_id, ACTION_ENTITY, {"legal_entity_type": entity_type}, cursor=cursor)
+    try:
+        if etag is None or current is None:
+            row = sap_customers.get(vendor_id)
+            current, etag = entity_type_of((row or {}).get("legal_entity_type")), (row or {}).get("etag")
+        if current == entity_type:
+            return None
+        _, new_etag = sap_customers.patch(vendor_id, {"legal_entity_type": entity_type}, etag or "*")
+        return new_etag
+    except sap_client.SapError as err:
+        raise _unavailable(err) from err
 
 
 # ---- The API shape (B7) -------------------------------------------------------------------------------------------------------
 
-def to_las(rows):
-    """The rows as LAS reads them (its portal.mjs key_individuals): snake_case address, mobile as one string, pan_verified true only when the
-    portal itself verified the PAN (LAS trusts it because the call is authenticated), the masked Aadhaar only when there is one."""
-    out = []
-    for row in rows or []:
-        verified_at = row.get("pan_verified_at")
-        item = {
-            "pan": row.get("pan") or "", "name": row.get("name") or "", "mobile": row.get("mobile") or "",
-            "address": {"address_line_1": row.get("address_line1") or "", "address_line_2": row.get("address_line2") or "",
-                        "address_line_3": row.get("address_line3") or "", "district": row.get("district") or "", "city": row.get("city") or "",
-                        "state": row.get("state") or "", "pin_code": row.get("pin_code") or ""},
-        }
-        if row.get("pan_verified"):
-            item["pan_verified"] = True
-            item["pan_verified_at"] = verified_at.isoformat() if hasattr(verified_at, "isoformat") else (verified_at or None)
-        if row.get("aadhaar"):
-            item["aadhaar_masked"] = row["aadhaar"]
-        out.append(item)
-    return out
-
-
 def to_api(rows):
-    """The rows as the browser reads them: the masked Aadhaar, the address as a block, panVerified / panVerifiedAt; no attestation."""
+    """The rows as the browser reads them: the Aadhaar masked (it is kept in full in SAP), the address as a block, panVerified / panVerifiedAt; no attestation."""
     shaped = []
     for row in rows or []:
         verified_at = row.get("pan_verified_at")
         shaped.append({
-            "pan": row.get("pan") or "", "name": row.get("name") or "", "aadhaar": row.get("aadhaar") or "", "mobile": row.get("mobile") or "",
+            "pan": row.get("pan") or "", "name": row.get("name") or "", "aadhaar": mask_aadhaar(row.get("aadhaar")) or "", "mobile": row.get("mobile") or "",
             "address": {wire: row.get(column) or "" for wire, column, _ in ADDRESS_FIELDS},
             "panVerified": bool(row.get("pan_verified")),
             "panVerifiedAt": verified_at.isoformat() if hasattr(verified_at, "isoformat") else (verified_at or None),

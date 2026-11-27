@@ -1,99 +1,97 @@
-"""Customer-initiated change requests while the application is with the maker or checker.
+"""Customer-initiated change requests while the application is with the maker or checker, and the eligibility check for changes after approval.
 
-Moved out of app.py (2026-11-17 restructure); behaviour unchanged."""
+While the application is with the maker or checker the customer can ask to change some fields. SAP does the state change: the request is a T044
+row of Kind CORRECTION (field keys only, services/update_requests.py), SAP moves PortalStatus to 10 (the maker's queue) or 11 (the checker's) and
+remembers the queue it came from, and that role is e-mailed. The reviewer then returns the application with the normal return (PortalStatus 04)
+or declines the request (SAP restores the queue). The customer can also cancel while it is waiting. Resubmitting after a return follows the usual
+path. What may be asked for comes from T040 (the per-entity list of fields that may be flagged), not from a table of the portal's own.
+"""
+import logging
 import os
 
 from flask import Blueprint, g, jsonify, request
-from mysql.connector import Error as MySQLError
 
 from portal.core import auth
-from portal.core.db import error_response, get_connection
-from portal.services import agreement_hold
-from portal.api.onboarding import onboarding
-from portal.integrations import shared_services
+from portal.integrations import sap_client, shared_services
 from portal.integrations.shared_services import _now_ist_text
-from portal.services.vendors import FRONTEND_BASE_URL, MAKER_EMAIL, STATUS_PENDING
+from portal.services import agreement_hold, email_groups, sap_customers, update_requests
+from portal.services.vendors import FRONTEND_BASE_URL, MAKER_EMAIL
+from portal.api.onboarding import onboarding
 
+log = logging.getLogger(__name__)
 bp = Blueprint("change_requests", __name__)
 
-
-# --- Vendor-initiated "request changes" -----------------------------------------------------------------------
-#
-# While the application is with the maker or checker the vendor can ask to change some fields. Status becomes
-# change_req_maker / change_req_checker (the value remembers whose queue it is in), vendor.correction_fields holds the
-# field keys asked for, and that role is emailed. The reviewer then returns the application with the normal "Return for
-# Correction" (status `returned`) or declines the request (the enterprise app restores Pending / 01). The vendor can
-# also cancel while it is waiting. Resubmitting after a return follows the usual Pending -> maker -> checker path.
-
-# The status that marks an open request, by the stage the application was in; and what cancelling restores.
-_REQUEST_FROM_STAGE = {auth.STAGE_MAKER_REVIEW: auth.STATUS_CHANGE_REQ_MAKER, auth.STAGE_CHECKER_REVIEW: auth.STATUS_CHANGE_REQ_CHECKER}
-_CANCEL_TO_STATUS = {auth.STATUS_CHANGE_REQ_MAKER: STATUS_PENDING, auth.STATUS_CHANGE_REQ_CHECKER: "01"}
-_REQUEST_ROLE_GROUP = {auth.STATUS_CHANGE_REQ_MAKER: "MAKER", auth.STATUS_CHANGE_REQ_CHECKER: "CHECKER"}
 MAX_REQUESTED_FIELDS = 30
+# The e-mail group of the queue the request is in.
+_ROLE_GROUP = {auth.STAGE_MAKER_REVIEW: "MAKER", auth.STAGE_CHECKER_REVIEW: "CHECKER"}
 # A dedicated template in the shared email service; until it is deployed the closest existing one is used.
 CHANGE_REQUESTED_TEMPLATE = os.getenv("VENDOR_CHANGE_REQUESTED_TEMPLATE", "vendor_registration_submitted")
 
+# ---- SAP names -------------------------------------------------------------------------------------------------------------------
+# T040 (LasReturnField, the per-entity list of fields that may be flagged), service zfs_sd_lasreturn (verified by SAP, 2026-11-27).
+# PROVISIONAL (contract proposed to LASCC-Re-Architecture, 2026-11-26): snake_case guesses, not yet checked against $metadata.
+# Change the names HERE only.
+FIELD_SERVICE = "zfs_sd_lasreturn"            # verified
+FIELD_BINDING = "zfs_sb_lasreturn_o4"            # verified
+FIELD_SET = "LasReturnField"                  # verified
+# portal key -> SAP property, T040
+P_FIELD = {
+    "entity_type": "entity_type", "field_key": "field_key", "field_label": "field_label", "field_group": "field_group",
+    "edit_customer": "edit_customer", "locked_by_gstin": "locked_by_gstin", "active": "active", "sort_order": "sort_order",
+}  # PROVISIONAL
+ENTITY_TYPE = "CUSTOMER"                      # domain value (ZDO_LAS_OBJTYPE), not a name
+FLAG_SET = "X"                                # ABAP boolean value (a domain value, not a name)
+
+
+def _sap_error(err):
+    body, status = err.as_response()
+    return jsonify(body), status
+
+
+def _flag_is_set(key):
+    """`<SAP property> eq 'X'` for one T040 flag."""
+    return f"{P_FIELD[key]} eq '{FLAG_SET}'"
+
 
 def _field_master(has_gstin):
-    """{field_key: {field_key, field_label, section}} of what a vendor may ask to change (from rejection_reason).
+    """{field_key: {field_key, field_label, section}} of what a customer may ask to change: the active T040 fields the customer can edit.
 
-    Fields the GSTIN lookup fills in are left out for a vendor who has a GSTIN, since they cannot edit those."""
-    conn = cursor = None
-    try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute(
-            "SELECT field_key, field_label, section, locked_by_gstin FROM rejection_reason "
-            "WHERE is_active = 1 AND field_key IS NOT NULL ORDER BY sort_order, reason_id"
-        )
-        rows = cursor.fetchall()
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
+    Fields the GSTIN lookup fills in are left out for a customer who has a GSTIN, since they cannot edit those (LockedByGstin).
+    Raises sap_client.SapError."""
+    rows, _ = sap_client.query(
+        FIELD_SERVICE, FIELD_SET, binding=FIELD_BINDING, top=500, orderby=f"{P_FIELD['sort_order']} asc",
+        filter=(f"{P_FIELD['entity_type']} eq {sap_client.odata_string(ENTITY_TYPE)} and "
+                f"{_flag_is_set('active')} and {_flag_is_set('edit_customer')}"))
     fields = {}
     for row in rows:
-        if has_gstin and row["locked_by_gstin"]:
+        if has_gstin and row.get(P_FIELD["locked_by_gstin"]) == FLAG_SET:
             continue
-        fields.setdefault(row["field_key"], {"field_key": row["field_key"], "field_label": row["field_label"], "section": row["section"]})
+        key = row[P_FIELD["field_key"]]
+        fields.setdefault(key, {"field_key": key, "field_label": row.get(P_FIELD["field_label"]) or key,
+                                "section": row.get(P_FIELD["field_group"])})
     return fields
 
 
 def _change_request_of(vendor):
-    """What the vendor asked for, for display: the fields (with labels) and whose queue it is waiting in."""
-    keys = [key for key in str(vendor.get("correction_fields") or "").split(",") if key]
-    master = _field_master(False)
-    status = str(vendor.get("status") or "").strip().lower()
+    """What the customer asked for, for display: the fields (with labels) and whose queue it is waiting in."""
+    request = update_requests.open_correction(vendor["vendor_id"])
+    keys = (request or {}).get("changed_fields") or []
+    try:
+        master = _field_master(False)
+    except sap_client.SapError:
+        master = {}
     return {
         "fields": [{"field_key": key, "field_label": master.get(key, {}).get("field_label") or key} for key in keys],
-        "with_role": "checker" if status == auth.STATUS_CHANGE_REQ_CHECKER else "maker",
+        "with_role": "checker" if (request or {}).get("sap_status") == "FORWARDED" else "maker",
     }
 
 
 def _group_emails(group_code, fallback):
-    """The active members of an email group (Configure Emails screen in the enterprise app), else `fallback`."""
-    conn = cursor = None
-    try:
-        conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT m.email_id FROM email_group_members m JOIN email_groups g ON g.group_id = m.group_id "
-            "WHERE g.group_code = %s AND g.is_active = 1 AND m.is_active = 1",
-            (group_code,),
-        )
-        emails = sorted({str(row[0]).strip() for row in cursor.fetchall() if row[0] and str(row[0]).strip()})
-    except MySQLError:
-        emails = []
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
-    return emails or [fallback]
+    """The active members of an email group (T036-T037, maintained in SM30), else `fallback`."""
+    return email_groups.group_emails(group_code, fallback)
 
 
-def _send_change_request_email(vendor, new_status, labels):
+def _send_change_request_email(vendor, group_code, labels):
     vendor_name = vendor.get("vendor_legal_name") or vendor.get("name") or vendor.get("email")
     request_id = f"VR-{vendor['vendor_id']}"
     subject = f"Customer asked to change details - {vendor_name}"
@@ -115,22 +113,19 @@ def _send_change_request_email(vendor, new_status, labels):
             "request_id": request_id,
             "review_url": FRONTEND_BASE_URL,
         }
-    for recipient in _group_emails(_REQUEST_ROLE_GROUP[new_status], MAKER_EMAIL):
+    for recipient in _group_emails(group_code, MAKER_EMAIL):
         shared_services._send_email(recipient, subject, CHANGE_REQUESTED_TEMPLATE, params)
 
 
 @bp.get("/vendors/me/change-request/fields")
 @auth.vendor_required(auth.STAGE_MAKER_REVIEW, auth.STAGE_CHECKER_REVIEW, auth.STAGE_AGREEMENT)
 def change_request_fields():
-    """The form fields a vendor can ask to change."""
-    conn = get_connection()
+    """The form fields a customer can ask to change."""
     try:
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT gstin FROM vendor WHERE vendor_id = %s", (g.vendor["vendor_id"],))
-        row = cursor.fetchone() or {}
-    finally:
-        conn.close()
-    fields = _field_master(bool(str(row.get("gstin") or "").strip()))
+        customer = sap_customers.get(g.vendor["vendor_id"]) or {}
+        fields = _field_master(bool(str(customer.get("gstin") or "").strip()))
+    except sap_client.SapError as err:
+        return _sap_error(err)
     return jsonify({"fields": list(fields.values())}), 200
 
 
@@ -138,7 +133,7 @@ def change_request_fields():
 @auth.vendor_required(auth.STAGE_MAKER_REVIEW, auth.STAGE_CHECKER_REVIEW)
 @agreement_hold.write_guard
 def request_changes():
-    """The vendor asks to change the ticked fields while their application is under review."""
+    """The customer asks to change the ticked fields while their application is under review."""
     data = request.get_json(silent=True)
     requested = data.get("fields") if isinstance(data, dict) else None
     if not isinstance(requested, list) or not requested:
@@ -148,35 +143,20 @@ def request_changes():
         return jsonify({"error": f"Choose between 1 and {MAX_REQUESTED_FIELDS} fields."}), 400
 
     vendor_id = g.vendor["vendor_id"]
-    new_status = _REQUEST_FROM_STAGE[g.vendor["stage"]]
-    conn = cursor = None
     try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT gstin, vendor_legal_name, name, email FROM vendor WHERE vendor_id = %s", (vendor_id,))
-        row = cursor.fetchone() or {}
-        master = _field_master(bool(str(row.get("gstin") or "").strip()))
+        customer = sap_customers.get(vendor_id) or {}
+        master = _field_master(bool(str(customer.get("gstin") or "").strip()))
         unknown = [key for key in keys if key not in master]
         if unknown:
             return jsonify({"error": "One of the chosen fields cannot be changed this way.", "fields": unknown}), 400
-        # Only while the status is still exactly what the stage was read from: a reviewer acting at the same moment wins.
-        cursor.execute(
-            "UPDATE vendor SET status = %s, correction_fields = %s WHERE vendor_id = %s AND status = %s",
-            (new_status, ",".join(keys), vendor_id, g.vendor["status"]),
-        )
-        changed = cursor.rowcount
-        conn.commit()
-    except MySQLError as err:
-        return error_response(err)
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
-    if not changed:
-        return jsonify({"error": "Your application has just moved on, so the request was not sent. Please refresh."}), 409
+        # SAP applies the request only from the state the customer is in: a reviewer acting at the same moment wins (409).
+        update_requests.create_correction(vendor_id, keys, customer.get("email") or g.vendor.get("email"))
+    except sap_client.SapError as err:
+        if err.status == 409:
+            return jsonify({"error": "Your application has just moved on, so the request was not sent. Please refresh."}), 409
+        return _sap_error(err)
 
-    _send_change_request_email({**row, "vendor_id": vendor_id}, new_status, [master[key]["field_label"] for key in keys])
+    _send_change_request_email({**customer, "vendor_id": vendor_id}, _ROLE_GROUP.get(g.vendor["stage"], "MAKER"), [master[key]["field_label"] for key in keys])
     return jsonify(onboarding._vendor_with_progress(vendor_id)), 200
 
 
@@ -184,26 +164,22 @@ def request_changes():
 @auth.vendor_required(auth.STAGE_CHANGE_REQUESTED)
 @agreement_hold.write_guard
 def cancel_change_request():
-    """The vendor withdraws the request: the application goes back to the queue it was in."""
+    """The customer withdraws the request: the application goes back to the queue it was in."""
     vendor_id = g.vendor["vendor_id"]
-    restore = _CANCEL_TO_STATUS[str(g.vendor["status"]).strip().lower()]
-    conn = cursor = None
     try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute(
-            "UPDATE vendor SET status = %s, correction_fields = NULL WHERE vendor_id = %s AND status = %s",
-            (restore, vendor_id, g.vendor["status"]),
-        )
-        changed = cursor.rowcount
-        conn.commit()
-    except MySQLError as err:
-        return error_response(err)
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conn is not None:
-            conn.close()
+        changed = update_requests.cancel_correction(vendor_id)
+    except sap_client.SapError as err:
+        if err.status == 409:
+            return jsonify({"error": "Your request has just been handled by our team. Please refresh."}), 409
+        return _sap_error(err)
     if not changed:
         return jsonify({"error": "Your request has just been handled by our team. Please refresh."}), 409
     return jsonify(onboarding._vendor_with_progress(vendor_id)), 200
+
+
+@bp.get("/vendors/me/update-requests/eligibility")
+@auth.vendor_required(auth.STAGE_ACTIVE)
+def eligibility():
+    """Whether an active customer may change their details now (before disbursement only; fails closed when SAP cannot be read)."""
+    locked, reason = update_requests.disbursement_lock(g.vendor["vendor_id"])
+    return jsonify({"allowed": not locked, "reason": reason}), 200

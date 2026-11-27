@@ -37,16 +37,16 @@ const REJECTION = {
   rejection_id: 7, round_no: 2, rejected_by_role: 'checker', rejected_at: '2026-11-03T10:00:00',
   overall_remark: 'The bank details do not match the cancelled cheque.',
   items: [
-    { item_id: 1, field_key: 'vendor_legal_name', field_label: 'Legal Name', reason_label: 'Does not match PAN', remark: 'Check the spelling', fixed: false },
-    { item_id: 2, field_key: 'ifsc_code', field_label: 'IFSC code', reason_label: 'Does not match bank proof', remark: 'Cheque shows HDFC0000060', fixed: false },
-    { item_id: 3, field_key: 'other', field_label: 'Other', reason_label: 'Other', remark: 'Upload a clearer PAN card', fixed: false },
+    { item_id: 1, field_key: 'vendor_legal_name', field_label: 'Legal Name', remark: 'Does not match PAN: Check the spelling', fixed: false },
+    { item_id: 2, field_key: 'ifsc_code', field_label: 'IFSC code', remark: 'Does not match bank proof: Cheque shows HDFC0000060', fixed: false },
+    { item_id: 3, field_key: 'other', field_label: 'Other', remark: 'Upload a clearer PAN card', fixed: false },
   ],
 }
 const RETURNED = { ...SAVED, stage: 'returned', rejection: REJECTION }
 const HISTORY = [
   {
     rejection_id: 5, round_no: 1, rejected_by_role: 'maker', rejected_at: '2026-10-20T10:00:00', resubmitted_at: '2026-10-22T09:00:00',
-    overall_remark: 'Please add the GSTIN.', items: [{ item_id: 9, field_key: 'gstin', field_label: 'GSTIN', reason_label: 'Missing', remark: '', fixed: true }],
+    overall_remark: 'Please add the GSTIN.', items: [{ item_id: 9, field_key: 'gstin', field_label: 'GSTIN', remark: 'Missing', fixed: true }],
   },
 ]
 
@@ -180,7 +180,7 @@ describe('Correction mode (a returned application)', () => {
     expect(items.map((item) => item.textContent)).toEqual([
       expect.stringContaining('Legal NameDoes not match PAN: Check the spelling'),
       expect.stringContaining('IFSC codeDoes not match bank proof: Cheque shows HDFC0000060'),
-      expect.stringContaining('OtherOther: Upload a clearer PAN card'),
+      expect.stringContaining('OtherUpload a clearer PAN card'),
     ])
     expect(within(banner).getByText(/2 of 2 still to fix/)).toBeTruthy()
     // No earlier returns were sent, so none are shown.

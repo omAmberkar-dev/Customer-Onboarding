@@ -1112,3 +1112,155 @@ Writers upsert; a nightly job (or the reader on miss) deletes expired rows. Hold
 
 - **Bell polling:** a cheap `T033 SentAt gt` query, with the counter in T088.
 - **Static JSON** (`document_requirements.json`, `verification_endpoints.json`) is code-shipped config and stays in the repo.
+
+## 18. Stage 1 executed on DS4/100 (2026-11-26)
+
+All objects are in package `ZFS_LAS_2026` on transport `DS4K906954` and are **active**.
+
+**New tables (49):** T024, T025, T030–T041, T044–T056, T060–T074, T076–T078, T086–T089, all named `ZFS_LAS_WEB_Txxx`.
+
+**Changed tables (additive; dependent RAP objects re-activated with no errors):**
+
+| Table | Change |
+|---|---|
+| T009 | **New:** `portal_status`, `source`, `portal_pwd_hash` (128), `pwd_changed_at`, `title`, `contact_name`, `district`, `date_of_birth`, `registration_number` (50), `submission_round`, `registered_at`, `submitted_at`, `returned_at`, `email_verified_at`, `phone_verified_at`, `is_draft`, `legacy_vendor_id`, `email_slot`, `draft_json` |
+| T009 | **Widened:** `udyam_reg_no` 30, `client_address` 255, `state_name` 100, `city` 100, `bank_name` 200, `branch` 200 |
+| T009 | **Not added:** `SapVendor` (dropped, §17.4) |
+| T017 | `state`, `round_no`, `original_name`, `sha256`, `uploaded_at`, `uploaded_by_user`, `source`, `replaced_by`, `supersedes_doc_number`. `holder` and `doc_type_id` already existed. |
+| T001 | `sent_to_checker_by`, `sent_to_checker_at`, `portal_customer_id`. `remark` and `sanc_stage` already existed. |
+| T004 | `portal_customer_id`, `portal_stage`, `portal_round`, `portal_submitted_at`, `drawdown_product_key`. `status` exists, which closes Q9. |
+| T021 | `zcust_req_id` CHAR 11 |
+| T022 | none: `local_last_changed_at` already exists |
+
+**Deviations from the plan text (for Stage 2 authors):**
+- **Types:** built-in ABAP types and snake_case names, as on T001–T023. There are no `ZDO_*` domains; status value lists are enforced in behaviour validations.
+- **Renamed fields (reserved or ambiguous words):**
+
+  | Plan name | Table name |
+  |---|---|
+  | `At` | `event_at` |
+  | `Round` | `round_no` |
+  | `Seq` (T030 per-object) | `obj_seq` |
+  | `Label` | `field_label` |
+  | `Value` (T061) | `line_value` |
+  | `Error` | `error_text` |
+  | `Trigger` | `run_trigger` |
+  | `Date` | `run_date` / `window_date` / `attempt_date` |
+  | `StatusOnResubmitToMaker` / `…ToChecker` | `status_on_resub_maker` / `…checker` |
+
+- **T030:** adds `seq_no` (INT8, global event-bus order), `source_key` (160) and `target_app` (10).
+- **T033:** `summary` and `sent_to` are STRING, to keep the row width safe.
+- **Other additions:** T034 gets `purpose`; T041 gets `incomplete`; T065 counts are separate `cnt_*` columns; T063 gets `has_money` (orphan rows have no money).
+- **T076/T077:** the key is `table_id_hash` CHAR 64; the raw `table_id` (300) is a normal field.
+- **T052/T053** (loan-origin pushback) were created as planned. They overlap with the generic T024/T025 (EntityType `LOAN_APP`); LAS to confirm whether they are still needed.
+
+**Indexes, number ranges and lock objects (created 2026-11-26 by the one-off generator class `ZCL_FS_LAS_NODB_GEN`, run via ADT classrun):**
+
+- **Secondary indexes, 24, all active:**
+
+  | Table | Indexes |
+  |---|---|
+  | T030 | Z01 **unique** `source_key`, Z02 (`target_app`, `seq_no`), Z03 (`obj_type`, `obj_key`, `obj_seq`) |
+  | T009 | Z01 (`email`, `email_slot`), **not unique yet**; Z02 `pan`; Z03 `portal_status`; Z04 `legacy_vendor_id`; Z05 `business_partner` |
+  | T017 | Z01 (`request_id`, `sha256`), Z02 slot |
+  | T025 | Z01 **unique** (entity, round, `field_key`) |
+  | T031 | Z01 (`channel`, `address`, `sent_at`) |
+  | T033 | Z01 **unique** (`customer_id`, `source_key`), Z02 (`customer_id`, `sent_at`) |
+  | T044, T047, T049, T050, T054, T060, T086 | Z01 |
+  | T070 | Z01–Z03 |
+
+  - Indexes travel with their tables (every table is on task DS4K906955 as R3TR TABL).
+  - **Rules that follow:** `source_key` is required on every T030 row (non-bus history rows use the event UUID). T009 Z01 becomes unique once the migration fills `email_slot` (`ACTIVE`, or the RequestID for rejected rows).
+- **Number ranges `ZFS_LAS20`–`ZFS_LAS25`, interval 01 each:**
+
+  | Object | Domain | Range | Used for |
+  |---|---|---|---|
+  | `ZFS_LAS20` | NUMC8 | 1–99,999,999 | CR |
+  | `ZFS_LAS21` | NUMC09 | | UR |
+  | `ZFS_LAS22` | NUMC09 | | DC |
+  | `ZFS_LAS23` | NUMC8 | | CL- |
+  | `ZFS_LAS24` | NUMC8 | | RF- |
+  | `ZFS_LAS25` | NUMC16 | | T030 `seq_no` |
+
+  All six are recorded on task DS4K906955. Prefixes are added in code.
+- **Lock objects, 4, all active:**
+
+  | Lock object | Table | Lock arguments |
+  |---|---|---|
+  | `EZ_FS_LAS_CUST` | T009 | `request_id` |
+  | `EZ_FS_LAS_REFUND` | T054 | `refund_req_id` |
+  | `EZ_FS_LAS_OTP` | T090 | (`lock_type`, `lock_key`) |
+  | `EZ_FS_LAS_MRUN` | T090 | (`lock_type`, `lock_key`) |
+
+  - **Renames:** these replace the plan's `EZ_FS_LAS_VERIF` and `EZ_FS_LAS_RUN`.
+  - **New table T090** `LasLockAnchor` (`lock_type` CHAR 20, `lock_key` CHAR 100) exists because T032's key (151 characters) exceeds SAP's 150-character lock-argument limit.
+  - **OTP send:** lock (`OTP`, sha256(channel:address)).
+  - **Monitor run:** lock (`RUN`, `<run type>`).
+- **Open issues:**
+  1. The four lock objects are **not on the transport**. The CTS function modules (`TR_APPEND_TO_COMM_OBJS_KEYS`, `RS_CORR_INSERT`) raise CX_SY_DYN_CALL_ILLEGAL_TYPE when called from ADT classrun. Add them to DS4K906954 in SE11/SE03.
+  2. The abandoned first attempts `EZ_FS_LAS_VERIF` / `EZ_FS_LAS_RUN` (built on T032, never activated) **are listed on task DS4K906955** and still have TADIR entries and DD25L version `L`.
+     - Delete them in SE11.
+     - Remove them from the task before releasing it.
+  3. `ZCL_FS_LAS_NODB_GEN` is a one-off utility; delete it once the transport is checked.
+- **DCL** access controls are Stage 2, with the CDS views.
+
+## 19. Stage 2 executed on DS4/100 (2026-11-26): OData V4 services
+
+**How the objects were built:**
+- Generated by `ZCL_FS_LAS_ODATA_GEN` (XCO; package ZFS_LAS_2026; transport DS4K906954).
+- Bindings by `ZCL_FS_LAS_SRVB_GEN`.
+- Smoke test `ZCL_FS_LAS_ODATA_TEST` uses the local OData V4 client proxy.
+
+**Per table** (50 tables): one root view entity `ZFS_R_<Entity>` and one managed behaviour definition (same name).
+- Create/update/delete, except T030 `LasEvent` and T086 `LasFieldChange`, which are create-only.
+- Lock master; key fields read-only on update; table mapping `corresponding`.
+- Where the table has `local_last_changed_at`: ETag master, filled automatically by SAP.
+- **Property names = table column names (snake_case)**, e.g. `cache_key`, `local_last_changed_at`.
+- No business actions yet (submit, return, resubmit, guard). The ZCL_LAS_RETURN_GUARD logic is a follow-up (Stage 2b).
+
+**Services** (OData V4 Web API, version 0001, all published). URL pattern:
+`/sap/opu/odata4/sap/<binding>/srvd_a2x/sap/<service definition>/0001/`
+
+| Binding | Service definition | Entity sets |
+|---|---|---|
+| `zfs_sb_lasreturn_o4` | `zfs_sd_lasreturn` | LasReturn, LasReturnItem, LasFieldChange, LasReturnEntity, LasReturnField |
+| `zfs_sb_lascore_o4` | `zfs_sd_lascore` | LasEvent, LasVerification, LasEphemeralKey, LasEmailGroup, LasEmailGroupMember, LasEventRecipient, LasConfig, LasCache, LasEventCursor |
+| `zfs_sb_lascomm_o4` | `zfs_sd_lascomm` | LasCommunication, LasCommAttachment, LasCommRead |
+| `zfs_sb_lasonb_o4` | `zfs_sd_lasonb` | LasSubmission, LasChangeRequest, LasChangeRequestValue, LasDocChangeRequest (a new service instead of extending ZFS_SD_LASWEB, which leaves the live service untouched) |
+| `zfs_sb_lasagr_o4` | `zfs_sd_lasagr` | LasAgreementSigning, LasAgreementRenewal |
+| `zfs_sb_lasreq_o4` | `zfs_sd_lasreq` | LasClosureRequest, LasLoanOrigin, LasLoanOriginLine, LasPushbackRound, LasPushbackItem, LasRefundRequest, LasRefundLine, LasRefundFiDoc |
+| `zfs_sb_lasmon_o4` | `zfs_sd_lasmon` | 15 monitoring entities (LasShortfall*, LasColl*, LasEod*, LasLimit*) |
+| `zfs_sb_laspref_o4` | `zfs_sd_laspref` | LasTableLayout, LasTableLayoutItem, LasUserPref |
+
+**Smoke test result (2026-11-26):**
+
+| Test on LasCache | Result |
+|---|---|
+| Create | OK; ETag set by SAP |
+| Read by key | OK |
+| PATCH without If-Match | **refused** (ETag enforced) |
+| PATCH with If-Match | OK; new ETag |
+| Delete | OK |
+
+`$top=1` reads on one entity set of every service: all OK.
+
+**Not done yet:**
+1. Extending the existing T009 (`ZFS_R_LASWEBTP`/`ZFS_C_LASWEBTP`) and T017 services with the new Stage 1 columns.
+2. Business actions, plus the return guard and its validations.
+3. DCL access control.
+4. T017 DMS UploadContent/GetContent.
+5. Deleting the one-off generator/test classes after review.
+
+### 19.x T009/T017 service extension (executed 2026-11-26)
+- **T009** (`ZFS_R_LASWEBTP`, `ZFS_C_LASWEBTP`, mapping in the behaviour): added `PortalStatus, Source, PortalPwdHash, PwdChangedAt, Title, ContactName, District, DateOfBirth, RegistrationNumber, SubmissionRound, RegisteredAt, SubmittedAt, ReturnedAt, EmailVerifiedAt, PhoneVerifiedAt, IsDraft, LegacyVendorId, EmailSlot, DraftJson`. Additive only; existing field names unchanged. Service `ZFS_SD_LASWEB` (entity `LasWebTP`) picks them up through the projection. Changes sit on transport **DS4K907209** (the object was already locked there by FS_DEV), not DS4K906954.
+- **T017** (`ZR_FS_LAS_WEB_T017`, behaviour mapping): added `State, RoundNo, OriginalName, Sha256, UploadedAt, UploadedByUser, Source, ReplacedBy, SupersedesDocNumber`. T017 had **no OData service**, so `ZFS_SD_LASDOC` (entity `LasCustomerDocument`) and V4 binding `ZFS_SB_LASDOC_O4` were created and published (DS4K906954).
+- **Test (ZCL_FS_LAS_ODATA_TEST):** T009 read with the new fields OK; T017 create/read/delete with the new fields OK, values persisted in the table. Note `State` is CHAR 1 (a longer value is cut to its first character), and the entity property names are CamelCase (`OriginalName`, `RoundNo`), so clients must send those names.
+
+### Stage 3 executed (partial, 2026-11-26)
+- Loaded through one-off classes `ZCL_FS_LAS_MIG_01` (T036 4, T037 5, T038 21 rows), `ZCL_FS_LAS_MIG_02` (T009 backfill: 29 existing rows set to `Source = MAKER`), `ZCL_FS_LAS_MIG_03` (T009: 103 portal vendors loaded as `MIGRATED`, RequestID `CR00000001`..`CR00000103` from `ZFS_LAS20` in ascending `vendor_id` order). The classes are to be deleted later.
+- Not yet loaded: T023, T041, T024/T025, T044/T045, T033/T035, T054, T030 (SAP became unreachable mid-run). T039/T040 seeds, DMS documents and LAS JSON stores are pending.
+- Update (same day): also loaded T023 (3 rows added; the table held 2 LAS rows already, 5 in total), T024 17, T025 27, T041 35, T044 15, T045 22, T054 5, T033 119, T035 100 through `ZCL_FS_LAS_MIG_04`. T034 (79 attachment metadata rows) and T030 (1349 audit rows) are still to load; T034/T030 hold 0 rows. `ZCL_FS_LAS_MIG_04` has been used for these loads and is to be deleted later.
+- Update 2: T034 loaded (79 rows). T030 partly loaded (58 of 1349 rows, the first 58 non-invoice audit rows by id); the rest is pending. The portal MySQL is live: it now holds more notifications (141), attachments (95) and audit rows (1389) than the snapshot loaded (119 / 79 / 1349), so those later rows are not migrated.
+
+### Ruling 2026-11-27: one pushback table set
+All pushback and return data of every process (customer onboarding, loan origin, drawdown, closure, refund, change requests) lives in one table set, T024 (`LasReturn`) and T025 (`LasReturnItem`), told apart by `EntityType` + `EntityKey`. Loan origin uses `EntityType LOAN_APP`, `EntityKey <company_code>/<sr_no>`. T052 (`LasPushbackRound`) and T053 (`LasPushbackItem`) are not used and are marked for deletion; T050 keeps `PushbackStatus` and `PushbackRound` only as a summary.

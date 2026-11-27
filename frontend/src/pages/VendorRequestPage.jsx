@@ -24,10 +24,12 @@ import { documentPreviewItems, fileKey } from '../utils/documentPreview'
 import { documentTypes, slotKey, splitSlot, typeMeta } from '../data/documentTypes'
 import useVendorRequest from '../hooks/useVendorRequest'
 import useAuth from '../hooks/useAuth'
+import useFieldRules from '../hooks/useFieldRules'
 import useIdentityVerification from '../hooks/useIdentityVerification'
 import useDematVerification from '../hooks/useDematVerification'
 import { FORM_STEPS, PAN_TAKEN_MESSAGE, STEP_FIELDS } from '../utils/constants'
 import { KEY_BY_FORM_FIELD, buildFlags, stepOfFlag } from '../utils/rejectionFields'
+import { conflictMessage } from '../utils/conflictMessage'
 import { STAGES } from '../utils/stages'
 import { isValidPhone } from '../data/countryCodes'
 import { BIRTH_MISMATCH_MESSAGE, isIndividual, mandatoryDocumentKeys, mandatoryDocumentsMessage, udyamApplies } from '../data/vendorTypes'
@@ -56,7 +58,8 @@ export default function VendorRequestPage() {
 
   const form = useVendorRequest(profile)
   const { register, watch, getValues, setValue, setError, clearErrors, trigger, handleSubmit, initialValues, formState: { errors } } = form
-  const flagDefs = useMemo(() => buildFlags(rejection), [rejection])
+  const fieldRules = useFieldRules()
+  const flagDefs = useMemo(() => buildFlags(rejection, fieldRules), [rejection, fieldRules])
   const hasFlags = Object.keys(flagDefs.fields).length + Object.keys(flagDefs.documents).length > 0
 
   const [step, setStep] = useState(1)
@@ -176,8 +179,8 @@ export default function VendorRequestPage() {
   })
 
   const flaggedItems = [
-    ...Object.entries(flags).map(([name, flag]) => ({ key: name, name, label: flag.label, reasons: flag.reasons, status: flag.status, step: stepOfFlag(name, false), document: false })),
-    ...Object.entries(documentFlags).map(([type, flag]) => ({ key: `doc:${type}`, name: type, label: documentLabel(type), reasons: flag.reasons, status: flag.status, step: stepOfFlag(type, true), document: true })),
+    ...Object.entries(flags).map(([name, flag]) => ({ key: name, name, label: flag.label, remarks: flag.remarks, status: flag.status, step: stepOfFlag(name, false), document: false })),
+    ...Object.entries(documentFlags).map(([type, flag]) => ({ key: `doc:${type}`, name: type, label: documentLabel(type), remarks: flag.remarks, status: flag.status, step: stepOfFlag(type, true), document: true })),
   ].sort((a, b) => a.step - b.step)
   const unresolvedCount = flaggedItems.filter((item) => item.status === 'open').length
   const flaggedSteps = [...new Set(flaggedItems.filter((item) => item.status === 'open').map((item) => item.step))]
@@ -307,7 +310,7 @@ export default function VendorRequestPage() {
   const saveDraft = async () => {
     setSaving(true)
     setSubmitError('')
-    try { await persist() } catch (err) { setSubmitError(err.message || 'Unable to Save Your Progress.') } finally { setSaving(false) }
+    try { await persist() } catch (err) { setSubmitError(conflictMessage(err, 'Unable to Save Your Progress.')) } finally { setSaving(false) }
   }
 
   const saveAndExit = async () => {
@@ -318,7 +321,7 @@ export default function VendorRequestPage() {
       navigate('/', { replace: true })
     } catch (err) {
       setExitOpen(false)
-      setSubmitError(err.message || 'Unable to Save Your Progress, So You Were Not Logged Out.')
+      setSubmitError(conflictMessage(err, 'Unable to Save Your Progress, So You Were Not Logged Out.'))
     } finally {
       setSaving(false)
     }
@@ -399,7 +402,7 @@ export default function VendorRequestPage() {
     try {
       await persist()
     } catch (err) {
-      setSubmitError(err.message || 'Unable to Save Your Progress. Please Try Again.')
+      setSubmitError(conflictMessage(err, 'Unable to Save Your Progress. Please Try Again.'))
       return
     } finally {
       setSaving(false)
@@ -454,7 +457,7 @@ export default function VendorRequestPage() {
       await refreshProfile()
       navigate('/application-status', { replace: true, state: { submitted: true } })
     } catch (err) {
-      setSubmitError(err.message || 'Failed to Submit Your Application. Please Try Again.')
+      setSubmitError(conflictMessage(err, 'Failed to Submit Your Application. Please Try Again.'))
       setSubmitting(false)
     }
   }, () => setAttempted(true))
@@ -568,7 +571,7 @@ export default function VendorRequestPage() {
             <StepAside step={step} flaggedSteps={flaggedSteps} onSelect={goToStep} />
             <form className="vr-form" onSubmit={submitRequest} noValidate>
               <div ref={bodyRef} className="vr-body">
-                {rejection && <ReturnedBanner rejection={rejection} items={flaggedItems} onGo={(item) => goToItem(item)} history={correctionHistory} />}
+                {rejection && <ReturnedBanner rules={fieldRules} rejection={rejection} items={flaggedItems} onGo={(item) => goToItem(item)} history={correctionHistory} />}
                 {attempted && errorCount > 0 && (
                   <div role="alert" className="vr-alert">
                     <AlertCircle size={16} />

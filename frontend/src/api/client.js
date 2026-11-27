@@ -11,6 +11,7 @@ export const SHARED_SERVICES_URL = (import.meta.env.VITE_SHARED_SERVICES_URL || 
 const AUTH_KEY = 'vendor-onboarding-auth'
 // Fired when the server says the session is no longer valid, so the app can sign the vendor out.
 export const AUTH_EXPIRED_EVENT = 'vendor-auth-expired'
+const SESSION_EXPIRED_KEY = 'vendor-session-expired'
 
 function sessionToken() {
   // This tab's session only (context/AuthContext.jsx keeps it in sessionStorage).
@@ -24,8 +25,21 @@ export async function authFetch(path, options = {}) {
     ...options,
     headers: { ...options.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
   })
-  if (response.status === 401 && token) window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT))
+  if (response.status === 401 && token) {
+    // Remembered for the login page, which says why the customer is back there (a session from before a cutover, an expired one).
+    try { sessionStorage.setItem(SESSION_EXPIRED_KEY, '1') } catch { /* storage blocked: the notice is simply not shown */ }
+    window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT))
+  }
   return response
+}
+
+// True after a session was ended by the server (401): the login page shows "please sign in again", then clears it. Reading
+// does not clear it, so a double render (StrictMode) still shows the notice.
+export function sessionExpiredNotice() {
+  try { return sessionStorage.getItem(SESSION_EXPIRED_KEY) === '1' } catch { return false }
+}
+export function clearSessionExpiredNotice() {
+  try { sessionStorage.removeItem(SESSION_EXPIRED_KEY) } catch { /* storage blocked */ }
 }
 
 export const jsonRequest = (method, payload) => ({

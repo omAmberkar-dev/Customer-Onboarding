@@ -7,6 +7,7 @@ import PhoneField from '../common/PhoneField'
 import { joinPhone, phoneRuleFor, splitPhone } from '../../data/countryCodes'
 import usePincodeAutofill from '../../hooks/usePincodeAutofill'
 import { aadhaarDigits, maskAadhaarInput } from '../../utils/formatters'
+import { conflictMessage } from '../../utils/conflictMessage'
 import { CIN_PATTERN, cinApplies, udyamApplies } from '../../data/vendorTypes'
 import { LOCKED_KEYS, displayProfileValue, isRegisteredMsme, requiredKeys, sameValue, sections, toDraft, toUpdatePayload } from './profileFields'
 import useDialogFocus from '../../hooks/useDialogFocus'
@@ -150,7 +151,7 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
       onSent()
     } catch (saveError) {
       if (saveError?.code === 'details_locked') setLockReason(saveError.message || 'Your details can’t be changed right now.')
-      else setError(saveError?.message || 'Unable to Send the Update Request.')
+      else setError(conflictMessage(saveError, 'Unable to Send the Update Request.'))
     } finally {
       setSaving(false)
     }

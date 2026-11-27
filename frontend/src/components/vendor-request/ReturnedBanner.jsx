@@ -1,5 +1,5 @@
 import { AlertTriangle, ArrowRight, Check, ChevronRight, CircleDashed } from 'lucide-react'
-import { FORM_FIELD_BY_KEY, isDocumentKey } from '../../utils/rejectionFields'
+import { FORM_FIELD_BY_KEY, isDocumentKey, isEditableKey } from '../../utils/rejectionFields'
 import { formatServerDate } from '../../utils/serverTime'
 
 const formatDate = (value) => (value ? formatServerDate(value, { day: 'numeric', month: 'short', year: 'numeric' }) : '')
@@ -9,8 +9,6 @@ const byWhom = (role) => {
   const name = String(role ?? '').trim().toLowerCase()
   return name ? `the ${name}` : 'our team'
 }
-
-const reasonText = (label, remark) => (remark ? `${label}: ${remark}` : label)
 
 // What one return said, on one line: who returned it, when, and in which round.
 const returnedLine = (entry) => [
@@ -33,7 +31,7 @@ function EarlierCorrections({ history }) {
             {entry.items?.length > 0 && (
               <ul>
                 {entry.items.map((item, itemIndex) => (
-                  <li key={item.item_id ?? itemIndex}>{item.field_label ? `${item.field_label} — ` : ''}{reasonText(item.reason_label, item.remark)}</li>
+                  <li key={item.item_id ?? itemIndex}>{item.field_label ? `${item.field_label} — ` : ''}{item.remark}</li>
                 ))}
               </ul>
             )}
@@ -45,12 +43,12 @@ function EarlierCorrections({ history }) {
 }
 
 // Shown on every step of a returned application, in LAS's return-note look: "Correction Required", who returned it, their
-// remark and every item they raised. `items` is [{ key, label, reasons, status, step }] for the flagged fields and documents;
-// `onGo` jumps to one (changing step if needed). A reason that names no field ("Other") is listed with nothing to jump to.
+// remark and every item they raised. `items` is [{ key, label, remarks, status, step }] for the flagged fields and documents;
+// `onGo` jumps to one (changing step if needed). A remark that names no field is listed with nothing to jump to.
 // `history` is the earlier returns (correction_history), shown collapsed when there are any.
-export default function ReturnedBanner({ rejection, items, onGo, history = [] }) {
+export default function ReturnedBanner({ rejection, items, onGo, history = [], rules = null }) {
   const open = items.filter((item) => item.status === 'open').length
-  const general = (rejection.items || []).filter((item) => !isDocumentKey(item.field_key) && !FORM_FIELD_BY_KEY[item.field_key])
+  const general = (rejection.items || []).filter((item) => !isDocumentKey(item.field_key) && (!FORM_FIELD_BY_KEY[item.field_key] || !isEditableKey(item.field_key, rules)))
 
   return (
     <section role="region" aria-label="Correction Required" className="vr-return">
@@ -68,7 +66,7 @@ export default function ReturnedBanner({ rejection, items, onGo, history = [] })
               {item.status === 'open' ? <CircleDashed size={14} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}
               <span className="vr-return-text">
                 <strong>{item.label}</strong>
-                <small>{item.reasons.map((reason) => reasonText(reason.label, reason.remark)).join('; ')}</small>
+                <small>{item.remarks.join('; ')}</small>
               </span>
               <button type="button" onClick={() => onGo(item)} className="vr-return-go" aria-label={`${item.status === 'open' ? 'Fix' : 'View'} ${item.label}`}>
                 {item.status === 'open' ? 'Fix' : 'View'} <ArrowRight size={12} aria-hidden="true" />
@@ -80,7 +78,7 @@ export default function ReturnedBanner({ rejection, items, onGo, history = [] })
               <CircleDashed size={14} aria-hidden="true" />
               <span className="vr-return-text">
                 <strong>{item.field_label || 'General'}</strong>
-                <small>{reasonText(item.reason_label, item.remark)}</small>
+                <small>{item.remark}</small>
               </span>
             </li>
           ))}

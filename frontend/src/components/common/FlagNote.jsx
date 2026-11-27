@@ -34,8 +34,8 @@ export default function FlagNote({ name, flag: flagProp, onConfirm, onUnconfirm 
     <div role="note" className="mt-1.5 rounded-md border border-red-200 bg-red-50 px-2.5 py-2 text-[11px] leading-4 text-red-800">
       <p className="flex items-center gap-1 font-bold"><AlertTriangle size={12} aria-hidden="true" /> Needs your attention</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-4">
-        {flag.reasons.map((reason, index) => (
-          <li key={index}>{reason.label}{reason.remark && <span className="text-red-700/80">: {reason.remark}</span>}</li>
+        {flag.remarks.map((remark, index) => (
+          <li key={index}>{remark}</li>
         ))}
       </ul>
       <button type="button" onClick={markCorrect} className="mt-1.5 font-semibold text-red-900 underline underline-offset-2 hover:text-brand-700">

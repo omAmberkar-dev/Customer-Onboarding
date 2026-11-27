@@ -264,9 +264,9 @@ export default function ApplicationStatusPage() {
                   </h2>
                   <ul className="divide-y divide-slate-100">
                     {reasons.map((item) => (
-                      <li key={item.item_id} className="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-3">
+                      <li key={item.item_id ?? item.field_key} className="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-3">
                         <span className="text-xs font-bold text-navy-900">{item.field_label}</span>
-                        <span className="text-xs leading-5 text-slate-700">{item.reason_label}{item.remark && <span className="text-slate-500"> ({item.remark})</span>}</span>
+                        <span className="text-xs leading-5 text-slate-700">{item.remark}</span>
                       </li>
                     ))}
                     {overallRemark && (
@@ -294,11 +294,11 @@ export default function ApplicationStatusPage() {
                       </li>
                     )}
                     {reasons.map((item) => (
-                      <li key={item.item_id} className="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-3">
+                      <li key={item.item_id ?? item.field_key} className="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-3">
                         <span className="text-xs font-bold text-navy-900">{item.field_label}</span>
                         <span className="text-xs leading-5 text-slate-700">
-                          {item.reason_label}{item.remark && <span className="text-slate-500"> ({item.remark})</span>}
-                          {item.fixed && <span className="ml-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Updated</span>}
+                          {item.remark}
+                          {(item.fixed || item.confirmed_unchanged) && <span className="ml-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">{item.fixed ? 'Updated' : 'Confirmed'}</span>}
                         </span>
                       </li>
                     ))}
@@ -319,7 +319,7 @@ export default function ApplicationStatusPage() {
                         {past.items.length > 0 && (
                           <ul className="mt-1 list-disc pl-4">
                             {past.items.map((item) => (
-                              <li key={`${item.field_key}-${item.reason_label}`}>{item.field_label}: {item.reason_label}{item.remark && ` (${item.remark})`}</li>
+                              <li key={`${item.field_key}-${item.item_id ?? ''}`}>{item.field_label}: {item.remark}</li>
                             ))}
                           </ul>
                         )}

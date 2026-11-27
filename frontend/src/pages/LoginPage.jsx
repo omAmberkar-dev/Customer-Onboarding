@@ -6,7 +6,7 @@ import { Illustration } from '../components/common/Illustration'
 import Loader from '../components/common/Loader'
 import SignupModal from '../components/auth/SignupModal'
 import useAuth from '../hooks/useAuth'
-import { getLoginCaptcha, getVendorProfile, loginVendor } from '../api/vendorApi'
+import { clearSessionExpiredNotice, getLoginCaptcha, getVendorProfile, loginVendor, sessionExpiredNotice } from '../api/vendorApi'
 import { homeForStage } from '../utils/stages'
 
 const applicationSteps = [
@@ -38,8 +38,10 @@ export default function LoginPage() {
   const [captchaLoading, setCaptchaLoading] = useState(true)
   const [captchaInput, setCaptchaInput] = useState('')
   const [captchaError, setCaptchaError] = useState('')
-  const [error, setError] = useState('')
+  // Back here because the server ended the session (401, e.g. one from before a system change): say so, once.
+  const [error, setError] = useState(() => (sessionExpiredNotice() ? 'Your Session Has Ended. Please Sign in Again.' : ''))
   const [submitting, setSubmitting] = useState(false)
+  useEffect(() => { clearSessionExpiredNotice() }, [])
 
   // A new code from the server: on opening, on "New code", and after every attempt (each code is good for one).
   const refreshCaptcha = useCallback((message = '') => {

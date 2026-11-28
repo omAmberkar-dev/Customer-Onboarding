@@ -181,6 +181,13 @@ def claim(key_type, key_value, *, ttl_seconds, digest="", payload=""):
     except sap_client.SapError as err:
         if err.code == "DUPLICATE_KEY":
             return False
+        if err.code == "NOT_FOUND":
+            # An insert answered 404: the service or entity set is not there (not published, wrong binding or version, or the relay /
+            # base URL points at another system). It is not a missing row, so the customer must not see a bare 404 on the sign-in:
+            # answer as SAP being unavailable, and keep the real cause for the log (errors.py logs err.detail).
+            raise sap_client.SapError("SAP_SERVICE_NOT_FOUND", sap_client.UNAVAILABLE_MESSAGE, 503,
+                                      f"POST {EPHEMERAL} answered 404: check the service URL (SAP_BASE_URL / SAP_SERVICE_URL_*) and "
+                                      f"that the service is published. {err.detail or ''}".strip()) from err
         raise
     return True
 

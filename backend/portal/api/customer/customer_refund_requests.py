@@ -115,7 +115,9 @@ def _options(customer, customer_id):
             not_available.append({"receiptId": item["receiptId"], "srNo": item["receiptNo"], "date": item["paymentDate"], "amount": item["amount"],
                                   "reason": "This receipt is already in an open refund request."})
             continue
-        offered.append({**item, "available": free, "refundable": free})
+        # The fields the Refunds dialog reads (frontend RefundRequests.jsx): srNo, date, utrNo, dues, excess, open.
+        offered.append({**item, "available": free, "refundable": free, "srNo": item["receiptNo"], "date": item["paymentDate"],
+                        "utrNo": item["reference"], "dues": item["applied"], "excess": free, "open": False})
     return offered, not_available
 
 
@@ -132,10 +134,12 @@ def refund_options():
     try:
         customer = sap_loans.customer(vendor_id) or {}
         offered, not_available = _options(customer, vendor_id) if customer.get("business_partner") else ([], [])
+        # What the customer still owes on all loans (the same dues the loan pages show), shown beside the refund.
+        outstanding = round(sum(sap_loans.due_item(row)["outstanding"] for row in sap_loans.rows("due", sap_loans.customer_filter("due", customer), top=500)), 2) if customer.get("business_partner") else 0.0
     except sap_client.SapError as err:
         log.warning("REFUND_OPTIONS_SAP_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
-        return jsonify({"receipts": [], "asOf": None, "notAvailable": [], "unavailable": True}), 200
-    return jsonify({"receipts": offered, "asOf": date.today().isoformat(), "notAvailable": not_available[:20], "unavailable": False}), 200
+        return jsonify({"receipts": [], "asOf": None, "notAvailable": [], "outstanding": None, "unavailable": True}), 200
+    return jsonify({"receipts": offered, "asOf": date.today().isoformat(), "notAvailable": not_available[:20], "outstanding": outstanding, "unavailable": False}), 200
 
 
 @bp.get("/vendors/me/refund-requests")

@@ -58,20 +58,49 @@ def _refund(row, lines, comm, attachment):
     }
 
 
+def _flagged_refund(row):
+    """A receipt LAS flagged for refund (T007 ZREFUND_FLAG = X, amount ZREFUND_AMT): listed as its own refund, with no PDF yet."""
+    key = f"{row.get('CompanyCode')}-{row.get('SrNo')}"
+    amount = float(row.get("ZrefundAmt") or 0)
+    receipt = {"receiptNo": row.get("SrNo"), "receiptDate": row.get("ZrecDate"), "utrNo": row.get("UtrNo"), "sanctionNo": row.get("SanctionNo"),
+               "disbursementNo": row.get("DisbursementNo"), "receiptAmount": float(row.get("Amount") or 0), "keptForDues": 0.0, "refundAmount": amount}
+    return key, {
+        "id": f"receipt-{key}", "refundNo": row.get("SrNo"), "amount": amount, "currency": row.get("Currency") or "INR",
+        "refundDate": None, "approvedAt": None, "status": "Flagged by LAS", "source": "receipt",
+        "sanctionNos": [str(row["SanctionNo"])] if row.get("SanctionNo") else [],
+        "drawdownNos": [str(row["DisbursementNo"])] if row.get("DisbursementNo") else [],
+        "receipts": [receipt], "notificationId": None, "pdf": None,
+    }
+
+
 @bp.get("/vendors/me/refunds")
 @auth.vendor_required()
 def my_refunds():
     vendor_id = g.vendor["vendor_id"]
     try:
         rows = sap_loans.rows("refund_req", f"CustomerId eq {sap_loans.q(vendor_id)} and Status eq 'Approved'", orderby="ApprovedAt desc", top=MAX_ITEMS)
-        refunds = []
+        refunds, covered = [], set()
         for row in rows:
             lines = sap_loans.rows("refund_line", f"RefundReqId eq {sap_loans.q(row['RefundReqId'])}", orderby="LineNo asc", top=200)
+            covered.update(f"{l.get('ReceiptCompanyCode')}-{l.get('ReceiptSrNo')}" for l in lines)
             comm = _comm_of(vendor_id, row["RefundReqId"])
             refunds.append(_refund(row, lines, comm, _pdf_attachment(comm)))
     except sap_client.SapError as err:
         log.warning("MY_REFUNDS_SAP_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
         return jsonify({"refunds": [], "unavailable": True}), 200
+    # Receipts LAS flagged for refund. A failed read leaves the refund requests on screen rather than hiding them.
+    try:
+        customer = sap_loans.customer(vendor_id) or {}
+        # The flag is read here, not filtered in SAP: a server-side `ZrefundFlag eq 'X'` returned the unflagged receipts instead (checked 2026-11-30).
+        receipts = sap_loans.rows("receipt", sap_loans.customer_filter("receipt", customer), orderby="ZrecDate desc", top=500)
+        for row in receipts:
+            if str(row.get("ZrefundFlag") or "").strip() != "X":
+                continue
+            key, item = _flagged_refund(row)
+            if key not in covered and item["amount"] > 0:
+                refunds.append(item)
+    except sap_client.SapError as err:
+        log.warning("MY_REFUNDS_FLAGGED_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
     return jsonify({"refunds": refunds, "unavailable": False}), 200
 
 

@@ -33,8 +33,11 @@ P_EVENT = {"event_uuid": "event_uuid", "seq_no": "seq_no", "source_key": "source
            # T030 has no event_type or payload_json (SAP, 2026-11-27): the event type IS the action (customer.submitted), the payload is after_json.
            "event_type": "action", "payload_json": "after_json"}
 P_CURSOR = {"consumer": "consumer", "last_seq_no": "last_seq_no"}
-# Bound-action name prefix (the OData namespace of the service), "" until $metadata is read: URL forms of the actions are unverified.
-ACTION_NS = ""
+# Bound-action name prefix: the OData V4 namespace of service ZFS_SD_LASCORE. The action is called as <EntitySet>/<namespace>.<Action>, the form
+# LAS Central uses for every static or bound action of this system (e.g. TreasuryFlow/com.sap.gateway.srvd_a2x.zfs_sd_trmflowpost.v0001.PostFlows).
+# Without it SAP does not find the action (404). Action and parameter names are checked in SAP's CDS (ZFS_A_EPHHIT / ZFS_A_EPHHITRES); this prefix
+# itself is not yet confirmed against the live $metadata.
+ACTION_NS = "com.sap.gateway.srvd_a2x.zfs_sd_lascore.v0001."
 P_EPHEMERAL = {"key_type": "key_type", "key_value": "key_value", "counter": "counter", "expires_at": "expires_at", "digest": "digest", "payload":
                "payload", "created_at": "created_at", "retry_after": "retry_after_seconds", "window_seconds": "window_seconds",
                "limit": "limit", "count": "counter", "allowed": "allowed", "window_start": "window_start"}

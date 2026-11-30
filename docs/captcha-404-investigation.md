@@ -1,77 +1,65 @@
-# Login "captcha" returns 404 NOT FOUND (investigation, revised)
+# Login "captcha" returns 404 NOT FOUND (investigation, revised twice)
 
 Reported: after typing the captcha on the portal sign-in page, the request answered `404 NOT FOUND`. The payload (email, password, captcha_id, captcha) was correct.
-This replaces the first version of this file, which blamed a wrong server. The new evidence below points at the SAP call behind the captcha check.
+
+**Corrections to the earlier versions of this file / the Slack notes:** the service URL I quoted before (`.../LasEphemeralKey/srvd_a2x/sap/LasEphemeralKey/0001/`) was wrong. It came from a mistake in my probe (I passed the entity name where the service name belongs). The portal really uses service `zfs_sd_lascore` and binding `zfs_sb_lascore_o4`. The conclusions below come from reading SAP (DS4) with the ADT tools and from LAS Central on `Adil-dev`.
 
 ## Which request fails
 
-Two requests are involved, and they behave differently:
+| Request | Touches SAP? |
+| --- | --- |
+| `GET /vendors/captcha` (the image) | No: only signs a hash |
+| `POST /vendors/login` after typing the code | Yes. `login_captcha.verify` -> `sap_core.claim` inserts the one-use nonce into T032 |
+| a wrong password on that login | Yes. `auth.record_login_failure` -> `sap_core.hit` calls the static action `Hit` on `LasEphemeralKey` |
 
-| Request | Touches SAP? | Can it return 404 from our code? |
-| --- | --- | --- |
-| `GET /vendors/captcha` (the image) | No: `issue()` only signs a hash | Only if the browser reached a server without this route |
-| `POST /vendors/login` (after typing the code) | **Yes**: `login_captcha.verify` -> `sap_core.claim` writes the one-use nonce to SAP (T032) | **Yes**, see below |
+Everything the captcha and the login throttle do is stored and checked in SAP (T032, entity `LasEphemeralKey`).
 
-The error happened after typing the code, so it is the second request.
+## What SAP has (checked with ADT on DS4, package `ZFS_LAS_2026`)
 
-## The 404 path in the code (verified by reading)
+| Object | Finding |
+| --- | --- |
+| Service definition `ZFS_SD_LASCORE` | Exists and exposes `LasEphemeralKey` (and `LasEvent`, `LasVerification`, `LasEmailGroup`, `LasConfig`, `LasCache`, `LasEventCursor`, ...). There is **no** separate `LasEphemeralKey` service. |
+| Service binding `ZFS_SB_LASCORE_O4` | Exists ("LAS LASCORE OData V4 API"). I could not check from here whether it is **published**. |
+| CDS root view `ZFS_R_LASEPHEMERALKEY` (table `zfs_las_web_t032`) | Keys `key_type`, `key_value`; fields `counter`, `window_start`, `expires_at`, `digest`, `created_at`, `payload`. All fields the portal sends exist. |
+| Behaviour `ZFS_R_LASEPHEMERALKEY` | `create`, `update`, `delete` allowed; static action `Hit` with parameters `ZFS_A_EPHHIT` (`key_type`, `key_value`, `window_seconds`, `limit`) and result `ZFS_A_EPHHITRES` (`counter`, `limit`, `allowed`, `retry_after_seconds`). Names match `P_EPHEMERAL` in `sap_core.py`. |
 
-1. `backend/portal/api/customer/account.py` login calls `login_captcha.verify(...)` before the password check.
-2. `verify` calls `sap_core.claim("CAPTCHA_NONCE", nonce, ...)`, which POSTs to the OData service `LasEphemeralKey` (T032).
-3. `sap_client.service_root("LasEphemeralKey")` builds:
-   `{SAP_BASE_URL}/sap/opu/odata4/sap/LasEphemeralKey/srvd_a2x/sap/LasEphemeralKey/0001/`
-4. `sap_client._error_from` turns any HTTP 404 from that URL into `SapError("NOT_FOUND", "Not found.", 404)`.
-5. `backend/portal/errors.py` returns a `SapError` with its own status, so the browser receives **404 `{"error": "Not found."}`**.
+So the entity, its fields and the action parameters are all as the portal expects.
 
-So a 404 on login means SAP (or the relay in front of it) answered 404 for the `LasEphemeralKey` service URL. The `sap_error` handler logs the real cause (`SAP_ERROR POST /vendors/login: NOT_FOUND HTTP 404 ...`); that log line says which URL and which SAP message.
+## The mismatch found
 
-Not the cause (checked): the frontend path (`/vendors/captcha`, `/vendors/login`), the blueprint prefix, and the `SAP_STORAGE` switch (off gives 503, not 404).
+`sap_core.py` called the actions **without the OData V4 namespace**: `LasEphemeralKey/Hit`, `LasVerification/RegisterCode`, `<instance>/Verify`, `/Consume`, `/Discard`. `ACTION_NS` was `""` with the comment "URL forms of the actions are unverified."
 
-## Why the relay on port 3001 matters
+LAS Central on `Adil-dev` calls every static or bound action of this SAP system with the qualified name, for example
+`TreasuryFlow/com.sap.gateway.srvd_a2x.zfs_sd_trmflowpost.v0001.PostFlows`, `BpSiAuth/com.sap.gateway.srvd_a2x.zfs_sd_bpsiauth.v0001.SetAuthorization`.
+For the portal that is `LasEphemeralKey/com.sap.gateway.srvd_a2x.zfs_sd_lascore.v0001.Hit`. An unqualified action name is not found by SAP, so the request is answered 404; `sap_client` turns that into `SapError NOT_FOUND`, and the portal returns it as `404 {"error": "Not found."}`.
 
-LAS Central on `Adil-dev` (`docs/SAP-RELAY-ARCHITECTURE.md`) reaches SAP only through the relay `sap-relay.exe` on `http://localhost:3001`. The relay forwards every request to the **same path** on the SAP host and returns SAP's answer unchanged. It adds no credentials, it keeps SAP's session cookie so CSRF works, and it stops itself when the laptop locks or sleeps.
+This hits the login whenever `hit` runs (a wrong password, and the support/agreement rate limits) and the OTP actions (RegisterCode, Verify, Consume, Discard). It does **not** explain a 404 on the nonce insert (`claim`, a plain POST): for that one the other causes below apply.
 
-This portal backend does not use the relay. `sap_client` calls `SAP_BASE_URL` (currently the SAP host, `https://vhnlqds4ap01.sap.niififl.in:44300`) directly. From a machine that is not on the VPN, that host is unreachable (that gives 503, not 404).
+## Other possible causes (still open)
 
-Facts seen on this machine on 2026-11-28:
-- `sap-relay.log`: the relay was started at 08:47 and **stopped at 09:21 ("the laptop was locked")**. A stopped relay gives connection errors, not 404.
-- The SAP host was unreachable by direct call. The relay port answered 401 once earlier, while it was running.
+1. The binding `ZFS_SB_LASCORE_O4` is not **published** on DS4 client 100. Then every call to the service (the nonce insert too) answers 404.
+2. `SAP_BASE_URL` (or the relay's `sapBaseUrl` in `sap-relay-final/config.json`) points at a different system than DS4.
+3. The SAP relay (port 3001) was not running. A stopped relay gives connection errors, not 404, but its log showed it stopping whenever the laptop locks.
 
-## Most likely causes, in order
-
-1. **The `LasEphemeralKey` OData service URL is not what SAP serves.** Rakshit's handover says: "Action URLs, property names of the new services ... are unverified against live `$metadata`." The service binding name or version (`/0001/`) may differ, or the service is not published/activated on DS4 client 100. SAP answers 404, the portal passes it on.
-2. **Base URL goes to a host that does not serve these services** (a different SAP system, or a relay `sapBaseUrl` / `serviceRoot` in the relay's `config.json` that points elsewhere). The relay forwards the path as is, so a wrong target gives 404 for every service.
-3. Less likely: a teammate's backend runs on a machine where `SAP_BASE_URL` points at a relay that is not theirs or not running the right target.
-
-I could not confirm which of these from here, because the SAP host and the relay were unreachable at the time of the check.
-
-## Fix
-
-**A. Find the exact failing URL (2 minutes).** Read the backend log line `SAP_ERROR POST /vendors/login: NOT_FOUND HTTP 404 ...` on the machine that served the failing login. It carries the URL and SAP's message.
-
-**B. Verify the service against SAP (VPN on, relay running).** Open
-`{SAP base}/sap/opu/odata4/sap/LasEphemeralKey/srvd_a2x/sap/LasEphemeralKey/0001/$metadata?sap-client=100` (browser, signed in, or through the relay at `http://localhost:3001/...`).
-- 200 with metadata: the service is fine; compare the entity set name and keys with `sap_core.py` (`EPHEMERAL`, `P_EPHEMERAL`, `_ekey`).
-- 404: the binding or version is wrong or not published. Either publish it in SAP, or set the override that already exists in the client:
-  `SAP_SERVICE_URL_LASEPHEMERALKEY=<the real service root, ending in />` in `backend/.env`. No code change needed.
-
-**C. Use the relay the same way LAS does, if this backend runs on the laptop with the relay.** In `backend/.env` set
-`SAP_BASE_URL=http://localhost:3001` (instead of the SAP host). The relay forwards the same paths, so `sap_client` works unchanged; `SAP_USERNAME`/`SAP_PASSWORD` still come from the `.env` and travel on each call (as in LAS). Keep `SAP_CLIENT=100`. Conditions: VPN on, relay window open and not locked/asleep, relay `config.json` `sapBaseUrl` set to the DS4 host. This is unverified against live SAP; confirm with one login while watching `sap-relay.log`.
-
-**D. Guard against the lock-out.** Do not retry a login that returns a 401/SAP auth error: FS_DEV can be locked. A 404 is not an auth failure and is safe to retry once after the fix.
-
-**E. Make it easier to find next time (done on branch `fix/login-captcha-sap-404`).**
+## Fix applied (branch `fix/login-captcha-sap-404`)
 
 | File | Change |
 | --- | --- |
-| `backend/portal/services/sap_core.py` `claim()` | An insert answered 404 now raises `SapError("SAP_SERVICE_NOT_FOUND", ..., 503)` with the URL hint in `detail` (logged by `errors.py`). The customer sees the usual "We couldn't reach our system just now" (503) instead of a bare 404 "Not found." It is only for inserts: `NOT_FOUND` on a read still means "no such row" and is unchanged everywhere else. |
-| `backend/tests/services/test_sap_core.py` | New test `test_claim_answers_503_not_404_when_the_service_is_not_there`. Backend suite: 343 pass (342 before). |
-| `backend/.env.example` | Documents `SAP_BASE_URL=http://localhost:3001` for going through the relay, with its conditions. |
+| `backend/portal/services/sap_core.py` | `ACTION_NS = "com.sap.gateway.srvd_a2x.zfs_sd_lascore.v0001."` so every action URL is qualified. |
+| `backend/portal/services/sap_core.py` `claim()` | An insert answered 404 now raises `SapError("SAP_SERVICE_NOT_FOUND", ..., 503)` with the URL hint in the log, instead of a bare 404 on the sign-in. Reads are unchanged (`NOT_FOUND` there still means "no such row"). |
+| `backend/tests/services/test_sap_core.py`, `test_sap_otp_actions.py` | New test for the 503 mapping; action path assertions now expect the qualified names. Backend suite: 343 pass. |
+| `backend/.env.example` | Documents `SAP_BASE_URL=http://localhost:3001` to go through the relay. |
 
-This does not fix the missing service itself: steps A to C above still decide that. After this change the failing login shows as 503, and the log line `SAP_ERROR POST /vendors/login: SAP_SERVICE_NOT_FOUND ...` names the URL to check.
+The qualified namespace is taken from how LAS Central calls this system and from SAP's V4 naming; it is **not yet confirmed against the live `$metadata`** of `zfs_sd_lascore`. Confirm before merging (below).
 
-## Open questions for Rakshit
+## How to confirm (VPN on, relay running)
 
-1. Is the `LasEphemeralKey` service (T032) published on DS4 client 100, with binding `LasEphemeralKey` and version `0001`?
-2. Should the portal backend call SAP directly (`SAP_BASE_URL` = the host) or through the relay (`http://localhost:3001`)? The comment block at the end of the backend's previous `.env` said the portal never connects to SAP (LAS Central does); the handover says it does. Which is right?
-3. Does the relay's `config.json` `sapBaseUrl` point at DS4 for the teammate who saw the 404?
+1. Open `<base>/sap/opu/odata4/sap/zfs_sb_lascore_o4/srvd_a2x/sap/zfs_sd_lascore/0001/$metadata?sap-client=100` (browser signed in, or through `http://localhost:3001/...`). A 404 here means the binding is not published (cause 1). A 200 shows the namespace in `<Schema Namespace="...">`: it should be `com.sap.gateway.srvd_a2x.zfs_sd_lascore.v0001`.
+2. Try one login. If it still fails, the backend log line `SAP_ERROR POST /vendors/login: <code> ... HTTP 404 ...` names the URL SAP rejected.
+3. Do not retry a failing login more than once: a SAP 401 can lock the technical user (FS_DEV).
+
+## Questions for Rakshit
+
+1. Is `ZFS_SB_LASCORE_O4` published on DS4 client 100?
+2. Is the live namespace `com.sap.gateway.srvd_a2x.zfs_sd_lascore.v0001`?
+3. Should the portal backend call SAP directly or through the relay (`SAP_BASE_URL=http://localhost:3001`)?

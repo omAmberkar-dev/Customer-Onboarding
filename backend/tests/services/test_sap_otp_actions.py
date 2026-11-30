@@ -34,7 +34,7 @@ def test_hit_is_a_static_action_with_limit_and_blocks_the_try_after_it(actions):
     actions.answers["Hit"] = {E["count"]: 3, E["allowed"]: "X", E["retry_after"]: 0}
     assert sap_core.hit("RATE", "support:CR1", window_seconds=3600, maximum=3) == {"count": 3, "blocked": False, "retry_after": 0}
     method, path, body = actions.calls[0]
-    assert (method, path) == ("POST", "LasEphemeralKey/Hit")
+    assert (method, path) == ("POST", "LasEphemeralKey/com.sap.gateway.srvd_a2x.zfs_sd_lascore.v0001.Hit")
     assert body == {E["key_type"]: "RATE", E["key_value"]: "support:CR1", E["window_seconds"]: 3600, E["limit"]: 3}
     actions.answers["Hit"] = {E["count"]: 4, E["allowed"]: "", E["retry_after"]: 120}   # over the limit is an answer, not an error
     assert sap_core.hit("RATE", "support:CR1", window_seconds=3600, maximum=3) == {"count": 4, "blocked": True, "retry_after": 120}
@@ -56,7 +56,7 @@ def test_register_code_is_static_and_sap_s_text_refusals_become_otp_rate_limited
     actions.answers["RegisterCode"] = {V["verification_id"]: VID}
     assert sap_core.register_code("PHONE", " +919876543210 ", "SIGNUP_PHONE", "h" * 64) == VID
     method, path, body = actions.calls[0]
-    assert (method, path) == ("POST", "LasVerification/RegisterCode")
+    assert (method, path) == ("POST", "LasVerification/com.sap.gateway.srvd_a2x.zfs_sd_lascore.v0001.RegisterCode")
     assert body == {V["app"]: "PORTAL", V["channel"]: "PHONE", V["address"]: "+919876543210", V["purpose"]: "SIGNUP_PHONE",
                     V["subject_ref"]: "", V["code_hash"]: "h" * 64}
     for text in ("RESEND_TOO_SOON", "HOURLY_LIMIT"):
@@ -73,7 +73,7 @@ def test_a_wrong_code_is_a_normal_answer_in_sap_and_an_error_here(actions, statu
     with pytest.raises(sap_client.SapError) as caught:
         sap_core.verify(VID, "h")
     assert (caught.value.code, caught.value.status) == (code, http)
-    assert actions.calls[0][1] == f"LasVerification({V['verification_id']}='{VID}')/Verify"
+    assert actions.calls[0][1] == f"LasVerification({V['verification_id']}='{VID}')/{sap_core.ACTION_NS}Verify"
 
 
 def test_ok_and_already_verified_are_success(actions):
@@ -91,7 +91,7 @@ def test_consume_and_discard_are_instance_actions_without_parameters(actions):
     assert caught.value.code == "OTP_NOT_VERIFIED"
     sap_core.discard("v")
     key = f"LasVerification({V['verification_id']}='v')"
-    assert [c[1] for c in actions.calls] == [f"{key}/Consume", f"{key}/Consume", f"{key}/Discard"]
+    assert [c[1] for c in actions.calls] == [f"{key}/{sap_core.ACTION_NS}Consume", f"{key}/{sap_core.ACTION_NS}Consume", f"{key}/{sap_core.ACTION_NS}Discard"]
     assert all(c[2] == {} for c in actions.calls)
 
 

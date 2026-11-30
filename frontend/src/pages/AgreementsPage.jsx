@@ -40,7 +40,7 @@ function AgreementRow({ item, onView, children }) {
       </div>
       <div className="flex flex-wrap gap-2">
         {/* After signing, View opens the signed copy; the original unsigned PDF is not offered (the backend refuses it too). */}
-        <Button variant="secondary" className={`${SMALL_BUTTON} bg-white! hover:bg-slate-50!`} onClick={() => onView(item, signedItem)}>{signedItem ? <FileSignature size={15} /> : <Eye size={15} />} View</Button>
+        <Button variant="secondary" className={SMALL_BUTTON} onClick={() => onView(item, signedItem)}>{signedItem ? <FileSignature size={15} /> : <Eye size={15} />} View</Button>
         {children}
       </div>
     </li>

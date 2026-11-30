@@ -9,6 +9,7 @@ column names ("vendor_legal_name", "pan", ...), so this module is the one place 
 Nothing is stored here. Entity and field names follow the plan and LAS's own list (appendix-las/existing-tables.md); they are
 checked against the service's $metadata before the flag is turned on (see the note above FIELD_MAP).
 """
+import uuid
 from datetime import datetime, timezone
 
 from portal.core import auth
@@ -82,6 +83,8 @@ _TEXT_OF = {
     "MsmeStatus": {code: text for text, code in MSME_STATUSES.items()},
 }
 _CODE_OF = {"CustomerType": CUSTOMER_TYPES, "MsmeStatus": MSME_STATUSES}
+# SAP date fields: a blank one is sent as null, never "" (SAP answers "invalid value ''" for a date).
+_DATE_FIELDS = {"DateOfBirth"}
 
 # PortalStatus (ZDO_LAS_PSTAT, plan §10.1) -> the portal's lifecycle stage (core/auth.py): the portal opens at Approved (02).
 STAGE_OF_PORTAL_STATUS = {
@@ -157,6 +160,9 @@ def to_sap(values):
                 value = DEFAULT_CUSTOMER_TYPE
         if sap_name == "IsDraft":
             value = "X" if value else ""
+        if sap_name in _DATE_FIELDS and value in (None, ""):
+            out[sap_name] = None  # a blank date is null: SAP refuses "" for a date (an Organization has no date of birth)
+            continue
         out[sap_name] = "" if value is None else value
     return out
 
@@ -222,9 +228,9 @@ def pan_taken(pan, exclude_request_id=None):
 
 # ---- The write side (names provisional, to the contract proposed to LASCC-Re-Architecture 2026-11-26) -------------------------------------
 
-# Bound actions are called as LasWebTP(RequestID='..')/<action>, with the namespace prefix in front once the republished binding names it
-# (to be confirmed by SAP; empty until then). One constant, so the final value is a one-line change.
-ACTION_NAMESPACE = ""
+# Bound actions are called as LasWebTP(RequestID='..')/<namespace>.<action>. The bare name ("/submit") is a 404 on this service: its $metadata
+# declares the actions only under this namespace (read live 2026-11-30: `submit` and `resubmit`, bound to LasWebTPType). One constant.
+ACTION_NAMESPACE = "com.sap.gateway.srvd_a2x.zfs_sd_lasweb.v0001"
 SOURCE_SELF_SERVICE = "SELF_SERVICE"
 # Secret / system fields a writer may set; never part of to_sap's general mapping.
 SECRET_TO_SAP = {"password_hash": "PortalPwdHash", "password_changed_at": "PwdChangedAt"}
@@ -283,8 +289,9 @@ def patch(request_id, values, etag, *, secrets=None):
 
 
 def _run_action(request_id, action, etag, parameters, idempotency_key=None):
-    # IdempotencyKey is an action parameter (CHAR 80; SAP accepts it and does not store it yet).
-    params = {**parameters, **({"IdempotencyKey": idempotency_key[:80]} if idempotency_key else {})}
+    # IdempotencyKey is an action parameter (CHAR 80) and the live $metadata declares it Nullable="false": leaving it out is a 422
+    # (/IWCOR/CX_OD_EP_PARAM_ERROR). A caller without a key gets a fresh one.
+    params = {**parameters, "IdempotencyKey": (idempotency_key or uuid.uuid4().hex)[:80]}
     row, new_etag = sap_client.post(SERVICE, action_path(request_id, action), params, etag=etag, binding=BINDING)
     new_etag = (row or {}).get("@odata.etag") or new_etag
     return (to_portal({**row, "@odata.etag": new_etag}) if row else None), new_etag

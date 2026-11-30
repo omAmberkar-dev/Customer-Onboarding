@@ -90,16 +90,22 @@ describe('Collateral health', () => {
     expect(within(strip()).queryByText(/as of/)).toBeNull()
   })
 
-  it('unavailable: the strip says so and shows no numbers', () => {
+  it('unavailable and nothing pledged: no card at all, not even the notice', () => {
     render(<CollateralHealth journey={journey({ collateralAvailable: false })} />)
+    expect(screen.queryByRole('region', { name: /^Collateral Health/ })).toBeNull()
+    expect(screen.queryByText('Collateral details can’t be loaded right now.')).toBeNull()
+  })
+
+  it('unavailable but a sanction line is pledged: the strip says so and shows no numbers', () => {
+    render(<CollateralHealth journey={journey({ collateralAvailable: false, sanctions: [{ id: 'S1', collateral: [{ pledgeStatus: 'Pledged' }] }] })} />)
     expect(within(strip()).getByText('Collateral details can’t be loaded right now.')).toBeTruthy()
     expect(within(strip()).queryByText(/₹/)).toBeNull()
     expect(strip().querySelector('[data-health]')).toBeNull()
   })
 
-  it('an older LAS without any collateral keys: treated as unavailable, no crash', () => {
+  it('an older LAS without any collateral keys: nothing shown, no crash', () => {
     render(<CollateralHealth journey={{ onboarded: true, sanctions: [] }} />)
-    expect(within(strip()).getByText('Collateral details can’t be loaded right now.')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: /^Collateral Health/ })).toBeNull()
     expect(screen.queryByRole('list', { name: 'Collateral Requests' })).toBeNull()
   })
 

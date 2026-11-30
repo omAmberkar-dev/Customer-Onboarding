@@ -259,10 +259,12 @@ def requirements(entity_type, rows, source=SOURCE_SELF_SERVICE):
 # T023: table fields request_id*, row_no* (numc 2), pan, person_name, aadhaar, mobile, address_line1..3, district, city, state_name, pin_code,
 # pan_verified, pan_verified_date, pan_verified_time (SAP, 2026-11-27). Its service is ZFS_SD_LASKEYIND (view ZFS_R_LASKEYINDTP); the binding
 # name and whether its properties are CamelCase or snake_case are NOT known yet, so the service, binding and property names below are
-# PROVISIONAL (one place to correct). There is no "replace all" action: replace() writes row by row (see there).
+# The binding is the one LAS built and tested against SAP's $metadata (2026-11-24, config/sap-services.json "lasKeyInd":
+# .../odata4/sap/zapi_fs_las_web_t023_o/srvd_a2x/sap/zfs_sd_laskeyind/0001). The earlier guess, zfs_sb_laskeyind_o4_api, is not the name SAP
+# publishes here, so its calls fail and the customer sees "Key individuals can't be saved". There is no "replace all" action: replace() writes row by row.
 SERVICE = "zfs_sd_laskeyind"
-BINDING = "zfs_sb_laskeyind_o4_api"   # PROVISIONAL
-ENTITY = "LasKeyIndividual"           # PROVISIONAL
+BINDING = "zapi_fs_las_web_t023_o"
+ENTITY = "LasKeyIndividual"
 _COLUMNS = ("row_no", "pan", "name", "aadhaar", "mobile", "address_line1", "address_line2", "address_line3", "district", "city", "state",
             "pin_code", "pan_verified", "pan_verified_at")
 # portal column -> T023 property (PROVISIONAL style). pan_verified_at is two fields in SAP: date and time.

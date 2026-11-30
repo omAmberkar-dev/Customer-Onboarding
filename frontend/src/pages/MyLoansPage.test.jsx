@@ -118,9 +118,9 @@ describe('Collateral on Application & Sanction', () => {
     expect(screen.getByRole('table', { name: 'Collateral' }).parentElement.className).toMatch(/\boverflow-x-auto\b/)
   })
 
-  it('an older LAS without collateral keys: the page still renders and says collateral can’t be loaded', async () => {
+  it('an older LAS without collateral keys: the page still renders and shows no Collateral Health card', async () => {
     await renderLoans()
-    expect(within(screen.getByRole('region', { name: /^Collateral Health/ })).getByText('Collateral details can’t be loaded right now.')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: /^Collateral Health/ })).toBeNull()
     expect(screen.queryByRole('table', { name: 'Collateral' })).toBeNull()
   })
 })

@@ -106,3 +106,16 @@ def test_the_makers_own_status_field_is_never_mistaken_for_the_portal_status():
     row = sap_customers.to_portal({"RequestID": "CR1", "status": "02", "PortalStatus": "04", "IsDraft": "X"})
     assert row["status"] == "04" and row["stage"] == auth.STAGE_RETURNED and row["is_draft"] is True
     assert sap_customers.to_sap({"is_draft": False}) == {"IsDraft": ""}
+
+
+def test_signup_sets_portal_status_00_and_registered_at_because_sap_leaves_them_blank(monkeypatch):
+    sent = {}
+
+    def fake_post(service, entity_set, body, **kwargs):
+        sent.update(body)
+        return {"RequestID": "CR1", "PortalStatus": body["PortalStatus"], "Email": body["Email"]}, 'W/"1"'
+
+    monkeypatch.setattr(sap_client, "post", fake_post)
+    created = sap_customers.create({"email": " A@B.CO "}, secrets={"password_hash": "h"})
+    assert sent["PortalStatus"] == "00" and sent["RegisteredAt"].endswith("Z") and sent["Email"] == "a@b.co"
+    assert created["stage"] == auth.STAGE_DRAFT      # not "rejected": a blank status would have read as rejected

@@ -79,3 +79,11 @@ The qualified namespace is taken from how LAS Central calls this system and from
 - Namespace `com.sap.gateway.srvd_a2x.zfs_sd_lascore.v0001` (matches `ACTION_NS`), entity sets `LasEphemeralKey`, `LasVerification`, `LasEvent`, `LasCache`, ... so the binding is published.
 - Actions: `RegisterCode` and `Hit` are bound to the collection (called as `Entity/<ns>.Action`); `Verify`, `Consume`, `Discard` are bound to one instance. Parameter names and lengths match the portal; `app` is now `MaxLength 6` (widened in SAP), so the portal sends `"PORTAL"` again (`VERIFICATION_APP`).
 - Not visible in `$metadata`: whether instance actions require `If-Match` (the portal now sends `*`).
+
+## "Your Application Was Not Approved" right after sign-up (2026-11-30)
+
+- That screen is shown for portal stage `rejected`. The portal gets the stage from SAP's `PortalStatus` (`sap_customers.stage_for`): `03` is rejected, and **a blank or unknown status is also treated as rejected** ("nothing opens by accident"). No mail is involved: the text "the reason was sent to your email" is the generic wording for that stage, nothing was actually sent.
+- Live read of T009 through OData (status and source only, no personal data): the portal sign-up row `CR00000106` (`Source = SELF_SERVICE`) has `PortalStatus` **blank** and `RegisteredAt` **blank**. 29 rows created by the LAS maker (`Source = MAKER`) also have a blank `PortalStatus`.
+- Cause: `sap_customers.create` expected SAP to set `PortalStatus = 00` and `RegisteredAt` on create. SAP does not (the BDEF `ZFS_R_LASWEBTP` declares no determination for them and leaves both fields writable), so a new customer reads as rejected on the first login.
+- Fix on this branch: the portal sets `PortalStatus = "00"` and `RegisteredAt` itself when it creates the sign-up row (test added; backend suite 344 pass). Rows already created with a blank status (e.g. `CR00000106`) are not repaired by this: sign up again with another email, or set `PortalStatus` to `00` on that row in SAP.
+- For SAP (Rakshit): either add a determination on create that sets `PortalStatus = '00'` and `RegisteredAt`, or keep it portal-side. Also decide what a LAS-maker row with a blank `PortalStatus` should mean for the portal login.

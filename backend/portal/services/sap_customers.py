@@ -9,6 +9,8 @@ column names ("vendor_legal_name", "pan", ...), so this module is the one place 
 Nothing is stored here. Entity and field names follow the plan and LAS's own list (appendix-las/existing-tables.md); they are
 checked against the service's $metadata before the flag is turned on (see the note above FIELD_MAP).
 """
+from datetime import datetime, timezone
+
 from portal.core import auth
 from portal.integrations import sap_client
 
@@ -245,6 +247,10 @@ def create(values, *, secrets=None, source=SOURCE_SELF_SERVICE, verified=None):
     body = _body_for({k: v for k, v in (values or {}).items() if k != "email"}, secrets)
     body["Email"] = str(values.get("email") or "").strip().lower()
     body["Source"] = source
+    # SAP does not fill these on create (live row CR00000106 had both blank, 2026-11-30; the BDEF declares no determination and leaves them writable),
+    # and a blank PortalStatus reads as "rejected" in stage_for: the portal sets them itself. SAP's own values, if it sets some later, are the same.
+    body.setdefault("PortalStatus", "00")
+    body.setdefault("RegisteredAt", datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     for name, sap_name in (("email_verified_at", "EmailVerifiedAt"), ("phone_verified_at", "PhoneVerifiedAt")):
         if (verified or {}).get(name):
             body[sap_name] = verified[name]

@@ -57,7 +57,7 @@ def test_register_code_is_static_and_sap_s_text_refusals_become_otp_rate_limited
     assert sap_core.register_code("PHONE", " +919876543210 ", "SIGNUP_PHONE", "h" * 64) == VID
     method, path, body = actions.calls[0]
     assert (method, path) == ("POST", "LasVerification/com.sap.gateway.srvd_a2x.zfs_sd_lascore.v0001.RegisterCode")
-    assert body == {V["app"]: "PORTAL", V["channel"]: "PHONE", V["address"]: "+919876543210", V["purpose"]: "SIGNUP_PHONE",
+    assert body == {V["app"]: sap_core.VERIFICATION_APP, V["channel"]: "PHONE", V["address"]: "+919876543210", V["purpose"]: "SIGNUP_PHONE",
                     V["subject_ref"]: "", V["code_hash"]: "h" * 64}
     for text in ("RESEND_TOO_SOON", "HOURLY_LIMIT"):
         actions.answers["RegisterCode"] = sap_client.SapError(text, "x", 429)

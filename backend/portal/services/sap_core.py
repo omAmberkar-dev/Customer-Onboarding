@@ -47,6 +47,9 @@ P_VERIFICATION = {"verification_id": "verification_id", "app": "app", "channel":
 P_CACHE = {"cache_key": "cache_key", "cache_scope": "cache_scope", "payload": "payload", "created_at": "created_at", "expires_at": "expires_at"}
 
 PORTAL_CONSUMER = "PORTAL"
+# T031 / ZFS_A_OTPREG `app` is CHAR(5): "PORTAL" (6) does not fit. GUESS ("PRTL"), not agreed with SAP: confirm the value the RegisterCode
+# behaviour accepts (SAP-SCHEMA-PLAN §4.2 lists PORTAL / LAS) and change it here only.
+VERIFICATION_APP = "PRTL"
 SEQ_OVERLAP = 50  # SeqNos from a number range can commit out of order: re-read a window and drop repeats by SourceKey
 
 
@@ -247,7 +250,7 @@ def register_code(channel, address, purpose, code_hash, *, subject_ref="", ttl_s
     (`ttl_seconds` is only kept for callers' signature). Send the message only AFTER this succeeds; if sending fails call discard()."""
     try:
         body, _ = _call("POST", f"{VERIFICATIONS}/{ACTION_NS}RegisterCode", json=_out(
-            P_VERIFICATION, app="PORTAL", channel=channel, address=address.strip(), purpose=purpose, subject_ref=subject_ref, code_hash=code_hash))
+            P_VERIFICATION, app=VERIFICATION_APP, channel=channel, address=address.strip(), purpose=purpose, subject_ref=subject_ref, code_hash=code_hash))
     except sap_client.SapError as err:
         if err.code in ("RESEND_TOO_SOON", "HOURLY_LIMIT"):
             raise sap_client.SapError("OTP_RATE_LIMITED", err.message, 429, err.detail) from err

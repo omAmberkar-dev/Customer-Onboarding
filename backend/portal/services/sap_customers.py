@@ -188,7 +188,9 @@ def by_email(email, include_secrets=False, include_rejected=False):
     if not include_rejected:
         clause += " and PortalStatus ne '03'"
     rows, _ = sap_client.query(SERVICE, ENTITY_SET, filter=clause, top=5 if include_rejected else 2, binding=BINDING)
-    rows = sorted(rows, key=lambda row: row.get("PortalStatus") == "03")
+    # The live row first: only it holds the e-mail slot (EmailSlot ACTIVE) and the password. The same address can also sit on a LAS-maker row
+    # (Source MAKER: no password, blank status; live data 2026-11-30 had 29), and picking that one made the sign-in "Invalid email or password".
+    rows = sorted(rows, key=lambda row: (row.get("EmailSlot") != "ACTIVE", row.get("PortalStatus") == "03", not row.get("PortalPwdHash")))
     return to_portal(_first(rows), include_secrets=include_secrets)
 
 

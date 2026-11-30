@@ -87,3 +87,12 @@ The qualified namespace is taken from how LAS Central calls this system and from
 - Cause: `sap_customers.create` expected SAP to set `PortalStatus = 00` and `RegisteredAt` on create. SAP does not (the BDEF `ZFS_R_LASWEBTP` declares no determination for them and leaves both fields writable), so a new customer reads as rejected on the first login.
 - Fix on this branch: the portal sets `PortalStatus = "00"` and `RegisteredAt` itself when it creates the sign-up row (test added; backend suite 344 pass). Rows already created with a blank status (e.g. `CR00000106`) are not repaired by this: sign up again with another email, or set `PortalStatus` to `00` on that row in SAP.
 - For SAP (Rakshit): either add a determination on create that sets `PortalStatus = '00'` and `RegisteredAt`, or keep it portal-side. Also decide what a LAS-maker row with a blank `PortalStatus` should mean for the portal login.
+
+## "Invalid email or password" for a user whose email is in the SAP table (2026-11-30)
+
+- The login looks the customer up by `Email` (lower-cased, exact match) in T009 and then compares the password hash. Not found and wrong password give the same message.
+- Live read for `om.a+venv4@gmail.com`: no T009 row has that address. The only rows for `om.a+venv4` carry `@fourthsignal.com`. Check the domain you typed against the table.
+- Several addresses sit on **two rows**: a migrated customer row (`Source MIGRATED`, `EmailSlot ACTIVE`, holds the password hash) and a LAS-maker row (`Source MAKER`, blank `PortalStatus`, no hash), e.g. `om.a+venv4@fourthsignal.com` has `CR00000076` and `1000000045`. The lookup picked the first row returned, so it could land on the maker row, which has no password: "Invalid email or password".
+- Fix on this branch: `sap_customers.by_email` now prefers the row with `EmailSlot = ACTIVE`, then not rejected, then one that has a password hash (test added; suite 345 pass).
+- Migrated rows hold the legacy 64-hex SHA-256 hash (supported by `verify_password`); portal sign-ups hold `scrypt$...` (111 characters, fits the CHAR(128) column).
+- For SAP: the OData `Email` property does not allow `tolower`/`contains`, so the match is case-sensitive; the portal lower-cases the typed address, so any address stored with capitals will not match.

@@ -119,3 +119,11 @@ def test_signup_sets_portal_status_00_and_registered_at_because_sap_leaves_them_
     created = sap_customers.create({"email": " A@B.CO "}, secrets={"password_hash": "h"})
     assert sent["PortalStatus"] == "00" and sent["RegisteredAt"].endswith("Z") and sent["Email"] == "a@b.co"
     assert created["stage"] == auth.STAGE_DRAFT      # not "rejected": a blank status would have read as rejected
+
+
+def test_by_email_prefers_the_live_row_over_a_maker_row_with_the_same_address(monkeypatch):
+    maker = {"RequestID": "1000000045", "Email": "a@b.co", "PortalStatus": "", "Source": "MAKER", "EmailSlot": "", "PortalPwdHash": ""}
+    live = {"RequestID": "CR00000076", "Email": "a@b.co", "PortalStatus": "09", "Source": "MIGRATED", "EmailSlot": "ACTIVE", "PortalPwdHash": "h"}
+    monkeypatch.setattr(sap_client, "query", lambda *a, **k: ([maker, live], None))
+    found = sap_customers.by_email("A@B.CO", include_secrets=True, include_rejected=True)
+    assert found["vendor_id"] == "CR00000076" and found["password_hash"] == "h"

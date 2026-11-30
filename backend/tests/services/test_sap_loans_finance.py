@@ -75,3 +75,9 @@ def test_the_disbursement_flow_is_never_a_due(monkeypatch):
     monkeypatch.setattr(sap_loans, "customer_filter", lambda key, me: "")
     body = sap_loans.finance("CR1")
     assert [line["kind"] for line in body["schedule"]] == ["interest"]
+
+
+def test_a_sanction_carries_the_names_the_dashboard_table_reads():
+    item = sap_loans.sanction_item({"CompanyCode": "9990", "SrNo": "10000265", "SanctionNo": "100143", "Status": "02", "ProposalDate": "2026-11-01",
+                                    "MaxLoanAmount": "1500000"})
+    assert (item["requestNo"], item["appliedOn"], item["limit"]) == ("10000265", "2026-11-01", 1500000.0)

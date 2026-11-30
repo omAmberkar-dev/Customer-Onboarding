@@ -261,6 +261,8 @@ def sanction_item(row):
         "maxLoanAmount": _num(row.get("MaxLoanAmount")), "currency": row.get("Currency") or "INR", "proposalDate": row.get("ProposalDate"),
         "startDate": row.get("StartDate"), "endDate": row.get("EndDate"), "penalInterest": row.get("PenalInterest"),
         "decisionRemark": row.get("Remark") or None, "etag": row.get("@odata.etag"),
+        # The names the Dashboard's Applications table and loans summary read (LAS's journey shape).
+        "requestNo": row.get("SrNo"), "appliedOn": row.get("ProposalDate"), "limit": _num(row.get("MaxLoanAmount")),
     }
 
 

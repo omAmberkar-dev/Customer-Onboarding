@@ -47,9 +47,8 @@ P_VERIFICATION = {"verification_id": "verification_id", "app": "app", "channel":
 P_CACHE = {"cache_key": "cache_key", "cache_scope": "cache_scope", "payload": "payload", "created_at": "created_at", "expires_at": "expires_at"}
 
 PORTAL_CONSUMER = "PORTAL"
-# T031 / ZFS_A_OTPREG `app` is CHAR(5): "PORTAL" (6) does not fit. GUESS ("PRTL"), not agreed with SAP: confirm the value the RegisterCode
-# behaviour accepts (SAP-SCHEMA-PLAN §4.2 lists PORTAL / LAS) and change it here only.
-VERIFICATION_APP = "PRTL"
+# T031 / ZFS_A_OTPREG `app`: widened to 6 in SAP (live $metadata 2026-11-30: RegisterCode app MaxLength 6), so "PORTAL" fits. Change it here only.
+VERIFICATION_APP = "PORTAL"
 # LasVerification has an ETag (behaviour: etag master local_last_changed_at), and SAP wants If-Match on a call to one of its instance actions
 # (Verify / Consume / Discard). "*": SAP locks the row and applies the rule atomically itself, so no version has been read here to send.
 # GUESS from RAP's rule (a missing If-Match answers 428); not seen live.

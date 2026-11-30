@@ -72,3 +72,10 @@ The qualified namespace is taken from how LAS Central calls this system and from
 1. Is `ZFS_SB_LASCORE_O4` published on DS4 client 100?
 2. Is the live namespace `com.sap.gateway.srvd_a2x.zfs_sd_lascore.v0001`?
 3. Should the portal backend call SAP directly or through the relay (`SAP_BASE_URL=http://localhost:3001`)?
+
+## Live `$metadata` check (2026-11-30, through the relay, VPN on)
+
+`GET .../zfs_sb_lascore_o4/srvd_a2x/sap/zfs_sd_lascore/0001/$metadata` answered 200:
+- Namespace `com.sap.gateway.srvd_a2x.zfs_sd_lascore.v0001` (matches `ACTION_NS`), entity sets `LasEphemeralKey`, `LasVerification`, `LasEvent`, `LasCache`, ... so the binding is published.
+- Actions: `RegisterCode` and `Hit` are bound to the collection (called as `Entity/<ns>.Action`); `Verify`, `Consume`, `Discard` are bound to one instance. Parameter names and lengths match the portal; `app` is now `MaxLength 6` (widened in SAP), so the portal sends `"PORTAL"` again (`VERIFICATION_APP`).
+- Not visible in `$metadata`: whether instance actions require `If-Match` (the portal now sends `*`).

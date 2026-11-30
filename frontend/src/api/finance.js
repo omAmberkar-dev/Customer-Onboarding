@@ -1,7 +1,32 @@
 // Money with LAS: the finance summary and statements.
 import { agreementError, authFetch, lasRead } from './client'
 
-export const getMyFinance = () => lasRead('/vendors/me/finance', 'Unable to load your loan figures. Please try again.')
+// The figures the pages read from `summary`, each unknown (null shows as "—", never a made-up zero).
+const NO_FIGURES = {
+  asOf: null, sanctioned: null, utilised: null, available: null, disbursed: null, inflows: null, outflows: null, net: null,
+  pendingPayments: null, principalRepaid: null, interestPaid: null, feesPaid: null, interestCharged: null, feesCharged: null,
+  outstandingPrincipal: null, outstanding: null, overdue: null, nextDue: null, monthly: [],
+}
+
+// The SAP-based /vendors/me/finance answers with the rows it has (payments, schedule, transactions) and no `summary`, `facilities`,
+// `drawdowns` or `available` (LAS's old answer had them; loans are not on SAP yet). The pages read those fields directly, and a missing
+// `summary` blanked the whole Dashboard (TypeError on summary.monthly), so they are filled in here: empty lists, unknown figures.
+export function withFinanceDefaults(data) {
+  if (!data || typeof data !== 'object' || data.onboarded === false) return data
+  const list = (value) => (Array.isArray(value) ? value : [])
+  return {
+    ...data,
+    facilities: list(data.facilities),
+    drawdowns: list(data.drawdowns),
+    summary: { ...NO_FIGURES, ...(data.summary || {}), monthly: list(data.summary?.monthly) },
+    available: {
+      flows: Array.isArray(data.transactions), schedule: Array.isArray(data.schedule),
+      payments: Array.isArray(data.payments), allocations: Array.isArray(data.payments), ...(data.available || {}),
+    },
+  }
+}
+
+export const getMyFinance = async () => withFinanceDefaults(await lasRead('/vendors/me/finance', 'Unable to load your loan figures. Please try again.'))
 
 // A statement of one section ('transactions', 'schedule' or 'payments') as 'pdf' or 'xlsx', with the screen's filters
 // ({ from, to, disbursement, type, status }); saved under the name the backend gives it.

@@ -43,6 +43,15 @@ def test_claim_is_true_once_and_false_on_a_replay(fake):
     assert sap_core.claim("CAPTCHA_NONCE", "n1", ttl_seconds=300) is False
 
 
+def test_claim_answers_503_not_404_when_the_service_is_not_there(fake):
+    fake.fail[("POST", "LasEphemeralKey")] = sap_client.SapError("NOT_FOUND", "Not found.", 404, "HTTP 404 no service")
+    with pytest.raises(sap_client.SapError) as caught:
+        sap_core.claim("CAPTCHA_NONCE", "n2", ttl_seconds=300)
+    assert caught.value.code == "SAP_SERVICE_NOT_FOUND" and caught.value.status == 503
+    assert caught.value.message == sap_client.UNAVAILABLE_MESSAGE
+    assert "LasEphemeralKey" in caught.value.detail and "HTTP 404 no service" in caught.value.detail
+
+
 def test_poll_rereads_a_window_drops_repeats_and_moves_the_cursor_after_the_batch(fake):
     fake.cursor = 100
     seq, key = sap_core.P_EVENT["seq_no"], sap_core.P_EVENT["source_key"]

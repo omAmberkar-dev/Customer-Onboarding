@@ -306,7 +306,6 @@ export default function HomePage() {
   return (
     <AppShell breadcrumb="Dashboard" title={`Hello, ${greetingName(profile, user)}!`}>
       <PageContainer className="grid gap-3 pb-4">
-        <ApplicationsTable journey={journey} />
         <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_400px]">
           <section className="relative overflow-hidden rounded-[10px] border border-[#dce5ef] bg-gradient-to-br from-[#eef5fc] to-[#e8efff] px-5 py-4">
             {/* The greeting is the page heading's title (AppShell); the welcome stays here. */}
@@ -359,6 +358,9 @@ export default function HomePage() {
             <QuickActions />
           </div>
         </div>
+
+        {/* The applications table sits at the bottom of the Dashboard, after the figures and what needs attention. */}
+        <ApplicationsTable journey={journey} />
       </PageContainer>
     </AppShell>
   )

@@ -259,8 +259,6 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
         {!backTo && (
           <header className="shell-topbar no-print">
             <div className="shell-topbar__left">
-              {/* The day / night switch sits at the top left (2026-11-26). */}
-              <ThemeToggle />
               {showSidebar && (
                 <button ref={menuToggleRef} type="button" className="shell-icon-button shell-menu-toggle" aria-label="Toggle navigation" aria-expanded={menuOpen} aria-controls="shell-sidebar" onClick={() => (menuOpen ? closeMenu() : setMenuOpen(true))}>
                   {menuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
@@ -271,6 +269,8 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
               {breadcrumb && <Breadcrumbs page={breadcrumb} homePath={homePath} linkHome={isActive} />}
             </div>
             <div className="shell-topbar__right">
+              {/* The day / night switch sits next to the notifications icon (moved from the top left, 2026-11-30). */}
+              <ThemeToggle />
               {/* The ONE notifications icon only exists once onboarding is complete; below 768 px the Notification Center is in the left drawer. */}
               {user && isActive && <NotificationBell />}
               <AccountMenu name={name} canViewProfile={canViewProfile} onProfile={openProfile} onSignOut={handleSignOut} />

@@ -9,6 +9,8 @@ column names ("vendor_legal_name", "pan", ...), so this module is the one place 
 Nothing is stored here. Entity and field names follow the plan and LAS's own list (appendix-las/existing-tables.md); they are
 checked against the service's $metadata before the flag is turned on (see the note above FIELD_MAP).
 """
+from datetime import datetime, timezone
+
 from portal.core import auth
 from portal.integrations import sap_client
 
@@ -186,8 +188,23 @@ def by_email(email, include_secrets=False, include_rejected=False):
     if not include_rejected:
         clause += " and PortalStatus ne '03'"
     rows, _ = sap_client.query(SERVICE, ENTITY_SET, filter=clause, top=5 if include_rejected else 2, binding=BINDING)
-    rows = sorted(rows, key=lambda row: row.get("PortalStatus") == "03")
+    # The live row first: only it holds the e-mail slot (EmailSlot ACTIVE) and the password. The same address can also sit on a LAS-maker row
+    # (Source MAKER: no password, blank status; live data 2026-11-30 had 29), and picking that one made the sign-in "Invalid email or password".
+    rows = sorted(rows, key=lambda row: (row.get("EmailSlot") != "ACTIVE", row.get("PortalStatus") == "03", not row.get("PortalPwdHash")))
     return to_portal(_first(rows), include_secrets=include_secrets)
+
+
+def partner_by_email(email):
+    """The business partner LAS holds for this e-mail on another T009 row, or None. A customer migrated from the old portal has no
+    BusinessPartner on the row they sign in with, while LAS onboarded them on its own (maker) row with the same address and the partner;
+    the loans are under that partner. Exactly one partner or none: two different partners for one address is left unlinked."""
+    wanted = str(email or "").strip().lower()
+    if not wanted:
+        return None
+    rows, _ = sap_client.query(SERVICE, ENTITY_SET, filter=f"Email eq {sap_client.odata_string(wanted)} and BusinessPartner ne ''", top=5,
+                               select="RequestID,BusinessPartner", binding=BINDING)
+    partners = {str(row.get("BusinessPartner") or "").strip() for row in rows} - {""}
+    return partners.pop() if len(partners) == 1 else None
 
 
 def pan_taken(pan, exclude_request_id=None):
@@ -245,6 +262,10 @@ def create(values, *, secrets=None, source=SOURCE_SELF_SERVICE, verified=None):
     body = _body_for({k: v for k, v in (values or {}).items() if k != "email"}, secrets)
     body["Email"] = str(values.get("email") or "").strip().lower()
     body["Source"] = source
+    # SAP does not fill these on create (live row CR00000106 had both blank, 2026-11-30; the BDEF declares no determination and leaves them writable),
+    # and a blank PortalStatus reads as "rejected" in stage_for: the portal sets them itself. SAP's own values, if it sets some later, are the same.
+    body.setdefault("PortalStatus", "00")
+    body.setdefault("RegisteredAt", datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     for name, sap_name in (("email_verified_at", "EmailVerifiedAt"), ("phone_verified_at", "PhoneVerifiedAt")):
         if (verified or {}).get(name):
             body[sap_name] = verified[name]

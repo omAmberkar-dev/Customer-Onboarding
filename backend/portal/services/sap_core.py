@@ -33,8 +33,11 @@ P_EVENT = {"event_uuid": "event_uuid", "seq_no": "seq_no", "source_key": "source
            # T030 has no event_type or payload_json (SAP, 2026-11-27): the event type IS the action (customer.submitted), the payload is after_json.
            "event_type": "action", "payload_json": "after_json"}
 P_CURSOR = {"consumer": "consumer", "last_seq_no": "last_seq_no"}
-# Bound-action name prefix (the OData namespace of the service), "" until $metadata is read: URL forms of the actions are unverified.
-ACTION_NS = ""
+# Bound-action name prefix: the OData V4 namespace of service ZFS_SD_LASCORE. The action is called as <EntitySet>/<namespace>.<Action>, the form
+# LAS Central uses for every static or bound action of this system (e.g. TreasuryFlow/com.sap.gateway.srvd_a2x.zfs_sd_trmflowpost.v0001.PostFlows).
+# Without it SAP does not find the action (404). Action and parameter names are checked in SAP's CDS (ZFS_A_EPHHIT / ZFS_A_EPHHITRES); this prefix
+# itself is not yet confirmed against the live $metadata.
+ACTION_NS = "com.sap.gateway.srvd_a2x.zfs_sd_lascore.v0001."
 P_EPHEMERAL = {"key_type": "key_type", "key_value": "key_value", "counter": "counter", "expires_at": "expires_at", "digest": "digest", "payload":
                "payload", "created_at": "created_at", "retry_after": "retry_after_seconds", "window_seconds": "window_seconds",
                "limit": "limit", "count": "counter", "allowed": "allowed", "window_start": "window_start"}
@@ -44,6 +47,12 @@ P_VERIFICATION = {"verification_id": "verification_id", "app": "app", "channel":
 P_CACHE = {"cache_key": "cache_key", "cache_scope": "cache_scope", "payload": "payload", "created_at": "created_at", "expires_at": "expires_at"}
 
 PORTAL_CONSUMER = "PORTAL"
+# T031 / ZFS_A_OTPREG `app`: widened to 6 in SAP (live $metadata 2026-11-30: RegisterCode app MaxLength 6), so "PORTAL" fits. Change it here only.
+VERIFICATION_APP = "PORTAL"
+# LasVerification has an ETag (behaviour: etag master local_last_changed_at), and SAP wants If-Match on a call to one of its instance actions
+# (Verify / Consume / Discard). "*": SAP locks the row and applies the rule atomically itself, so no version has been read here to send.
+# GUESS from RAP's rule (a missing If-Match answers 428); not seen live.
+INSTANCE_ACTION_ETAG = "*"
 SEQ_OVERLAP = 50  # SeqNos from a number range can commit out of order: re-read a window and drop repeats by SourceKey
 
 
@@ -181,6 +190,13 @@ def claim(key_type, key_value, *, ttl_seconds, digest="", payload=""):
     except sap_client.SapError as err:
         if err.code == "DUPLICATE_KEY":
             return False
+        if err.code == "NOT_FOUND":
+            # An insert answered 404: the service or entity set is not there (not published, wrong binding or version, or the relay /
+            # base URL points at another system). It is not a missing row, so the customer must not see a bare 404 on the sign-in:
+            # answer as SAP being unavailable, and keep the real cause for the log (errors.py logs err.detail).
+            raise sap_client.SapError("SAP_SERVICE_NOT_FOUND", sap_client.UNAVAILABLE_MESSAGE, 503,
+                                      f"POST {EPHEMERAL} answered 404: check the service URL (SAP_BASE_URL / SAP_SERVICE_URL_*) and "
+                                      f"that the service is published. {err.detail or ''}".strip()) from err
         raise
     return True
 
@@ -237,7 +253,7 @@ def register_code(channel, address, purpose, code_hash, *, subject_ref="", ttl_s
     (`ttl_seconds` is only kept for callers' signature). Send the message only AFTER this succeeds; if sending fails call discard()."""
     try:
         body, _ = _call("POST", f"{VERIFICATIONS}/{ACTION_NS}RegisterCode", json=_out(
-            P_VERIFICATION, app="PORTAL", channel=channel, address=address.strip(), purpose=purpose, subject_ref=subject_ref, code_hash=code_hash))
+            P_VERIFICATION, app=VERIFICATION_APP, channel=channel, address=address.strip(), purpose=purpose, subject_ref=subject_ref, code_hash=code_hash))
     except sap_client.SapError as err:
         if err.code in ("RESEND_TOO_SOON", "HOURLY_LIMIT"):
             raise sap_client.SapError("OTP_RATE_LIMITED", err.message, 429, err.detail) from err
@@ -260,7 +276,7 @@ def _refuse(table, status, detail):
 def verify(verification_id, code_hash):
     """Check a code (instance action Verify; SAP counts the attempt atomically and only compares hashes). True on OK (or ALREADY_VERIFIED);
     otherwise SapError OTP_INVALID / OTP_LOCKED / OTP_EXPIRED / OTP_SUPERSEDED / OTP_ALREADY_USED. The caller checks purpose and subject_ref."""
-    body, _ = _call("POST", f"{_instance(verification_id)}/{ACTION_NS}Verify", json=_out(P_VERIFICATION, code_hash=code_hash))
+    body, _ = _call("POST", f"{_instance(verification_id)}/{ACTION_NS}Verify", json=_out(P_VERIFICATION, code_hash=code_hash), etag=INSTANCE_ACTION_ETAG)
     status = str((body or {}).get("status") or "").upper()
     if status in ("OK", "ALREADY_VERIFIED"):
         return True
@@ -270,7 +286,7 @@ def verify(verification_id, code_hash):
 def consume(verification_id, subject_ref=""):
     """Use a verified code once (instance action Consume, no parameters). Returns True on OK; otherwise SapError OTP_ALREADY_USED /
     OTP_NOT_VERIFIED / OTP_EXPIRED / OTP_SUPERSEDED. The caller checks purpose, channel and address first."""
-    body, _ = _call("POST", f"{_instance(verification_id)}/{ACTION_NS}Consume", json={})
+    body, _ = _call("POST", f"{_instance(verification_id)}/{ACTION_NS}Consume", json={}, etag=INSTANCE_ACTION_ETAG)
     status = str((body or {}).get("status") or "").upper()
     if status == "OK":
         return True
@@ -279,7 +295,7 @@ def consume(verification_id, subject_ref=""):
 
 def discard(verification_id):
     """Drop a code whose message could not be sent (instance action Discard deletes the row; a second call is a 404)."""
-    _call("POST", f"{_instance(verification_id)}/{ACTION_NS}Discard", json={})
+    _call("POST", f"{_instance(verification_id)}/{ACTION_NS}Discard", json={}, etag=INSTANCE_ACTION_ETAG)
 
 
 def row(verification_id):

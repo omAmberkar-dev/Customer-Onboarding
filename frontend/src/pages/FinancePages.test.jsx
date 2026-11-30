@@ -141,7 +141,7 @@ describe('Transactions (/cashflow)', () => {
 describe('Cashflows (/repayments)', () => {
   it('groups the schedule by sanction and drawdown, with due, paid and remaining', async () => {
     await renderAt('/repayments')
-    expect(within(kpi('Overdue Amount')).getByText('₹4,857.53')).toBeTruthy()
+    expect(within(kpi('Outstanding Principal')).getByText('₹10,00,000.00')).toBeTruthy()
     expect(within(kpi('Next Payment')).getByText('₹8,300.00')).toBeTruthy()
     const loan = screen.getByRole('region', { name: 'Sanction 100411' })
     const t = within(loan).getByRole('table', { name: 'Instalments of drawdown 23000068' })

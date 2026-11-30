@@ -133,8 +133,7 @@ export default function MyLoansPage() {
             <EmptyState active={active} stage={stage} />
           ) : (
             <div className="grid gap-5">
-              <LifecycleTrack kicker="Application and sanction" title="Application to Sanction" stages={SANCTION_STAGES} racers={sanctionRacers(journey)} empty="No application yet." />
-              {journey.customerNo && <p className="-mb-3 break-words text-[12.5px] text-slate-500">{journey.customerName ? `${journey.customerName} · ` : ''}Customer No. {journey.customerNo}</p>}
+              <LifecycleTrack label="Application to Sanction" stages={SANCTION_STAGES} racers={sanctionRacers(journey)} empty="No application yet." />
               <div id="loans-collateral" className="rounded-[10px]"><CollateralHealth journey={journey} /></div>
               {/* Applications the customer starts here (loan_applications.py); the backend accepts them from active customers. */}
               {active && <LoanApplications sanctions={journey.sanctions} />}

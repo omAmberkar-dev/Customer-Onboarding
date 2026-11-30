@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import ToastRegion from '../common/Toast'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import * as api from '../../api/vendorApi'
@@ -175,6 +176,7 @@ describe('My loan applications', () => {
     expect(api.submitLasSanction).toHaveBeenCalledWith(expect.objectContaining({ purpose: 'Bridge finance', companyCode: '9990', partner: '1000123', customerType: 'Organization' }))
     expect(api.submitLasSanction.mock.calls[0][0].companyCode).not.toBe('0001')
     expect(screen.queryByRole('dialog')).toBeNull()
+    render(<ToastRegion />) // the app mounts this once (App.jsx); the sent message is a toast
     expect(screen.getByText('Sent to LAS. Application 1000-60 is Pending with the LAS maker.')).toBeTruthy()
     expect(api.getMyLoanApplications).toHaveBeenCalledTimes(2)
   })

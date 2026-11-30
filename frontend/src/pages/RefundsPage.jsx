@@ -9,7 +9,7 @@ import { EmptyState } from '../components/common/Illustration'
 import { SkeletonKpis, SkeletonRegion, SkeletonTable } from '../components/common/Skeleton'
 import { DataTable, Drawer, Facts, KPI_GRID, KpiCard, Panel, RefreshButton, StatusPill, SubHeading, Unavailable, card } from '../components/finance/FinanceUi'
 import useLiveRefresh from '../hooks/useLiveRefresh'
-import { MyRefundRequests, RequestRefundDialog } from '../components/refunds/RefundRequests'
+import { MyRefundRequests, RefundRequestsList, RequestRefundButton, RequestRefundDialog } from '../components/refunds/RefundRequests'
 import { downloadRefundPdf, fetchRefundPdfUrl, getMyRefunds, getRefundRequests } from '../api/vendorApi'
 import { formatDate, formatMoney } from '../utils/finance'
 
@@ -99,7 +99,7 @@ function RefundDetail({ refund: r, onClose, onView }) {
   )
 }
 
-function Body({ refunds, onOpen, onView, requestsPanel }) {
+function Body({ refunds, onOpen, onView, requests, onRequest, onOpenRefund }) {
   const total = refunds.reduce((a, r) => a + cents(r.amount), 0) / 100
   const latest = refunds[0]
   const columns = [
@@ -124,8 +124,16 @@ function Body({ refunds, onOpen, onView, requestsPanel }) {
         <Info size={14} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
         <span>A refund appears here once the bank has approved it. It is the part of your receipts that was more than the dues payable, paid back to your registered bank account; allow up to three working days for it to reflect.</span>
       </p>
-      {requestsPanel}
-      <Panel title="Refund History" subtitle="Open a refund to see which receipts it came from, or view and download its Refund Details PDF.">
+      <Panel title="Refunds" subtitle="Your refund requests and refunds. Open a refund to see its receipts, or view and download its Refund Details PDF." action={<RequestRefundButton onRequest={onRequest} />}>
+        {requests.data?.unavailable && <Unavailable what="Your refund requests" />}
+        {requests.data && !requests.data.unavailable && !requests.data.requests?.length && (
+          <EmptyState compact art="drawdown" detail="No Refund Requests Yet. Choose Request a Refund to Raise One." />
+        )}
+        {requests.data && requests.data.requests?.length > 0 && (
+          <div className="mb-3">
+            <RefundRequestsList requests={requests.data} loading={requests.loading} error={requests.error} refunds={refunds} onOpenRefund={onOpenRefund} />
+          </div>
+        )}
         <DataTable columns={columns} rows={refunds} rowKey={(r) => r.id} onRowClick={onOpen} minWidth={940} caption="Refund history" initialSort={{ key: 'approvedAt', dir: 'desc' }} empty="No Refunds Yet. An approved refund will appear here." />
       </Panel>
     </>
@@ -189,7 +197,7 @@ export default function RefundsPage() {
     content = (
       <>
         {missing && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">We couldn’t find refund {wanted} among your refunds.</p>}
-        <Body refunds={refunds} onOpen={setDetail} onView={setViewing} requestsPanel={requestsPanel} />
+        <Body refunds={refunds} onOpen={setDetail} onView={setViewing} requests={requests} onRequest={() => { setNotice(''); setRequesting(true) }} onOpenRefund={setDetail} />
       </>
     )
   }

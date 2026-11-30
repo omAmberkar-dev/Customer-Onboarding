@@ -166,6 +166,12 @@ export function RequestRefundDialog({ onClose, onSent }) {
   } else {
     body = (
       <>
+        {load.data?.outstanding != null && (
+          <p className="mb-2 flex items-center justify-between rounded-lg border border-[#dce5ef] bg-[#f7f9fc] px-3 py-2 text-[12.5px] text-slate-600">
+            <span>Outstanding on your loans</span>
+            <b className="tabular-nums text-navy-900">{formatMoney(load.data.outstanding, 'INR')}</b>
+          </p>
+        )}
         <p className="mb-3 text-[12.5px] text-slate-600">Choose the receipts to refund. You can ask for less than the full excess on a receipt.</p>
         <ul className="grid gap-3" aria-label="Your receipts">
           {receipts.map((r) => (
@@ -225,20 +231,25 @@ function RequestRow({ request: r, refunds, onOpenRefund }) {
 }
 
 // My Refund Requests: every request the customer raised (and any LAS raised for them), newest first, with where each stands.
-export function MyRefundRequests({ requests, loading, error, refunds, onRequest, onOpenRefund }) {
+// The "Request a Refund" button, shared by the merged Refunds panel and the standalone request panel.
+export function RequestRefundButton({ onRequest }) {
+  return <Button className="min-h-8! px-3! py-1! text-[12.5px]!" onClick={onRequest}><Plus size={14} /> Request a Refund</Button>
+}
+
+// The customer's refund requests (open ones with LAS), as a list. Used inside the merged Refunds panel.
+export function RefundRequestsList({ requests, loading, error, refunds, onOpenRefund }) {
   const list = Array.isArray(requests?.requests) ? requests.requests : []
-  const action = <Button className="min-h-8! px-3! py-1! text-[12.5px]!" onClick={onRequest}><Plus size={14} /> Request a Refund</Button>
-  let body
   if (loading && !requests) {
-    body = <SkeletonRegion label="Loading Your Refund Requests…"><SkeletonTable rows={2} cols={3} /></SkeletonRegion>
-  } else if (error && !requests) {
-    body = <p role="alert" className="text-xs font-semibold text-red-700">{error}</p>
-  } else if (requests?.unavailable) {
-    body = <Unavailable what="Your refund requests" />
-  } else if (!list.length) {
-    body = <EmptyState compact art="drawdown" detail="No Refund Requests Yet. Choose Request a Refund to Raise One." />
-  } else {
-    body = <ul className="divide-y divide-[#edf0f4]" aria-label="Refund requests">{list.map((r) => <RequestRow key={r.id} request={r} refunds={refunds} onOpenRefund={onOpenRefund} />)}</ul>
+    return <SkeletonRegion label="Loading Your Refund Requests…"><SkeletonTable rows={2} cols={3} /></SkeletonRegion>
   }
-  return <Panel title="My Refund Requests" subtitle="Excess you have paid can be refunded to your registered bank account once the bank approves it." action={action}>{body}</Panel>
+  if (error && !requests) return <p role="alert" className="text-xs font-semibold text-red-700">{error}</p>
+  if (requests?.unavailable) return <Unavailable what="Your refund requests" />
+  if (!list.length) return null
+  return <ul className="divide-y divide-[#edf0f4]" aria-label="Refund requests">{list.map((r) => <RequestRow key={r.id} request={r} refunds={refunds} onOpenRefund={onOpenRefund} />)}</ul>
+}
+
+export function MyRefundRequests({ requests, loading, error, refunds, onRequest, onOpenRefund }) {
+  let body = <RefundRequestsList requests={requests} loading={loading} error={error} refunds={refunds} onOpenRefund={onOpenRefund} />
+  if (!body) body = <EmptyState compact art="drawdown" detail="No Refund Requests Yet. Choose Request a Refund to Raise One." />
+  return <Panel title="My Refund Requests" subtitle="Excess you have paid can be refunded to your registered bank account once the bank approves it." action={<RequestRefundButton onRequest={onRequest} />}>{body}</Panel>
 }

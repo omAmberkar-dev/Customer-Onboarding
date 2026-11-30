@@ -1,5 +1,6 @@
 import InfoTip from '../common/InfoTip'
 import { useCallback, useEffect, useState } from 'react'
+import { toast } from '../common/Toast'
 import { AlertCircle, ChevronDown, ChevronRight, ClipboardList, FilePlus2, RefreshCw } from 'lucide-react'
 import StatusBadge from '../common/StatusBadge'
 import Button from '../common/Button'
@@ -139,7 +140,6 @@ export default function LoanApplications({ sanctions = [] }) {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [formOpen, setFormOpen] = useState(false)
-  const [notice, setNotice] = useState('')
   const [detailsOf, setDetailsOf] = useState(null) // { id, tab }: the application whose sanction details are open, on Details or History
   const readiness = useReadiness()
   // LAS must hold the Demat details before a loan application (the Bank details do not matter here).
@@ -164,13 +164,13 @@ export default function LoanApplications({ sanctions = [] }) {
 
   // The corrected application is with LAS again: say so and read the list back (its status is now "Resubmitted to LAS").
   const afterResubmit = () => {
-    setNotice('Resubmitted to LAS. Your corrected application is with the LAS maker and checker again.')
+    toast('Resubmitted to LAS. Your corrected application is with the LAS maker and checker again.')
     load()
   }
 
   const submitted = (application) => {
     setFormOpen(false)
-    setNotice(application?.id
+    toast(application?.id
       ? `Sent to LAS. Application ${application.id} is Pending with the LAS maker.`
       : 'Sent to LAS. Your Application Is Pending With the LAS Maker.')
     load()
@@ -188,7 +188,7 @@ export default function LoanApplications({ sanctions = [] }) {
         </div>
         <div className="flex items-center gap-2">
           {data && <button type="button" onClick={load} disabled={loading} aria-label="Refresh Loan Applications" title="Refresh" className="interactive-icon min-h-8! min-w-8!">{loading ? <Loader /> : <RefreshCw size={15} />}</button>}
-          <Button className="min-h-10! gap-2! rounded-lg! px-5! py-2! text-[13.5px]! font-bold! shadow-sm!" onClick={() => { setNotice(''); setFormOpen(true) }} disabled={!canApply} title={demat.blocked ? demat.reason : undefined}
+          <Button className="min-h-10! gap-2! rounded-lg! px-5! py-2! text-[13.5px]! font-bold! shadow-sm!" onClick={() => setFormOpen(true)} disabled={!canApply} title={demat.blocked ? demat.reason : undefined}
             aria-disabled={!canApply || undefined} aria-describedby={demat.describedBy}>
             <FilePlus2 size={17} /> Apply for a Loan
           </Button>
@@ -196,7 +196,6 @@ export default function LoanApplications({ sanctions = [] }) {
       </div>
 
       <DetailsNotice kind="demat" gate={demat} onSent={readiness.refresh} className="mt-3" />
-      {notice && <p role="status" className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{notice}</p>}
       {data?.lasUnavailable && (
         <p role="status" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">LAS can’t be reached right now, so your applications can’t be shown. Please try again in a little while.</p>
       )}

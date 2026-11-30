@@ -492,13 +492,17 @@ body:has(.shell-topbar) .theme-float { display: none; }
 }
 
 /* The track's flag tooltip opens to the left of the flag (it sits at the right end of the track), on a surface that reads at night. */
+/* Opens to the right for a flag in the left half of the track, so it never runs under the rail. */
+.track-flag-pop.track-flag-pop--start { left: 0 !important; right: auto !important; }
 .track-flag-pop {
   left: auto !important;
   right: 0 !important;
+  z-index: 60;
   min-width: 9rem;
   white-space: nowrap;
-  background: var(--surface-elevated, #1b2c40);
-  color: var(--text, #d3e2f4);
+  background-color: var(--surface, #ffffff);
+  opacity: 1 !important;
+  color: var(--text, #243e58);
   border: 1px solid var(--border, #2d3a48);
   box-shadow: var(--shadow-pop);
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { AlertTriangle, CalendarClock, ChevronDown, Landmark, Percent } from 'lucide-react'
+import { CalendarClock, ChevronDown, Landmark, Percent } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
 import { DataTable, FilterBar, KPI_GRID, KpiCard, LoadState, RefreshButton, Panel, StatementButtons, StatusPill, Unavailable } from '../components/finance/FinanceUi'
@@ -53,10 +53,10 @@ function Body({ data, filters, setFilters }) {
   return (
     <>
       <div className={KPI_GRID}>
-        <KpiCard label="Next Payment" value={next ? formatMoney(next.total) : '—'} caption={next ? `Due ${formatDate(next.date)}` : 'Nothing Scheduled'} icon={CalendarClock} />
-        <KpiCard label="Overdue Amount" value={formatMoney(s.overdue)} caption={s.overdue ? 'Past Its Due Date, Still Unpaid' : 'Nothing Overdue'} icon={AlertTriangle} tone={s.overdue ? 'red' : 'green'} />
-        <KpiCard label="Outstanding Principal" value={formatMoney(s.outstandingPrincipal)} caption={`${formatMoney(s.principalRepaid)} principal repaid`} icon={Landmark} tone="navy" />
+        <KpiCard label="Outstanding Principal" value={formatMoney(s.outstandingPrincipal)} caption="Principal still to repay" icon={Landmark} tone="navy" />
+        <KpiCard label="Principal Repaid" value={formatMoney(s.principalRepaid)} caption="Principal you have repaid so far" icon={Landmark} tone="green" />
         <KpiCard label="Interest Paid" value={formatMoney(s.interestPaid)} caption={`${formatMoney(s.interestCharged)} interest charged so far`} icon={Percent} tone="amber" />
+        <KpiCard label="Next Payment" value={next ? formatMoney(next.total) : '—'} caption={next ? `Due ${formatDate(next.date)}` : 'Nothing Scheduled'} icon={CalendarClock} />
       </div>
 
       <Panel title="Upcoming Payment" subtitle="The next due date across your drawdowns">
@@ -91,7 +91,6 @@ function Body({ data, filters, setFilters }) {
                     <details key={d.disbursementNo} open={d.outstanding > 0} className="group min-w-0 rounded-md">
                       <summary className="flex min-h-9 cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-md px-2 py-1 hover:bg-[#e8f1fc]/60">
                         <span className="flex items-center gap-1.5 text-[12.5px] font-bold text-navy-900"><ChevronDown size={14} className="-rotate-90 transition group-open:rotate-0" aria-hidden="true" />Drawdown {d.disbursementNo}<span className="font-medium text-slate-500">· {d.instalments.length} instalment{d.instalments.length === 1 ? '' : 's'}</span></span>
-                        <Totals g={d} />
                       </summary>
                       <div className="px-1 pb-1">
                         <DataTable columns={COLUMNS} rows={d.instalments} rowKey={(r) => r.id} minWidth={820} caption={`Instalments of drawdown ${d.disbursementNo}`} initialSort={{ key: 'dueDate', dir: 'asc' }} empty="No instalments." />

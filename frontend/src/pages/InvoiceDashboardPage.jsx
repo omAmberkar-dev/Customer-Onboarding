@@ -20,7 +20,7 @@ export default function InvoiceDashboardPage() {
     <AppShell breadcrumb="Invoice Management">
       <PageContainer wide className="vendor-workspace h-full">
         <div className="mx-auto flex h-full max-w-[1820px] min-h-0 flex-col gap-3 overflow-y-auto px-1 pb-3 sm:px-2">
-          {journey?.onboarded && <div className="shrink-0"><LifecycleTrack kicker="Invoices and repayment" title="Invoice Lifecycle" stages={INVOICE_STAGES} racers={invoiceRacers(journey)} empty="No invoices yet." /></div>}
+          {journey?.onboarded && <div className="shrink-0"><LifecycleTrack label="Invoice Lifecycle" stages={INVOICE_STAGES} racers={invoiceRacers(journey)} empty="No invoices yet." /></div>}
           <div className="shrink-0"><LasInvoices /></div>
         </div>
       </PageContainer>

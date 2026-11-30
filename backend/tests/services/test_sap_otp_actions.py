@@ -17,6 +17,7 @@ class Actions:
 
     def request(self, service, method, path="", **kwargs):
         self.calls.append((method, path, kwargs.get("json")))
+        self.etags = getattr(self, "etags", []) + [kwargs.get("etag")]
         for marker, answer in self.answers.items():
             if marker in path:
                 if isinstance(answer, Exception):
@@ -93,6 +94,7 @@ def test_consume_and_discard_are_instance_actions_without_parameters(actions):
     key = f"LasVerification({V['verification_id']}='v')"
     assert [c[1] for c in actions.calls] == [f"{key}/{sap_core.ACTION_NS}Consume", f"{key}/{sap_core.ACTION_NS}Consume", f"{key}/{sap_core.ACTION_NS}Discard"]
     assert all(c[2] == {} for c in actions.calls)
+    assert actions.etags == ["*", "*", "*"]   # instance actions of an ETag entity carry If-Match
 
 
 # ---- sap_verification: SAP only compares hashes, so purpose, channel and address are checked here -----------------------------------

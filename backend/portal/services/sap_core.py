@@ -50,6 +50,10 @@ PORTAL_CONSUMER = "PORTAL"
 # T031 / ZFS_A_OTPREG `app` is CHAR(5): "PORTAL" (6) does not fit. GUESS ("PRTL"), not agreed with SAP: confirm the value the RegisterCode
 # behaviour accepts (SAP-SCHEMA-PLAN §4.2 lists PORTAL / LAS) and change it here only.
 VERIFICATION_APP = "PRTL"
+# LasVerification has an ETag (behaviour: etag master local_last_changed_at), and SAP wants If-Match on a call to one of its instance actions
+# (Verify / Consume / Discard). "*": SAP locks the row and applies the rule atomically itself, so no version has been read here to send.
+# GUESS from RAP's rule (a missing If-Match answers 428); not seen live.
+INSTANCE_ACTION_ETAG = "*"
 SEQ_OVERLAP = 50  # SeqNos from a number range can commit out of order: re-read a window and drop repeats by SourceKey
 
 
@@ -273,7 +277,7 @@ def _refuse(table, status, detail):
 def verify(verification_id, code_hash):
     """Check a code (instance action Verify; SAP counts the attempt atomically and only compares hashes). True on OK (or ALREADY_VERIFIED);
     otherwise SapError OTP_INVALID / OTP_LOCKED / OTP_EXPIRED / OTP_SUPERSEDED / OTP_ALREADY_USED. The caller checks purpose and subject_ref."""
-    body, _ = _call("POST", f"{_instance(verification_id)}/{ACTION_NS}Verify", json=_out(P_VERIFICATION, code_hash=code_hash))
+    body, _ = _call("POST", f"{_instance(verification_id)}/{ACTION_NS}Verify", json=_out(P_VERIFICATION, code_hash=code_hash), etag=INSTANCE_ACTION_ETAG)
     status = str((body or {}).get("status") or "").upper()
     if status in ("OK", "ALREADY_VERIFIED"):
         return True
@@ -283,7 +287,7 @@ def verify(verification_id, code_hash):
 def consume(verification_id, subject_ref=""):
     """Use a verified code once (instance action Consume, no parameters). Returns True on OK; otherwise SapError OTP_ALREADY_USED /
     OTP_NOT_VERIFIED / OTP_EXPIRED / OTP_SUPERSEDED. The caller checks purpose, channel and address first."""
-    body, _ = _call("POST", f"{_instance(verification_id)}/{ACTION_NS}Consume", json={})
+    body, _ = _call("POST", f"{_instance(verification_id)}/{ACTION_NS}Consume", json={}, etag=INSTANCE_ACTION_ETAG)
     status = str((body or {}).get("status") or "").upper()
     if status == "OK":
         return True
@@ -292,7 +296,7 @@ def consume(verification_id, subject_ref=""):
 
 def discard(verification_id):
     """Drop a code whose message could not be sent (instance action Discard deletes the row; a second call is a 404)."""
-    _call("POST", f"{_instance(verification_id)}/{ACTION_NS}Discard", json={})
+    _call("POST", f"{_instance(verification_id)}/{ACTION_NS}Discard", json={}, etag=INSTANCE_ACTION_ETAG)
 
 
 def row(verification_id):

@@ -35,6 +35,15 @@ For the portal that is `LasEphemeralKey/com.sap.gateway.srvd_a2x.zfs_sd_lascore.
 
 This hits the login whenever `hit` runs (a wrong password, and the support/agreement rate limits) and the OTP actions (RegisterCode, Verify, Consume, Discard). It does **not** explain a 404 on the nonce insert (`claim`, a plain POST): for that one the other causes below apply.
 
+## Same problem for the email and WhatsApp codes ("Email verification is unavailable right now")
+
+Sign-up emails and WhatsApp codes both start with `sap_verification.register` -> `sap_core.register_code`, the static action `RegisterCode` on `LasVerification` (T031). Any `SapError` there is answered as `503 "Email verification is unavailable right now"` (email) or the matching WhatsApp message, and the log says `Email verification could not use SAP: <code> <detail>`; the mail is never sent. Two things were wrong, checked against SAP (`ZFS_R_LASVERIFICATION`, `ZFS_A_OTPREG`, table `ZFS_LAS_WEB_T031`):
+
+1. The action URL had no OData V4 namespace (fixed on this branch, see above).
+2. **`app` is `CHAR(5)` in SAP, and the portal sends `"PORTAL"` (6 characters).** `sap_core.register_code` sends `app="PORTAL"`. `ZFS_A_OTPREG.app` and `ZFS_LAS_WEB_T031.app` are both `CHAR(5)`, so SAP can reject the value as too long (or cut it to `PORTA`). `channel` ("EMAIL"/"PHONE", 5), `purpose` (12), `code_hash` (64) and `address` fit. The schema plan itself lists the column as `CHAR 5` with values `PORTAL` / `LAS`, which cannot both hold. **Not changed here:** the value SAP accepts has to come from Rakshit (the behaviour's local code could not be read through ADT). Once agreed, change `app="PORTAL"` in `sap_core.register_code` (and `PORTAL_CONSUMER` if it must match).
+
+If the mail still does not go after SAP accepts the code, the next place is the mail send itself (`las_mail.send`, Gmail SMTP on port 465 with an app password): it logs a failed send and then also answers "unavailable".
+
 ## Other possible causes (still open)
 
 1. The binding `ZFS_SB_LASCORE_O4` is not **published** on DS4 client 100. Then every call to the service (the nonce insert too) answers 404.

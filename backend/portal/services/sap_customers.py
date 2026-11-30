@@ -194,6 +194,19 @@ def by_email(email, include_secrets=False, include_rejected=False):
     return to_portal(_first(rows), include_secrets=include_secrets)
 
 
+def partner_by_email(email):
+    """The business partner LAS holds for this e-mail on another T009 row, or None. A customer migrated from the old portal has no
+    BusinessPartner on the row they sign in with, while LAS onboarded them on its own (maker) row with the same address and the partner;
+    the loans are under that partner. Exactly one partner or none: two different partners for one address is left unlinked."""
+    wanted = str(email or "").strip().lower()
+    if not wanted:
+        return None
+    rows, _ = sap_client.query(SERVICE, ENTITY_SET, filter=f"Email eq {sap_client.odata_string(wanted)} and BusinessPartner ne ''", top=5,
+                               select="RequestID,BusinessPartner", binding=BINDING)
+    partners = {str(row.get("BusinessPartner") or "").strip() for row in rows} - {""}
+    return partners.pop() if len(partners) == 1 else None
+
+
 def pan_taken(pan, exclude_request_id=None):
     """True when another customer holds this PAN: one whose application was submitted (a customer who has only signed up, status 00, or a
     rejected one, 03, does not claim it). The duplicate check; replaces the old /pan-check through LAS. SAP errors raise."""

@@ -8,6 +8,7 @@ shapes returned (camelCase keys) are the ones the portal's screens already read 
 assumptions marked in each mapper. SAP_SERVICE_URL_<SERVICE> overrides a root, as for sap_client.
 """
 import base64
+from datetime import date, timedelta
 import binascii
 import logging
 import re
@@ -177,8 +178,14 @@ def customer_filter(key, customer):
 
 
 def customer(vendor_id):
-    """The customer's SAP record (vendor-shaped), or None."""
-    return sap_customers.get(vendor_id)
+    """The customer's SAP record (vendor-shaped), or None. Without a business partner on the row, the one LAS holds for the same e-mail on
+    another row is used (sap_customers.partner_by_email), so a migrated customer sees the loans LAS made for them."""
+    me = sap_customers.get(vendor_id)
+    if me and not me.get("business_partner") and me.get("email"):
+        partner = sap_customers.partner_by_email(me["email"])
+        if partner:
+            me = {**me, "business_partner": partner}
+    return me
 
 
 def _flag(value):
@@ -324,66 +331,153 @@ def journey(vendor_id, stage):
     return out
 
 
+# What a TRM flow type is in the money (LAS customer-finance.mjs kindOf / DUES_FLOWS): 1200 is interest, 1110/1130/1140/1120 principal,
+# every other flow a fee (GST types are not told apart here).
+INTEREST_FLOW = "1200"
+PRINCIPAL_FLOWS = ("1110", "1130", "1140", "1120")
+DISBURSEMENT_FLOWS = ("1100", "1106")  # flow category 10: money paid out, never a due (LAS allocation.mjs PAID_OUT_CATEGORY)
+DUE_WINDOW_DAYS = 7  # a due falling within this many days is "due", else "upcoming"
+
+
+def flow_kind(flow):
+    flow = str(flow or "").strip()
+    return "interest" if flow == INTEREST_FLOW else "principal" if flow in PRINCIPAL_FLOWS else "fee"
+
+
+def _paise(value):
+    return round((float(value or 0)) * 100)
+
+
+def _total(rows, pick):
+    return sum(_paise(pick(r)) for r in rows) / 100
+
+
+def due_status(line, today):
+    """paid | overdue | due | partially_paid | upcoming, as LAS words a due's status (customer-finance.mjs dueStatus)."""
+    if _paise(line.get("outstanding")) <= 0:
+        return "paid"
+    due = str(line.get("dueDate") or "")[:10]
+    if due and due < today:
+        return "overdue"
+    if due and due <= (date.fromisoformat(today) + timedelta(days=DUE_WINDOW_DAYS)).isoformat():
+        return "due"
+    return "partially_paid" if _paise(line.get("paid")) > 0 else "upcoming"
+
+
+def _drawdown_line(d):
+    """A drawdown as the money screens read it (LAS financeOf): status disbursed | approved | pending_approval | rejected."""
+    disbursed = bool(d.get("transactionNo"))
+    status = {"03": "rejected", "02": "disbursed" if disbursed else "approved", "01": "pending_approval"}.get(d["status"], "submitted")
+    approval = {"03": "rejected", "02": "approved", "01": "checker"}.get(d["status"], "")
+    return {
+        "id": d["id"], "applicationNo": d.get("srNo"), "disbursementNo": d.get("transactionNo") or "", "sanctionNo": d.get("sanctionNo") or "",
+        "currency": d.get("currency") or "INR", "requestedAmount": d.get("amount"),
+        "approvedAmount": d.get("amount") if d["status"] == "02" else None, "disbursedAmount": d.get("amount") if disbursed else None,
+        "appliedOn": d.get("startDate") or "", "approvedOn": "", "disbursedOn": (d.get("startDate") or "") if disbursed else "",
+        "rate": d.get("interestRate"), "maturityDate": d.get("endDate") or "", "status": status, "approval": approval,
+        "stage": {"disbursed": "disbursed", "approved": "approved", "pending_approval": "with_checker", "rejected": "not_approved"}.get(status, ""),
+        "stageLabel": d.get("statusText") or "", "documentId": d["id"] if d["status"] == "02" else "", "stageHistory": [],
+    }
+
+
+def finance_figures(sanctions, drawdowns, schedule, payments, transactions, today):
+    """facilities, drawdowns and the headline summary from rows already read (LAS customer-finance.mjs financeOf / summaryOf), each figure
+    from one source. Utilised is the disbursed drawdowns' total; Available is the sanctioned limit net of what is utilised and of pending
+    drawdowns (LAS uses the collateral's drawing power: not read here, so the limit stands in for it)."""
+    lines = [_drawdown_line(d) for d in drawdowns]
+    facilities = []
+    for sanction in (s for s in sanctions if s["status"] == "02"):
+        no = sanction.get("sanctionNo") or ""
+        mine = [d for d in lines if d["sanctionNo"] == no]
+        utilised = _total([d for d in mine if d["status"] == "disbursed"], lambda d: d["disbursedAmount"])
+        pending = _total([d for d in mine if d["status"] == "pending_approval"], lambda d: d["requestedAmount"])
+        own = [line for line in schedule if line["sanctionNo"] == no]
+        unscheduled = any(
+            d["status"] == "disbursed" and not any(line["kind"] == "principal" and line["disbursementNo"] == d["disbursementNo"] for line in own) for d in mine)
+        limit = sanction.get("maxLoanAmount") or 0
+        facilities.append({
+            "id": sanction["id"], "sanctionNo": no, "applicationNo": sanction.get("srNo"), "product": "LAS", "currency": sanction.get("currency") or "INR",
+            "sanctionedAmount": limit, "sanctionDate": sanction.get("proposalDate") or "", "validFrom": sanction.get("startDate"),
+            "validUntil": sanction.get("endDate"), "utilised": utilised, "available": max(0.0, limit - utilised - pending),
+            "outstandingPrincipal": None if unscheduled else _total([line for line in own if line["kind"] == "principal"], lambda line: line["outstanding"]),
+            "status": "expired" if sanction.get("endDate") and str(sanction["endDate"])[:10] < today else "active", "drawdowns": len(mine),
+        })
+    facilities.sort(key=lambda f: f["sanctionDate"], reverse=True)
+
+    actual = [t for t in transactions if t["status"] == "posted"]
+    open_lines = [line for line in schedule if _paise(line["outstanding"]) > 0]
+    upcoming = [line for line in open_lines if str(line["dueDate"] or "") >= today]
+    next_date = min((line["dueDate"] for line in upcoming), default="")
+
+    def of_kind(rows, kinds):
+        return _total([line for line in rows if line["kind"] in kinds], lambda line: line["outstanding"])
+
+    principal = of_kind(open_lines, ("principal",))
+    due_now = [line for line in open_lines if str(line["dueDate"] or "") <= today]
+    monthly = {}
+    for t in actual:
+        month = str(t["date"] or "")[:7]
+        row = monthly.setdefault(month, {"month": month, "inflow": 0, "outflow": 0})
+        row["inflow"] += _paise(t["inflow"])
+        row["outflow"] += _paise(t["outflow"])
+    on_next = [line for line in upcoming if line["dueDate"] == next_date]
+    summary = {
+        "asOf": today, "sanctioned": _total(facilities, lambda f: f["sanctionedAmount"]), "utilised": _total(facilities, lambda f: f["utilised"]),
+        "available": _total(facilities, lambda f: f["available"]),
+        "disbursed": _total([t for t in actual if t["type"] == "disbursement"], lambda t: t["inflow"]),
+        "inflows": _total(actual, lambda t: t["inflow"]), "outflows": _total(actual, lambda t: t["outflow"]),
+        "net": sum(_paise(t["inflow"]) - _paise(t["outflow"]) for t in actual) / 100,
+        "pendingPayments": _total([p for p in payments if p["status"] == "pending"], lambda p: p["amount"]),
+        "principalRepaid": _total([line for line in schedule if line["kind"] == "principal"], lambda line: line["paid"]),
+        "interestPaid": _total([line for line in schedule if line["kind"] == "interest"], lambda line: line["paid"]),
+        "feesPaid": _total([line for line in schedule if line["kind"] == "fee"], lambda line: line["paid"]),
+        # Billed so far: the dues whose date has come (LAS reads SAP's posted flows; the schedule is what is read here).
+        "interestCharged": _total([line for line in schedule if line["kind"] == "interest" and str(line["dueDate"] or "") <= today], lambda line: line["amount"]),
+        "feesCharged": _total([line for line in schedule if line["kind"] == "fee" and str(line["dueDate"] or "") <= today], lambda line: line["amount"]),
+        # Principal counts in full; interest and fees once they fall due (LAS exposureOf).
+        "outstandingPrincipal": principal,
+        "outstanding": (_paise(principal) + _paise(of_kind(due_now, ("interest", "fee")))) / 100,
+        "overdue": _total([line for line in open_lines if str(line["dueDate"] or "") < today], lambda line: line["outstanding"]),
+        "nextDue": ({"date": next_date, "principal": of_kind(on_next, ("principal",)), "interest": of_kind(on_next, ("interest",)),
+                     "charges": of_kind(on_next, ("fee",)), "total": _total(on_next, lambda line: line["outstanding"])} if next_date else None),
+        "monthly": [{"month": m["month"], "inflow": m["inflow"] / 100, "outflow": m["outflow"] / 100, "net": (m["inflow"] - m["outflow"]) / 100}
+                    for m in sorted(monthly.values(), key=lambda m: m["month"])],
+    }
+    return {"facilities": facilities, "drawdowns": lines, "summary": summary}
+
+
 def finance(vendor_id):
-    """{customerNo, customerName, transactions, schedule, payments} as the Finance screens and statements read them."""
+    """{customerNo, customerName, facilities, drawdowns, schedule, payments, transactions, summary, available} as the Finance screens and
+    statements read them (LAS's own customer-finance answer, worked out here from SAP's rows)."""
     me = customer(vendor_id) or {}
-    body = {"customerNo": me.get("business_partner"), "customerName": me.get("vendor_legal_name"), "transactions": [], "schedule": [], "payments": []}
+    body = {"customerNo": me.get("business_partner"), "customerName": me.get("vendor_legal_name"), "facilities": [], "drawdowns": [],
+            "transactions": [], "schedule": [], "payments": []}
     if not me.get("business_partner"):
         return body
-    draws = [drawdown_item(r) for r in rows("drawdown", customer_filter("drawdown", me) + " and TransactionNo ne ''")]
-    payments = [receipt_item(r) for r in rows("receipt", customer_filter("receipt", me), orderby="ZrecDate desc")]
-    body["payments"] = payments
-    body["schedule"] = [due_item(r) for r in rows("due", customer_filter("due", me), orderby="ZdueDate asc", top=500)]
-    body["transactions"] = sorted(
-        [{"date": d["startDate"], "reference": d["transactionNo"], "sanctionNo": d["sanctionNo"], "disbursementNo": d["transactionNo"],
-          "type": "disbursement", "description": "Loan disbursement", "inflow": d["amount"], "outflow": 0, "charged": 0,
-          "currency": d["currency"], "status": "posted", "paymentReference": ""} for d in draws]
-        + [{"date": p["paymentDate"], "reference": p["receiptNo"], "sanctionNo": p["sanctionNo"], "disbursementNo": p["disbursementNo"],
-            "type": "payment", "description": "Payment", "inflow": 0, "outflow": p["amount"], "charged": 0, "currency": p["currency"],
-            "status": p["status"], "paymentReference": p["reference"]} for p in payments],
+    today = date.today().isoformat()
+    sanctions = [sanction_item(r) for r in rows("sanction", customer_filter("sanction", me), orderby="ProposalDate desc")]
+    drawdowns = [drawdown_item(r) for r in rows("drawdown", customer_filter("drawdown", me))]
+    disbursed = [d for d in drawdowns if d["transactionNo"]]
+    # The per-due allocation lines (T013 history) are not read yet: null says so (the page then shows "can't be shown", not "not applied").
+    payments = [{**receipt_item(r), "allocations": None} for r in rows("receipt", customer_filter("receipt", me), orderby="ZrecDate desc")]
+    schedule = []
+    for r in rows("due", customer_filter("due", me), orderby="ZdueDate asc", top=500):
+        if str(r.get("Zflow") or "").strip() in DISBURSEMENT_FLOWS:
+            continue
+        line = due_item(r)
+        line = {**line, "kind": flow_kind(line["kind"]), "advance": 0.0, "id": f"{line['disbursementNo']}/{line['dueDate']}/{r.get('Zflow')}/{r.get('Zsno')}"}
+        schedule.append({**line, "status": due_status(line, today)})
+    transactions = sorted(
+        [{"id": f"disb-{d['transactionNo']}", "date": d["startDate"], "reference": d["transactionNo"], "sanctionNo": d["sanctionNo"],
+          "disbursementNo": d["transactionNo"], "type": "disbursement", "description": "Loan amount paid out to you", "inflow": d["amount"],
+          "outflow": 0, "charged": 0, "currency": d["currency"], "status": "posted", "paymentReference": ""} for d in disbursed]
+        + [{"id": f"pay-{p['receiptId']}", "date": p["paymentDate"], "reference": p["receiptNo"], "sanctionNo": p["sanctionNo"],
+            "disbursementNo": p["disbursementNo"], "type": "reversal" if p["status"] in ("cancelled", "rejected") else "payment",
+            "description": {"pending": "Payment being verified", "rejected": "Payment not accepted", "cancelled": "Payment cancelled"}.get(p["status"], "Payment received"),
+            "inflow": 0, "outflow": p["amount"], "charged": 0, "currency": p["currency"], "status": "posted" if p["status"] == "confirmed" else p["status"],
+            "paymentReference": p["reference"]} for p in payments],
         key=lambda t: str(t["date"] or ""), reverse=True)
+    body.update(finance_figures(sanctions, drawdowns, schedule, payments, transactions, today))
+    body.update({"payments": payments, "schedule": schedule, "transactions": transactions,
+                 "available": {"flows": True, "schedule": True, "payments": True, "allocations": True}})
     return body
-
-
-# ---- documents in SAP DMS (the contract: function GetContent(DocNumber) -> ContentBase64, MimeType, FileName) ----------------------
-
-def decode_content(text):
-    """base64 or base64url (padded or not) from SAP -> bytes; raises SapError when it is not base64."""
-    raw = str(text or "").strip().replace("-", "+").replace("_", "/")
-    try:
-        return base64.b64decode(raw + "=" * (-len(raw) % 4), validate=True)
-    except (binascii.Error, ValueError) as err:
-        raise sap_client.SapError("SAP_BAD_RESPONSE", sap_client.UNAVAILABLE_MESSAGE, 502, "document content is not base64") from err
-
-
-def dms_content(key, doc_number, doc_version="00"):
-    """(bytes, mime type, file name) of one DMS document, read straight from DMS (services/sap_dms.py, GetOriginal). `key` is only the entity the
-    caller found the number on (kept for the callers' signature): DMS does not depend on it. Raises sap_client.SapError."""
-    content, mime, name = sap_dms.get_original(doc_number, doc_version or "00")
-    return content, mime if mime != "application/octet-stream" else "application/pdf", name or f"{doc_number}.pdf"
-
-
-def sanction_documents(vendor_id):
-    """The customer's T015 documents (Sanction / Drawdown memos and agreements) as rows, newest first."""
-    me = customer(vendor_id) or {}
-    sanctions = rows("sanction", customer_filter("sanction", me), select="CompanyCode,SrNo,SanctionNo") if me.get("business_partner") else []
-    found = []
-    for s in sanctions:
-        found += rows("sanction_doc", f"CompanyCode eq {q(s['CompanyCode'])} and SrNo eq {q(s['SrNo'])}", orderby="CreatedDate desc")
-    return found
-
-
-# ---- answering a refused write ------------------------------------------------------------------------------------------------------
-
-def refusal(err, fallback):
-    """(body, status) for a SapError on a customer's write: SAP's own words for a refusal (4xx) the customer may read, the plain
-    `fallback` and 503 for anything that is not the customer's to fix (SAP down, the technical user refused, a bad answer)."""
-    if 400 <= err.status < 500 and err.code not in ("SAP_AUTH", "SAP_NOT_CONFIGURED"):
-        return {"error": err.message or fallback, "code": err.code}, err.status
-    return {"error": fallback}, 503
-
-
-def key_of(item_id):
-    """('1000', '00000012') from a '1000-00000012' id the screens use (company code, serial), or (None, None)."""
-    company, _, serial = str(item_id or "").partition("-")
-    return (company, serial) if company and serial else (None, None)

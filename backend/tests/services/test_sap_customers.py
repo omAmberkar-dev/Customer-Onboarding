@@ -127,3 +127,27 @@ def test_by_email_prefers_the_live_row_over_a_maker_row_with_the_same_address(mo
     monkeypatch.setattr(sap_client, "query", lambda *a, **k: ([maker, live], None))
     found = sap_customers.by_email("A@B.CO", include_secrets=True, include_rejected=True)
     assert found["vendor_id"] == "CR00000076" and found["password_hash"] == "h"
+
+
+def test_partner_by_email_takes_the_single_partner_and_refuses_two(monkeypatch):
+    asked = {}
+
+    def fake_query(service, entity_set, **kwargs):
+        asked.update(kwargs)
+        return [{"RequestID": "1000000045", "BusinessPartner": "700000787"}], None
+
+    monkeypatch.setattr(sap_client, "query", fake_query)
+    assert sap_customers.partner_by_email(" A@B.CO ") == "700000787"
+    assert "Email eq 'a@b.co'" in asked["filter"] and "BusinessPartner ne ''" in asked["filter"]
+    monkeypatch.setattr(sap_client, "query", lambda *a, **k: ([{"BusinessPartner": "1"}, {"BusinessPartner": "2"}], None))
+    assert sap_customers.partner_by_email("a@b.co") is None
+    assert sap_customers.partner_by_email("") is None
+
+
+def test_the_loans_customer_gets_the_partner_of_the_same_email_when_its_own_row_has_none(monkeypatch):
+    from portal.services import sap_loans
+    monkeypatch.setattr(sap_customers, "get", lambda vid, **k: {"vendor_id": vid, "email": "a@b.co", "business_partner": None})
+    monkeypatch.setattr(sap_customers, "partner_by_email", lambda email: "700000787")
+    assert sap_loans.customer("CR1")["business_partner"] == "700000787"
+    monkeypatch.setattr(sap_customers, "get", lambda vid, **k: {"vendor_id": vid, "email": "a@b.co", "business_partner": "5"})
+    assert sap_loans.customer("CR1")["business_partner"] == "5"      # its own partner is kept

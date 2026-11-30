@@ -7,7 +7,7 @@ import { EmptyState } from '../common/Illustration'
 import { SkeletonRegion, SkeletonTable } from '../common/Skeleton'
 import { Drawer, Panel, Unavailable } from '../finance/FinanceUi'
 import { getRefundOptions, submitRefundRequest } from '../../api/vendorApi'
-import { formatDate, formatMoney } from '../../utils/finance'
+import { formatDate, formatMoney, loadFinance } from '../../utils/finance'
 
 const cents = (v) => Math.round((Number(v) || 0) * 100)
 const MAX_NOTE = 500
@@ -99,6 +99,13 @@ function ReceiptOption({ r, on, busy, err, value, onToggle, onAmount }) {
   )
 }
 
+// What the dialog's banner shows for the customer's total outstanding (LAS's summary.outstanding, from the finance answer
+// fetched when the dialog opens). Returns { value, note } to show it, or null to show nothing.
+// TODO(human): implement outstandingOf(finance) below.
+function outstandingOf(finance) {
+  return null
+}
+
 // The Request a Refund dialog:the customer's receipts with what each can refund; pick receipts, adjust amounts, send to LAS.
 export function RequestRefundDialog({ onClose, onSent }) {
   const [load, setLoad] = useState({ loading: true, error: '', data: null })
@@ -114,7 +121,15 @@ export function RequestRefundDialog({ onClose, onSent }) {
       .then((data) => setLoad({ loading: false, error: '', data: data || { receipts: [], unavailable: false } }))
       .catch((err) => setLoad({ loading: false, error: err?.message || 'Your receipts can’t be loaded right now. Please try again.', data: null }))
   }
-  useEffect(() => { fetchOptions() }, [])
+  // The total outstanding is read fresh (not from the shared minute-old cache) so the figure is what the customer owes as they ask.
+  const [finance, setFinance] = useState({ loading: true, data: null })
+  const fetchFinance = () => {
+    setFinance({ loading: true, data: null })
+    loadFinance({ fresh: true })
+      .then((data) => setFinance({ loading: false, data }))
+      .catch(() => setFinance({ loading: false, data: null }))
+  }
+  useEffect(() => { fetchOptions(); fetchFinance() }, [])
 
   const receipts = useMemo(() => (Array.isArray(load.data?.receipts) ? load.data.receipts.filter((r) => Number(r.excess) > 0) : []), [load.data])
   const byId = useMemo(() => new Map(receipts.map((r) => [r.receiptId, r])), [receipts])
@@ -190,7 +205,21 @@ export function RequestRefundDialog({ onClose, onSent }) {
       </>
     )
   }
-  return <Drawer title="Request a Refund" titleId="refund-request-title" wide onClose={() => { if (!busy) onClose() }}>{body}</Drawer>
+  const outstanding = outstandingOf(finance.data)
+  return (
+    <Drawer title="Request a Refund" titleId="refund-request-title" wide onClose={() => { if (!busy) onClose() }}>
+      {outstanding && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#cfe0f5] bg-[#f1f7fe] px-3.5 py-2.5">
+          <span className="text-[12.5px] font-semibold text-navy-900">Total Outstanding on Your Loans</span>
+          <span className="text-right">
+            <b className="text-[15px] tabular-nums text-navy-900">{outstanding.value}</b>
+            {outstanding.note && <span className="block text-[11.5px] text-slate-500">{outstanding.note}</span>}
+          </span>
+        </div>
+      )}
+      {body}
+    </Drawer>
+  )
 }
 
 // The refund the bank approved for this request, if the Refunds list has it: by the request's own id, else the same receipts.

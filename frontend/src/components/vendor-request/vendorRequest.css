@@ -306,6 +306,62 @@
   font-weight: 800;
   vertical-align: 1px;
 }
+/* The customer's name and type on one row: the legal name about 50 characters wide (a longer name scrolls inside its box, and the
+   value itself is never cut), the two short choices beside it. The row wraps on a narrow screen instead of squeezing the fields. */
+.vr-trio {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 12px 18px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.vr-trio > .vr-trio-name {
+  flex: 0 1 26rem;
+  max-width: 100%;
+}
+/* The identity boxes share one width (--vr-box, 16rem, the GSTIN box of the approved reference): GSTIN, PAN, Customer Type and Legal
+   Entity Type. A box with a Verify button beside it gives up width only when the form is too narrow for both. */
+.vr-field.vr-box {
+  --vr-box: 16rem;
+  min-width: 0;
+}
+.vr-field.vr-box div.relative:has(> input.app-field) {
+  flex: 0 1 var(--vr-box);
+  width: var(--vr-box);
+  max-width: 100%;
+}
+.vr-field.vr-box > button {
+  width: var(--vr-box);
+  max-width: 100%;
+}
+.vr-trio > .vr-box {
+  flex: 0 1 var(--vr-box);
+}
+/* Year of Establishment: four digits, so a short box that fits on the Customer Type / Legal Entity Type line. */
+.vr-field.vr-box.vr-year {
+  --vr-box: 10rem;
+}
+.vr-trio > .vr-year {
+  flex: 0 1 10rem;
+}
+/* Customer Information: every box takes the shared width, so the fields are equal in size. A field with a Verify button is its
+   box plus the button, nothing more. Each label is kept to one line, so the boxes in a row start at the same height. */
+.vr-row > .vr-field.vr-box {
+  flex: 0 1 auto;
+  width: auto;
+}
+/* A field with a Verify button / Verified chip beside its box (Udyam, GSTIN, PAN) never shrinks below box + button: the full
+   number stays readable, and the field wraps to the next line instead of squeezing the box. */
+.vr-row > .vr-field.vr-box:has(> .flex) {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+.vr-field.vr-box > label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* Short values keep a short input instead of stretching across their column. */
 .vr-field.vr-narrow > div,
 .vr-field.vr-narrow > button {
@@ -315,6 +371,7 @@
    each as wide as a column of the grid (4 columns, 5 from 1600px). On a narrower screen the row dissolves into the grid's own cells. */
 .vr-row {
   display: flex;
+  flex-wrap: wrap;
   grid-column: 1 / -1;
   gap: 12px 18px;
   align-items: flex-start;
@@ -323,13 +380,10 @@
 .vr-row > .vr-narrow {
   flex: 0 1 14rem;
 }
+/* Each field keeps at least 12rem, so a long label or a Verify button is never squeezed: a field that does not fit wraps to the
+   next line (the row used to shrink its fields, and the Udyam number lost most of its width). Equal fields share the line. */
 .vr-row > .vr-field:not(.vr-narrow) {
-  flex: 0 1 calc((100% - 54px) / 4);
-}
-@media (min-width: 1600px) {
-  .vr-row > .vr-field:not(.vr-narrow) {
-    flex-basis: calc((100% - 72px) / 5);
-  }
+  flex: 1 1 12rem;
 }
 @media (max-width: 1180px) {
   .vr-row {
@@ -913,15 +967,77 @@
   flex: 1;
   min-height: 0;
 }
+/* Pin the request screen to the window: its wrapper takes the space left in the page (a definite size), so the screen and
+   the form inside it cannot grow with their content. Only the form body scrolls; the illustration column stays put. */
+.vendor-workspace:has(> .vr-screen) {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  overflow: hidden;
+}
+.vr-screen {
+  height: 100%;
+  min-height: 0;
+}
+/* The form still scrolls (wheel, trackpad, touch, keyboard) when the step is taller than the window; only its scrollbar is hidden. */
+.vr-body,
+.vr-aside {
+  scrollbar-width: none;
+}
+.vr-body::-webkit-scrollbar,
+.vr-aside::-webkit-scrollbar {
+  display: none;
+}
+.vr-art {
+  z-index: 0;
+}
+.vr-layout > .vr-form {
+  z-index: 1;
+}
 .vr-layout > .vr-form {
   min-width: 0;
+  /* Above the decorative illustration column (z-index 0), so no field can sit under it. */
+  position: relative;
+  z-index: 1;
+}
+/* The Corporate Memphis office illustration: a narrow decorative column on the right of the form, on desktop only. It takes
+   no pointer events and is laid out as its own flex column, so it never shifts or covers a field. */
+.vr-art {
+  display: none;
+  flex: 0 0 18%;
+  min-width: 170px;
+  max-width: 250px;
+  /* Container B: stationary. Its own column outside the form's scrolling area, so it does not move when the form scrolls. */
+  position: relative;
+  align-self: stretch;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  /* No panel of its own: the graphic's edge fades into the form's canvas, so the two read as one surface. */
+  background: transparent;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22%);
+  mask-image: linear-gradient(to right, transparent 0, #000 22%);
+}
+.vr-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+@media (min-width: 1101px) {
+  .vr-art {
+    display: flex;
+  }
 }
 .vr-aside {
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 290px;
-  padding: 18px 16px;
+  /* The tracker is its own layer (z-index 0); the form sits above it (z-index 1) and takes the room the narrower tracker frees. */
+  position: relative;
+  z-index: 0;
+  width: 232px;
+  padding: 16px 12px;
   overflow-y: auto;
   border-right: 1px solid var(--vr-line);
   background: var(--vr-aside-bg);
@@ -1319,8 +1435,8 @@
     font-size: 12px;
   }
   .vr-aside {
-    width: 290px;
-    padding: 12px 14px;
+    width: 232px;
+    padding: 12px 10px;
   }
   .vr-body {
     gap: 8px;
@@ -1674,4 +1790,20 @@
 }
 :root[data-theme="dark"] .vr-screen .vr-aside-steps .done i {
   background: #17304a;
+}
+
+/* Text inputs and dropdown buttons are one control size (2026-11-30, human: the dropdown boxes must match the other fields):
+   the same height, type, padding and border. Phones keep their 44px / 16px rule above. */
+@media (min-width: 681px) {
+  .vr-screen .vr-field input.app-field,
+  .vr-screen .vr-field button.app-field {
+    box-sizing: border-box;
+    height: var(--vr-control-h, 38px);
+    min-height: var(--vr-control-h, 38px);
+    padding: 0 12px;
+    border-width: 1px;
+    border-style: solid;
+    font-size: 13px;
+    line-height: 20px;
+  }
 }

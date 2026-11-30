@@ -74,7 +74,11 @@ def _lit(value):
 
 def _view(row):
     """A T017 row in the shape the documents screens always had; `blob_name` is the DocNumber now."""
-    doc_type = row.get(P_DOC["doc_type_id"]) or ""
+    doc_type = str(row.get(P_DOC["doc_type_id"]) or "").strip()
+    # SAP's type field comes back upper-case ("PAN"), but every id the portal knows is lower-case ("pan"): without this the form's slots
+    # (keyed by id) never match the uploaded list, and a file just uploaded vanished from its row and the preview.
+    if doc_type.lower() in DOCUMENT_TYPES:
+        doc_type = doc_type.lower()
     return {
         "type": doc_type,
         "original_name": row.get(P_DOC["original_name"]) or row.get(P_DOC["file_name"]) or "",

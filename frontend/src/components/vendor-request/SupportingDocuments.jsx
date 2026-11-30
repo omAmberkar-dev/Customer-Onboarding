@@ -12,7 +12,7 @@ import { usePreviewFile } from './usePreviewFile'
 // `files` are this type's picked files that are not uploaded yet (uploading, or failed, see `uploadState`); `existing` are the uploaded ones.
 // `required`: a mandatory type (marked *); `missing`: a mandatory type still without an uploaded file once the customer tried to
 // go on, said under the slot until one is uploaded (LAS, 2026-11-11).
-function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadState = {}, existing = [], onDeleteExisting, onPreview, flag, onConfirm, onUnconfirm, required = false, missing = false, hideHeader = false }) {
+function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadState = {}, existing = [], onDeleteExisting, onPreview, flag, onConfirm, onUnconfirm, required = false, missing = false, hideHeader = false, dock = false, controlRef = null }) {
   const inputRef = useRef(null)
   // A returned application takes only the documents LAS asked for (its flag); the rest can be viewed, not replaced or removed.
   const { restrict } = useFlags()
@@ -63,6 +63,9 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
     setProblem('')
     onRemovePicked(type.key, file)
   }
+
+  // The preview panel beside the list drives this slot (its Change button and its drop zone) when the upload button is docked there.
+  if (controlRef) controlRef.current = { pick: () => inputRef.current?.click(), addFiles }
 
   return (
     <div id={`doc-${type.key}`} data-missing={missing || undefined} className={`flex h-full min-w-0 flex-col ${hideHeader ? '' : 'rounded-lg border bg-white px-2.5 py-2'} ${flag?.status === 'open' || missing ? 'rounded-lg border border-red-300 bg-red-50/40 p-2' : hideHeader ? '' : 'border-slate-200'}`}>
@@ -185,7 +188,7 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
         </ul>
       )}
 
-      {(!full || type.max === 1) && !locked && (
+      {(!full || type.max === 1) && !locked && !dock && (
         <button
           type="button"
           disabled={busy}
@@ -272,9 +275,11 @@ function InlinePreview({ item }) {
 // the six types. With one, a section per group (the entity's own documents, the authorised signatory's KYC, banking and tax, ...), each
 // row a slot: the document type for that group's holder. `required` marks what the group needs; the bank's own field investigation
 // report is never the customer's to give.
-function buildSections(checklist, required) {
+// Each group is one holder: the company, each director or partner (named, with their PAN), and banking. Without a checklist the holder of
+// a file is not known yet (the legal entity type decides the groups), so the types stay one flat list, with a note saying why.
+function buildSections(checklist, required, people = []) {
   if (!checklist?.groups?.length) {
-    return [{ id: 'all', title: '', note: '', rows: documentTypes.map((type) => ({ key: type.key, type, required: required.includes(type.key) })) }]
+    return [{ id: 'all', title: 'Choose the legal entity type on the first step to see each document under its company or person', note: '', rows: documentTypes.map((type) => ({ key: type.key, type, required: required.includes(type.key) })) }]
   }
   return checklist.groups.map((group) => {
     const slot = (type, label, isRequired, hint = '') => ({ key: slotKey(type, group.holder), type: { ...typeMeta(type), key: slotKey(type, group.holder), label: label || typeMeta(type).label, hint: hint || typeMeta(type).hint }, required: isRequired })
@@ -288,12 +293,16 @@ function buildSections(checklist, required) {
     const note = group.mode === 'anyOf' ? group.note || `Any ${group.need} of these`
       : group.mode === 'coverage' ? (openAttributes.length ? `${coverageNote}. Still needed: ${openAttributes.map((attribute) => attribute.label).join(', ')}: upload any one of the documents marked Needed.` : coverageNote)
         : group.note || ''
-    return { id: group.id, title: group.title, note, satisfied: group.satisfied, rows }
+    // A key individual's group names the person and their PAN, so two PAN cards never look alike.
+    const pan = group.holder?.startsWith('ki:') ? group.holder.slice(3) : ''
+    const person = pan ? people.find((item) => String(item.pan || '').trim().toUpperCase() === pan) : null
+    const title = person ? `${group.title}: ${person.name || 'name not entered yet'} · PAN ${pan}` : group.title
+    return { id: group.id, title, note, satisfied: group.satisfied, rows }
   })
 }
 
-export default function SupportingDocuments({ documents, onPick, onRemovePicked, onRetry, uploadState = {}, uploading = false, existing = {}, onDeleteExisting, flags = {}, onConfirm, onUnconfirm, required = [], missing = [], checklist = null }) {
-  const sections = useMemo(() => buildSections(checklist, required), [checklist, required])
+export default function SupportingDocuments({ documents, onPick, onRemovePicked, onRetry, uploadState = {}, uploading = false, existing = {}, onDeleteExisting, flags = {}, onConfirm, onUnconfirm, required = [], missing = [], checklist = null, people = [] }) {
+  const sections = useMemo(() => buildSections(checklist, required, people), [checklist, required, people])
   const allRows = sections.flatMap((section) => section.rows)
   const [activeKey, setActiveKey] = useState(documentTypes[0].key)
   const [previewId, setPreviewId] = useState(null)
@@ -301,6 +310,11 @@ export default function SupportingDocuments({ documents, onPick, onRemovePicked,
   const active = (allRows.find((row) => row.key === activeKey) || allRows[0]).type
   const activeItems = items.filter((item) => item.type === active.key)
   const shown = activeItems.find((item) => item.id === previewId) || activeItems[0] || null
+  // The upload lives in the preview panel: a click or a drop there adds the file, and Change (or Add Another File) sits on top of it.
+  const slotRef = useRef(null)
+  const { restrict } = useFlags()
+  const activeFull = active.max > 1 && (existing[active.key] || []).length + (documents[active.key] || []).length >= active.max
+  const canAdd = !(restrict && !flags[active.key]) && !activeFull
   const rowOf = ({ type, required: isRequired }) => {
     const picked = documents[type.key] || []
     const uploaded = existing[type.key] || []
@@ -360,6 +374,8 @@ export default function SupportingDocuments({ documents, onPick, onRemovePicked,
             <DocumentSlot
               key={active.key}
               hideHeader
+              dock
+              controlRef={slotRef}
               type={active}
               files={documents[active.key] || []}
               onPick={onPick}
@@ -393,7 +409,35 @@ export default function SupportingDocuments({ documents, onPick, onRemovePicked,
               ))}
             </div>
           )}
-          <InlinePreview item={shown} />
+          <div
+            className="relative flex min-h-72 flex-1 flex-col"
+            onDragOver={(event) => { if (canAdd) event.preventDefault() }}
+            onDrop={(event) => { if (canAdd) { event.preventDefault(); slotRef.current?.addFiles(event.dataTransfer.files) } }}
+          >
+            {shown ? <InlinePreview item={shown} /> : (
+              <button
+                type="button"
+                disabled={!canAdd}
+                onClick={() => slotRef.current?.pick()}
+                className="grid min-h-72 flex-1 place-items-center rounded-lg border border-dashed border-[#c5d5e5] bg-[#fafcfe] p-6 text-center transition hover:border-[#b7d4f5] hover:bg-[#e8f1fc]/40 disabled:cursor-not-allowed"
+              >
+                <span>
+                  <UploadCloud size={28} className="mx-auto text-brand-600" aria-hidden="true" />
+                  <span className="mt-2 block text-[13px] font-bold text-brand-700">Click or Drag a File</span>
+                  <span className="block text-[12px] text-slate-500">PDF, JPG or PNG, up to 5 MB</span>
+                </span>
+              </button>
+            )}
+            {shown && canAdd && (
+              <button
+                type="button"
+                onClick={() => slotRef.current?.pick()}
+                className="absolute right-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-md border border-brand-600 bg-white px-3 py-1.5 text-[12px] font-bold text-brand-700 shadow-sm transition hover:bg-brand-50"
+              >
+                <UploadCloud size={14} aria-hidden="true" /> {active.max > 1 ? 'Add Another File' : 'Change'}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </FormSection>

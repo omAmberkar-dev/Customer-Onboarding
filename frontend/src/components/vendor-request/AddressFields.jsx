@@ -43,7 +43,7 @@ export default function AddressFields({ prefix, register, errors, watch, setValu
         required
       />
       <Input
-        className="vr-field"
+        className="vr-field vr-narrow"
         label="District / County"
         name={districtName}
         register={register}
@@ -51,7 +51,7 @@ export default function AddressFields({ prefix, register, errors, watch, setValu
         required
       />
       <Input
-        className="vr-field"
+        className="vr-field vr-narrow"
         label="City"
         name={cityName}
         register={register}
@@ -59,7 +59,7 @@ export default function AddressFields({ prefix, register, errors, watch, setValu
         required
       />
       <SelectMenu
-        className="vr-field"
+        className="vr-field vr-narrow"
         label="State"
         name={`${prefix}State`}
         register={register}

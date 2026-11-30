@@ -99,8 +99,9 @@ function CollateralRequests({ items }) {
 // Collateral health near the top of Application & Sanction: what the pledged securities are worth against the loan.
 export function CollateralHealth({ journey }) {
   const summary = collateralHealth(journey)
-  // Nothing pledged yet: no health KPIs. They appear once LAS shows a pledge. (If LAS couldn't read collateral at all, the notice stays.)
-  if (summary && !hasPledgedCollateral(journey)) {
+  // Nothing pledged yet: no Collateral Health card at all, and no "can't be loaded" notice either (2026-11-30, human). The KPIs appear
+  // once LAS shows a pledge; only then does a failed collateral read show the notice.
+  if (!hasPledgedCollateral(journey)) {
     return journey?.collateralRequests?.length ? (
       <section aria-labelledby="collateral-health-title" className={`${card} min-w-0 px-5 py-4`}>
         <h2 id="collateral-health-title" className="sr-only">Collateral Health</h2>

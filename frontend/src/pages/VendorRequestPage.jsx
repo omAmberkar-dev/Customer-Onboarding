@@ -518,7 +518,8 @@ export default function VendorRequestPage() {
             onConfirm={confirmDocument}
             onUnconfirm={unconfirmDocument}
             required={shownRequired}
-            checklist={values.vendorType === 'Organization' && values.legalEntityType ? checklist : null}
+            checklist={checklist}
+            people={values.keyIndividuals}
             missing={documentsTried ? missingDocuments : []}
           />
         </div>
@@ -570,7 +571,7 @@ export default function VendorRequestPage() {
             <StepAside step={step} flaggedSteps={flaggedSteps} onSelect={goToStep} values={values} />
             <form className="vr-form" onSubmit={submitRequest} noValidate>
               <div ref={bodyRef} className="vr-body">
-                {rejection && <ReturnedBanner rules={fieldRules} rejection={rejection} items={flaggedItems} onGo={(item) => goToItem(item)} history={correctionHistory} />}
+                {rejection &&<ReturnedBanner rules={fieldRules} rejection={rejection} items={flaggedItems} onGo={(item) => goToItem(item)} history={correctionHistory} />}
                 {attempted && errorCount > 0 && (
                   <div role="alert" className="vr-alert">
                     <AlertCircle size={16} />
@@ -612,6 +613,11 @@ export default function VendorRequestPage() {
                 </footer>
               )}
             </form>
+            {/* Container B: the static illustration. Its own column on the right, outside the form's scrolling area, so it never moves
+                with the form. Decorative: pointer-events none; hidden below 1101px. */}
+            <div className="vr-art" aria-hidden="true">
+              <img src="/vr-office-illustration.png" alt="" draggable={false} />
+            </div>
             </div>
           </section>
         </PageContainer>

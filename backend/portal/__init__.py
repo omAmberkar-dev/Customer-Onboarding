@@ -59,7 +59,7 @@ def create_app():
         # App Service terminates TLS and forwards: the client's address and scheme come from its X-Forwarded-* headers
         # (the login lockout and the agreement signature record the client IP).
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
-    CORS(app, origins=settings.cors_origins)
+    CORS(app, origins=settings.cors_origins, supports_credentials=True)  # the remember-me cookie crosses from the app to the API
 
     _wire(settings)
     for blueprint in _blueprints():

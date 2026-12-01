@@ -137,6 +137,15 @@ export default function VendorProfilePanel({ open, onClose, profile, onProfileRe
                   </div>
                 )}
 
+                <section aria-labelledby="profile-overview">
+                  <h3 id="profile-overview" className="mb-2 text-sm font-extrabold text-navy-950">Account Overview</h3>
+                  <dl className="grid gap-1.5 rounded-lg border border-[#dce5ef] bg-[#f7f9fc] px-3 py-2.5 text-[12.5px]">
+                    <div className="flex justify-between gap-3"><dt className="text-slate-500">Customer ID</dt><dd className="font-semibold text-navy-900">{profile.vendor_id ?? '—'}</dd></div>
+                    <div className="flex items-center justify-between gap-3"><dt className="text-slate-500">Account Status</dt><dd><span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11.5px] font-bold text-emerald-800">Active</span></dd></div>
+                    <div className="flex justify-between gap-3"><dt className="text-slate-500">Customer Since</dt><dd className="font-semibold text-navy-900">{profile.created_at ? new Date(profile.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</dd></div>
+                  </dl>
+                </section>
+
                 {sections.map(({ title, icon: Icon, fields }) => (
                   <section key={title}>
                     <h3 className="flex items-center gap-2 border-b border-slate-100 pb-1.5 text-[13px] font-bold text-navy-900">

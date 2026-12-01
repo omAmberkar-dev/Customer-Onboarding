@@ -82,13 +82,43 @@ def issue_token(vendor_id, email):
     return _serializer.dumps({"vid": str(vendor_id), "email": email})
 
 
+# The remember-me cookie: set at sign-in, read by the installed app to resume its session without typing the password again.
+REMEMBER_COOKIE = "cs_session"
+REMEMBER_MAX_AGE_SECONDS = 30 * 24 * 60 * 60
+
+
+def _cookie_options():
+    # Secure unless SESSION_COOKIE_SECURE=0 (local http only). SameSite Lax by default; set SESSION_COOKIE_SAMESITE=None
+    # when the app and the API are on different sites (then Secure is required).
+    return {"httponly": True, "secure": os.getenv("SESSION_COOKIE_SECURE", "1") != "0",
+            "samesite": os.getenv("SESSION_COOKIE_SAMESITE", "Lax"), "path": "/"}
+
+
+def set_remember_cookie(response, vendor_id, email):
+    response.set_cookie(REMEMBER_COOKIE, issue_token(vendor_id, email), max_age=REMEMBER_MAX_AGE_SECONDS, **_cookie_options())
+    return response
+
+
+def clear_remember_cookie(response):
+    response.delete_cookie(REMEMBER_COOKIE, **_cookie_options())
+    return response
+
+
 def _token(max_age=TOKEN_MAX_AGE_SECONDS):
-    """(payload, issued_at as epoch seconds) of a valid bearer token, or (None, None)."""
+    """(payload, issued_at as epoch seconds) of a valid session token, or (None, None).
+
+    The token comes from the Authorization header (this tab's session, 12 hours), or else from the remember-me cookie
+    (the installed app's session, 30 days). The cookie is HttpOnly: scripts cannot read it, the browser sends it."""
     header = request.headers.get("Authorization", "")
-    if not header.lower().startswith("bearer "):
+    if header.lower().startswith("bearer "):
+        raw = header[7:].strip()
+    else:
+        raw = request.cookies.get(REMEMBER_COOKIE, "")
+        max_age = REMEMBER_MAX_AGE_SECONDS
+    if not raw:
         return None, None
     try:
-        payload, issued = _serializer.loads(header[7:].strip(), max_age=max_age, return_timestamp=True)
+        payload, issued = _serializer.loads(raw, max_age=max_age, return_timestamp=True)
     except (BadSignature, SignatureExpired):
         return None, None
     if not isinstance(payload, dict) or not payload.get("vid"):

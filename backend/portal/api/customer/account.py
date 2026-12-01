@@ -68,7 +68,7 @@ def login_vendor():
             return jsonify({"error": "Your application was not approved.", "code": "application_rejected"}), 403
         if vendors.needs_upgrade(stored_hash):
             _upgrade_hash(vendor, password)
-        return jsonify(
+        response = jsonify(
             {
                 "message": "Login successful",
                 "vendor_id": vendor["vendor_id"],
@@ -77,7 +77,8 @@ def login_vendor():
                 "stage": stage,
                 "token": auth.issue_token(vendor["vendor_id"], vendor["email"]),
             }
-        ), 200
+        )
+        return auth.set_remember_cookie(response, vendor["vendor_id"], vendor["email"]), 200
     except sap_client.SapError as err:
         return auth.error_response(err)
 
@@ -137,6 +138,23 @@ def change_vendor_password():
         auth.clear_login_failures(email, auth.PASSWORD_CHANGE)
         sap_customers.patch(vendor_id, {}, row.get("etag") or "*",
                             secrets={"password_hash": vendors.hash_password(new), "password_changed_at": _now_iso()})
-        return jsonify({"message": "Your password has been changed.", "token": auth.issue_token(vendor_id, email)}), 200
+        response = jsonify({"message": "Your password has been changed.", "token": auth.issue_token(vendor_id, email)})
+        return auth.set_remember_cookie(response, vendor_id, email), 200
     except sap_client.SapError as err:
         return auth.error_response(err)
+
+
+@bp.post("/vendors/session/resume")
+@auth.vendor_required()
+def resume_session():
+    """The installed app's start: the remember-me cookie signs the customer in again. Answers the same as sign-in, with a fresh tab token."""
+    vendor = g.vendor
+    response = jsonify({"vendor_id": vendor["vendor_id"], "email": vendor["email"], "status": vendor["status"], "stage": vendor["stage"],
+                        "token": auth.issue_token(vendor["vendor_id"], vendor["email"])})
+    return auth.set_remember_cookie(response, vendor["vendor_id"], vendor["email"]), 200
+
+
+@bp.post("/vendors/session/end")
+def end_session():
+    """Sign out: the remember-me cookie is cleared, so the installed app asks for the password next time."""
+    return auth.clear_remember_cookie(jsonify({"message": "Signed out."})), 200

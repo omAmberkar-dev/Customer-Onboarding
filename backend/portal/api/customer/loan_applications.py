@@ -25,10 +25,11 @@ Customer routes (signed in, active):
 PROVISIONAL: the T001/T003 property names, the form's lookups (sap_loans.SERVICES security / collateral_type), the company code (SAP_COMPANY_CODE,
 else the code of the customer's earlier sanctions) and the T024/T025 entities are assumptions until the SAP services are built.
 """
+import calendar
 import logging
 import os
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, g, jsonify, request
@@ -193,6 +194,23 @@ def _company_code(customer, existing):
     return code
 
 
+DEFAULT_TENURE_MONTHS = 36  # the facility runs 36 months from its start date unless LAS's maker sets another end date
+
+
+def default_end_date(start):
+    """The last day of a 36-month facility starting on `start`: the same day 36 months later, less a day (1 Dec 2026 -> 30 Nov 2029, as LAS's
+    maker sets it on 9990-10000299). A start on the 29th-31st lands on the last day of a shorter month."""
+    month = start.month - 1 + DEFAULT_TENURE_MONTHS
+    year, month = start.year + month // 12, month % 12 + 1
+    later = date(year, month, min(start.day, calendar.monthrange(year, month)[1]))
+    return later - timedelta(days=1)
+
+
+def _currency(customer):
+    """The application's currency is the customer's own, from the customer master (T009 Currency); INR only when the record has none."""
+    return str(customer.get("currency") or "").strip().upper() or "INR"
+
+
 def sap_body(customer, values, company_code):
     """The T001 row (LasSanction) with its T003 collateral lines (navigation _Collateral) for a checked application.
 
@@ -200,21 +218,37 @@ def sap_body(customer, values, company_code):
     business partner in CustomerCode) and the lines hang under `_Collateral` with Security, Quantity, CollateralValue and LtvPct only (no
     ProductType, no `CollateralLines`). The earlier body used those names, so SAP refused every application. LoanType is LAS, as the
     applications LAS's own maker creates; the customer type is SAP's upper-case word."""
-    lines = []
+    currency = _currency(customer)
+    lines, total_value, total_max = [], Decimal("0"), Decimal("0")
     for l in values["lines"]:
-        line = {"Security": l["securityId"], "Quantity": str(l["quantity"])}
+        line = {"Security": l["securityId"], "Quantity": float(l["quantity"])}
         if l.get("collateralValue") is not None:
-            line["CollateralValue"] = str(l["collateralValue"])
+            # An amount goes with its currency (SAP: "Together with property 'CollateralValue' also property 'Currency' needs to be provided").
+            line["CollateralValue"], line["Currency"] = float(l["collateralValue"]), currency
         if l.get("ltvPercent") is not None:
-            line["LtvPct"] = str(l["ltvPercent"])
+            line["LtvPct"] = float(l["ltvPercent"])
+        if l.get("collateralValue") is not None and l.get("ltvPercent") is not None:
+            # The line's maximum loan: quantity x unit value x LTV / 100. SAP stores 0 when it is not sent, and then LAS's maker cannot send the
+            # application to the checker (its maximum loan is below the amount asked for). The unit value is what T003 holds as CollateralValue.
+            worth = Decimal(str(l["quantity"])) * Decimal(str(l["collateralValue"]))
+            maximum = (worth * Decimal(str(l["ltvPercent"])) / 100).quantize(Decimal("0.01"))
+            line["MaxLoanAmount"] = float(maximum)
+            total_value, total_max = total_value + worth, total_max + maximum
         lines.append(line)
-    return {
+    body = {
         "CompanyCode": company_code, "CustomerCode": customer["business_partner"], "CustomerName": customer.get("vendor_legal_name") or "",
         "CustomerType": str(customer.get("vendor_type") or "").upper(), "LoanType": "LAS", "ProposalDate": date.today().isoformat(),
-        "StartDate": values["start_date"].isoformat(), "RequestedAmount": str(values["sanction_amount"]),
-        "PenalInterest": str(values["penal_interest"]), "Currency": "INR", "Status": "01", "Remark": values.get("remarks") or "",
+        "StartDate": values["start_date"].isoformat(), "EndDate": default_end_date(values["start_date"]).isoformat(),
+        "RequestedAmount": float(values["sanction_amount"]), "PenalInterest": float(values["penal_interest"]), "Currency": currency, "Status": "01", "Remark": values.get("remarks") or "",
         "_Collateral": lines,
     }
+    if total_max > 0 and total_value > 0:
+        # The header carries the totals, as LAS's own maker leaves them: the maximum loan over all lines, the collateral's total value and the
+        # LTV that follows from the two (10000299 and 10000271 in SAP: 165500 / 50 / 82750 for one line of 100 x 1655 at 50%).
+        body["MaxLoanAmount"] = float(total_max)
+        body["CollateralValue"] = float(total_value.quantize(Decimal("0.01")))
+        body["LtvPct"] = float((total_max / total_value * 100).quantize(Decimal("0.01")))
+    return body
 
 
 def _audit(action, application_id, detail):
@@ -318,14 +352,20 @@ def _submitted_stamp(value):
 def origin_rows(customer, values, company, serial, submitted_at=None):
     """The T050 loan-request row and its T051 collateral rows for a checked application, under the T001 key (company_code + sr_no). The form has
     no purpose, tenure or form of financing, so those T050 fields are not sent."""
+    # Decimals go as JSON numbers: SAP's V4 JSON parser refuses them as strings ("CX_SXML_PARSE_ERROR: Error while parsing an XML stream",
+    # live 2026-12-01; the same header with numbers was accepted).
     head = {
         "CompanyCode": company, "SrNo": serial, "CustomerId": str(customer["vendor_id"]),
-        "SubmittedAt": _submitted_stamp(submitted_at), "RequestedAmount": str(values["sanction_amount"]),
-        "Currency": "INR", "StartDateCust": values["start_date"].isoformat(), "PenalInterestCust": str(values["penal_interest"]),
+        "SubmittedAt": _submitted_stamp(submitted_at), "RequestedAmount": float(values["sanction_amount"]),
+        "Currency": _currency(customer), "StartDateCust": values["start_date"].isoformat(), "PenalInterestCust": float(values["penal_interest"]),
         "Remarks": values.get("remarks") or "",
     }
-    lines = [{"CompanyCode": company, "SrNo": serial, "LineNo": f"{number:03d}", "ProductType": line["productType"], "SecurityId": line["securityId"],
-              "Quantity": str(line["quantity"])} for number, line in enumerate(values["lines"], start=1)]
+    lines = []
+    for number, line in enumerate(values["lines"], start=1):
+        row = {"CompanyCode": company, "SrNo": serial, "LineNo": f"{number:03d}", "SecurityId": line["securityId"], "Quantity": float(line["quantity"])}
+        if line.get("productType"):  # T003 has no product type, so a repaired line may have none: it is left out, not sent as null
+            row["ProductType"] = line["productType"]
+        lines.append(row)
     return head, lines
 
 
@@ -360,10 +400,16 @@ def repair_origin(customer, row):
     if not company or not serial:
         return False
     key = f"CompanyCode eq {sap_loans.q(company)} and SrNo eq {sap_loans.q(serial)}"
-    if sap_loans.rows("origin", key, top=1):
+    has_head = bool(sap_loans.rows("origin", key, top=1))
+    if has_head and sap_loans.rows("origin_line", key, top=1):
         return False
     lines = sap_loans.rows("sanction_line", key, top=MAX_LINES)
-    write_origin(customer, _values_of_sanction(row, lines), company, serial, submitted_at=str(row.get("ProposalDate") or "") or None)
+    values = _values_of_sanction(row, lines)
+    if has_head:  # the T050 header was written but its T051 lines were not: only the lines are missing
+        for line in origin_rows(customer, values, company, serial)[1]:
+            sap_loans.post("origin_line", line)
+    else:
+        write_origin(customer, values, company, serial, submitted_at=str(row.get("ProposalDate") or "") or None)
     log.info("LOAN_APPLICATION_ORIGIN_REPAIRED vendor=%s id=%s-%s", customer.get("vendor_id"), company, serial)
     return True
 
@@ -382,12 +428,18 @@ def create_application(vendor_id, data):
         if not customer.get("business_partner"):
             return {"error": NOT_SET_UP}, 422
         existing = _own_rows(customer)
-        pending = [r for r in existing if sap_loans.sanction_item(r)["status"] == "01"]
-        if pending:
-            repair_origin(customer, pending[0])   # an application whose T050 write failed earlier is completed here, then reported as pending
-            return {"error": "You already have a loan application pending."}, 409
+        # A new application is allowed while others are Pending (the customer's own rule, 2026-11-26; the screen already allows it). Any
+        # pending application whose T050 write failed earlier is completed first, best effort: it must not stop the new one.
+        for row in (r for r in existing if sap_loans.sanction_item(r)["status"] == "01"):
+            try:
+                repair_origin(customer, row)
+            except sap_client.SapError as err:
+                log.warning("LOAN_APPLICATION_ORIGIN_REPAIR_FAILED vendor=%s id=%s-%s: %s", vendor_id, row.get("CompanyCode"), row.get("SrNo"), err.code)
         company = _company_code(customer, existing)
-        created = sap_loans.post("sanction", sap_body(customer, values, company))
+        body = sap_body(customer, values, company)
+        log.info("LOAN_APPLICATION_BODY vendor=%s requested=%s max=%s value=%s ltv=%s currency=%s lines=%s", vendor_id, body["RequestedAmount"], body.get("MaxLoanAmount"),
+                 body.get("CollateralValue"), body.get("LtvPct"), body["Currency"], body["_Collateral"])
+        created = sap_loans.post("sanction", body)
         created_key = (created.get("CompanyCode") or company, created.get("SrNo")) if isinstance(created, dict) else (company, None)
         if created_key[1]:
             try:

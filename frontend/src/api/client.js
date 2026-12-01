@@ -23,6 +23,7 @@ export async function authFetch(path, options = {}) {
   const token = sessionToken()
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
+    credentials: 'include', // the remember-me cookie (HttpOnly) travels with the request
     headers: { ...options.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
   })
   if (response.status === 401 && token) {

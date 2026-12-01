@@ -15,6 +15,7 @@ vi.mock('../api/vendorApi', async (importOriginal) => (await import('../test/ven
   getVendorProfile: vi.fn(async () => ({ vendor_id: 85, name: 'Neekhat A', stage: 'active' })),
   getMyLoans: vi.fn(),
   getMyFinance: vi.fn(),
+  getMyLoanApplications: vi.fn(async () => ({ applications: [], lasUnavailable: false })),
   getMyNotifications: vi.fn(),
   fetchLoanDocumentUrl: vi.fn(async () => 'blob:loan-document'),
   downloadLoanDocument: vi.fn(async () => {}),
@@ -32,6 +33,9 @@ const LAS_JOURNEY = {
   invoices: [],
 }
 
+// The application that became sanction 100411 (LAS's application list, as the customer sees it).
+const APPLICATION = { id: '1000-11', sanctionNo: '100411', requestedAmount: 5000000, currency: 'INR', status: '02', decisionRemark: '', tenureMonths: 36, startDate: '2026-09-01', endDate: '2099-08-31', submittedAt: '2026-08-20', penalInterest: 18, collateral: [], lasCollateral: [] }
+
 async function renderLoans() {
   // The session lives in this tab's sessionStorage (AuthContext), not localStorage.
   sessionStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 85, token: 't' }))
@@ -44,6 +48,7 @@ const phase = (title) => screen.getAllByRole('heading', { level: 3 }).find((h) =
 beforeEach(() => {
   api.getMyLoans.mockResolvedValue(LAS_JOURNEY)
   api.getMyFinance.mockResolvedValue(FINANCE)
+  api.getMyLoanApplications.mockResolvedValue({ applications: [APPLICATION], lasUnavailable: false })
   api.getMyNotifications.mockResolvedValue(NOTIFICATIONS)
 })
 afterEach(() => { cleanup(); sessionStorage.clear(); vi.clearAllMocks(); clearFinanceCache() })
@@ -66,35 +71,35 @@ describe('Loan tracker', () => {
   })
 })
 
-describe('Your sanctions', () => {
-  const sanctions = () => screen.getByRole('table', { name: 'Your sanctions' })
+describe('My loan applications, with their sanctions’ figures', () => {
+  const table = () => screen.getByRole('table', { name: 'My loan applications' })
+  const row = () => within(table()).getByText('100411').closest('tr')
 
-  it('lists each approved sanction with its ID, sanctioned, utilised and outstanding amounts and its drawdowns', async () => {
+  it('shows the facility figures and drawdowns on the sanction’s row', async () => {
     await renderLoans()
-    const [row] = within(sanctions()).getAllByRole('row').slice(1)
-    const cells = within(row).getAllByRole('cell').map((c) => c.textContent)
-    expect(cells.slice(0, 5)).toEqual(['100411', '₹50,00,000.00', '₹10,00,000.00', '₹10,00,000.00', '₹10,00,000.00'])
-    expect(within(row).getByRole('link', { name: '23000068, Request 502, Request 503' }).getAttribute('href')).toBe('/drawdowns')
+    const cells = within(row()).getAllByRole('cell').map((c) => c.textContent)
+    expect(cells.join('|')).toContain('₹10,00,000.00')
+    expect(row().textContent).toContain('23000068')
   })
 
   it('says the outstanding can’t be shown when LAS could not work it out, never ₹0', async () => {
     api.getMyFinance.mockResolvedValue({ ...FINANCE, facilities: [{ ...FINANCE.facilities[0], outstandingPrincipal: null }] })
     await renderLoans()
-    const [row] = within(sanctions()).getAllByRole('row').slice(1)
-    expect(within(row).getByText('Can’t Be Shown')).toBeTruthy()
-    expect(within(row).queryByText('₹0.00')).toBeNull()
+    expect(within(row()).getByText('Can’t Be Shown')).toBeTruthy()
+    expect(within(row()).queryByText('₹0.00')).toBeNull()
   })
 
   it('keeps the Sanction Memo here; the Drawdown Memo is on the drawdown page', async () => {
     await renderLoans()
-    expect(screen.getByRole('button', { name: 'Download Sanction Memo' })).toBeTruthy()
+    expect(within(row()).getByRole('button', { name: 'View memo' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Download Drawdown Memo' })).toBeNull()
   })
 
-  it('says the sanction figures can’t be shown when the finance cannot be loaded', async () => {
+  it('still lists the applications when the finance figures cannot be loaded, and shows no zero for them', async () => {
     api.getMyFinance.mockRejectedValue(new Error('down'))
     await renderLoans()
-    expect(screen.getByText(/Your facility figures can’t be shown right now/)).toBeTruthy()
+    expect(within(row()).getByText('100411')).toBeTruthy()
+    expect(within(row()).queryByText('₹0.00')).toBeNull()
   })
 })
 
@@ -108,14 +113,9 @@ describe('Collateral on Application & Sanction', () => {
     const strip = screen.getByRole('region', { name: /^Collateral Health/ })
     expect(strip.querySelector('[data-health]').textContent).toBe('Margin call')
     expect(within(strip).getByRole('list', { name: 'Collateral Requests' })).toBeTruthy()
-    expect(screen.getAllByRole('table', { name: 'Collateral' })).toHaveLength(1)
-    // The Collateral table is wide (a minimum width), so the card that holds it must stay within its own column of the Sanctions / Drawdowns / Invoices
-    // row and let the table scroll sideways inside it: a bare grid's automatic column grew to the table and the card ran over the Drawdowns column.
-    const column = screen.getByRole('table', { name: 'Collateral' }).closest('section')
-    expect(column.className).toMatch(/\bmin-w-0\b/)
-    expect(column.querySelector(':scope > div').className).toMatch(/\bgrid-cols-1\b/)
-    expect(column.querySelector(':scope > div').className).toMatch(/\bmin-w-0\b/)
-    expect(screen.getByRole('table', { name: 'Collateral' }).parentElement.className).toMatch(/\boverflow-x-auto\b/)
+    // The sanction's collateral sits under the application's Details.
+    fireEvent.click(screen.getByRole('button', { name: /Details of application 1000-11/ }))
+    expect(screen.getAllByRole('table', { name: 'Sanction collateral' })).toHaveLength(1)
   })
 
   it('an older LAS without collateral keys: the page still renders and shows no Collateral Health card', async () => {

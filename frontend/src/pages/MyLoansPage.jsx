@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, FileCheck2, RefreshCw } from 'lucide-react'
+import { ArrowLeft, RefreshCw } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/common/Button'
@@ -9,11 +9,9 @@ import { Bone, SkeletonCard, SkeletonKpis, SkeletonRegion, SkeletonTable } from 
 import { Illustration } from '../components/common/Illustration'
 import LifecycleTrack from '../components/loans/LifecycleTrack'
 import { SANCTION_STAGES, sanctionRacers } from '../utils/loanTrack'
-import FacilitiesPanel from '../components/loans/FacilitiesPanel'
 import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
 import LoanApplications from '../components/loans/LoanApplications'
 import { CollateralHealth } from '../components/loans/Collateral'
-import { SanctionCard } from '../components/loans/LoanCards'
 import { getMyLoans } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
 import useAutoRefresh from '../hooks/useAutoRefresh'
@@ -39,22 +37,6 @@ function EmptyState({ active, stage }) {
           <ArrowLeft size={16} /> Back to my application
         </Link>
       )}
-    </section>
-  )
-}
-
-// A titled list of cards, or a line saying there are none yet.
-function Section({ icon: Icon, title, items, empty, notice, children }) {
-  return (
-    <section aria-labelledby={`loans-${title}`} className="min-w-0">
-      <h2 id={`loans-${title}`} className="mb-1.5 flex items-center gap-2 px-1 text-[13px] font-extrabold text-[#243e58]">
-        <Icon size={16} className="text-brand-600" /> {title}
-        {items.length > 0 && <span className="rounded-full bg-[#e8f1fc] px-2 py-0.5 text-[11px] font-bold text-brand-700">{items.length}</span>}
-      </h2>
-      {notice && <p role="status" className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{notice}</p>}
-      {/* One column that may shrink to its third of the row (grid-cols-1 is minmax(0, 1fr); a bare grid's automatic column grows to its widest
-          content, the Collateral table, and the card ran over the next column). The table then scrolls sideways inside its own card. */}
-      {items.length ? <div className="grid min-w-0 grid-cols-1 gap-2">{children}</div> : <p className={`${card} px-3.5 py-3 text-xs text-slate-500`}>{empty}</p>}
     </section>
   )
 }
@@ -136,14 +118,10 @@ export default function MyLoansPage() {
               <LifecycleTrack label="Application to Sanction" stages={SANCTION_STAGES} racers={sanctionRacers(journey)} empty="No application yet." />
               <div id="loans-collateral" className="rounded-[10px]"><CollateralHealth journey={journey} /></div>
               {/* Applications the customer starts here (loan_applications.py); the backend accepts them from active customers. */}
-              {active && <LoanApplications sanctions={journey.sanctions} />}
-              <FacilitiesPanel />
+              {active && <LoanApplications sanctions={journey.sanctions} onViewDocument={setViewing} />}
 
               <div className="grid min-w-0 gap-5">
                 {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 xl:col-span-3">{error}</p>}
-                <Section icon={FileCheck2} title="Sanctions" items={journey.sanctions} empty="No Sanctions Yet.">
-                  {journey.sanctions.map((s) => <div key={s.id} id={`loans-sanction-${s.id}`} className="rounded-[10px]"><SanctionCard sanction={s} onView={setViewing} /></div>)}
-                </Section>
               </div>
             </div>
           )}

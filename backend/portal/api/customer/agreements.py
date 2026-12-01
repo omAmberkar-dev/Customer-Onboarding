@@ -382,10 +382,31 @@ def sign(agreement_id):
             return _err(409, code, "This agreement changed while you were signing. Please review it again.")
         log.warning("The signed copy of %s was not recorded: %s %s", item["agreement_id"], err.code, err.detail)
         return _sign_failed("saving the signing record", err)
+    # The signed copy is also filed in T015 (type D05): that row is what says "signed" to the Agreements page, the hold and the notices
+    # (central_agreements). It follows the T047 row, never precedes it, so a refused signature leaves no D05 row behind. The signature is already
+    # recorded, so a T015 failure does not undo it: it is logged for repair, and a row SAP already wrote (DUPLICATE_KEY) is fine.
+    try:
+        sap_loans.post("sanction_doc", signed_document_row(item, file_name, doc_number, signed_at, signed_sha256, len(result.content)))
+    except sap_client.SapError as err:
+        if err.code != "DUPLICATE_KEY":
+            log.error("AGREEMENT_T015_NOT_WRITTEN agreement=%s doc=%s: %s %s", item["agreement_id"], doc_number, err.code, err.detail)
     log.info("Agreement %s signed by customer %s", item["agreement_id"], vid)
     central_agreements.forget(vid)
     signed = {"signed_at": evidence["SignedAt"], "signed_sha256": signed_sha256, "filename": file_name, "byte_size": len(result.content)}
     return jsonify(shape({**item, "status": "signed", "signed": signed}, auth.STAGE_ACTIVE)), 200
+
+
+def signed_document_row(item, file_name, doc_number, signed_at, signed_sha256, size):
+    """The T015 row (LasSanctionDocument) for the signed copy, shaped like the rows LAS and the portal wrote for earlier signed agreements
+    (live SAP 2026-12-01): key company code + sr no + DMS document number, category C65, and Comments `type=D05 v<version> sha256=<hex>`,
+    which is how central_agreements tells a signed copy from an offered one (D04)."""
+    company_code, _, rest = str(item["agreement_id"]).partition("-")
+    sr_no, _, version = rest.rpartition("-")
+    return {
+        "CompanyCode": company_code, "SrNo": sr_no, "DocNumber": str(doc_number), "DocVersion": "00", "DocCategory": "C65",
+        "Description": "Loan Agreement (signed)", "FileName": str(file_name)[:200], "MimeType": "application/pdf", "FileSize": int(size),
+        "DocDate": signed_at.date().isoformat(), "Comments": f"type={central_agreements.TYPE_SIGNED} v{item.get('version') or version} sha256={signed_sha256}",
+    }
 
 
 def build_evidence(vid, item, who, method, proof, signed_at, signed_by, signed_sha256, doc_number, block_applied):
@@ -400,7 +421,10 @@ def build_evidence(vid, item, who, method, proof, signed_at, signed_by, signed_s
         "UserAgent": (request.headers.get("User-Agent") or "")[:400], "IssuedSha256": item["issued_sha256"], "SignedSha256": signed_sha256,
         "SignerName": who["name"], "SignerDesignation": who["designation"], "SignerMobileMasked": agreement_signing.mask(who["phone"]),
         "OtpChannel": "whatsapp", "OtpVerifiedAt": proof["verified_at"], "OtpProofId": proof["proof_id"], "SignatureMethod": method,
-        "SignatureBlockApplied": bool(block_applied),  # Edm.Boolean in SAP ($metadata 2026-12-01): the text "X" / "" was refused as a type error "DetailsConfirmedAt": at, "SignedDocNumber": doc_number,
+        # Edm.Boolean in SAP ($metadata 2026-12-01): the text "X" / "" was refused as a type error.
+        "SignatureBlockApplied": bool(block_applied),
+        # These two were swallowed by the comment above (so the T047 row had neither, and SAP did not move the sanction on after signing).
+        "DetailsConfirmedAt": at, "SignedDocNumber": doc_number,
     }
 
 

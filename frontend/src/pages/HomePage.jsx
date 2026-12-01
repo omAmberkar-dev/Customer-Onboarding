@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowRight, BadgeCheck, Banknote, CalendarClock, ChevronRight, Clock3, FileCheck2, FileText,
-  Handshake, Landmark, LifeBuoy, Replace, RefreshCw, Scale, UserRound, Wallet,
+  AlertTriangle, ArrowRight, BadgeCheck, Banknote, CalendarClock, Clock3, FileText,
+  Handshake, Landmark, LifeBuoy, Replace, RefreshCw, Scale, Wallet,
 } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
@@ -15,16 +15,14 @@ import useAuth from '../hooks/useAuth'
 import useAutoRefresh from '../hooks/useAutoRefresh'
 import useLiveRefresh from '../hooks/useLiveRefresh'
 import { greetingName } from '../utils/customer'
-import { invoiceTiles } from '../utils/invoiceTiles'
 import { formatLoanDate, formatMoney } from '../utils/loans'
+import { formatCompactMoney } from '../utils/finance'
 import { instalmentsOf, useFinance } from '../utils/finance'
 import { daysFrom, drawdownTotal, inDays, upcomingItems } from '../utils/home'
-import { OPEN_PROFILE_EVENT } from '../utils/events'
 import usePhoneLayout from '../hooks/usePhoneLayout'
 import { formatServerDateTime } from '../utils/serverTime'
 
 const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
-const openProfile = () => window.dispatchEvent(new Event(OPEN_PROFILE_EVENT))
 
 // One request's state: { data, error, loading }, with reload.
 function useSection(load) {
@@ -52,20 +50,6 @@ function Unavailable({ what, onRetry }) {
 }
 
 const dateTime = (iso) => formatServerDateTime(iso, { day: 'numeric', month: 'short', year: 'numeric' })
-// A compact KPI: icon, label over figure, and an arrow to the list behind it.
-function KpiCard({ icon: Icon, tone, label, value, to, linkLabel, unavailable }) {
-  return (
-    <article className={`${card} flex items-center gap-3 px-3 py-2.5`}>
-      <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${tone}`}><Icon size={18} aria-hidden="true" /></span>
-      <div className="min-w-0 flex-1">
-        <h2 className="truncate text-xs font-semibold text-slate-600">{label}</h2>
-        {unavailable ? <p className="text-[13px] font-semibold text-slate-500">Unavailable</p> : <p className="break-words text-lg font-extrabold leading-6 text-navy-950">{value}</p>}
-      </div>
-      <Link to={to} aria-label={linkLabel} title={linkLabel} className="grid size-8 shrink-0 place-items-center rounded-lg text-brand-700 transition hover:bg-[#e8f1fc]"><ArrowRight size={15} /></Link>
-    </article>
-  )
-}
-
 // The financial overview (Dashboard = Financial Overview): LAS's own figures, each "Unavailable" when its source was
 // not read, never a zero in its place.
 function FinanceOverview({ finance }) {
@@ -78,12 +62,12 @@ function FinanceOverview({ finance }) {
   const drawdown = drawdownTotal(data.drawdowns)
   return (
     <section aria-label="Financial Overview" className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
-      <FinanceKpi label="Total Sanctioned" value={formatMoney(s.sanctioned)} caption={`${data.facilities.length} approved facilit${data.facilities.length === 1 ? 'y' : 'ies'}`} icon={Landmark} />
-      <FinanceKpi label="Total Drawdown" value={formatMoney(drawdown.amount, drawdown.currency)} caption={`${drawdown.count} approved drawdown${drawdown.count === 1 ? '' : 's'}`} icon={Banknote} tone="navy" unavailable={!data.available.flows || drawdown.amount === null} />
-      <FinanceKpi label="Total Outstanding" value={formatMoney(s.outstanding)} caption="Principal + dues already due" icon={Scale} tone="amber" unavailable={s.outstanding === null} />
-      <FinanceKpi label="Available Limit" value={formatMoney(s.available)} caption="Drawing power, less pending" icon={Wallet} tone="green" />
-      <FinanceKpi label="Upcoming Payment" value={next ? formatMoney(next.total) : '—'} caption={next ? `Due ${formatLoanDate(next.date)}` : 'Nothing scheduled'} icon={CalendarClock} unavailable={next === null} />
-      <FinanceKpi label="Overdue Amount" value={formatMoney(s.overdue)} caption={s.overdue ? 'Past its due date' : 'Nothing overdue'} icon={AlertTriangle} tone={s.overdue ? 'red' : 'green'} unavailable={s.overdue === null} />
+      <FinanceKpi valueAtBottom to="/loans" label="Total Sanctioned" value={formatCompactMoney(s.sanctioned)} valueTitle={formatMoney(s.sanctioned)} icon={Landmark} />
+      <FinanceKpi valueAtBottom to="/drawdowns" label="Total Drawdown" value={formatCompactMoney(drawdown.amount, drawdown.currency)} valueTitle={formatMoney(drawdown.amount, drawdown.currency)} icon={Banknote} tone="navy" unavailable={!data.available.flows || drawdown.amount === null} />
+      <FinanceKpi valueAtBottom to="/repayments" label="Total Outstanding" value={formatCompactMoney(s.outstanding)} valueTitle={formatMoney(s.outstanding)} icon={Scale} tone="amber" unavailable={s.outstanding === null} />
+      <FinanceKpi valueAtBottom to="/loans" label="Available Limit" value={formatCompactMoney(s.available)} valueTitle={formatMoney(s.available)} icon={Wallet} tone="green" />
+      <FinanceKpi valueAtBottom to="/repayments" label="Upcoming Payment" value={next ? formatMoney(next.total) : '—'} icon={CalendarClock} unavailable={next === null} />
+      <FinanceKpi valueAtBottom to="/repayments" label="Overdue Amount" value={formatMoney(s.overdue)} icon={AlertTriangle} tone={s.overdue ? 'red' : 'green'} unavailable={s.overdue === null} />
     </section>
   )
 }
@@ -220,35 +204,6 @@ function Upcoming({ home, loans }) {
   )
 }
 
-const QUICK_ACTIONS = [
-  { icon: FileText, title: 'View Invoice', text: 'See Your Invoices on the Invoice Screen', to: '/invoices' },
-  { icon: Landmark, title: 'Application & Sanction', text: 'Your Sanctions, Drawdowns and Their Memos', to: '/loans' },
-  { icon: Replace, title: 'Request a Change', text: 'Ask to Update Your Details', profile: true },
-  { icon: UserRound, title: 'View Profile', text: 'Your Account and Company Details', profile: true },
-]
-
-// Quick actions as a 2 x 2 grid of small tiles: the title shows, the longer text is the tooltip.
-function QuickActions() {
-  return (
-    <section className={`${card} px-3.5 py-3`} aria-labelledby="home-actions">
-      <h2 id="home-actions" className="mb-2 text-sm font-extrabold text-navy-950">Quick Actions</h2>
-      <div className="grid grid-cols-2 gap-2">
-        {QUICK_ACTIONS.map((a) => {
-          const inner = (
-            <>
-              <span className="grid size-7 shrink-0 place-items-center rounded-md bg-brand-50 text-brand-700"><a.icon size={15} aria-hidden="true" /></span>
-              <span className="min-w-0 flex-1 truncate text-[12.5px] font-bold text-navy-900">{a.title}</span>
-            </>
-          )
-          const cls = 'flex min-h-9 w-full items-center gap-2 rounded-lg border border-[#edf2f7] px-2.5 py-1.5 text-left transition hover:border-brand-100 hover:bg-[#f7fafd]'
-          return a.profile
-            ? <button key={a.title} type="button" onClick={openProfile} title={a.text} className={cls}>{inner}</button>
-            : <Link key={a.title} to={a.to} title={a.text} className={cls}>{inner}</Link>
-        })}
-      </div>
-    </section>
-  )
-}
 
 
 // Home: the active customer's dashboard (the reference image), every figure from the portal or from LAS.
@@ -297,47 +252,27 @@ export default function HomePage() {
   // The KPIs, charts and lists stay current on their own: every 30 s while the tab is in view and when the customer returns to it,
   // besides the push-driven refresh above (some figures change with no message sent: utilisation, a due date passing, collateral).
   useAutoRefresh(() => Promise.all([home.quiet(), loans.quiet(), lasInvoices.quiet(), finance.quiet()]))
-  const h = home.data
-  const unavailable = (key) => Boolean(home.error) || Boolean(h?.unavailable?.includes(key))
-  const tiles = invoiceTiles(lasInvoices.data, Boolean(lasInvoices.error))
-  const invoicesLoading = lasInvoices.loading && !lasInvoices.data
-  const tile = (n) => (invoicesLoading ? '…' : n)
 
   return (
-    <AppShell breadcrumb="Dashboard" title={`Hello, ${greetingName(profile, user)}!`}>
+    <AppShell breadcrumb="Dashboard" heading={false}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#dce5ef] pb-4">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-brand-700">Welcome back</p>
+          <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-navy-950">Hello, {greetingName(profile, user)}!</h1>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/loans" className="button">Apply for a loan</Link>
+          <Link to="/refunds" className="button secondary">Request refund</Link>
+          <Link to="/invoices" className="button secondary">View invoices</Link>
+        </div>
+      </div>
       <PageContainer className="grid gap-3 pb-4">
         <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_400px]">
-          <section className="relative overflow-hidden rounded-[10px] border border-[#dce5ef] bg-gradient-to-br from-[#eef5fc] to-[#e8efff] px-5 py-4">
-            {/* The greeting is the page heading's title (AppShell); the welcome stays here. */}
-            <h2 className="break-words text-base font-extrabold text-navy-950">Welcome to Your Customer Central</h2>
-            <p className="mt-1 max-w-xl text-[13px] leading-5 text-slate-700">Follow Your Loans, Invoices and Requests, All in One Place.</p>
-            <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800"><BadgeCheck size={15} aria-hidden="true" /> Your account is active.</p>
-            <FileCheck2 size={80} strokeWidth={1.2} className="pointer-events-none absolute -bottom-3 right-6 hidden text-brand-600/15 sm:block" aria-hidden="true" />
-          </section>
-          <section className={`${card} px-3.5 py-2.5`} aria-labelledby="home-account">
-            <button type="button" onClick={openProfile} className="mb-1 flex min-h-8 w-full items-center justify-between gap-2 text-left">
-              <h2 id="home-account" className="text-sm font-extrabold text-navy-950">Account Overview</h2>
-              <ChevronRight size={16} className="text-slate-400" aria-hidden="true" /><span className="sr-only">Open Profile</span>
-            </button>
-            <dl className="grid gap-1.5 text-[12.5px]">
-              <div className="flex justify-between gap-3"><dt className="text-slate-500">Customer ID</dt><dd className="font-semibold text-navy-900">{profile?.vendor_id ?? '—'}</dd></div>
-              {loans.data?.customerNo && <div className="flex justify-between gap-3"><dt className="text-slate-500">Loan Customer No.</dt><dd className="font-semibold text-navy-900">{loans.data.customerNo}</dd></div>}
-              <div className="flex items-center justify-between gap-3"><dt className="text-slate-500">Account Status</dt><dd><span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11.5px] font-bold text-emerald-800">Active</span></dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-slate-500">Customer Since</dt><dd className="font-semibold text-navy-900">{formatLoanDate(profile?.created_at)}</dd></div>
-            </dl>
-          </section>
         </div>
 
         <FinanceOverview finance={finance} />
 
         {home.error && <Unavailable what="Your summary" onRetry={home.reload} />}
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <KpiCard icon={FileText} tone="bg-brand-50 text-brand-700" label="Total Invoices" value={tile(tiles.total)} to="/invoices" linkLabel="View all invoices" unavailable={!invoicesLoading && tiles.total === null} />
-          {/* The three figures LAS's own Invoicing report shows (Total Invoices, Total Invoice Amount, Flows), counted live from the invoices LAS issued. */}
-          <KpiCard icon={Wallet} tone="bg-amber-50 text-amber-700" label="Total Invoice Amount" value={tile(tiles.amount === null ? null : formatMoney(tiles.amount, tiles.currency))} to="/invoices" linkLabel="View invoice amounts" unavailable={!invoicesLoading && tiles.amount === null} />
-          <KpiCard icon={Clock3} tone="bg-emerald-50 text-emerald-700" label="Flows" value={tile(tiles.flows)} to="/invoices" linkLabel="View invoice flows" unavailable={!invoicesLoading && tiles.flows === null} />
-          <KpiCard icon={Replace} tone="bg-violet-50 text-violet-700" label="Open Change Requests" value={h?.change_requests?.open ?? '…'} to="/update-requests" linkLabel="View requests" unavailable={unavailable('change_requests')} />
-        </div>
 
         {/* Left: loans and activity; right: what needs attention and the quick actions, so no band sits below. */}
         <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start">
@@ -355,7 +290,6 @@ export default function HomePage() {
           <div className="grid min-w-0 gap-3">
             <Obligations finance={finance} />
             <Upcoming home={home} loans={loans} />
-            <QuickActions />
           </div>
         </div>
 

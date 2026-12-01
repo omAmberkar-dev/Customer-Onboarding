@@ -1,3 +1,4 @@
+import { formatMoney as baseFormatMoney } from './loans'
 // Money with LAS: how the finance LAS sends (GET /vendors/me/finance, LAS customer-finance.mjs) reads on the screens.
 // Every amount is LAS's; nothing here adds up a figure the summary does not already carry, except the per-row filters.
 import { useCallback, useEffect, useState } from 'react'
@@ -173,3 +174,14 @@ export function approvalSteps(approval) {
   return APPROVAL_STEPS.map(([key, text], i) => [key, text, approval === 'approved' || i < at ? 'done' : i === at ? 'current' : 'upcoming'])
 }
 export const APPROVAL_LABELS = { maker: 'With the Maker', checker: 'With the Checker', approved: 'Approved', rejected: 'Rejected' }
+
+// Compact rupees for the home tiles: ₹8.53 Cr, ₹40.64 L; the full figure stays on hover (formatMoney).
+export function formatCompactMoney(value, currency = 'INR') {
+  const formatMoney = baseFormatMoney
+  const n = Number(value)
+  if (value === null || value === undefined || !Number.isFinite(n)) return formatMoney(value, currency)
+  const abs = Math.abs(n)
+  if (abs >= 1e7) return `₹${(n / 1e7).toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 })} Cr`
+  if (abs >= 1e5) return `₹${(n / 1e5).toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 })} L`
+  return formatMoney(n, currency)
+}

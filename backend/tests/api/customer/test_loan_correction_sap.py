@@ -85,9 +85,12 @@ def test_a_new_application_writes_t001_then_t050_then_each_line_under_the_same_k
     assert [key for key, _ in create.posts] == ["sanction", "origin", "origin_line", "origin_line"]
     _, head = create.posts[1]
     assert (head["CompanyCode"], head["SrNo"], head["CustomerId"]) == ("1000", "00000042", "CR1")
-    assert head["RequestedAmount"] == "2000000.00" and head["StartDateCust"] == "2999-01-31" and head["PenalInterestCust"] == "12" and head["Remarks"] == "hello"
+    # Decimals are JSON numbers: SAP refuses them as strings (CX_SXML_PARSE_ERROR, 2026-12-01).
+    assert head["RequestedAmount"] == 2000000.0 and head["StartDateCust"] == "2999-01-31" and head["PenalInterestCust"] == 12.0 and head["Remarks"] == "hello"
     assert [(b["LineNo"], b["ProductType"], b["SecurityId"], b["Quantity"], b["SrNo"]) for _, b in create.posts[2:]] == [
-        ("001", "ST", "INE001A01036", "10", "00000042"), ("002", "MF", "INF209K01YY7", "2.5", "00000042")]
+        ("001", "ST", "INE001A01036", 10.0, "00000042"), ("002", "MF", "INF209K01YY7", 2.5, "00000042")]
+    sanction = create.posts[0][1]
+    assert sanction["RequestedAmount"] == 2000000.0 and all(isinstance(l["Quantity"], float) for l in sanction["_Collateral"])
 
 
 def test_a_failed_origin_write_keeps_t001_and_tells_the_customer_to_try_again(create):
@@ -98,18 +101,90 @@ def test_a_failed_origin_write_keeps_t001_and_tells_the_customer_to_try_again(cr
 
 
 def test_a_pending_application_without_an_origin_is_completed_from_t001_on_the_next_try(create):
-    row = {"CompanyCode": "1000", "SrNo": "00000042", "Status": "01", "RequestedAmount": "2000000.00", "StartDate": "2999-01-31",
+    row = {"CompanyCode": "1000", "SrNo": "00000007", "Status": "01", "RequestedAmount": "2000000.00", "StartDate": "2999-01-31",
            "PenalInterest": "12", "Remark": "hello", "ProposalDate": "2026-11-27"}
     create.existing = [row]
     create.rows_by_key = {"sanction_line": [{"ProductType": "ST", "Security": "INE001A01036", "Quantity": "10"}]}
     body, status = la.create_application("CR1", DATA)
-    assert status == 409                                                 # still one pending application
-    assert [key for key, _ in create.posts] == ["origin", "origin_line"]  # but its origin has now been written, from T001/T003
-    assert create.posts[0][1]["SrNo"] == "00000042" and create.posts[1][1]["SecurityId"] == "INE001A01036"
+    assert status == 201                                                 # a pending application does not stop a new one
+    # the pending one's origin is completed from T001/T003 first, then the new application is written
+    assert [key for key, _ in create.posts] == ["origin", "origin_line", "sanction", "origin", "origin_line", "origin_line"]
+    assert create.posts[0][1]["SrNo"] == "00000007" and create.posts[1][1]["SecurityId"] == "INE001A01036"
+    assert create.posts[3][1]["SrNo"] == "00000042"
 
 
-def test_a_pending_application_that_already_has_an_origin_is_left_alone(create):
-    create.existing = [{"CompanyCode": "1000", "SrNo": "00000042", "Status": "01"}]
-    create.rows_by_key = {"origin": [{"company_code": "1000"}]}
+def test_a_pending_application_that_already_has_an_origin_is_left_alone_and_a_new_one_is_written(create):
+    create.existing = [{"CompanyCode": "1000", "SrNo": "00000007", "Status": "01"}]
+    create.rows_by_key = {"origin": [{"company_code": "1000"}], "origin_line": [{"line_no": "001"}]}
     body, status = la.create_application("CR1", DATA)
-    assert status == 409 and create.posts == []
+    assert status == 201 and [key for key, _ in create.posts] == ["sanction", "origin", "origin_line", "origin_line"]
+
+
+def test_a_pending_application_with_an_origin_header_but_no_lines_gets_only_its_lines(create):
+    create.existing = [{"CompanyCode": "1000", "SrNo": "00000007", "Status": "01", "RequestedAmount": "2000000.00", "StartDate": "2999-01-31",
+                        "PenalInterest": "12", "ProposalDate": "2026-11-27"}]
+    create.rows_by_key = {"origin": [{"company_code": "1000"}], "sanction_line": [{"Security": "INE001A01036", "Quantity": "10"}]}
+    body, status = la.create_application("CR1", DATA)
+    assert status == 201
+    assert [key for key, _ in create.posts][:2] == ["origin_line", "sanction"]    # the pending header is not written twice
+    line = create.posts[0][1]
+    assert line["SrNo"] == "00000007" and line["SecurityId"] == "INE001A01036" and line["Quantity"] == 10.0 and "ProductType" not in line
+
+
+def test_a_failed_repair_of_a_pending_application_does_not_stop_a_new_one(create, monkeypatch):
+    create.existing = [{"CompanyCode": "1000", "SrNo": "00000007", "Status": "01"}]
+
+    def broken(customer, row):
+        raise sap_client.SapError("SAP_UNREACHABLE", "x", 503, "down")
+
+    monkeypatch.setattr(la, "repair_origin", broken)
+    body, status = la.create_application("CR1", DATA)
+    assert status == 201 and create.posts[0][0] == "sanction"
+
+
+def test_the_currency_is_the_customers_own_from_the_customer_master():
+    values = la.validate(DATA)
+    me = {"vendor_id": "CR1", "business_partner": "BP1", "vendor_type": "Organization", "currency": " usd "}
+    assert la.sap_body(me, values, "1000")["Currency"] == "USD"
+    assert la.origin_rows(me, values, "1000", "00000042")[0]["Currency"] == "USD"
+    assert la.sap_body({**me, "currency": None}, values, "1000")["Currency"] == "INR"     # a record with no currency keeps INR
+
+
+def test_a_collateral_line_with_a_value_carries_the_currency():
+    data = {**DATA, "lines": [{"productType": "ST", "securityId": "INE001A01036", "quantity": 10, "collateralValue": 1653.5, "ltvPercent": 50},
+                              {"productType": "MF", "securityId": "INF209K01YY7", "quantity": "2.5"}]}
+    me = {"vendor_id": "CR1", "business_partner": "BP1", "vendor_type": "Organization", "currency": "USD"}
+    with_value, without = la.sap_body(me, la.validate(data), "1000")["_Collateral"]
+    assert with_value["CollateralValue"] == 1653.5 and with_value["Currency"] == "USD"
+    assert "CollateralValue" not in without and "Currency" not in without
+
+
+def test_the_maximum_loan_is_sent_per_line_and_in_total_so_the_maker_can_send_it_on():
+    """10000300 reached SAP with MaxLoanAmount 0 (header and line): the portal never sent it. 100 x 1655 at 50% = 82750 per line (SAP's own
+    figures on 10000299 / 10000271, whose maker completed them); the header holds the totals."""
+    data = {"startDate": "2026-12-01", "sanctionAmount": "82,750", "penalInterest": "18",
+            "lines": [{"productType": "ST", "securityId": "400119", "quantity": "100", "collateralValue": "1655", "ltvPercent": "50"},
+                      {"productType": "ST", "securityId": "400120", "quantity": "10", "collateralValue": "200.55", "ltvPercent": "40"}]}
+    me = {"vendor_id": "CR1", "business_partner": "BP1", "vendor_type": "Organization", "currency": "INR"}
+    body = la.sap_body(me, la.validate(data), "9990")
+    first, second = body["_Collateral"]
+    assert (first["Quantity"], first["CollateralValue"], first["LtvPct"], first["MaxLoanAmount"], first["Currency"]) == (100.0, 1655.0, 50.0, 82750.0, "INR")
+    assert second["MaxLoanAmount"] == 802.2
+    assert (body["MaxLoanAmount"], body["CollateralValue"], body["LtvPct"]) == (83552.2, 167505.5, 49.88)
+    assert body["MaxLoanAmount"] >= body["RequestedAmount"]
+    one = la.sap_body(me, la.validate({**data, "lines": data["lines"][:1]}), "9990")
+    assert (one["MaxLoanAmount"], one["CollateralValue"], one["LtvPct"]) == (82750.0, 165500.0, 50.0)   # exactly what SAP holds on 10000299
+    unpriced = la.sap_body(me, la.validate({**data, "lines": [{"productType": "ST", "securityId": "400119", "quantity": "100"}]}), "9990")
+    assert "MaxLoanAmount" not in unpriced and "MaxLoanAmount" not in unpriced["_Collateral"][0]       # no price or LTV: nothing is invented
+
+
+def test_the_end_date_defaults_to_36_months_from_the_start_date():
+    from datetime import date
+    assert la.default_end_date(date(2026, 12, 1)) == date(2029, 11, 30)      # SAP: 9990-10000299 starts 2026-12-01, ends 2029-11-30
+    assert la.default_end_date(date(2026, 11, 23)) == date(2029, 11, 22)
+    assert la.default_end_date(date(2026, 2, 28)) == date(2029, 2, 27)
+    assert la.default_end_date(date(2024, 2, 29)) == date(2027, 2, 27)       # no 29 Feb in 2027: the last day of February, less a day
+    assert la.default_end_date(date(2026, 1, 31)) == date(2029, 1, 30)
+    me = {"vendor_id": "CR1", "business_partner": "BP1", "vendor_type": "Organization", "currency": "INR"}
+    body = la.sap_body(me, la.validate({**DATA, "startDate": "2026-12-01"}), "9990")
+    assert (body["StartDate"], body["EndDate"]) == ("2026-12-01", "2029-11-30")

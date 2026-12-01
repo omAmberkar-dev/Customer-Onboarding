@@ -10,8 +10,21 @@ export async function getLoginCaptcha() {
 
 // Signs in with the security code as read from the image (`captcha`) and its id: the server refuses a sign-in without
 // them (400, code "captcha_invalid").
+// The installed app's start: the remember-me cookie signs the customer in again (null when there is none). Only that cookie is
+// sent here, not this tab's token. Returns the same shape as a sign-in: { vendor_id, email, status, stage, token }.
+export async function resumeRememberedSession() {
+  const response = await fetch(`${API_BASE_URL}/vendors/session/resume`, { method: 'POST', credentials: 'include', cache: 'no-store' })
+  if (!response.ok) return null
+  return response.json().catch(() => null)
+}
+
+// Sign out: clears the remember-me cookie, so the installed app asks for the password next time.
+export async function endRememberedSession() {
+  await fetch(`${API_BASE_URL}/vendors/session/end`, { method: 'POST', credentials: 'include', cache: 'no-store' }).catch(() => {})
+}
+
 export async function loginVendor(email, password, captchaId, captcha) {
-  const response = await fetch(`${API_BASE_URL}/vendors/login`, jsonRequest('POST', { email, password, captcha_id: captchaId, captcha }))
+  const response = await fetch(`${API_BASE_URL}/vendors/login`, { ...jsonRequest('POST', { email, password, captcha_id: captchaId, captcha }), credentials: 'include' })
 
   const body = await response.json().catch(() => null)
 

@@ -33,9 +33,15 @@ const sanctionKey = (no) => String(no ?? '').trim().replace(/^0+(?=\d)/, '')
 export const sameSanction = (a, b) => Boolean(sanctionKey(a)) && sanctionKey(a) === sanctionKey(b)
 
 // The part of the journey one application covers: the sanction, its drawdowns and their invoices (by Sanction No.).
+// A sanction's status as the tracker reads it. LAS's own words ('approved', 'under_review', 'not_approved') pass through; the SAP
+// codes a sanction can still arrive with (02 approved, 01 pending, 03 rejected, 04 returned for correction) are read the same way.
+const SANCTION_STATUS = { '02': 'approved', approved: 'approved', '01': 'under_review', under_review: 'under_review', '04': 'under_review', '03': 'not_approved', not_approved: 'not_approved' }
+export const sanctionStatusOf = (s) => ({ ...s, status: SANCTION_STATUS[String(s.status)] ?? s.status })
+
 export function scopeOf(journey, sanctionId) {
-  if (!sanctionId || sanctionId === 'all') return { sanctions: journey.sanctions, drawdowns: journey.drawdowns, invoices: journey.invoices }
-  const s = journey.sanctions.find((x) => x.id === sanctionId)
+  const sanctions = (journey.sanctions || []).map(sanctionStatusOf)
+  if (!sanctionId || sanctionId === 'all') return { sanctions, drawdowns: journey.drawdowns, invoices: journey.invoices }
+  const s = sanctions.find((x) => x.id === sanctionId)
   if (!s) return { sanctions: [], drawdowns: [], invoices: [] }
   const mine = (x) => sameSanction(s.sanctionNo, x.sanctionNo)
   return { sanctions: [s], drawdowns: journey.drawdowns.filter(mine), invoices: journey.invoices.filter(mine) }
@@ -97,7 +103,10 @@ export function trackerOf(journey, { sanctionId = 'all', today = new Date() } = 
   const one = sanctions.length === 1 ? sanctions[0] : null
   const approved = sanctions.filter((s) => s.status === 'approved')
   const reviewing = sanctions.filter((s) => s.status === 'under_review')
-  const decided = sanctions.filter((s) => s.status !== 'under_review')
+  // A pending sanction the checker has approved (CheckerApprovedOn): its credit check is over and it waits for the customer's agreement, then
+  // the pledge, before SAP creates the facility (Status 02). Without that date the sanction is simply with the maker / checker.
+  const checkerOk = sanctions.filter((s) => s.status === 'under_review' && s.checkerApprovedOn)
+  const decided = sanctions.filter((s) => s.status !== 'under_review' || s.checkerApprovedOn)
   const allRefused = sanctions.length > 0 && sanctions.every((s) => s.status === 'not_approved')
   const dApproved = drawdowns.filter((d) => APPROVED_ON.includes(d.status))
   const dRequested = drawdowns.filter((d) => d.status === 'requested')
@@ -128,6 +137,7 @@ export function trackerOf(journey, { sanctionId = 'all', today = new Date() } = 
     approved.length
       ? step('Sanction Approval', 'done', one ? `Sanction No. ${one.sanctionNo}` : plural(approved.length, 'sanction approved', 'sanctions approved'), latest(approved.map((s) => s.decidedOn)))
       : allRefused ? step('Sanction Approval', 'stopped', 'Your Application Was Not Approved.', latest(decided.map((s) => s.decidedOn)))
+        : checkerOk.length ? step('Sanction Approval', 'done', checkerOk.every((s) => s.agreementSignedOn) ? 'Approved by the Checker. Your Agreement Is Signed.' : 'Approved by the Checker. Sign Your Agreement to Go On.', latest(checkerOk.map((s) => s.checkerApprovedOn)))
         : reviewing.length ? step('Sanction Approval', 'current', 'Waiting for the Checker’s Approval.') : step('Sanction Approval', 'upcoming'),
     ...pledgeSteps(sanctions),
     approved.some((s) => s.hasDocument) ? step('Sanction Memo Issued', 'done', 'Download It From Your Sanction Below.') : step('Sanction Memo Issued', 'upcoming'),

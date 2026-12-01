@@ -13,7 +13,7 @@ export default function AppLogo({
     <Link
       to={to}
       className="inline-flex min-h-8 min-w-10 items-center gap-3 rounded-lg no-underline! focus-visible:outline-none"
-      aria-label="Customer Central Home"
+      aria-label="Customer Self Service Portal Home"
     >
       <span
         className={`grid shrink-0 place-items-center ${compact ? "size-[38px]" : "size-11"}`}
@@ -24,7 +24,7 @@ export default function AppLogo({
         <span
           className={`block whitespace-nowrap text-[15px] font-bold leading-tight tracking-[-0.01em] ${light ? "text-white" : "text-navy-950"}`}
         >
-          Customer Central
+          Customer Self Service Portal
         </span>
         <span
           className={`mt-px block whitespace-nowrap text-[9px] font-semibold tracking-[0.02em] ${light ? "text-white/75" : "text-navy-950/65"}`}

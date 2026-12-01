@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, RefreshCw, ShieldCheck } from 'lucide-react'
+import { AlertCircle, ArrowRight, ChevronDown, Download, Eye, EyeOff, FileText, Lock, RefreshCw, ShieldCheck, UserRound, Wallet } from 'lucide-react'
 import AppLogo from '../components/common/AppLogo'
 import Loader from '../components/common/Loader'
 import SignupModal from '../components/auth/SignupModal'
 import LoginPreview from '../components/auth/LoginPreview'
 import useAuth from '../hooks/useAuth'
+import { isInstalledApp } from '../utils/installedApp'
+import { getInstallPrompt, isIosDevice, promptInstall, subscribeInstallPrompt } from '../utils/installPrompt'
 import { clearSessionExpiredNotice, getLoginCaptcha, getVendorProfile, loginVendor, sessionExpiredNotice } from '../api/vendorApi'
 import { homeForStage } from '../utils/stages'
 
@@ -33,6 +35,11 @@ export default function LoginPage() {
   const [email, setEmail] = useState(location.state?.email || '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  // Phone only: a new visitor sees the landing first; the installed app (a returning customer) goes straight to the sign-in form.
+  const [phoneForm, setPhoneForm] = useState(() => isInstalledApp())
+  const installOffer = useSyncExternalStore(subscribeInstallPrompt, getInstallPrompt, () => null)
+  const [showIosGuide, setShowIosGuide] = useState(false)
+  const canInstall = !isInstalledApp() && (Boolean(installOffer) || isIosDevice())
   // The security check is made and checked by the server (login_captcha.py): an image and its id, never the code itself.
   const [captcha, setCaptcha] = useState(null) // { captcha_id, image }
   const [captchaLoading, setCaptchaLoading] = useState(true)
@@ -122,8 +129,31 @@ export default function LoginPage() {
   if (isAuthenticated && stage) return <Navigate to={homeForStage(stage)} replace />
 
   return (
-    <main className="vendor-login">
+    <main className={`vendor-login${phoneForm ? ' is-phone-form' : ''}${signupOpen ? ' is-signup-open' : ''}`}>
       <section className="vendor-login__intro">
+        {/* Phone only: the area graph behind the landing (decorative), with its scale and months (illustrative, no real figures). */}
+        <svg className="vendor-login__bg-graph" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="vl-bg-area" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#1a5fd6" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#1a5fd6" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="vl-bg-area-2" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#f0b319" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#f0b319" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d="M0 215 L60 190 L110 200 L165 150 L215 165 L255 118 L300 70 L300 300 L0 300 Z" fill="url(#vl-bg-area)" />
+          <path d="M0 215 L60 190 L110 200 L165 150 L215 165 L255 118 L300 70" fill="none" stroke="#1a5fd6" strokeOpacity="0.3" strokeWidth="2" strokeLinejoin="miter" strokeLinecap="square" />
+          <path d="M0 250 L50 232 L105 240 L150 205 L200 222 L250 180 L300 150 L300 300 L0 300 Z" fill="url(#vl-bg-area-2)" />
+          <path d="M0 250 L50 232 L105 240 L150 205 L200 222 L250 180 L300 150" fill="none" stroke="#f0b319" strokeOpacity="0.4" strokeWidth="2" strokeLinejoin="miter" strokeLinecap="square" />
+        </svg>
+        <div className="vendor-login__graph-axis" aria-hidden="true">
+          <span className="vendor-login__graph-y">100</span>
+          <span className="vendor-login__graph-y">50</span>
+          <span className="vendor-login__graph-y">0</span>
+          <div className="vendor-login__graph-x"><span>Jan</span><span>Mar</span><span>Jun</span><span>Sep</span><span>Dec</span></div>
+        </div>
         <AppLogo subtitle="Customer Onboarding" />
 
         {/* <span className="vendor-login__pill"><i aria-hidden="true" />Loans · Invoices · Profile, One Place</span> */}
@@ -185,16 +215,31 @@ export default function LoginPage() {
         </div>
 
         {/* <div className="vendor-login__intro-foot">
-          <span>Customer Central</span>
+          <span>Customer Self Service Portal</span>
           <span>Fourth Signal Finance</span>
         </div> */}
+        {/* Phone only: the intro is the landing; these open the sign-in form as a pop-up, or the new-customer application. */}
+        <div className="vendor-login__phone-actions">
+          <button type="button" className="vendor-login__open" onClick={() => setPhoneForm(true)}>Sign In <ArrowRight size={16} /></button>
+          <div className="vendor-login__phone-divider"><span>New customer?</span></div>
+          <button type="button" className="vendor-login__open vendor-login__open--outline" onClick={() => setSignupOpen(true)}>Start Customer Application</button>
+          {canInstall && (
+            <button type="button" className="vendor-login__open vendor-login__open--outline vendor-login__install" onClick={() => (installOffer ? promptInstall() : setShowIosGuide((shown) => !shown))}>
+              <Download size={16} aria-hidden="true" /> Install the app
+            </button>
+          )}
+          {showIosGuide && !installOffer && (
+            <p className="vendor-login__install-hint" role="status">Tap the Share button in Safari, then choose “Add to Home Screen”.</p>
+          )}
+        </div>
       </section>
 
       <section className="vendor-login__panel">
+        <button type="button" className="vendor-login__back" onClick={() => setPhoneForm(false)} aria-label="Close sign in"><ChevronDown size={20} aria-hidden="true" /></button>
         <form className="vendor-login__card" onSubmit={handleSubmit} noValidate>
           <span className="vendor-login__lock"><Lock size={22} /></span>
           <h2>Welcome Back</h2>
-          <p className="vendor-login__sub">Sign In to Continue to Customer Central.</p>
+          <p className="vendor-login__sub">Sign In to Continue to Customer Self Service Portal.</p>
 
           <div className="vendor-login__signin">
             <div className="vendor-login__field">

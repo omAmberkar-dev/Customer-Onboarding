@@ -66,8 +66,32 @@ def test_only_approved_sanctions_are_facilities():
     assert out["facilities"] == [] and out["summary"]["sanctioned"] == 0 and out["summary"]["nextDue"] is None
 
 
+def test_a_repaid_loan_stays_a_facility_with_nothing_available():
+    repaid = sanction(id="9990-2", sanctionNo="100144", status="02")
+    drawn = drawdown(id="9990-7", srNo="7", transactionNo="23000070", sanctionNo="100144", amount=250000.0)
+    out = sap_loans.finance_figures([repaid], [drawn], [], [], [], TODAY, closed={"100144"})
+    f = out["facilities"][0]
+    assert (f["status"], f["sanctionedAmount"], f["utilised"], f["available"]) == ("repaid", 1000000.0, 250000.0, 0.0)
+
+
+def test_closed_sanctions_come_from_approved_closure_rows(monkeypatch):
+    rows = {"closure_req": [{"ClosureReqId": "CL-1", "Status": "INITIATED", "SanctionNo": "100143"},
+                            {"ClosureReqId": "CL-2", "Status": "INITIATED", "SanctionNo": "100144"},
+                            {"ClosureReqId": "CL-3", "Status": "DECLINED", "SanctionNo": "100145"}],
+            "closure": [{"CustReqId": "CL-1", "Zstatus": "05"}, {"CustReqId": "CL-2", "Zstatus": "01"}]}
+    def fake_rows(key, flt=None, **k):
+        if key == "closure_req":
+            return rows["closure_req"]
+        wanted = flt.split("'")[1]  # "CustReqId eq 'CL-1'"
+        return [c for c in rows["closure"] if c["CustReqId"] == wanted]
+
+    monkeypatch.setattr(sap_loans, "rows", fake_rows)
+    monkeypatch.setattr(sap_loans, "customer_filter", lambda key, me: "")
+    assert sap_loans.closed_sanction_numbers({"business_partner": "7"}) == {"100143"}
+
+
 def test_the_disbursement_flow_is_never_a_due(monkeypatch):
-    rows = {"sanction": [], "drawdown": [], "receipt": [],
+    rows = {"sanction": [], "drawdown": [], "receipt": [], "closure_req": [],
             "due": [{"Zflow": "1106", "Zamt": "4064000", "ZaAmt": "0", "ZdueDate": "2026-11-30", "ZdisburseRfha": "1"},
                     {"Zflow": "1200", "Zamt": "100", "ZaAmt": "0", "ZdueDate": "2027-01-31", "ZdisburseRfha": "1", "Zsno": "1"}]}
     monkeypatch.setattr(sap_loans, "customer", lambda vid: {"business_partner": "7", "vendor_legal_name": "X"})
@@ -81,3 +105,25 @@ def test_a_sanction_carries_the_names_the_dashboard_table_reads():
     item = sap_loans.sanction_item({"CompanyCode": "9990", "SrNo": "10000265", "SanctionNo": "100143", "Status": "02", "ProposalDate": "2026-11-01",
                                     "MaxLoanAmount": "1500000"})
     assert (item["requestNo"], item["appliedOn"], item["limit"]) == ("10000265", "2026-11-01", 1500000.0)
+
+
+def test_a_sanction_carries_its_agreement_and_pledge_dates_for_the_tracker():
+    base = {"CompanyCode": "9990", "SrNo": "1", "Status": "01", "SancStage": "10", "CheckerApprovedOn": "2026-12-01"}
+    waiting = sap_loans.sanction_item(base)
+    assert waiting["checkerApprovedOn"] == "2026-12-01" and waiting["agreementSignedOn"] is None and waiting["pledge"]["state"] == "not_started"
+    signed = sap_loans.sanction_item({**base, "AgreementSignedOn": "2026-12-02"})
+    assert signed["pledge"] == {"state": "initiated", "initiatedOn": "2026-12-02", "pledgedOn": "", "lines": []}
+    done = sap_loans.sanction_item({**base, "AgreementSignedOn": "2026-12-02", "PledgedOn": "2026-12-03", "TpiStatus": ""})
+    assert done["pledge"]["state"] == "pledged" and done["pledge"]["pledgedOn"] == "2026-12-03"   # TpiStatus is blank on pledged sanctions
+
+
+def test_the_journey_reads_a_signed_copy_in_t015_as_the_agreement_signed(monkeypatch):
+    sanction = {"CompanyCode": "9990", "SrNo": "10000299", "Status": "01", "SancStage": "10", "CheckerApprovedOn": "2026-12-01"}
+    docs = [{"Comments": "type=D04 v1 sha256=x", "DocDate": "2026-12-01"}, {"Comments": "type=D05 v1 sha256=y", "DocDate": "2026-12-02"}]
+    monkeypatch.setattr(sap_loans, "customer", lambda vid: {"business_partner": "7", "vendor_legal_name": "X"})
+    monkeypatch.setattr(sap_loans, "customer_filter", lambda key, me: "")
+    monkeypatch.setattr(sap_loans, "rows", lambda key, *a, **k: {"sanction": [sanction], "sanction_doc": docs}.get(key, []))
+    out = sap_loans.journey("CR1", "active")["sanctions"][0]
+    assert out["agreementSignedOn"] == "2026-12-02" and out["pledge"]["state"] == "not_started"   # signed, but SAP has not sent the securities yet
+    monkeypatch.setattr(sap_loans, "rows", lambda key, *a, **k: {"sanction": [sanction], "sanction_doc": docs[:1]}.get(key, []))
+    assert sap_loans.journey("CR1", "active")["sanctions"][0]["agreementSignedOn"] is None   # only an offered copy: still to be signed

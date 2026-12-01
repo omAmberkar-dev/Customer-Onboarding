@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AuthContext } from './auth-context'
 import { AUTH_EXPIRED_EVENT, getVendorProfile } from '../api/vendorApi'
+import { endRememberedSession, resumeRememberedSession } from '../api/auth'
+import { isInstalledApp } from '../utils/installedApp'
 
 const AUTH_KEY = 'vendor-onboarding-auth'
+
+
 
 // The session lives in this browser tab only (sessionStorage, 2026-11-16): closing the tab or the browser ends it, so every
 // new visit signs in again through the security check. A session kept by an earlier version in localStorage (which
@@ -23,15 +27,19 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(readStoredUser)
   const [profile, setProfile] = useState(null)
   const [profileLoading, setProfileLoading] = useState(() => Boolean(readStoredUser()))
+  const signedOut = useRef(false) // set by sign-out: the remember-me cookie must not sign the customer straight back in
 
   const logout = useCallback(() => {
     try { sessionStorage.removeItem(AUTH_KEY) } catch { /* storage blocked */ }
+    signedOut.current = true
+    endRememberedSession() // clears the remember-me cookie too
     setUser(null)
     setProfile(null)
     setProfileLoading(false)
   }, [])
 
   const login = useCallback(({ email, vendorId, token, profile: vendorProfile = null }) => {
+    signedOut.current = false
     const nextUser = { email, role: 'user', vendor_id: vendorId, token }
     try { sessionStorage.setItem(AUTH_KEY, JSON.stringify(nextUser)) } catch { /* storage blocked: signed in until reload */ }
     setUser(nextUser)
@@ -44,6 +52,17 @@ export function AuthProvider({ children }) {
     setProfile(fresh)
     return fresh
   }, [])
+
+  // The installed app (opened from the home screen) stays signed in: with no session in this tab, the remember-me cookie signs the
+  // customer in again. In a browser tab the sign-in page is still shown, as before.
+  useEffect(() => {
+    if (user || signedOut.current || !isInstalledApp()) return undefined
+    let ignore = false
+    resumeRememberedSession()
+      .then((data) => { if (!ignore && data?.token) login({ email: data.email, vendorId: data.vendor_id, token: data.token }) })
+      .catch(() => {})
+    return () => { ignore = true }
+  }, [user, login])
 
   // After a page reload only the token is stored, so the vendor's record (and stage) is loaded again.
   useEffect(() => {

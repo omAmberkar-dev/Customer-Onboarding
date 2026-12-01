@@ -106,7 +106,7 @@ describe('My loan applications', () => {
     await renderSection()
     const table = screen.getByRole('table', { name: 'My loan applications' })
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
-      'Application', 'Loan Type', 'Amount', 'Tenure', 'Start Date', 'End Date', 'Submitted', 'Penal Interest', 'Sanction No.', 'Status', 'Details',
+      'Application', 'Loan Type', 'Amount', 'Tenure', 'Start Date', 'End Date', 'Submitted', 'Penal Interest', 'Sanction No.', 'Utilised', 'Outstanding', 'Available', 'Drawdowns', 'Valid Until', 'Status', 'Details',
     ])
     expect(within(table).getAllByRole('row').length).toBe(3) // the headings and one row per application
     // The details stay closed until asked for, so the list reads as a table, not a stack of cards.

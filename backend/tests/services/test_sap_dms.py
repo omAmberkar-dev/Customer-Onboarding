@@ -83,5 +83,24 @@ def test_the_signing_row_links_the_filed_copy_and_carries_no_bytes(monkeypatch):
     row = agreements.build_evidence("CR1", item, who, "draw", proof, datetime(2026, 11, 27, 10, 5, tzinfo=timezone.utc), "a@b.co", "s" * 64, "12345", True)
     assert row["SignedDocNumber"] == "12345" and row["SignedSha256"] == "s" * 64 and row["OtpProofId"] == "p1"
     assert row["CompanyCode"] == "1000" and row["SrNo"] == "00000012" and row["Version"] == "1"
-    assert row["CustomerId"] == "CR1" and row["SignatureBlockApplied"] == "X"
+    assert row["CustomerId"] == "CR1" and row["SignatureBlockApplied"] is True and row["DetailsConfirmedAt"]
     assert not any("Content" in key or "FileName" in key for key in row)
+
+
+def test_the_signed_copy_is_filed_in_t015_as_a_d05_row_that_central_agreements_reads_as_signed():
+    from portal.services import central_agreements
+    item = {"agreement_id": "9990-10000299-1", "version": 1}
+    row = agreements.signed_document_row(item, "100159_signed.pdf", "10000005300", datetime(2026, 12, 1, 10, 11, tzinfo=timezone.utc), "a" * 64, 262425)
+    assert (row["CompanyCode"], row["SrNo"], row["DocNumber"], row["DocCategory"], row["FileSize"], row["DocDate"]) == ("9990", "10000299", "10000005300", "C65", 262425, "2026-12-01")
+    meta = central_agreements.parse_comments(row["Comments"])
+    assert meta["type"] == central_agreements.TYPE_SIGNED and meta["version"] == "1" and meta["sha256"] == "a" * 64
+
+
+def test_the_signature_area_in_the_offered_copys_comments_becomes_the_customers_block():
+    from portal.services import agreement_stamp, central_agreements
+    meta = central_agreements.parse_comments("type=D04 v1 sha256=" + "a" * 64 + " sig=2,50,327.29,200,70")
+    assert meta["type"] == "D04" and meta["version"] == "1" and meta["sha256"] == "a" * 64
+    blocks = central_agreements.signature_blocks(meta)
+    assert blocks == {"customer": {"page": 2, "x": 50.0, "y": 327.29, "width": 200.0, "height": 70.0}}
+    assert agreement_stamp.block_from(blocks["customer"]) == agreement_stamp.SignatureBlock(page=2, x=50.0, y=327.29, width=200.0, height=70.0)
+    assert central_agreements.signature_blocks(central_agreements.parse_comments("type=D04 v1 sha256=" + "a" * 64)) is None   # no area: certificate page only

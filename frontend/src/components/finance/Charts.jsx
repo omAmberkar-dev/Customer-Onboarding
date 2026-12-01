@@ -60,7 +60,7 @@ export function UtilisationChart({ facilities }) {
           }
           return (
             <li key={f.id} className="grid gap-1 sm:grid-cols-[120px_minmax(0,1fr)_auto] sm:items-center sm:gap-3">
-              <span className="text-[12px] font-bold text-navy-900">Sanction {f.sanctionNo}</span>
+              <span className="text-[12px] font-bold text-navy-900">Sanction {f.sanctionNo}{f.status === 'repaid' && <em className="ml-1.5 not-italic font-semibold text-emerald-700">Repaid</em>}</span>
               <div className="flex h-3 w-full gap-[2px] overflow-hidden rounded bg-[#edf2f7]" onMouseEnter={show} onMouseLeave={() => setTip(null)} onFocus={show} onBlur={() => setTip(null)} tabIndex={0}
                 aria-label={`Sanction ${f.sanctionNo}: utilised ${formatMoney(f.utilised, f.currency)}, available ${formatMoney(f.available, f.currency)} of ${formatMoney(f.sanctionedAmount, f.currency)}`}>
                 {used > 0 && <i className="h-full rounded-l" style={{ width: `${used}%`, background: SERIES.utilised }} />}

@@ -25,8 +25,12 @@ export function sanctionRacers(journey) {
   return (journey?.sanctions || []).map((s) => {
     const tracker = trackerOf(journey, { sanctionId: s.id })
     const steps = tracker.phases.filter((p) => p.id === 'origination' || p.id === 'sanction').flatMap((p) => p.steps)
-    const reached = steps.filter((x) => ['done', 'current', 'stopped'].includes(x.state) && SANCTION_STEP[x.label] !== undefined)
-    const at = reached.length ? Math.max(...reached.map((x) => SANCTION_STEP[x.label])) : 0
+    const onTrack = (x) => SANCTION_STEP[x.label] !== undefined
+    const done = steps.filter((x) => x.state === 'done' && onTrack(x))
+    const open = steps.filter((x) => ['current', 'stopped'].includes(x.state) && onTrack(x))
+    // Where the application is: its first step still in progress (an application with the maker has its credit check under way, and its
+    // approval is only waiting behind it, so it is not "Approved"); with nothing in progress, the furthest step done.
+    const at = open.length ? Math.min(...open.map((x) => SANCTION_STEP[x.label])) : done.length ? Math.max(...done.map((x) => SANCTION_STEP[x.label])) : 0
     const stopped = steps.some((x) => x.state === 'stopped')
     return racer(s.id, `#${s.requestNo}`, `Request ${s.requestNo}${s.sanctionNo ? ` · Sanction ${s.sanctionNo}` : ''} · ${SANCTION_STAGES[at]}`, at, stopped)
   })

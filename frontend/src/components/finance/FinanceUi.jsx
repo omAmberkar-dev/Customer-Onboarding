@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import InfoTip from '../common/InfoTip'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, FileSpreadsheet, RefreshCw, Search, X } from 'lucide-react'
@@ -23,20 +24,36 @@ const KPI_TONE = {
   red: 'bg-[#fff0f1] text-[#bf4252]',
   navy: 'bg-[#f0edff] text-[#7259c6]',
 }
-export function KpiCard({ label: name, value, caption, icon: Icon, tone = 'blue', unavailable = false }) {
+export function KpiCard({ label: name, value, valueTitle, caption, icon: Icon, tone = 'blue', unavailable = false, valueAtBottom = false, to }) {
   const tile = KPI_TONE[tone] || KPI_TONE.blue
-  return (
+  const figure = unavailable
+    ? <p className="text-[13px] font-semibold text-slate-500">Unavailable</p>
+    : <p title={valueTitle} className="whitespace-nowrap text-lg font-extrabold leading-7 tracking-[-0.02em] text-[#253e5c] sm:text-[21px]">{value}</p>
+  const badge = (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <h3 className="min-w-0 truncate text-[11.5px] font-bold tracking-[0.01em] text-[#65768d]">{name}</h3>
+      <span className={`grid size-7 shrink-0 place-items-center rounded-lg ${tile}`}><Icon size={15} aria-hidden="true" /></span>
+    </span>
+  )
+  const body = valueAtBottom ? (
+    <article className={`${card} flex min-w-0 flex-col px-3.5 py-3 transition duration-200 hover:-translate-y-px hover:shadow-[0_8px_20px_rgb(40_83_130/0.08)] sm:px-4`} style={{ minHeight: 79 }}>
+      <div className="flex items-center gap-2">
+        <span className={`grid size-7 shrink-0 place-items-center rounded-lg ${tile}`}><Icon size={15} aria-hidden="true" /></span>
+        <h3 className="min-w-0 truncate text-[11.5px] font-bold tracking-[0.01em] text-[#65768d]">{name}</h3>
+      </div>
+      <div className="mt-auto flex justify-end pt-1 text-right">{figure}</div>
+    </article>
+  ) : (
     <article className={`${card} min-w-0 px-3.5 py-3 transition duration-200 hover:-translate-y-px hover:shadow-[0_8px_20px_rgb(40_83_130/0.08)] sm:px-4`}>
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="min-w-0 truncate text-[11.5px] font-bold tracking-[0.01em] text-[#65768d]">{name}</h3>
         <span className={`grid size-7 shrink-0 place-items-center rounded-lg ${tile}`}><Icon size={15} aria-hidden="true" /></span>
       </div>
-      {unavailable
-        ? <p className="text-[13px] font-semibold text-slate-500">Unavailable</p>
-        : <p className="break-words text-lg font-extrabold leading-7 tracking-[-0.02em] text-[#253e5c] sm:text-[21px]">{value}</p>}
+      {figure}
       {caption && <p className="mt-1 truncate text-[11.5px] text-[#65768c]" title={caption}>{caption}</p>}
     </article>
   )
+  return to ? <Link to={to} className="block rounded-[10px] no-underline hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40">{body}</Link> : body
 }
 
 export const StatusPill = ({ status, text }) => <StatusBadge tone={badgeOf(status)}>{text || label(status)}</StatusBadge>

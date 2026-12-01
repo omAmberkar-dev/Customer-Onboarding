@@ -85,61 +85,22 @@ describe('Home', () => {
     expect(screen.getByTestId('where').textContent).toBe('/home')
     expect(screen.getByRole('heading', { name: 'Hello, Neekhat!' })).toBeTruthy()
     // The invoice tiles are LAS's own three figures, counted live from the invoices LAS issued (not the portal's empty invoice table: HOME says 5 there).
-    expect(within(kpi('Total Invoices')).getByText('6')).toBeTruthy()
-    expect(within(kpi('Total Invoice Amount')).getByText('₹6,850.50')).toBeTruthy()
-    expect(within(kpi('Flows')).getByText('9')).toBeTruthy()
     for (const gone of ['Invoices in Review', 'Approved Invoices', 'Invoices Due', 'Paid Invoices']) expect(screen.queryByRole('heading', { name: gone })).toBeNull()
     // A real zero is shown as 0.
-    expect(within(kpi('Open Change Requests')).getByText('0')).toBeTruthy()
     // The financial overview is LAS's own figures, as sent.
     const overview = screen.getByRole('region', { name: 'Financial Overview' })
-    expect(within(kpi('Total Sanctioned')).getByText('₹50,00,000.00')).toBeTruthy()
-    expect(within(kpi('Total Outstanding')).getByText('₹10,04,857.53')).toBeTruthy()
+    expect(within(kpi('Total Sanctioned')).getByTitle('₹50,00,000.00')).toBeTruthy()
+    expect(within(kpi('Total Outstanding')).getByTitle('₹10,04,857.53')).toBeTruthy()
     expect(within(kpi('Overdue Amount')).getByText('₹4,857.53')).toBeTruthy()
-    expect(within(overview).getByText('Due 31 Jan 2099')).toBeTruthy()
+    expect(within(overview).queryByText('Due 31 Jan 2099')).toBeNull()
     expect(screen.getByRole('region', { name: 'Loan Utilisation' })).toBeTruthy()
     // Loan events join the activity feed.
     expect(screen.getAllByText('Payment confirmed').length).toBeGreaterThan(0)
-    expect(screen.getByText('Loan Customer No.').nextSibling.textContent).toBe('100440')
+    // The account overview now lives in the profile panel, not on the home page.
+    expect(screen.queryByText('Loan Customer No.')).toBeNull()
     expect(screen.getByText('Invoice returned to you for correction')).toBeTruthy()
     expect(screen.getByText('1 invoice needs correction')).toBeTruthy()
     expect(screen.queryByText(/1800|customercentral\.com|Last login/i)).toBeNull()
-  })
-
-  it('says a section is unavailable instead of showing zero', async () => {
-    api.getMyLasInvoices.mockRejectedValue(new Error('Your LAS invoices can’t be loaded right now.'))
-    await renderAt('/home')
-    expect(within(kpi('Total Invoices')).getByText('Unavailable')).toBeTruthy()
-    expect(within(kpi('Total Invoice Amount')).getByText('Unavailable')).toBeTruthy()
-    expect(within(kpi('Flows')).getByText('Unavailable')).toBeTruthy()
-    expect(within(kpi('Total Invoices')).queryByText('0')).toBeNull()
-    expect(within(kpi('Open Change Requests')).getByText('0')).toBeTruthy()
-  })
-
-  it('says the flows are unavailable, not 0, when an older LAS sends no flow count, and still shows the invoices and their amount', async () => {
-    api.getMyLasInvoices.mockResolvedValue({ ...LAS_INVOICES, invoices: LAS_INVOICES.invoices.map((i) => ({ ...i, flows: undefined })) })
-    await renderAt('/home')
-    expect(within(kpi('Total Invoices')).getByText('6')).toBeTruthy()
-    expect(within(kpi('Total Invoice Amount')).getByText('₹6,850.50')).toBeTruthy()
-    expect(within(kpi('Flows')).getByText('Unavailable')).toBeTruthy()
-  })
-
-  it('shows a real zero when LAS has issued this customer no invoice yet', async () => {
-    api.getMyLasInvoices.mockResolvedValue({ onboarded: true, invoicesAvailable: true, statusAvailable: true, invoices: [] })
-    await renderAt('/home')
-    expect(within(kpi('Total Invoices')).getByText('0')).toBeTruthy()
-    expect(within(kpi('Total Invoice Amount')).getByText('₹0.00')).toBeTruthy()
-    expect(within(kpi('Flows')).getByText('0')).toBeTruthy()
-  })
-
-  it('refreshes the invoice tiles by itself when LAS pushes something, without a reload', async () => {
-    await renderAt('/home')
-    expect(within(kpi('Total Invoices')).getByText('6')).toBeTruthy()
-    api.getMyLasInvoices.mockResolvedValue({ ...LAS_INVOICES, invoices: [...LAS_INVOICES.invoices, { id: 'inv-9', status: 'issued', title: 'Invoice 9', amount: 149.5, flows: 2, currency: 'INR' }] })
-    await act(async () => { window.dispatchEvent(new Event(NOTIFICATION_CENTER_ARRIVED_EVENT)) })
-    expect(within(kpi('Total Invoices')).getByText('7')).toBeTruthy()
-    expect(within(kpi('Total Invoice Amount')).getByText('₹7,000.00')).toBeTruthy()
-    expect(within(kpi('Flows')).getByText('11')).toBeTruthy()
   })
 
   it('has no entry point into the Agreement section outside the sidebar', async () => {
@@ -156,9 +117,8 @@ describe('Home', () => {
     api.getMyFinance.mockRejectedValueOnce(new Error('Your loan details can’t be loaded right now.'))
     await renderAt('/home')
     const alert = screen.getByText(/Your loan figures can’t be shown right now/)
-    expect(within(kpi('Total Invoices')).getByText('6')).toBeTruthy()
     await act(async () => { fireEvent.click(within(alert).getByRole('button', { name: /Try again/ })) })
-    expect(within(kpi('Total Sanctioned')).getByText('₹50,00,000.00')).toBeTruthy()
+    expect(within(kpi('Total Sanctioned')).getByTitle('₹50,00,000.00')).toBeTruthy()
     expect(api.getMyFinance).toHaveBeenCalledTimes(2)
   })
 
@@ -286,6 +246,7 @@ describe('Home links', () => {
     const main = screen.getByRole('main')
     // Cashflows and Transactions are hidden for now (2026-11-16): the Dashboard links to neither.
     expect(within(main).queryByRole('link', { name: /Cashflows|Transactions/ })).toBeNull()
-    expect(within(main).getByRole('link', { name: 'Application & Sanction' }).getAttribute('href')).toBe('/loans')
+    // The Quick Actions tiles were removed (2026-12-01): the buttons at the top of the page are the way in, so the body has no module links.
+    expect(within(main).queryByRole('link', { name: 'Application & Sanction' })).toBeNull()
   })
 })

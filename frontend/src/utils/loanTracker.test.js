@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { currentPhaseOf, scopeOf, sumOf, trackerOf } from './loanTracker'
+import { sanctionRacers } from './loanTrack'
 
 const TODAY = new Date('2026-10-28T12:00:00')
 const journey = (over = {}) => ({ onboarded: true, sanctions: [], drawdowns: [], invoices: [], invoicesAvailable: true, ...over })
@@ -178,5 +179,43 @@ describe('sumOf', () => {
     expect(sumOf([{ limit: 1, currency: 'INR' }, { limit: '2' }], 'limit')).toEqual({ amount: 3, currency: 'INR' })
     expect(sumOf([{ limit: 1, currency: 'INR' }, { limit: 2, currency: 'USD' }], 'limit')).toEqual({ amount: null, currency: null })
     expect(sumOf([], 'limit')).toEqual({ amount: 0, currency: 'INR' })
+  })
+})
+
+// A pending sanction the checker approved waits for the customer's agreement; signing sends the securities to TPI (SAP's T001 dates).
+describe('a sanction the checker approved but SAP has not yet made a facility', () => {
+  const pending = (over = {}) => sanction({ checkerApprovedOn: '2026-10-20', pledge: { state: 'not_started', initiatedOn: '', pledgedOn: '', lines: [] }, ...over })
+  const phase = (s) => trackerOf(journey({ sanctions: [s] }), { today: TODAY }).phases
+  const racerAt = (s) => sanctionRacers(journey({ sanctions: [s] }))[0].at
+
+  it('before signing: credit check and approval are done, the agreement is what is next', () => {
+    const [origination, sanctionPhase] = phase(pending())
+    expect(origination.steps[2]).toMatchObject({ label: 'Credit Assessment', state: 'done' })
+    expect(sanctionPhase.steps[0]).toMatchObject({ label: 'Sanction Approval', state: 'done', note: 'Approved by the Checker. Sign Your Agreement to Go On.', date: '2026-10-20' })
+    expect(sanctionPhase.steps[1].state).toBe('upcoming')                       // Security Pledge Initiated
+    expect(racerAt(pending())).toBe(2)                                          // "Approved"
+  })
+
+  it('once signed: the securities are sent for pledging, and the track moves to Pledge sent', () => {
+    const signed = pending({ agreementSignedOn: '2026-10-22', pledge: { state: 'initiated', initiatedOn: '2026-10-22', pledgedOn: '', lines: [] } })
+    const sanctionPhase = phase(signed)[1]
+    expect(sanctionPhase.steps[0].note).toBe('Approved by the Checker. Your Agreement Is Signed.')
+    expect(sanctionPhase.steps[1]).toMatchObject({ label: 'Security Pledge Initiated', state: 'done', date: '2026-10-22' })
+    expect(sanctionPhase.steps[2]).toMatchObject({ label: 'Security Pledged', state: 'current' })
+    expect(racerAt(signed)).toBe(4)                                             // Pledged is the current step
+  })
+
+  it('without CheckerApprovedOn it is still with the maker / checker', () => {
+    expect(phase(sanction())[1].steps[0]).toMatchObject({ state: 'current', note: 'Waiting for the Checker’s Approval.' })
+  })
+})
+
+describe('where an application sits on the track', () => {
+  const at = (s) => sanctionRacers(journey({ sanctions: [s] }))[0].at
+  it('an application with the maker is at Credit check, not Approved', () => {
+    expect(at(sanction())).toBe(1)
+  })
+  it('an approved sanction with its pledge confirmed is at Facility active', () => {
+    expect(at(approved({ pledge: { state: 'pledged', initiatedOn: '2026-10-07', pledgedOn: '2026-10-09', lines: [] } }))).toBe(6)
   })
 })

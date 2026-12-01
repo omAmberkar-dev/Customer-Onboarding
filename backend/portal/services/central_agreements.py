@@ -44,7 +44,22 @@ def parse_comments(text):
         bare = re.search(r"(?:^|[\s;,])v(\d+)(?=$|[\s;,])", text)
         if bare:
             meta["version"] = bare.group(1)
+    # The customer's signature area: "sig=<page>,<x>,<y>,<width>,<height>" (page 1-based, PDF points from the bottom-left). Its commas are why
+    # the generic pattern above would read only the page.
+    area = re.search(r"(?:^|[\s;])sig=(\d+),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)(?=$|[\s;])", text)
+    if area:
+        meta["sig"] = area.group(0).strip(" ;")[4:]
     return meta
+
+
+def signature_blocks(meta):
+    """{"customer": {page, x, y, width, height}} from the offered copy's Comments (parse_comments), or None when it names no area: the signature
+    then goes on the certificate page only."""
+    sig = (meta or {}).get("sig")
+    if not sig:
+        return None
+    page, x, y, width, height = sig.split(",")
+    return {"customer": {"page": int(page), "x": float(x), "y": float(y), "width": float(width), "height": float(height)}}
 
 
 def _day(value):
@@ -56,6 +71,13 @@ def _renewal(row):
     if not row or str(row.get("State") or "").lower() != "requested":
         return {"state": "none"}
     return {"state": "requested", "requested_at": row.get("RequestedAt"), "note": row.get("Note") or None}
+
+
+
+def _renewal_row(agreement_id):
+    """The renewal request for one agreement (T048 has no customer column, so it is read by its agreement id)."""
+    found = sap_loans.rows("agr_renewal", f"AgreementId eq {sap_loans.q(agreement_id)}", top=1)
+    return found[0] if found else None
 
 
 def _build(vendor_id):
@@ -103,7 +125,7 @@ def _build(vendor_id):
                     "signed_at": signed.get("CreatedDate"), "signed_sha256": (slot.get("signed_meta") or {}).get("sha256"),
                     "filename": signed.get("FileName"), "byte_size": signed.get("FileSize"), "doc_number": signed.get("DocNumber"),
                     "doc_version": signed.get("DocVersion") or "00"},
-                "signature_blocks": None, "renewal": _renewal(renewals.get(agreement_id)),
+                "signature_blocks": signature_blocks(meta), "renewal": _renewal(_renewal_row(agreement_id)),
             })
     items.sort(key=lambda item: str(item.get("issued_at") or ""), reverse=True)
     return {"items": items, "hold_released_until": None}

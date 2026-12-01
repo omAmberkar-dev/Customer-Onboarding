@@ -336,3 +336,29 @@ td:has(.field-tip:hover), td:has(.field-tip:focus-within) { z-index: 30; }
 .app-shell main .nc-table tbody th svg {
   opacity: 1;
 }
+
+/* The portal's loader (components/common/Loader.jsx): four dots in the LAS colours, pulsing in turn. */
+.portal-loader {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+.portal-loader i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a7b4c8;
+  animation: portal-loader-pulse 1.2s ease-in-out infinite;
+}
+.portal-loader i:nth-child(1) { background: #ff3b3b; }
+.portal-loader i:nth-child(2) { background: #ffc400; animation-delay: 0.15s; }
+.portal-loader i:nth-child(3) { background: #00d26a; animation-delay: 0.3s; }
+.portal-loader i:nth-child(4) { animation-delay: 0.45s; }
+@keyframes portal-loader-pulse {
+  0%, 100% { opacity: 0.3; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+/* Card links (the home and finance KPI tiles): no underline on the link or the text in it. */
+a.rounded-\[10px\], a.rounded-\[10px\]:hover, a.rounded-\[10px\] * { text-decoration: none !important; }

@@ -26,7 +26,7 @@ vi.mock('../api/vendorApi', async (importOriginal) => (await import('../test/ven
   getMyDrawdowns: vi.fn(),
   downloadLoanDocument: vi.fn(async () => {}),
   fetchLoanDocumentUrl: vi.fn(async () => 'blob:memo'),
-  getMyLoanApplications: vi.fn(async () => ({ applications: [], lasUnavailable: false })),
+  getMyLoanApplications: vi.fn(async () => ({ applications: [{ id: '9990-10000249', sanctionNo: '100132', requestedAmount: 624575, currency: 'INR', status: '02', submittedAt: '2026-11-18' }], lasUnavailable: false })),
 }))
 
 const JOURNEY = {

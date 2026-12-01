@@ -496,6 +496,8 @@
   justify-content: space-between;
   gap: 12px 18px;
   margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #dce5ef;
   animation: shell-rise 0.36s cubic-bezier(0.2, 0, 0, 1) backwards;
 }
 .shell-eyebrow {
@@ -508,9 +510,9 @@
   text-transform: uppercase;
 }
 .shell-page-title h1 {
-  margin: 0;
+  margin: 2px 0 0;
   color: var(--shell-head);
-  font-size: 22px;
+  font-size: 26px;
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.2;

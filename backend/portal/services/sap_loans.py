@@ -300,9 +300,21 @@ def mark_read(customer_id, item_ids, read_at):
 
 # ---- mappers (SAP property -> the key the screens read) -----------------------------------------------------------------------------
 
+def _pledge_of(row):
+    """Where the security pledge stands, from the sanction's own T001 fields (the tracker's `pledge` block): AgreementSignedOn is when the securities
+    went to TPI (they are sent once the customer signs), PledgedOn / TpiStatus 02 is TPI's confirmation. TpiStatus alone is not relied on: SAP leaves
+    it blank on sanctions that were pledged."""
+    sent, pledged = row.get("AgreementSignedOn") or None, row.get("PledgedOn") or None
+    tpi = _pad(row.get("TpiStatus"))
+    state = "pledged" if pledged or tpi == "02" else "initiated" if sent or tpi == "01" else "not_started"
+    return {"state": state, "initiatedOn": sent or "", "pledgedOn": pledged or "", "lines": []}
+
+
 def sanction_item(row):
     status = _pad(row.get("Status"))
     return {
+        "checkerApprovedOn": row.get("CheckerApprovedOn") or None, "agreementSignedOn": row.get("AgreementSignedOn") or None,
+        "pledgedOn": row.get("PledgedOn") or None, "pledge": _pledge_of(row),
         "id": f"{row.get('CompanyCode')}-{row.get('SrNo')}", "companyCode": row.get("CompanyCode"), "srNo": row.get("SrNo"),
         "sanctionNo": row.get("SanctionNo") or None, "status": status, "statusText": STATUS_TEXT.get(status, ""),
         "stage": row.get("SancStage") or None, "customerName": row.get("CustomerName"), "requestedAmount": _num(row.get("RequestedAmount")),
@@ -373,6 +385,18 @@ def journey(vendor_id, stage):
         return {**base, "customerNo": None, "customerName": me.get("vendor_legal_name")}
     out = {**base, "customerNo": me["business_partner"], "customerName": me.get("vendor_legal_name")}
     out["sanctions"] = [sanction_item(r) for r in rows("sanction", customer_filter("sanction", me), orderby="ProposalDate desc")]
+    for s in out["sanctions"]:
+        # Approved by the checker but T001 has no signed date yet: the signed copy in T015 (type D05) is what the Agreements page reads as signed,
+        # so the tracker says the same instead of still asking for a signature. The pledge state is left to SAP's own fields.
+        if s["checkerApprovedOn"] and not s["agreementSignedOn"]:
+            try:
+                docs = rows("sanction_doc", f"CompanyCode eq {q(s['companyCode'])} and SrNo eq {q(s['srNo'])}", top=50)
+            except sap_client.SapError as err:
+                log.warning("LOAN_SIGNED_COPY_UNREAD vendor=%s id=%s: %s", vendor_id, s["id"], err.code)
+                continue
+            signed = [d for d in docs if "type=D05" in str(d.get("Comments") or "")]
+            if signed:
+                s["agreementSignedOn"] = str(signed[0].get("DocDate") or signed[0].get("CreatedDate") or "")[:10] or None
     out["drawdowns"] = [drawdown_item(r) for r in rows("drawdown", customer_filter("drawdown", me), orderby="StartDate desc")]
     try:
         out["invoices"] = [invoice_item(r) for r in rows("invoice", customer_filter("invoice", me), orderby="DueDate desc")]
@@ -433,13 +457,27 @@ def _drawdown_line(d):
     }
 
 
-def finance_figures(sanctions, drawdowns, schedule, payments, transactions, today):
+def closed_sanction_numbers(customer):
+    """SanctionNos whose loan closure LAS approved: the customer's closure requests that reached LAS (INITIATED) and whose closure row is
+    approved (Zstatus 02 or 05, as customer_loan_closure.CLOSURE_TEXT reads them). A repaid loan is kept in the facilities this way."""
+    closed = set()
+    for req in rows("closure_req", customer_filter("closure_req", customer), top=200):
+        if str(req.get("Status") or "").upper() != "INITIATED" or not req.get("SanctionNo"):
+            continue
+        found = rows("closure", f"CustReqId eq {q(req.get('ClosureReqId'))}", top=1)
+        if found and str(found[0].get("Zstatus") or "").zfill(2) in ("02", "05"):
+            closed.add(req["SanctionNo"])
+    return closed
+
+
+def finance_figures(sanctions, drawdowns, schedule, payments, transactions, today, closed=frozenset()):
     """facilities, drawdowns and the headline summary from rows already read (LAS customer-finance.mjs financeOf / summaryOf), each figure
     from one source. Utilised is the disbursed drawdowns' total; Available is the sanctioned limit net of what is utilised and of pending
-    drawdowns (LAS uses the collateral's drawing power: not read here, so the limit stands in for it)."""
+    drawdowns (LAS uses the collateral's drawing power: not read here, so the limit stands in for it). A sanction in `closed` (its loan was
+    repaid and closed) is a facility too, status "repaid", with nothing available."""
     lines = [_drawdown_line(d) for d in drawdowns]
     facilities = []
-    for sanction in (s for s in sanctions if s["status"] == "02"):
+    for sanction in (s for s in sanctions if s["status"] == "02" or (s.get("sanctionNo") and s["sanctionNo"] in closed)):
         no = sanction.get("sanctionNo") or ""
         mine = [d for d in lines if d["sanctionNo"] == no]
         utilised = _total([d for d in mine if d["status"] == "disbursed"], lambda d: d["disbursedAmount"])
@@ -448,12 +486,14 @@ def finance_figures(sanctions, drawdowns, schedule, payments, transactions, toda
         unscheduled = any(
             d["status"] == "disbursed" and not any(line["kind"] == "principal" and line["disbursementNo"] == d["disbursementNo"] for line in own) for d in mine)
         limit = sanction.get("maxLoanAmount") or 0
+        repaid = no in closed
         facilities.append({
             "id": sanction["id"], "sanctionNo": no, "applicationNo": sanction.get("srNo"), "product": "LAS", "currency": sanction.get("currency") or "INR",
             "sanctionedAmount": limit, "sanctionDate": sanction.get("proposalDate") or "", "validFrom": sanction.get("startDate"),
-            "validUntil": sanction.get("endDate"), "utilised": utilised, "available": max(0.0, limit - utilised - pending),
+            "validUntil": sanction.get("endDate"), "utilised": utilised, "available": 0.0 if repaid else max(0.0, limit - utilised - pending),
             "outstandingPrincipal": None if unscheduled else _total([line for line in own if line["kind"] == "principal"], lambda line: line["outstanding"]),
-            "status": "expired" if sanction.get("endDate") and str(sanction["endDate"])[:10] < today else "active", "drawdowns": len(mine),
+            "status": "repaid" if repaid else "expired" if sanction.get("endDate") and str(sanction["endDate"])[:10] < today else "active",
+            "drawdowns": len(mine),
         })
     facilities.sort(key=lambda f: f["sanctionDate"], reverse=True)
 
@@ -530,7 +570,7 @@ def finance(vendor_id):
             "inflow": 0, "outflow": p["amount"], "charged": 0, "currency": p["currency"], "status": "posted" if p["status"] == "confirmed" else p["status"],
             "paymentReference": p["reference"]} for p in payments],
         key=lambda t: str(t["date"] or ""), reverse=True)
-    body.update(finance_figures(sanctions, drawdowns, schedule, payments, transactions, today))
+    body.update(finance_figures(sanctions, drawdowns, schedule, payments, transactions, today, closed=closed_sanction_numbers(me)))
     body.update({"payments": payments, "schedule": schedule, "transactions": transactions,
                  "available": {"flows": True, "schedule": True, "payments": True, "allocations": True}})
     return body

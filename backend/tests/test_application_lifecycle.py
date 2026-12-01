@@ -518,3 +518,4 @@ def test_a_submit_that_loses_a_race_saves_nothing(life, monkeypatch):
     assert life.one("SELECT COUNT(*) AS n FROM vendor_submission WHERE vendor_id = ?", (vid,))["n"] == 1
     assert life.one("SELECT resubmitted_at FROM vendor_rejection WHERE vendor_id = ?", (vid,))["resubmitted_at"] is None
     assert [a["action"] for a in audit_rows(life, vid)] == ["submitted", "returned_for_correction"]
+

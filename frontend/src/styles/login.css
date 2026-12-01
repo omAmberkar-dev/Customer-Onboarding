@@ -11,10 +11,12 @@
   --lg-surface: #ffffff; /* the preview window's own background, which its bottom fade melts into */
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(26rem, 0.92fr);
+  align-items: center;
   gap: 1.25rem;
-  min-height: 100vh;
-  min-height: 100svh;
-  padding: 1.25rem;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  padding: 1rem 1.25rem;
   background: var(--lg-page);
   color: var(--lg-ink);
 }
@@ -49,6 +51,7 @@
 }
 
 .vendor-login__intro > * { position: relative; }
+.vendor-login__intro > a, .vendor-login__intro > a:hover, .vendor-login__intro > a span { text-decoration: none; }
 
 .vendor-login__pill {
   display: inline-flex;
@@ -546,10 +549,122 @@
 :root[data-theme="dark"] .vendor-login__preview-body aside { border-color: #2d3a48; }
 
 /* ── Phones and small tablets: the preview steps aside, the card leads ───────────────────── */
+.vendor-login__phone-actions,
+.vendor-login__bg-graph,
+.vendor-login__graph-axis,
+.vendor-login__back { display: none; }
+
 @media (max-width: 1000px) {
-  .vendor-login { grid-template-columns: minmax(0, 1fr); min-height: auto; }
-  .vendor-login__intro { order: 1; }
-  .vendor-login__panel { order: 0; padding: 4.5rem 0 1rem; }
+  .vendor-login { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 100svh; overflow: visible; }
+  /* Phone: a landing with one button; the form (and its Back link) opens on the button. */
+  .vendor-login { height: auto; align-items: stretch; }
+  .vendor-login__phone-actions {
+    display: flex; flex-direction: column; align-items: stretch; gap: 0.6rem; margin-top: 3.5rem;
+  }
+  /* The logo stays at the top; the rest is centred in the space below it. */
+  .vendor-login__landing-body {
+    display: flex; flex-direction: column; align-items: center; gap: 1.25rem; margin: auto 0;
+  }
+  .vendor-login__landing-title { max-width: 20rem; margin: 0; color: var(--lg-ink); font-size: 1.6rem; font-weight: 800; line-height: 1.2; }
+  .vendor-login__landing-text { max-width: 22rem; margin: 0; color: var(--lg-muted); font-size: 0.95rem; line-height: 1.55; }
+  .vendor-login__landing-features { display: grid; gap: 0.6rem; width: 100%; max-width: 22rem; margin: 0; padding: 0; list-style: none; text-align: left; }
+  .vendor-login__landing-features li {
+    display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 0.9rem; border: 1px solid var(--border, var(--lg-line)); border-radius: 0.75rem; background: var(--surface, #fff);
+    color: var(--lg-muted); font-size: 0.85rem;
+  }
+  .vendor-login__landing-features li svg { flex-shrink: 0; color: var(--lg-blue); }
+  .vendor-login__landing-features b { display: block; color: var(--lg-ink); font-size: 0.92rem; }
+  .vendor-login__landing-secondary {
+    min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--border, var(--lg-line)); border-radius: 0.75rem; background: var(--surface, #fff);
+    color: var(--lg-blue); font-size: 0.9rem; font-weight: 600; cursor: pointer;
+  }
+  .vendor-login__open {
+    display: inline-flex; align-items: center; gap: 0.5rem; min-height: 3rem; padding: 0 2rem; border: 0; border-radius: 0.75rem;
+    background: var(--lg-blue); color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer;
+  }
+  .vendor-login__back {
+    display: inline-flex; align-self: flex-start; padding: 0.4rem 0; border: 0; background: none; color: var(--lg-blue); font-size: 0.9rem; font-weight: 600; cursor: pointer;
+  }
+  .vendor-login__phone-actions { display: flex; }
+  .vendor-login__install { display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
+  .vendor-login__install-hint { margin: 0; padding: 0.6rem 0.75rem; border-radius: 0.6rem; background: #fff; border: 1px solid var(--lg-line); color: var(--lg-ink); font-size: 0.8rem; line-height: 1.45; text-align: left; }
+  /* Phone: the area graph sits behind the landing, with its scale and months. */
+  .vendor-login__bg-graph { display: block; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  .vendor-login__intro > .vendor-login__bg-graph, .vendor-login__intro > .vendor-login__graph-axis { position: absolute; }
+  .vendor-login__graph-axis { display: block; position: absolute; inset: 0.75rem 0.5rem; z-index: 0; pointer-events: none; color: #6b7fa0; font-size: 0.62rem; font-weight: 600; }
+  .vendor-login__graph-y { position: absolute; left: 0.25rem; }
+  .vendor-login__graph-y:nth-child(1) { top: 0; }
+  .vendor-login__graph-y:nth-child(2) { top: 50%; transform: translateY(-50%); }
+  .vendor-login__graph-y:nth-child(3) { bottom: 0.2rem; }
+  .vendor-login__graph-x { position: absolute; left: 2rem; right: 0.5rem; bottom: 0; display: flex; justify-content: space-between; }
+  /* Phone: the intro is the landing: a faint area graph behind, the logo centred, the name, Sign In and the new-customer line. */
+  .vendor-login__intro { align-items: center; justify-content: center; text-align: center; min-height: calc(100svh - 2rem); padding: 1.5rem; }
+  .vendor-login__intro > * { position: relative; }
+  .vendor-login__intro > :not(a):not(.vendor-login__phone-actions):not(.vendor-login__bg-graph):not(.vendor-login__graph-axis) { display: none; }
+  .vendor-login__intro > a { flex-direction: column; gap: 1.6rem; }
+  .vendor-login__intro > a > span:last-child { text-align: center; }
+  .vendor-login__intro > a > span:first-child { width: 11rem; height: 16rem; }
+  .vendor-login__intro > a > span:first-child svg { width: 100%; height: 100%; }
+  .vendor-login__intro > a > span:last-child > span:first-child { font-size: 1.2rem; }
+  .vendor-login__intro > a, .vendor-login__phone-actions { position: relative; z-index: 1; }
+  /* When the sign-in sheet opens, the logo and name rise into the part of the screen the sheet leaves free. */
+  .vendor-login__intro > a { transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+  .vendor-login.is-phone-form .vendor-login__intro > a { transform: translateY(-9rem); }
+  @media (prefers-reduced-motion: reduce) { .vendor-login__intro > a { transition: none; } }
+  /* Phone: the divider between Sign In and the new-customer button, as in the wireframe. */
+  .vendor-login__phone-divider { display: flex; align-items: center; gap: 0.75rem; width: 100%; margin: 1.6rem 0 0.2rem; color: var(--lg-muted); font-size: 0.85rem; font-weight: 600; }
+  .vendor-login__phone-divider::before, .vendor-login__phone-divider::after { content: ''; flex: 1; height: 1px; background: var(--lg-line); }
+  .vendor-login__phone-divider span { position: static; top: auto; padding: 0; background: none; color: var(--lg-muted); font-size: 0.85rem; font-weight: 600; }
+  .vendor-login__newline { margin: 0.6rem 0 0; color: var(--lg-muted); font-size: 0.9rem; }
+  .vendor-login__open--outline { background: #fff; color: var(--lg-blue); border: 1.5px solid var(--lg-blue); box-shadow: none; }
+  /* Phone: the new-customer prompt is one line of text with a link, in place of the divider and button. */
+  .vendor-login.is-phone-form .vendor-login__divider,
+  .vendor-login__start-inline { display: none; }
+  /* Phone sign-in sheet: spaced buttons, a straight divider with the new-customer label, and the footer on the left. */
+  .vendor-login.is-phone-form .vendor-login__card button[type="submit"] { margin-bottom: 1rem; }
+  .vendor-login.is-phone-form .vendor-login__signin { display: grid; gap: 0.6rem; margin-bottom: 0; }
+  :root .vendor-login.is-phone-form .vendor-login__divider { display: flex; align-items: center; gap: 0.75rem; height: auto; margin: 0.3rem 0 0.9rem; background: none; }
+  :root .vendor-login.is-phone-form .vendor-login__divider::before,
+  :root .vendor-login.is-phone-form .vendor-login__divider::after { content: ''; flex: 1; height: 1px; background: rgb(70 130 230 / 0.7); }
+  :root .vendor-login.is-phone-form .vendor-login__divider span { position: static; top: auto; padding: 0; background: none; color: var(--lg-muted); font-size: 0.85rem; font-weight: 600; }
+  .vendor-login.is-phone-form .vendor-login__start { display: flex; width: 100%; justify-content: center; align-items: center; gap: 0.4rem; min-height: 2.75rem; border-radius: 0.75rem; background: #fff; color: var(--lg-blue); border: 1.5px solid var(--lg-blue); box-shadow: none; font-weight: 700; }
+  .vendor-login.is-phone-form .vendor-login__secure { display: none; }
+  .vendor-login.is-phone-form .vendor-login__foot { text-align: left; margin-top: 0.8rem; margin-bottom: 0; font-size: 0.72rem; }
+  .vendor-login__link { border: 0; background: none; padding: 0; color: var(--lg-blue); font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; }
+  /* Phone: the product mock-up is left out; the four steps show as a tidy 2×2 grid of cards. */
+  .vendor-login__preview { display: none; }
+  .vendor-login__cycle { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; width: 100%; }
+  .vendor-login__cycle > span:first-child { grid-column: 1 / -1; font-size: 0.8rem; font-weight: 700; color: var(--lg-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .vendor-login__cycle > b {
+    display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 0.75rem; border: 1px solid var(--border, var(--lg-line));
+    border-radius: 0.75rem; background: var(--surface, #fff); color: var(--lg-ink); font-size: 0.85rem; font-weight: 600;
+    box-shadow: 0 2px 8px rgb(15 31 61 / 0.05);
+  }
+  .vendor-login__phone-actions .vendor-login__open { width: 100%; justify-content: center; }
+  /* The sign-in form is a pop-up over the intro, not a section below it. */
+  .vendor-login:not(.is-phone-form) .vendor-login__panel { display: none; }
+  .vendor-login.is-phone-form .vendor-login__panel {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 65svh; z-index: 60; display: flex; align-items: flex-start; justify-content: center; padding: 2.5rem 1rem 0.25rem;
+    background: var(--lg-page); overflow-y: auto; border-radius: 1.25rem 1.25rem 0 0; box-shadow: 0 -12px 32px -12px rgb(15 31 61 / 0.35);
+    animation: login-sheet-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  /* The sign-in sheet slides up from the bottom of the screen and covers the landing (logo and all). */
+  @keyframes login-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+  /* On phones the sheet is the form: the card has no box of its own. */
+  .vendor-login.is-phone-form .vendor-login__card {
+    width: 100%; max-width: 26rem; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible;
+  }
+  .vendor-login.is-phone-form .vendor-login__card::before { display: none; }
+  .vendor-login.is-phone-form .vendor-login__lock { display: none; }
+  .vendor-login.is-phone-form .vendor-login__card h2 { margin-top: 0; }
+  .vendor-login.is-phone-form .vendor-login__panel { justify-content: flex-start; padding-top: 2.5rem; }
+  @media (prefers-reduced-motion: reduce) {
+    .vendor-login.is-phone-form .vendor-login__panel { animation: none; }
+  }
+  .vendor-login.is-phone-form .vendor-login__back {
+    display: grid; place-items: center; position: absolute; top: 0.6rem; right: 0.9rem; z-index: 61; width: 2.25rem; height: 2.25rem; padding: 0; border: 0; border-radius: 999px; background: #fff; color: var(--lg-blue); box-shadow: 0 2px 8px rgb(15 31 61 / 0.12); cursor: pointer;
+  }
+  .vendor-login__panel { padding: 1rem 0; }
   .vendor-login__preview-body { grid-template-columns: minmax(0, 1fr); }
   .vendor-login__preview-body aside { display: none; }
   .vendor-login__float { display: none; }
@@ -562,6 +677,100 @@
   .vendor-login__cycle > span { width: 100%; }
   .vendor-login__card { padding: 1.6rem 1.25rem 1.25rem; }
   .vendor-login__card h2 { font-size: 1.6rem; }
-  .vendor-login__captcha-row { grid-template-columns: 1fr; }
+  .vendor-login__captcha-row { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 0.5rem; }
   .vendor-login__intro-foot { flex-direction: column; gap: 0.25rem; }
+}
+
+/* Tablet (601–1000px): the landing and the sign-in sheet are a centred column, not stretched across the screen. */
+@media (min-width: 601px) and (max-width: 1000px) {
+  .vendor-login__intro { padding-left: 2rem; padding-right: 2rem; }
+  .vendor-login__intro > a > span:first-child { width: 8rem; height: 11.5rem; }
+  .vendor-login__phone-actions { width: min(26rem, 100%); align-self: center; }
+  /* On tablets the sign-in is a free-standing dialog in the middle of the screen, not a sheet attached to the bottom. */
+  .vendor-login.is-phone-form .vendor-login__panel {
+    top: 0; bottom: 0; left: 0; right: 0; margin: auto;
+    width: min(34rem, 92vw); height: min(540px, 84svh); overflow: hidden; border-radius: 1.25rem;
+    box-shadow: 0 24px 60px -20px rgb(15 31 61 / 0.45);
+    animation: login-dialog-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes login-dialog-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+  .vendor-login.is-phone-form .vendor-login__intro > a { transform: translateY(-21rem); }
+  .vendor-login.is-phone-form .vendor-login__back { left: auto; }
+  .vendor-login.is-phone-form .vendor-login__card { width: 100%; max-width: 100%; margin: 0 auto; }
+}
+
+/* The sign-up dialog (SignupModal) opens over the login page: the sign-in sheet or dialog steps aside, and the dialog gets the
+   same rounded card and top accent bar as the sign-in card. */
+.vendor-login.is-signup-open .vendor-login__panel { display: none; }
+.vendor-login .fixed[role="presentation"] { background: rgb(15 31 61 / 0.55); backdrop-filter: blur(3px); }
+.vendor-login [role="dialog"][aria-labelledby="signup-title"] {
+  border: 0; border-radius: 1.25rem; overflow: hidden; box-shadow: 0 30px 70px -20px rgb(15 31 61 / 0.55);
+}
+.vendor-login [role="dialog"][aria-labelledby="signup-title"]::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, var(--lg-blue-deep), #3d8bf2);
+}
+
+/* Every step of the sign-up dialog uses the sign-in card's fields and primary button (SignupModal's own classes are overridden here). */
+.vendor-login [role="dialog"][aria-labelledby="signup-title"] input:not([type="checkbox"]):not([type="radio"]),
+.vendor-login [role="dialog"][aria-labelledby="signup-title"] select,
+.vendor-login [role="dialog"][aria-labelledby="signup-title"] textarea {
+  border: 1px solid var(--lg-line); border-radius: 0.75rem; background: var(--lg-field); color: var(--lg-ink);
+  min-height: 2.75rem; font-size: 0.9rem;
+}
+.vendor-login [role="dialog"][aria-labelledby="signup-title"] input:focus,
+.vendor-login [role="dialog"][aria-labelledby="signup-title"] select:focus,
+.vendor-login [role="dialog"][aria-labelledby="signup-title"] textarea:focus {
+  border-color: var(--lg-blue); box-shadow: 0 0 0 3px rgb(26 95 214 / 0.15); outline: none;
+}
+.vendor-login [role="dialog"][aria-labelledby="signup-title"] button.bg-brand-600,
+.vendor-login [role="dialog"][aria-labelledby="signup-title"] button[type="submit"] {
+  border-radius: 0.75rem; background: linear-gradient(90deg, var(--lg-blue-deep), var(--lg-blue)); border-color: transparent; color: #fff;
+  box-shadow: 0 10px 20px -12px rgb(26 95 214 / 0.7);
+}
+.vendor-login [role="dialog"][aria-labelledby="signup-title"] label { color: var(--lg-ink); }
+
+/* Phone: the sign-up dialog rises from the bottom like the sign-in sheet, full width with rounded top corners. */
+@media (max-width: 600px) {
+  .vendor-login .fixed[role="presentation"] { place-items: end center; padding: 0; }
+  .vendor-login [role="dialog"][aria-labelledby="signup-title"] {
+    width: 100%; max-width: 100%; height: 60svh; max-height: 60svh; overflow-y: auto; border-radius: 1.25rem 1.25rem 0 0;
+    padding: 1.4rem 1.25rem 1.5rem; animation: login-sheet-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .vendor-login [role="dialog"][aria-labelledby="signup-title"] h2 { font-size: 1.2rem; }
+}
+
+/* Phone: the Verify button sits on the line under its field, full width; the field (and +91 code) keep the line above. */
+@media (max-width: 1000px) {
+  .vendor-login [role="dialog"][aria-labelledby="signup-title"] .flex:has(input):has(> button) {
+    flex-wrap: wrap; align-items: center; gap: 0.5rem;
+  }
+  .vendor-login [role="dialog"][aria-labelledby="signup-title"] .flex:has(input):has(> button) > button {
+    flex: 0 0 100%; width: 100%; justify-content: center; min-height: 2.75rem; order: 3;
+  }
+}
+
+/* Phone: the sign-up sheet is a column that fills its 60%: the fields take the space and the submit button is the footer at the bottom. */
+@media (max-width: 1000px) {
+  .vendor-login [role="dialog"][aria-labelledby="signup-title"] {
+    display: flex; flex-direction: column;
+  }
+  .vendor-login [role="dialog"][aria-labelledby="signup-title"] form {
+    display: flex; flex-direction: column; flex: 1; min-height: 0; margin-top: 0.6rem; justify-content: flex-start; gap: 0;
+  }
+  .vendor-login [role="dialog"][aria-labelledby="signup-title"] form > div {
+    flex: 1; display: flex; flex-direction: column; justify-content: center;
+  }
+  .vendor-login [role="dialog"][aria-labelledby="signup-title"] form > button[type="submit"] { flex: none; }
+  .vendor-login [role="dialog"][aria-labelledby="signup-title"] form button[type="submit"] {
+    margin-top: 0.6rem; width: 100%;
+  }
+}
+
+/* Tablet (601–1000px): the sign-up is a centred pop-up, like the sign-in dialog. */
+@media (min-width: 601px) and (max-width: 1000px) {
+  .vendor-login .fixed[role="presentation"] { place-items: center; }
+  .vendor-login [role="dialog"][aria-labelledby="signup-title"] {
+    width: min(34rem, 92vw); max-width: none; max-height: 84svh; overflow-y: auto;
+    border-radius: 1.25rem; padding: 1.6rem 1.6rem 1.6rem;
+  }
 }

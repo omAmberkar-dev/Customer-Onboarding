@@ -4,5 +4,6 @@
   "AADHAAR": "https://fs-tpi-api-b3ach3amhza3amea.centralindia-01.azurewebsites.net/api/aadhaar/verify",
   "DEMAT": "https://fs-tpi-gthkfdcnddcha6gv.centralindia-01.azurewebsites.net/api/demat",
   "UDYAM": "https://fs-tpi-gthkfdcnddcha6gv.centralindia-01.azurewebsites.net/api/v1/verify/udyam",
-  "BANK": "https://fs-tpi-gthkfdcnddcha6gv.centralindia-01.azurewebsites.net/api/v1/verify/bank-account"
+  "BANK": "https://fs-tpi-gthkfdcnddcha6gv.centralindia-01.azurewebsites.net/api/v1/verify/bank-account",
+  "PLEDGING": "https://fs-tpi-gthkfdcnddcha6gv.centralindia-01.azurewebsites.net/api/v1/pledging"
 }

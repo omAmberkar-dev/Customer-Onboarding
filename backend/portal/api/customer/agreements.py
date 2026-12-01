@@ -28,7 +28,7 @@ from flask import Blueprint, Response, g, jsonify, request
 
 from portal.core import auth
 from portal.integrations import sap_client
-from portal.services import sap_dms, agreement_hold, agreement_signing, central_agreements, sap_loans
+from portal.services import sap_dms, agreement_hold, agreement_signing, central_agreements, pledging, sap_loans
 from portal.services import agreement_stamp as stamp
 from portal.services.agreement_signing import SigningError
 
@@ -390,6 +390,10 @@ def sign(agreement_id):
     except sap_client.SapError as err:
         if err.code != "DUPLICATE_KEY":
             log.error("AGREEMENT_T015_NOT_WRITTEN agreement=%s doc=%s: %s %s", item["agreement_id"], doc_number, err.code, err.detail)
+    # Then, as LAS Central did once a signature was recorded and now without it: the sanction goes to stage 20 (agreement signed) and the
+    # collateral is sent to TPI for pledging, automatically. Best effort and never raises: the signature stands, a failure is logged
+    # (PLEDGING_NOT_INITIATED) and the pledging request can be sent again (services/pledging.initiate checks TPI first).
+    pledging.after_signature(vid, item["agreement_id"], signed_at.date().isoformat())
     log.info("Agreement %s signed by customer %s", item["agreement_id"], vid)
     central_agreements.forget(vid)
     signed = {"signed_at": evidence["SignedAt"], "signed_sha256": signed_sha256, "filename": file_name, "byte_size": len(result.content)}

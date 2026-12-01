@@ -17,6 +17,7 @@ Before disbursement only: once any drawdown of the customer is disbursed or sett
 cannot be read the answer is "not now" (the restriction fails closed). `disbursement_lock` lives here for every writer that needs it.
 """
 import logging
+from datetime import datetime, timezone
 
 from portal.integrations import sap_client
 
@@ -37,8 +38,8 @@ P_HEADER = {
     "change_req_id": "change_req_id", "customer_id": "customer_id", "kind": "kind", "origin": "origin", "status": "status",
     "customer_reason": "customer_reason", "requested_by_user": "requested_by_user", "requested_at": "requested_at",
     "maker_user": "maker_user", "maker_at": "maker_at", "checker_user": "checker_user", "checker_at": "checker_at",
-    "origin_status": "origin_status", "applied_at": "applied_at",
-}  # PROVISIONAL
+    "origin_status": "origin_status", "applied_at": "applied_at", "business_partner": "business_partner",
+}  # PROVISIONAL (business_partner read live 2026-11-30 on LasChangeRequest)
 # T045 value: portal key -> SAP property
 P_VALUE = {"field_key": "field_key", "t009_field": "t009_field", "old_value": "old_value", "new_value": "new_value"}  # T045 (SAP, 2026-11-27)
 P_VALUE_KEYS = {"change_req_id": "change_req_id"}  # the T045 key that points at its T044 header
@@ -140,14 +141,36 @@ def _query(customer_id, kind, statuses=None, *, top=100):
     return _attach_values(rows)
 
 
-def create_with_values(vendor_id, kind, requested_by, values):
+def _business_partner(vendor_id, business_partner=None):
+    """The customer's SAP business partner (LAS reads it off the request, to find the customer without a second lookup). "" when the customer
+    has none yet or SAP cannot say: a request is never held back for it."""
+    if business_partner:
+        return str(business_partner).strip()
+    try:
+        from portal.services import sap_customers  # here, not at the top: sap_customers is a heavier module than this one needs on import
+        return str((sap_customers.get(vendor_id) or {}).get("business_partner") or "").strip()
+    except sap_client.SapError:
+        return ""
+
+
+def create_with_values(vendor_id, kind, requested_by, values, business_partner=None):
     """Create one change request the way SAP's flat entities need it: the T044 header first, then one T045 row per value (T044/T045 have no
-    composition, 2026-11-27). `values` are T045 rows as dicts of P_VALUE keys. SAP numbers the header (change_req_id comes back), sets the
-    customer's PortalStatus and writes T030; it refuses a second open request (CR_OPEN 409). If a value row fails, the header is withdrawn
-    (best effort) and the error is raised. Returns the request as _clean shapes it. Raises sap_client.SapError."""
-    header, etag = sap_client.post(SERVICE, ENTITY_HEADER, binding=BINDING, json={
-        P_HEADER["customer_id"]: str(vendor_id), P_HEADER["kind"]: kind, P_HEADER["origin"]: "portal",
-        P_HEADER["requested_by_user"]: requested_by or ""})
+    composition, 2026-11-27). `values` are T045 rows as dicts of P_VALUE keys. The header carries the customer's business partner and starts
+    as REQUESTED with its time (read live 2026-11-30: without them a new request had a blank status, so it sat in neither LAS queue and the
+    CR_OPEN guard never saw it as open). SAP numbers the header (change_req_id comes back), sets the customer's PortalStatus and writes T030;
+    it refuses a second open request (CR_OPEN 409). If a value row fails, the header is withdrawn (best effort) and the error is raised.
+    Returns the request as _clean shapes it. Raises sap_client.SapError."""
+    body = {P_HEADER["customer_id"]: str(vendor_id), P_HEADER["kind"]: kind, P_HEADER["origin"]: "portal", P_HEADER["requested_by_user"]: requested_by or "",
+            P_HEADER["business_partner"]: _business_partner(vendor_id, business_partner)}
+    started = {P_HEADER["status"]: "REQUESTED", P_HEADER["requested_at"]: datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    try:
+        header, etag = sap_client.post(SERVICE, ENTITY_HEADER, binding=BINDING, json={**body, **started})
+    except sap_client.SapError as err:
+        # SAP's own determination may own the status and the time: when it refuses them as input, send the request without (as before).
+        if err.status not in (400, 422) or err.code in ("CR_OPEN", "STALE_VERSION"):
+            raise
+        log.warning("CHANGE_REQUEST_STATUS_REFUSED customer=%s kind=%s: %s", vendor_id, kind, err.code)
+        header, etag = sap_client.post(SERVICE, ENTITY_HEADER, binding=BINDING, json=body)
     request_id = header.get(P_HEADER["change_req_id"])
     if not request_id:
         raise sap_client.SapError("SAP_NO_KEY", "We couldn't record your request. Please try again.", 502,

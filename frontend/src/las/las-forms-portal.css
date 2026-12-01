@@ -611,3 +611,46 @@
 .overlay.las-scope .modal.wide {
   width: min(1080px, calc(100vw - 24px)) !important;
 }
+
+/* The New Loan Application popup shows everything at once (human, 2026-12-01: "don't make this popup scrollable, all the
+   information is present in the direct popup"). The popup has no height cap and no scroll of its own: it is as tall as its
+   form, spaced a little tighter so it fits an ordinary screen, with the Sanction Amount and the buttons in its foot below the
+   form. Only on a screen too short for it all does the page behind it scroll, so nothing is ever out of reach. */
+.overlay.las-scope:has([data-field="collateralLines"]) {
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 12px;
+}
+.overlay.las-scope .modal:has([data-field="collateralLines"]) {
+  max-height: none;
+  margin: auto;
+  overflow: visible;
+}
+.overlay.las-scope .modal:has([data-field="collateralLines"]) .modal-body {
+  max-height: none;
+  overflow: visible;
+  padding: 10px 24px 8px;
+}
+.overlay.las-scope .modal:has([data-field="collateralLines"]) .modal-head {
+  padding-top: 12px;
+  padding-bottom: 10px;
+}
+.overlay.las-scope .modal:has([data-field="collateralLines"]) .modal-foot {
+  position: static;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+/* The headline row is no longer pinned to a scrolling area: it simply sits at the top of the form. */
+.overlay.las-scope .modal:has([data-field="collateralLines"]) .form-grid > .form-row.kpi-row {
+  position: static;
+}
+.overlay.las-scope .modal:has([data-field="collateralLines"]) .form-grid {
+  gap: 8px 16px;
+}
+.overlay.las-scope .modal:has([data-field="collateralLines"]) .form-grid > .form-section {
+  margin-top: 8px;
+}
+.overlay.las-scope .modal:has([data-field="collateralLines"]) .collateral-tools {
+  margin-bottom: 6px !important;
+}

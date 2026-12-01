@@ -44,6 +44,7 @@ bp = Blueprint("loan_applications", __name__)
 OBJ_TYPE = "LOAN_APP"  # T030 / T024 ObjType
 MAX_AMOUNT = Decimal("10000000000000")  # LAS's own cap (1e13)
 MAX_PENAL = Decimal("50")  # LAS: "Cannot be more than 50%."
+DEFAULT_PENAL = Decimal("18")  # LAS's own default (DEFAULT_PENAL_INTEREST): the lender sets it, the customer never types it
 MAX_LINES = 50
 _ISIN = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
 _QUANTITY = re.compile(r"^\d+(\.\d{1,3})?$")  # up to 3 decimals (mutual fund units)
@@ -101,7 +102,7 @@ def _sanction_amount(value):
 
 def _penal_interest(value):
     if value in (None, ""):
-        raise Invalid("Penal interest (%): Required.")
+        return DEFAULT_PENAL  # optional: the form shows it as the lender's and sends nothing
     rate = _number(value.strip().rstrip("%").strip() if isinstance(value, str) else value)
     if rate is None or rate < 0:
         raise Invalid("Penal interest (%): Enter a percentage such as 50 or 50%.")
@@ -153,8 +154,12 @@ def _lines(items):
         if security in seen:
             raise Invalid(n + "this security is already listed.")
         seen.add(security)
+        value, ltv = _number(item.get("collateralValue")), _number(item.get("ltvPercent"))
         lines.append({"productType": product_type, "securityId": security,
-                      "quantity": int(quantity) if quantity == quantity.to_integral_value() else float(quantity)})
+                      "quantity": int(quantity) if quantity == quantity.to_integral_value() else float(quantity),
+                      # The live price the form valued the line at and the security's LTV (LAS checks and values the lines again).
+                      "collateralValue": float(value) if value is not None and value > 0 else None,
+                      "ltvPercent": float(ltv) if ltv is not None and 0 < ltv <= 100 else None})
     return lines
 
 
@@ -189,15 +194,27 @@ def _company_code(customer, existing):
 
 
 def sap_body(customer, values, company_code):
-    """The T001 row (with its T003 collateral lines) for a checked application."""
-    body = {
+    """The T001 row (LasSanction) with its T003 collateral lines (navigation _Collateral) for a checked application.
+
+    Written to the shape ZFS_SD_LASSANCTION's $metadata gives (read live 2026-12-01): T001 has no PortalCustomerId (the customer is the
+    business partner in CustomerCode) and the lines hang under `_Collateral` with Security, Quantity, CollateralValue and LtvPct only (no
+    ProductType, no `CollateralLines`). The earlier body used those names, so SAP refused every application. LoanType is LAS, as the
+    applications LAS's own maker creates; the customer type is SAP's upper-case word."""
+    lines = []
+    for l in values["lines"]:
+        line = {"Security": l["securityId"], "Quantity": str(l["quantity"])}
+        if l.get("collateralValue") is not None:
+            line["CollateralValue"] = str(l["collateralValue"])
+        if l.get("ltvPercent") is not None:
+            line["LtvPct"] = str(l["ltvPercent"])
+        lines.append(line)
+    return {
         "CompanyCode": company_code, "CustomerCode": customer["business_partner"], "CustomerName": customer.get("vendor_legal_name") or "",
-        "CustomerType": customer.get("vendor_type") or "", "ProposalDate": date.today().isoformat(), "StartDate": values["start_date"].isoformat(),
-        "RequestedAmount": str(values["sanction_amount"]), "PenalInterest": str(values["penal_interest"]), "Currency": "INR", "Status": "01",
-        "Remark": values.get("remarks") or "", "PortalCustomerId": str(customer["vendor_id"]),
-        "CollateralLines": [{"ProductType": l["productType"], "Security": l["securityId"], "Quantity": str(l["quantity"])} for l in values["lines"]],
+        "CustomerType": str(customer.get("vendor_type") or "").upper(), "LoanType": "LAS", "ProposalDate": date.today().isoformat(),
+        "StartDate": values["start_date"].isoformat(), "RequestedAmount": str(values["sanction_amount"]),
+        "PenalInterest": str(values["penal_interest"]), "Currency": "INR", "Status": "01", "Remark": values.get("remarks") or "",
+        "_Collateral": lines,
     }
-    return body
 
 
 def _audit(action, application_id, detail):
@@ -287,12 +304,23 @@ def _bad(err):
     return jsonify({"error": str(err)}), 400
 
 
+def _submitted_stamp(value):
+    """SubmittedAt is an Edm.DateTimeOffset in SAP (T050, $metadata 2026-12-01): a full timestamp. A bare date (the repair path passes the
+    application's ProposalDate, "2026-12-01") is refused as "does not represent a valid date/time", so it is read as midnight UTC of that day."""
+    text = str(value or "").strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        return f"{text}T00:00:00Z"
+    if text:
+        return text
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def origin_rows(customer, values, company, serial, submitted_at=None):
     """The T050 loan-request row and its T051 collateral rows for a checked application, under the T001 key (company_code + sr_no). The form has
     no purpose, tenure or form of financing, so those T050 fields are not sent."""
     head = {
         "CompanyCode": company, "SrNo": serial, "CustomerId": str(customer["vendor_id"]),
-        "SubmittedAt": submitted_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "RequestedAmount": str(values["sanction_amount"]),
+        "SubmittedAt": _submitted_stamp(submitted_at), "RequestedAmount": str(values["sanction_amount"]),
         "Currency": "INR", "StartDateCust": values["start_date"].isoformat(), "PenalInterestCust": str(values["penal_interest"]),
         "Remarks": values.get("remarks") or "",
     }

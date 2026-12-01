@@ -95,7 +95,7 @@ def create_request(vendor_id, kind, values, requested_by):
     vendor = sap_customers.get(vendor_id) or {}
     rows = [{"field_key": key, "t009_field": sap_customers.FIELD_MAP[key], "old_value": str(vendor.get(key) or "")[:255], "new_value": str(value)[:255]}
             for key, value in values.items()]
-    created = update_requests.create_with_values(vendor_id, kind.upper(), requested_by, rows)
+    created = update_requests.create_with_values(vendor_id, kind.upper(), requested_by, rows, business_partner=vendor.get("business_partner"))
     request = _request_of({update_requests.P_HEADER["status"]: created.get("sap_status"), update_requests.P_HEADER["change_req_id"]: created.get("request_id"),
                            update_requests.P_HEADER["requested_at"]: created.get("requested_at")}) or {}
     return {"id": request.get("id"), "kind": kind, "status": request.get("status") or "Requested", "requestedAt": request.get("requestedAt")}

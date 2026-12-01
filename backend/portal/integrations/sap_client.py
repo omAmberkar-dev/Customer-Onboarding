@@ -294,5 +294,27 @@ def query(service, entity_set, *, filter=None, select=None, orderby=None, top=No
     return body.get("value", []), body.get("@odata.count")
 
 
+def read_v2_set(service, entity_set):
+    """Every row of one entity set of an OData V2 service (d.results), for the few lists SAP only publishes that way (the loan application's
+    company codes: ZFS_LAS_SANC_2026_SRV). Read only; the service answers no $top / $filter, so the whole set is read."""
+    if _auth_failed:
+        raise SapAuthError("blocked: an earlier call was refused with 401 (see SAP_AUTH_LATCHED in the log)")
+    base, client, auth, timeout = _settings()
+    url = f"{base}/sap/opu/odata/SAP/{service}/{entity_set}"
+    try:
+        response = _connection(base)["session"].get(url, params=_params({"$format": "json"}, client), auth=auth, headers={"Accept": "application/json"},
+                                                    timeout=timeout, verify=_verify())
+    except requests.RequestException as err:
+        raise SapError("SAP_UNREACHABLE", UNAVAILABLE_MESSAGE, 503, f"{type(err).__name__}: {err}") from err
+    if response.status_code >= 400:
+        error = _error_from(response)
+        log.warning("SAP_CALL_FAILED GET %s -> %s %s", service, error.code, error.detail)
+        raise error
+    try:
+        return ((response.json() or {}).get("d") or {}).get("results") or []
+    except ValueError as err:
+        raise SapError("SAP_BAD_RESPONSE", UNAVAILABLE_MESSAGE, 502, f"HTTP {response.status_code} was not JSON: {err}") from err
+
+
 def entity_path(entity_set, **keys):
     return quote(entity_set, safe="") + key_predicate(**keys)

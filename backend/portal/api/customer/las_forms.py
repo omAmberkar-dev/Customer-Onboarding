@@ -12,8 +12,9 @@ Customer routes (signed in, active):
                                          a portal application (loan_applications.create_application) -> 201 {"application"}
 A refusal from SAP (4xx) is passed on with its words and status; SAP unreachable -> 503.
 
-FSDB (fsdb/rates, fsdb/tickers) holds market prices that only LAS reads: SAP has no copy, so those two lookups answer 503 (see
-loan_applications.PRICES_UNAVAILABLE). PROVISIONAL: the SAP services behind the other lookups are assumptions (LOOKUPS), not read from live SAP.
+FSDB prices (fsdb/rates) are read live from FSDB by integrations/fsdb.py, for the collateral master's ISINs only; nothing is kept
+(AGENTS.md). fsdb/tickers still answers 503 (see loan_applications.PRICES_UNAVAILABLE). The other lookups read the sources LAS itself reads (LOOKUPS: ZFS_LAS_SANC_2026_SRV company codes, ZFS_SD_TRMMASTER
+product and flow types, ZFS_SD_TRMSECCLASS security classes), verified against live SAP 2026-11-30, and answer { "records": [...] } as the forms expect.
 """
 import json
 import logging
@@ -22,7 +23,7 @@ from flask import Blueprint, g, jsonify, request
 
 from portal.api.customer import drawdowns, loan_applications
 from portal.core import auth
-from portal.integrations import sap_client
+from portal.integrations import fsdb, sap_client
 from portal.services import agreement_hold, sap_core, sap_loans
 
 log = logging.getLogger(__name__)
@@ -30,14 +31,101 @@ log = logging.getLogger(__name__)
 bp = Blueprint("las_forms", __name__)
 
 LOOKUP_SECONDS = 600
-# lookup path (as the forms call it) -> (service, entity set) in SAP; None = no source in SAP.
+
+
+# ---- The lookups, as the forms read them -----------------------------------------------------------------------------------------
+# The forms are LAS's own code and read LAS's answers: { records: [...] } with LAS's field names (frontend/src/las/src/api/endpoints.js).
+# Each reader below is LAS's own (server/integrations/sap/lookups.mjs, security-class.mjs, fees.mjs) on the same live SAP source. The
+# entity names the first SAP migration guessed here (LasCompanyCode, LasProductType, LasCollateralType, LasFeeFlowType) do not exist in SAP:
+# every one answered 404 and the New loan application form could not open (checked live 2026-11-30).
+TRM_MASTER = "zfs_sd_trmmaster"        # ZFS_SD_TRMMASTER: TRM customising (product types, flow types)
+TRM_SECCLASS = "zfs_sd_trmsecclass"    # ZFS_SD_TRMSECCLASS: security classes (stocks, investment certificates, bonds) with their T002 ISIN and LTV
+LAS_SANC_V2 = "ZFS_LAS_SANC_2026_SRV"  # OData V2: companyCodeSet (the only SAP source of the company codes)
+COLLATERAL_CATEGORIES = ("10", "20", "40")
+SANCTION_COLLATERAL_CATEGORIES = ("10", "20")   # the loan application's Collateral type: stocks and mutual funds
+COLLATERAL_STOCK_TYPES = ("23C",)
+COLLATERAL_CREATE_TYPES = {"23B": "Mutual Fund", "23C": "Equity"}
+PRODUCT_CATEGORY_SET = {10: "Stock", 20: "InvestmentCertificate", 40: "Bond"}
+ENTITY_LABEL = {"Stock": "Stock", "InvestmentCertificate": "Investment certificate", "Bond": "Bond"}
+T002_SETS = ("Bond", "InvestmentCertificate", "Stock")
+T002_FILTER = "Status ne '2' and (Isin ne '' or Ltv gt 0)"   # live classes that have a T002 row (ISIN or LTV)
+FEE_FLOW_TYPES = ("1901",)                                   # LAS's trmDealItem.defaults.FeeFlowTypes
+FEE_CONTRACT_TYPE = "5"
+_text = lambda value: str(value if value is not None else "").strip()  # noqa: E731
+
+
+
+def _company_codes(_vendor_id):
+    rows = sap_client.read_v2_set(LAS_SANC_V2, "companyCodeSet")
+    return [{"code": _text(r.get("Companycode")), "name": _text(r.get("Companyname"))} for r in rows if _text(r.get("Companycode"))]
+
+
+def _business_partners(vendor_id):
+    """The Customer list holds only this customer (never anyone else's), as LAS's own portal option gives it."""
+    me = sap_loans.customer(vendor_id) or {}
+    if not me.get("business_partner"):
+        return []
+    return [{"partner": _text(me["business_partner"]), "name": _text(me.get("vendor_legal_name")), "customerType": _text(me.get("vendor_type"))}]
+
+
+def _product_types(categories, keep=lambda p: True):
+    flt = " or ".join(f"ProductCategory eq '{c}'" for c in categories)
+    rows, _ = sap_client.query(TRM_MASTER, "ProductType", binding=sap_loans._binding(TRM_MASTER), filter=flt, top=2000)
+    types = []
+    for r in rows:
+        code, entity_set = _text(r.get("ProductType")), PRODUCT_CATEGORY_SET.get(int(_text(r.get("ProductCategory")) or 0))
+        if not code or not entity_set:
+            continue
+        item = {"code": code, "name": _text(r.get("ProductTypeName")), "category": r.get("ProductCategory"), "entitySet": entity_set,
+                "entityLabel": ENTITY_LABEL[entity_set]}
+        if code in COLLATERAL_CREATE_TYPES:
+            item.update(label=COLLATERAL_CREATE_TYPES[code], creatable=True)
+        if keep(item):
+            types.append(item)
+    return sorted(types, key=lambda p: p["code"])
+
+
+def _collateral_types(_vendor_id):
+    return _product_types(SANCTION_COLLATERAL_CATEGORIES)
+
+
+def _all_product_types(_vendor_id):
+    # A stock is offered only as 23C (as LAS's collateral list does); mutual funds and bonds as SAP has them.
+    return _product_types(COLLATERAL_CATEGORIES, keep=lambda p: int(p["category"]) != 10 or p["code"] in COLLATERAL_STOCK_TYPES)
+
+
+def _fee_flow_types(_vendor_id):
+    rows, _ = sap_client.query(TRM_MASTER, "FlowType", binding=sap_loans._binding(TRM_MASTER), filter=f"ContractType eq '{FEE_CONTRACT_TYPE}'", top=2000)
+    names = {_text(r.get("FlowType")): _text(r.get("FlowTypeName")) for r in rows}
+    return [{"code": code, "name": names[code]} for code in FEE_FLOW_TYPES if code in names]
+
+
+def _collateral_master(_vendor_id):
+    """The securities a loan application may list: the classes with a T002 row (ISIN or LTV), as LAS's Collateral Master reads them."""
+    records = []
+    for entity_set in T002_SETS:
+        rows, _ = sap_client.query(TRM_SECCLASS, entity_set, binding=sap_loans._binding(TRM_SECCLASS), filter=T002_FILTER, top=2000)
+        for r in rows:
+            isin, ltv = _text(r.get("Isin")), float(r.get("Ltv") or 0) or None
+            if not isin and not ltv:
+                continue
+            records.append({
+                "id": f"{entity_set}/{r.get('SecurityClass')}", "entitySet": entity_set, "entityLabel": ENTITY_LABEL[entity_set],
+                "securityClass": r.get("SecurityClass"), "productCategory": r.get("ProductCategory"), "productType": r.get("ProductType"),
+                "shortName": r.get("ShortName"), "longName": r.get("LongName"), "issuer": _text(r.get("Issuer")), "issuerName": "",
+                "issueStart": r.get("IssueStart") or "", "nominalValue": r.get("NominalValue"), "currency": r.get("IssueCurrency"),
+                "status": r.get("Status"), "isin": isin, "ltvPercent": ltv, "lendable": ltv is not None})
+    return records
+
+
+# lookup path (as the forms call it) -> reader(vendor_id) -> the list of records; None = no source in SAP.
 LOOKUPS = {
-    "sap/company-codes": ("zfs_sd_lassanction", "LasCompanyCode"),
-    "sap/business-partners": "customer",
-    "sap/product-types": ("zfs_sd_lassanction", "LasProductType"),
-    "sap/sanction-collateral-types": ("zfs_sd_lassanction", "LasCollateralType"),
-    "sap/fee-flow-types": ("zapi_fs_las_web_t005_o4", "LasFeeFlowType"),
-    "sap/collateral-master": ("zfs_sd_trmsecclass", "Stock"),
+    "sap/company-codes": _company_codes,
+    "sap/business-partners": _business_partners,
+    "sap/product-types": _all_product_types,
+    "sap/sanction-collateral-types": _collateral_types,
+    "sap/fee-flow-types": _fee_flow_types,
+    "sap/collateral-master": _collateral_master,
     "fsdb/rates": None,
     "fsdb/tickers": None,
 }
@@ -52,27 +140,52 @@ def _unavailable(what, message, err):
     return jsonify({"error": message}), 503
 
 
+def _fsdb_rates_answer():
+    """The form's FSDB prices by ISIN (`isin`, optional `date`): the collateral master's securities only, live from FSDB (no cache here)."""
+    isins = [i.strip().upper() for i in request.args.getlist("isin") if i.strip()]
+    if not isins:
+        return jsonify({"error": "Name the security by its ISIN."}), 400
+    try:
+        known = {_text(r.get("isin")).upper() for r in _collateral_master(g.vendor["vendor_id"])}
+    except sap_client.SapError as err:
+        return _unavailable("fsdb/rates", LIST_UNAVAILABLE, err)
+    if any(i not in known for i in isins):
+        return jsonify({"error": "Only the collateral master's securities can be priced here."}), 400
+    try:
+        return jsonify(fsdb.fsdb_rates(isins, as_of=request.args.get("date", ""))), 200
+    except fsdb.FsdbError as err:
+        log.warning("LAS_FORMS_UNAVAILABLE fsdb/rates vendor=%s: %s", g.vendor["vendor_id"], err)
+        return jsonify({"error": loan_applications.PRICES_UNAVAILABLE}), 503
+
+
 @bp.get("/vendors/me/las/<path:las_path>")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 def las_lookup(las_path):
     if las_path not in LOOKUPS:
         return jsonify({"error": "Not found."}), 404
+    if las_path == "fsdb/rates":
+        return _fsdb_rates_answer()
     source = LOOKUPS[las_path]
     if source is None:
         return _unavailable(las_path, LIST_UNAVAILABLE, "no source in SAP")
+    vendor_id = g.vendor["vendor_id"]
     try:
-        if source == "customer":  # the Customer list: only this customer, never anyone else's
-            me = sap_loans.customer(g.vendor["vendor_id"]) or {}
-            return jsonify({"items": [{"businessPartner": me["business_partner"], "name": me.get("vendor_legal_name")}] if me.get("business_partner") else []}), 200
-        key = f"PICK:{las_path}"
-        items = sap_core.cache_get(key)
-        if items is None:
-            service, entity = source
-            items, _ = sap_client.query(service, entity, binding=sap_loans._binding(service), top=2000)
-            sap_core.cache_put(key, "PICKLIST", items, LOOKUP_SECONDS)
+        if las_path == "sap/business-partners":  # the Customer list: this customer only, so never kept in the shared pick-list cache
+            return jsonify({"records": source(vendor_id)}), 200
+        # No "/" in the cache key: SAP's URI parser answers a syntax error for a key predicate holding one (checked live 2026-11-30), and
+        # cache_get raises on it, which made every lookup a 503. A cache that cannot be read is skipped: the list is read from SAP.
+        key = "PICK:" + las_path.replace("/", "_")
+        try:
+            records = sap_core.cache_get(key)
+        except sap_client.SapError as err:
+            log.warning("LOOKUP_CACHE_UNREADABLE %s: %s", las_path, err.code)
+            records = None
+        if records is None:
+            records = source(vendor_id)
+            sap_core.cache_put(key, "PICKLIST", records, LOOKUP_SECONDS)
     except sap_client.SapError as err:
         return _unavailable(las_path, LIST_UNAVAILABLE, err)
-    return jsonify({"items": items}), 200
+    return jsonify({"records": records}), 200
 
 
 @bp.get("/vendors/me/las-drawdown-context")
@@ -88,6 +201,32 @@ def las_drawdown_context():
     return jsonify({**options, "drawdowns": earlier, "customer": {"businessPartner": me.get("business_partner"), "name": me.get("vendor_legal_name")}}), 200
 
 
+def _application_values(form):
+    """LAS's New loan application, as its form submits it, in the keys loan_applications.validate reads.
+
+    The form (frontend/src/las, LAS's own) names its values the way LAS does: startDate, penalCharges (the penal interest), collateralLines
+    (each line carrying entitySet + securityClass, not a securityId), requested (the sanction amount) and purpose. Reading them under the
+    portal's own names ("lines", "sanctionAmount", ...) found no collateral, so every application was refused with "Add at least one
+    collateral." even with lines on screen. A body that already uses the portal's names is passed through unchanged."""
+    if not isinstance(form, dict) or "lines" in form:
+        return form
+    lines = form.get("collateralLines")
+    if isinstance(lines, list):
+        lines = [
+            {"productType": line.get("productType"), "securityId": line.get("securityClass") or line.get("securityId"), "quantity": line.get("quantity"),
+             "collateralValue": line.get("collateralValue"), "ltvPercent": line.get("ltvPercent")}
+            if isinstance(line, dict) else line
+            for line in lines
+        ]
+    return {
+        "startDate": form.get("startDate"),
+        "lines": lines,
+        "sanctionAmount": form.get("requested", form.get("sanctionAmount")),
+        "penalInterest": form.get("penalCharges", form.get("penalInterest")),
+        "remarks": form.get("purpose", form.get("remarks")),
+    }
+
+
 @bp.post("/vendors/me/las-sanctions")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 @agreement_hold.write_guard
@@ -98,5 +237,5 @@ def las_sanction():
         return jsonify({"error": "The application is missing."}), 400
     if len(json.dumps(form, default=str)) > MAX_BODY:
         return jsonify({"error": "The application is too large."}), 400
-    body, status = loan_applications.create_application(g.vendor["vendor_id"], form)
+    body, status = loan_applications.create_application(g.vendor["vendor_id"], _application_values(form))
     return jsonify(body), status

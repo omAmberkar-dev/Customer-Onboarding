@@ -155,6 +155,54 @@ def post(key, body):
     return _row_in(result) if generated else result
 
 
+def key_of(record_id):
+    """(company code, serial) of an id the screens use for a SAP row ("9990-10000298", as sanction_item / drawdown_item / receipt_item build
+    them), or ("", "") when it is not one. The serial may itself hold a dash, so only the first one splits."""
+    company, _, serial = str(record_id or "").strip().partition("-")
+    return (company, serial) if company and serial else ("", "")
+
+
+def sanction_documents(vendor_id):
+    """Every T015 document row of this customer's sanctions (memos, dossier, agreement as offered / signed), newest first. The rows carry
+    DocNumber and DocVersion, so a document is only ever opened through its owner's own list. Raises sap_client.SapError."""
+    me = customer(vendor_id) or {}
+    if not me.get("business_partner"):
+        return []
+    found = []
+    for sanction in rows("sanction", customer_filter("sanction", me), top=500):
+        where = f"CompanyCode eq {q(sanction['CompanyCode'])} and SrNo eq {q(sanction['SrNo'])}"
+        found.extend(rows("sanction_doc", where, top=200))
+    found.sort(key=lambda d: (str(d.get("CreatedDate") or ""), str(d.get("CreatedTime") or "")), reverse=True)
+    return found
+
+
+def dms_content(key, doc_number, version="00"):
+    """(bytes, mime_type, file_name) of one document filed in SAP DMS: the sanction documents (T015: memos, dossier, agreements) and the
+    communication attachments (T034). `key` only names which table the number came from (the bytes are in DMS either way, read through
+    GetContent with the document number zero-padded). Raises sap_client.SapError (NOT_FOUND when there is no such document).
+
+    Five routes call this (agreement PDFs, loan documents, refund PDFs, notification attachments) and it was not defined, so none of those
+    PDFs could be opened: the page only said "Unable to load"."""
+    if not str(doc_number or "").strip():
+        raise sap_client.SapError("NOT_FOUND", "Not found.", 404, f"{key} row without a document number")
+    return sap_dms.get_original(doc_number, version or "00")
+
+
+def refusal(err, fallback):
+    """(body, status) for a SapError a customer route could not recover from. SAP's own refusal of what the customer sent (a 4xx with
+    a message: a rule, a missing value) is passed on in its words and status; anything else (SAP unreachable, a 5xx, the technical user
+    refused) says `fallback` with 503. The cause is always in the log (detail), never in the answer.
+
+    Six routes (applications, drawdowns, refunds, closure) call this, and it was not defined: every SAP failure on them ended in an
+    AttributeError, a 500 with no JSON, which the page can only show as its generic "could not be sent"."""
+    log.warning("SAP_REFUSAL %s status=%s detail=%s", getattr(err, "code", ""), getattr(err, "status", ""), getattr(err, "detail", ""))
+    status = getattr(err, "status", 502)
+    message = getattr(err, "message", "")
+    if 400 <= status < 500 and status not in (401, 403) and message and message != sap_client.UNAVAILABLE_MESSAGE:
+        return {"error": message, "code": getattr(err, "code", "")}, status
+    return {"error": fallback, "code": getattr(err, "code", "")}, 503
+
+
 def patch(key, path, body, etag):
     service, entity = SERVICES[key]
     generated = _generated(service)
@@ -262,7 +310,10 @@ def sanction_item(row):
         "startDate": row.get("StartDate"), "endDate": row.get("EndDate"), "penalInterest": row.get("PenalInterest"),
         "decisionRemark": row.get("Remark") or None, "etag": row.get("@odata.etag"),
         # The names the Dashboard's Applications table and loans summary read (LAS's journey shape).
-        "requestNo": row.get("SrNo"), "appliedOn": row.get("ProposalDate"), "limit": _num(row.get("MaxLoanAmount")),
+        "requestNo": row.get("SrNo"), "appliedOn": row.get("ProposalDate"),
+        # What the customer sees as the amount: for an application still with LAS, what was applied for (not the max loan the collateral
+        # allows, which is higher); once approved, the sanctioned limit.
+        "limit": _num(row.get("RequestedAmount")) if status != "02" and _num(row.get("RequestedAmount")) else _num(row.get("MaxLoanAmount")),
     }
 
 

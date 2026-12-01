@@ -20,6 +20,7 @@ assumptions until the SAP action is built.
 """
 import base64
 import hashlib
+import os
 import logging
 from datetime import datetime, timezone
 
@@ -55,6 +56,15 @@ def _err(status, code, message, **extra):
 
 def _signing_error(err):
     return _err(err.status, err.code, err.message, **err.extra)
+
+
+def _sign_failed(step, err):
+    """The 503 for a signed copy SAP did not take. Outside production the message also names the step and SAP's own reason, so a refusal can be
+    read straight off the screen (it was only a generic line before, and the cause lived in a console nobody could see)."""
+    message = "Your signature was not recorded. Please try again."
+    if (os.getenv("APP_ENV") or "development").strip().lower() != "production":
+        message += f" [{step}: {getattr(err, 'code', '')} {str(getattr(err, 'detail', '') or err)[:300]}]"
+    return _err(503, "sap_unavailable", message)
 
 
 def _sap_down(err=None):
@@ -255,6 +265,8 @@ def send_code(agreement_id):
     try:
         phone_verification._send_whatsapp(who["phone"], code, f"agr-{uuid.uuid4().hex[:12]}")
     except phone_verification.CodeNotSent as err:
+        # The one line that says why the signing code did not go out (the provider's own reason is logged just above it by the sender).
+        log.warning("AGREEMENT_OTP_NOT_SENT vendor=%s agreement=%s to=%s status=%s: %s", vid, item["agreement_id"], agreement_signing.mask(who["phone"]), err.status, err.message)
         agreement_signing.release_resend_wait(verification_id)
         return _err(503 if err.status >= 500 else err.status, "mobile_verification_unavailable", err.message)
     return jsonify({
@@ -357,8 +369,8 @@ def sign(agreement_id):
     try:
         doc_number = sap_dms.upload_signed_agreement(file_name, result.content, description=str(item.get("reference") or item["agreement_id"]))
     except sap_client.SapError as err:
-        log.warning("The signed copy of %s was not filed in DMS: %s", item["agreement_id"], err.code)
-        return _err(503, "sap_unavailable", "Your signature was not recorded. Please try again.")
+        log.warning("The signed copy of %s was not filed in DMS: %s %s", item["agreement_id"], err.code, err.detail)
+        return _sign_failed("filing the signed PDF", err)
     evidence = build_evidence(vid, item, who, method, proof, signed_at, customer.get("email"), signed_sha256, doc_number, result.block_applied)
     try:
         sap_loans.post("agr_evidence", evidence)
@@ -368,8 +380,8 @@ def sign(agreement_id):
         if err.code in ("OTP_PROOF_USED", "DUPLICATE_KEY"):
             code = "otp_required" if err.code == "OTP_PROOF_USED" else "agreement_already_signed"
             return _err(409, code, "This agreement changed while you were signing. Please review it again.")
-        log.warning("The signed copy of %s was not recorded: %s", item["agreement_id"], err.code)
-        return _err(503, "sap_unavailable", "Your signature was not recorded. Please try again.")
+        log.warning("The signed copy of %s was not recorded: %s %s", item["agreement_id"], err.code, err.detail)
+        return _sign_failed("saving the signing record", err)
     log.info("Agreement %s signed by customer %s", item["agreement_id"], vid)
     central_agreements.forget(vid)
     signed = {"signed_at": evidence["SignedAt"], "signed_sha256": signed_sha256, "filename": file_name, "byte_size": len(result.content)}
@@ -388,7 +400,7 @@ def build_evidence(vid, item, who, method, proof, signed_at, signed_by, signed_s
         "UserAgent": (request.headers.get("User-Agent") or "")[:400], "IssuedSha256": item["issued_sha256"], "SignedSha256": signed_sha256,
         "SignerName": who["name"], "SignerDesignation": who["designation"], "SignerMobileMasked": agreement_signing.mask(who["phone"]),
         "OtpChannel": "whatsapp", "OtpVerifiedAt": proof["verified_at"], "OtpProofId": proof["proof_id"], "SignatureMethod": method,
-        "SignatureBlockApplied": "X" if block_applied else "", "DetailsConfirmedAt": at, "SignedDocNumber": doc_number,
+        "SignatureBlockApplied": bool(block_applied),  # Edm.Boolean in SAP ($metadata 2026-12-01): the text "X" / "" was refused as a type error "DetailsConfirmedAt": at, "SignedDocNumber": doc_number,
     }
 
 

@@ -38,7 +38,13 @@ def parse_comments(text):
             return data if isinstance(data, dict) else {}
         except ValueError:
             return {}
-    return {k.lower(): v for k, v in re.findall(r"(\w+)=([^;,\s]+)", text)}
+    meta = {k.lower(): v for k, v in re.findall(r"(\w+)=([^;,\s]+)", text)}
+    # LAS writes the version as a bare token ("type=D04 v2 sha256=..."), not version=2 (checked live in SAP 2026-12-01).
+    if "version" not in meta:
+        bare = re.search(r"(?:^|[\s;,])v(\d+)(?=$|[\s;,])", text)
+        if bare:
+            meta["version"] = bare.group(1)
+    return meta
 
 
 def _day(value):
@@ -60,6 +66,9 @@ def _build(vendor_id):
     mobile = (me.get("contact_no") or "").strip()
     signatory = {"name": me.get("name") or me.get("vendor_legal_name") or "", "designation": SIGNATORY_DESIGNATION, "mobile": mobile}
     items = []
+    # T048 has no customer column and no property named CustomerId (SAP answered "Invalid token 'customer_id'", which made EVERY agreement
+    # read fail: no Agreements page, no agreement notification). Its rows are read whole once and picked by AgreementId below.
+    renewals = {r.get("AgreementId"): r for r in sap_loans.rows("agr_renewal", None, top=1000)}
     for sanction in sap_loans.rows("sanction", sap_loans.customer_filter("sanction", me)):
         where = f"CompanyCode eq {sap_loans.q(sanction['CompanyCode'])} and SrNo eq {sap_loans.q(sanction['SrNo'])}"
         by_version = {}
@@ -75,7 +84,6 @@ def _build(vendor_id):
         if not by_version:
             continue
         newest = max(by_version)
-        renewals = {r.get("AgreementId"): r for r in sap_loans.rows("agr_renewal", f"CustomerId eq {sap_loans.q(vendor_id)}")}
         for version, slot in by_version.items():
             offered = slot.get("offered")
             if offered is None and "signed" not in slot:

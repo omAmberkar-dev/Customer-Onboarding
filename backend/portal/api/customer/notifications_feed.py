@@ -598,6 +598,12 @@ def my_notifications():
                     "unavailable": unavailable}), 200
 
 
+def _mark_read(vendor_id, ids):
+    """Record these notification ids as read (T035). Also called by the Notification Center's own mark-read, which called it without it
+    being defined, so marking a notification read there failed. Raises sap_client.SapError."""
+    sap_loans.mark_read(vendor_id, ids, _iso_now())
+
+
 @bp.post("/vendors/me/notifications/read")
 @auth.vendor_required()
 def mark_read():

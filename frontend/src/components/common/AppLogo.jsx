@@ -12,7 +12,7 @@ export default function AppLogo({
   return (
     <Link
       to={to}
-      className="inline-flex min-h-8 min-w-10 items-center gap-3 rounded-lg focus-visible:outline-none"
+      className="inline-flex min-h-8 min-w-10 items-center gap-3 rounded-lg no-underline! focus-visible:outline-none"
       aria-label="Customer Central Home"
     >
       <span

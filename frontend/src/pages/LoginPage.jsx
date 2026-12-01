@@ -4,6 +4,7 @@ import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, RefreshCw, ShieldCheck } fr
 import AppLogo from '../components/common/AppLogo'
 import Loader from '../components/common/Loader'
 import SignupModal from '../components/auth/SignupModal'
+import LoginPreview from '../components/auth/LoginPreview'
 import useAuth from '../hooks/useAuth'
 import { clearSessionExpiredNotice, getLoginCaptcha, getVendorProfile, loginVendor, sessionExpiredNotice } from '../api/vendorApi'
 import { homeForStage } from '../utils/stages'
@@ -125,7 +126,7 @@ export default function LoginPage() {
       <section className="vendor-login__intro">
         <AppLogo subtitle="Customer Onboarding" />
 
-        <span className="vendor-login__pill"><i aria-hidden="true" />Loans · Invoices · Profile, One Place</span>
+        {/* <span className="vendor-login__pill"><i aria-hidden="true" />Loans · Invoices · Profile, One Place</span> */}
 
         <h1>Become a Customer.<span>Start Here.</span></h1>
 
@@ -135,6 +136,10 @@ export default function LoginPage() {
           ))}
         </ul>
 
+        {/* Cutouts of the app's real screens (the app's own components with sample figures; components/auth/LoginPreview.jsx). */}
+        <LoginPreview />
+
+        {/* The earlier illustration (a hand-drawn mock of an application table), kept in case it is wanted back:
         <div className="vendor-login__preview" aria-hidden="true">
           <div className="vendor-login__preview-bar">
             <span /><span /><span />
@@ -170,6 +175,7 @@ export default function LoginPage() {
           <div className="vendor-login__float vendor-login__float--top"><ShieldCheck size={15} /> <span><strong>Secure login</strong><small>Encrypted session</small></span></div>
           <div className="vendor-login__float vendor-login__float--bottom"><Lock size={15} /> <span><strong>Protected data</strong><small>Your details stay private</small></span></div>
         </div>
+        */}
 
         <div className="vendor-login__cycle" aria-hidden="true">
           <span>The Application</span>
@@ -178,10 +184,10 @@ export default function LoginPage() {
           ))}
         </div>
 
-        <div className="vendor-login__intro-foot">
+        {/* <div className="vendor-login__intro-foot">
           <span>Customer Central</span>
           <span>Fourth Signal Finance</span>
-        </div>
+        </div> */}
       </section>
 
       <section className="vendor-login__panel">

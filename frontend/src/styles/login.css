@@ -8,6 +8,7 @@
   --lg-line: #dfe7f2;
   --lg-field: #f7f9fc;
   --lg-page: #eef3f9;
+  --lg-surface: #ffffff; /* the preview window's own background, which its bottom fade melts into */
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(26rem, 0.92fr);
   gap: 1.25rem;
@@ -24,11 +25,14 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 1.1rem;
-  padding: clamp(1.5rem, 3vw, 2.5rem) clamp(1.5rem, 3.5vw, 3rem);
-  border: 1px solid var(--lg-line);
+  /* Spread the blocks down the full height of the screen (the panel stretches to the page): even space between them, never less than 1.5rem. */
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: clamp(2rem, 7svh, 5rem) clamp(1.5rem, 3.5vw, 3rem);
+  /* No border or background on the intro panel (human, 2026-11-30). */
+  /* border: 1px solid var(--lg-line); */
   border-radius: 1.25rem;
-  background: linear-gradient(160deg, #ffffff 0%, #f3f7fc 100%);
+  /* background: linear-gradient(160deg, #ffffff 0%, #f3f7fc 100%); */
   overflow: hidden;
 }
 
@@ -89,7 +93,9 @@
   list-style: none;
 }
 
-.vendor-login__checks li { display: flex; flex-wrap: wrap; gap: 0.35rem; font-size: 0.8rem; color: var(--lg-muted); }
+/* Every point reads the same way: the tick and its title on one line, the detail under them (a flex-wrap let a short detail sit beside its title in one column and wrap in the others). */
+.vendor-login__checks li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.3rem 0.35rem; font-size: 0.8rem; color: var(--lg-muted); }
+.vendor-login__checks li > span { grid-column: 1 / -1; }
 .vendor-login__checks li::before {
   content: '✓';
   display: grid;
@@ -113,6 +119,49 @@
   border-radius: 0.9rem;
   background: white;
   box-shadow: 0 18px 40px rgb(15 31 61 / 0.09);
+}
+
+/* The real-screen preview (components/auth/LoginPreview.jsx): the same window as above, but its screens are the app's own components,
+   cropped to a fixed height (in rem, so it follows the user's text size) and faded out at the bottom. */
+.vendor-login__shot {
+  position: relative;
+  margin-top: 0.4rem;
+  border: 1px solid var(--lg-line);
+  border-radius: 0.9rem;
+  background: white;
+  box-shadow: 0 18px 40px rgb(15 31 61 / 0.09);
+}
+.vendor-login__screen {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: clamp(19rem, 36svh, 30rem);
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  overflow: hidden;
+  border-radius: 0 0 0.9rem 0;
+}
+/* One screen of the preview. Everything in it is drawn smaller (zoom, a factor, so the app's own px sizes shrink with it and the
+   form's labels and fields get more room), and each new screen eases in (the page is remounted per screen by its key). */
+.vendor-login__screen-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  zoom: 0.78;
+  animation: login-screen-in 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+@keyframes login-screen-in {
+  from { opacity: 0; transform: translateY(0.6rem) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+.vendor-login__screen::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3rem;
+  background: linear-gradient(to bottom, transparent, var(--lg-surface));
+  content: '';
+  pointer-events: none;
 }
 
 .vendor-login__preview-bar {
@@ -416,7 +465,7 @@
 .vendor-login__secondary:disabled { cursor: not-allowed; opacity: 0.65; }
 
 .vendor-login__divider { position: relative; height: 1px; margin: 1.4rem 0 1rem; background: var(--lg-line); text-align: center; }
-.vendor-login__divider span { position: relative; top: -0.6rem; padding: 0 0.8rem; background: white; color: #8b97ab; font-size: 0.72rem; font-weight: 700; }
+.vendor-login__divider span { position: relative; top: -0.6rem; padding: 0 0.8rem; background: transparent; color: #8b97ab; font-size: 0.72rem; font-weight: 700; }
 
 .vendor-login__start {
   display: inline-flex;
@@ -457,17 +506,21 @@
   --lg-line: #2d3a48;
   --lg-field: #1a2431;
   --lg-page: #111820;
+  --lg-surface: #111820; /* the preview window is transparent in dark mode (the rule below), so the fade melts into the page */
   background: var(--lg-page);
 }
-:root[data-theme="dark"] .vendor-login__intro { background: linear-gradient(160deg, #18212d 0%, #131b26 100%); }
+/* :root[data-theme="dark"] .vendor-login__intro { background: linear-gradient(160deg, #18212d 0%, #131b26 100%); } */
 :root[data-theme="dark"] .vendor-login__pill,
 :root[data-theme="dark"] .vendor-login__float,
+:root[data-theme="dark"] .vendor-login__shot,
 :root[data-theme="dark"] .vendor-login__preview,
 :root[data-theme="dark"] .vendor-login__card,
 :root[data-theme="dark"] .vendor-login__cycle b,
 :root[data-theme="dark"] .vendor-login__start,
-:root[data-theme="dark"] .vendor-login__divider span { background: #18212d; color: #e8f1fc; }
+/*:root[data-theme="dark"] .vendor-login__divider span { background: #18212d; color: #e8f1fc; }*/
+:root[data-theme="dark"] .vendor-login__divider span { background: transparent; color: #e8f1fc; }
 :root[data-theme="dark"] .vendor-login__preview-bar { background: #131b26; }
+:root[data-theme="dark"] .vendor-login__preview-bar em { background: #1d2939; }
 :root[data-theme="dark"] .vendor-login__intro h1 span,
 :root[data-theme="dark"] .vendor-login__start,
 :root[data-theme="dark"] .vendor-login__foot a,

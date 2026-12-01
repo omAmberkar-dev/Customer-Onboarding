@@ -45,3 +45,8 @@ backend/scripts/.fake_las_central.json
 # Screenshots dropped into the repo root while working
 /image*.png
 /*.png
+
+
+# Startup scripts
+*.cmd
+*.ps1

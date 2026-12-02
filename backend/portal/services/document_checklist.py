@@ -98,12 +98,19 @@ def groups_for(vendor, people):
     return groups, bool(spec) or is_individual
 
 
+def _holder(value):
+    """A holder as the checklist compares it. SAP stores a key individual's holder as "KI:<PAN>" (the upper-case prefix), the checklist names it
+    "ki:<PAN>": the prefix's case never makes a file a different person's, so both are read as "ki:<PAN>"."""
+    text = str(value or "").strip()
+    return "ki:" + text[3:].strip().upper() if text[:3].lower() == "ki:" else text
+
+
 def accepts(group, holder, doc_type, entity_level_types):
     """Whether a file (its holder, its type) counts toward the group."""
     if doc_type not in group["types"]:
         return False
     if group["kind"] == KEY_INDIVIDUALS:
-        return holder == group["holder"]
+        return _holder(holder) == _holder(group["holder"])
     if group["kind"] == SIGNATORY:
         # an un-held file reaches the kit only when no entity-level group lists the type (the company's PAN card stays the company's)
         return holder == "signatory" or (holder == "" and (group["id"] == "individual" or doc_type not in entity_level_types))
@@ -112,7 +119,7 @@ def accepts(group, holder, doc_type, entity_level_types):
 
 def _present(documents):
     """{(holder, type)} of the files on record, with holder "" for the files that predate holders."""
-    return {((str(d.get("holder") or "").strip()), d.get("type")) for d in documents or [] if d.get("type")}
+    return {(_holder(d.get("holder")), d.get("type")) for d in documents or [] if d.get("type")}
 
 
 def _evaluate(group, present, entity_level_types):

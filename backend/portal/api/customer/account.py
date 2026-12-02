@@ -62,6 +62,8 @@ def login_vendor():
             return jsonify({"error": "Invalid email or password"}), 401
 
         auth.clear_login_failures(email)
+        # One sign-in at a time: this sign-in ends any session the customer had open elsewhere.
+        auth.start_session(vendor["vendor_id"])
         stage = vendor["stage"]
         if stage == auth.STAGE_REJECTED:
             # No session for a rejected application. The customer is told why and can start a new application.

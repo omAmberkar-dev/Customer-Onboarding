@@ -25,7 +25,7 @@ from portal.api.customer import agreements, change_requests
 from portal.api.customer import documents as document_routes
 from portal.api.onboarding import phone_verification
 from portal.services import agreement_hold, application_history, demat, document_checklist, key_individuals, pan_registry, rejections
-from portal.services import sap_customers, vendors
+from portal.services import sap_customers, vendors, verification_cache
 from portal.services.sap_documents import DOCUMENT_TYPES
 from portal.services.vendors import (
     FRONTEND_BASE_URL, REQUIRED_FIELDS, SIGNUP_CREDENTIALS_TEMPLATE, SUPPORT_EMAIL, VENDOR_RESPONSE_FIELDS, clear_hidden_msme_fields,
@@ -554,8 +554,17 @@ def verify_identity(service):
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Request body must be JSON"}), 400
+    vendor_id = g.vendor.get("vendor_id")
     if service == "DEMAT":
+        # Kept in SAP like the other checks: a Demat ID this customer already verified is not looked up again.
+        demat_id = demat.normalise(data.get("value"))
+        kept = verification_cache.recall(vendor_id, "DEMAT", demat_id)
+        if kept is not None:
+            return jsonify(kept), 200
+        if data.get("cached_only"):
+            return jsonify({"verified": False, "message": "", "cached": False}), 200
         body, status = demat.verify_for_form(data.get("value"))
+        verification_cache.remember(vendor_id, "DEMAT", demat_id, body)
     else:
         extra = {"date_of_birth": data.get("date_of_birth")} if service == "AADHAAR" and data.get("date_of_birth") else {}
         if service == "BANK":
@@ -566,7 +575,21 @@ def verify_identity(service):
         person = service == "PAN" and str(data.get("field_key") or "").strip() != ""
         if person:
             extra = {"with_prefill": True}
+        # Already verified by this customer: answered from SAP (T088), not the provider. A reloaded form asks with `cached_only` and gets
+        # "not verified" when there is nothing kept, so the provider is only called when the customer presses Verify.
+        context = {"gstin": data.get("gstin"), "pan": data.get("pan"), "date_of_birth": data.get("date_of_birth"),
+                   "ifsc": data.get("ifsc"), "holder_name": data.get("account_holder_name")}
+        if not person:
+            normalised = verification.normalise(service, data.get("value"))
+            context = {**context, "gstin": verification.normalise("GSTIN", data.get("gstin")), "pan": verification.normalise("PAN", data.get("pan"))}
+            kept = verification_cache.recall(vendor_id, service, normalised, context)
+            if kept is not None:
+                return jsonify(kept), 200
+            if data.get("cached_only"):
+                return jsonify({"verified": False, "message": "", "cached": False}), 200
         body, status = verification.verify_for_form(service, data.get("value"), pan=data.get("pan"), gstin=data.get("gstin"), **extra)
+        if not person and body.get("verified"):
+            verification_cache.remember(vendor_id, service, normalised, {key: item for key, item in body.items() if key != "_data"}, context)
         if person and body.get("verified"):
             body["attestation"] = key_individuals.issue_attestation(
                 key_individuals.CHECK_PAN, verification.normalise("PAN", data.get("value")), "verified", str(data.get("field_key"))[:40])

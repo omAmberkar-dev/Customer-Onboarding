@@ -80,7 +80,7 @@ export default function useIdentityVerification(values, trusted = null, restore 
 
   // Runs one value through the backend. With `silent` nothing is shown on failure (used to re-check saved values).
   // Resolves to the response ({ verified, message, fill?, pan_verified? }), or null if it was not verified.
-  const verify = useCallback(async (service, { silent = false } = {}) => {
+  const verify = useCallback(async (service, { silent = false, cachedOnly = false } = {}) => {
     const { label, normalise, pattern } = SHAPES[service]
     const form = latest.current
     const value = normalise(form[FORM_FIELD[service]])
@@ -100,6 +100,8 @@ export default function useIdentityVerification(values, trusted = null, restore 
         pan: SHAPES.PAN.normalise(form.pan),
         gstin: SHAPES.GSTIN.normalise(form.gstin),
         ...(dob ? { date_of_birth: dob } : {}),
+        // A reloaded form only asks what was already verified (kept in SAP): nothing goes to the provider until Verify is pressed.
+        ...(cachedOnly ? { cached_only: true } : {}),
         // The bank's record must be this customer's: the holder name and IFSC entered are checked against it by the server.
         ...(service === 'BANK' ? { ifsc: String(form.ifsc ?? '').trim().toUpperCase(), account_holder_name: String(form.accountHolderName ?? '').trim() } : {}),
       })
@@ -151,7 +153,7 @@ export default function useIdentityVerification(values, trusted = null, restore 
         if (cancelled) return
         const value = SHAPES[service].normalise(latest.current[FORM_FIELD[service]])
         if (!value || !SHAPES[service].pattern.test(value) || verifiedNow.current[service] === value) continue
-        await verify(service, { silent: true })
+        await verify(service, { silent: true, cachedOnly: true })
       }
     })()
     return () => { cancelled = true }
@@ -171,7 +173,7 @@ export default function useIdentityVerification(values, trusted = null, restore 
   useEffect(() => {
     if (!restore || !enabled || !udyamAvailable) return
     const value = current('UDYAM')
-    if (value && SHAPES.UDYAM.pattern.test(value) && verifiedNow.current.UDYAM !== value) verify('UDYAM', { silent: true })
+    if (value && SHAPES.UDYAM.pattern.test(value) && verifiedNow.current.UDYAM !== value) verify('UDYAM', { silent: true, cachedOnly: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [udyamAvailable])
 
@@ -181,7 +183,7 @@ export default function useIdentityVerification(values, trusted = null, restore 
   useEffect(() => {
     if (!restore || !enabled || !bankAvailable) return
     const number = SHAPES.BANK.normalise(latest.current.accountNumber)
-    if (number && SHAPES.BANK.pattern.test(number) && verifiedNow.current.BANK !== current('BANK')) verify('BANK', { silent: true })
+    if (number && SHAPES.BANK.pattern.test(number) && verifiedNow.current.BANK !== current('BANK')) verify('BANK', { silent: true, cachedOnly: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bankAvailable])
 

@@ -17,9 +17,12 @@ export const NOT_VERIFIED_CHIP = (
 
 export function VerifyButton({ onClick, busy, disabled, label }) {
   return (
-    <button type="button" onClick={onClick} disabled={busy || disabled} className="vr-verify-btn" aria-label={label}>
-      {busy ? <Loader /> : <Search size={14} />}
-      Verify
-    </button>
+    <>
+      <button type="button" onClick={onClick} disabled={busy || disabled} className="vr-verify-btn" aria-label={label}>
+        <Search size={14} />
+        Verify
+      </button>
+      {busy && <Loader />}
+    </>
   )
 }

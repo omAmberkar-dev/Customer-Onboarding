@@ -43,7 +43,9 @@ export const typeMeta = (type) => documentTypes.find((item) => item.key === type
 
 // A document slot is a type plus who it is about (the holder: "" the customer itself, "signatory", or "ki:<PAN>"). Its key is the bare type
 // for the customer's own slot, so everything keyed by type keeps working, and "<type>@<holder>" for the others.
-export const slotKey = (type, holder = '') => (holder ? `${type}@${holder}` : type)
+// SAP keeps a key individual's holder as "KI:<PAN>" and the slots name it "ki:<PAN>": both are the same person, so one key.
+const normalHolder = (holder = '') => (/^ki:/i.test(holder) ? `ki:${holder.slice(3).trim().toUpperCase()}` : holder)
+export const slotKey = (type, holder = '') => (normalHolder(holder) ? `${type}@${normalHolder(holder)}` : type)
 export const splitSlot = (key) => {
   const at = String(key).indexOf('@')
   return at < 0 ? { type: key, holder: '' } : { type: key.slice(0, at), holder: key.slice(at + 1) }

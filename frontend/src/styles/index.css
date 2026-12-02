@@ -337,32 +337,52 @@ td:has(.field-tip:hover), td:has(.field-tip:focus-within) { z-index: 30; }
   opacity: 1;
 }
 
-/* The portal's loader (components/common/Loader.jsx): four arrows in the logo's colours, each moving on in turn. */
+/* The portal's loader (components/common/Loader.jsx): a slim line about three quarters of its track long, sweeping across in the logo's colours. */
 .portal-loader {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
+  display: inline-block;
+  position: relative;
+  width: 2.4em;
+  height: 3px;
+  min-width: 24px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(127 127 127 / 0.25);
   vertical-align: middle;
 }
-.portal-loader__arrow {
-  width: 0.6em;
-  height: 0.6em;
-  min-width: 8px;
-  min-height: 8px;
-  animation: portal-loader-step 1.2s ease-in-out infinite;
+.portal-loader i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 75%;
+  height: 100%;
+  border-radius: 2px;
+  background: #c72027;
+  animation: portal-loader-sweep 1.6s ease-in-out infinite;
 }
-.portal-loader__arrow path { fill: currentColor; }
-.portal-loader__arrow.arrow-red { color: #c72027; }
-.portal-loader__arrow.arrow-yellow { color: #f0b319; animation-delay: 0.15s; }
-.portal-loader__arrow.arrow-green { color: #148842; animation-delay: 0.3s; }
-.portal-loader__arrow.arrow-grey { color: #828286; animation-delay: 0.45s; }
-@keyframes portal-loader-step {
-  0%, 100% { opacity: 0.3; transform: translateX(-2px); }
-  50% { opacity: 1; transform: translateX(2px); }
+@keyframes portal-loader-sweep {
+  0% { transform: translateX(-100%); background: #c72027; }
+  25% { background: #f0b319; }
+  50% { transform: translateX(133%); background: #148842; }
+  75% { background: #828286; }
+  100% { transform: translateX(133%); background: #c72027; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .portal-loader__arrow { animation-duration: 2.4s; }
+  .portal-loader i { animation-duration: 3.2s; }
 }
+/* Wherever a Loader is shown it runs along the very top of the window, over everything, and takes no room in the layout. */
+.portal-loader--top {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 100;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 4px;
+  border-radius: 0;
+  background: transparent;
+  pointer-events: none;
+}
+.portal-loader--top i { border-radius: 0; }
 
 /* Card links (the home and finance KPI tiles): no underline on the link or the text in it. */
 a.rounded-\[10px\], a.rounded-\[10px\]:hover, a.rounded-\[10px\] * { text-decoration: none !important; }

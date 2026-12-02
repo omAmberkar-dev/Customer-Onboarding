@@ -12,7 +12,7 @@ import { usePreviewFile } from './usePreviewFile'
 // `files` are this type's picked files that are not uploaded yet (uploading, or failed, see `uploadState`); `existing` are the uploaded ones.
 // `required`: a mandatory type (marked *); `missing`: a mandatory type still without an uploaded file once the customer tried to
 // go on, said under the slot until one is uploaded (LAS, 2026-11-11).
-function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadState = {}, existing = [], onDeleteExisting, onPreview, flag, onConfirm, onUnconfirm, required = false, missing = false, hideHeader = false, dock = false, controlRef = null }) {
+function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadState = {}, existing = [], onDeleteExisting, onPreview, flag, onConfirm, onUnconfirm, required = false, missing = false, hideHeader = false, dock = false, headless = false, controlRef = null }) {
   const inputRef = useRef(null)
   // A returned application takes only the documents LAS asked for (its flag); the rest can be viewed, not replaced or removed.
   const { restrict } = useFlags()
@@ -46,7 +46,8 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
     if (incoming.length === 0) return
     const bad = incoming.map(documentProblem).find(Boolean)
     if (bad) {
-      setProblem(bad)
+      // A file that cannot be uploaded (type or size) is ignored without an error where there is no slot on screen: the document stays.
+      if (!headless) setProblem(bad)
       return
     }
     // A single-file slot swaps its file for the new one; a multi-file slot adds until it is full. The file is uploaded right away.
@@ -68,8 +69,8 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
   if (controlRef) controlRef.current = { pick: () => inputRef.current?.click(), addFiles }
 
   return (
-    <div id={`doc-${type.key}`} data-missing={missing || undefined} className={`flex h-full min-w-0 flex-col ${hideHeader ? '' : 'rounded-lg border bg-white px-2.5 py-2'} ${flag?.status === 'open' || missing ? 'rounded-lg border border-red-300 bg-red-50/40 p-2' : hideHeader ? '' : 'border-slate-200'}`}>
-      {!hideHeader && (
+    <div id={`doc-${type.key}`} data-missing={missing || undefined} className={`${headless ? 'hidden ' : ''}flex h-full min-w-0 flex-col ${hideHeader ? '' : 'rounded-lg border bg-white px-2.5 py-2'} ${flag?.status === 'open' || missing ? 'rounded-lg border border-red-300 bg-red-50/40 p-2' : hideHeader ? '' : 'border-slate-200'}`}>
+      {!headless && !hideHeader && (
         <div className="mb-1.5">
           <p className="text-xs font-bold text-navy-900">
             {type.label}
@@ -77,7 +78,7 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
           </p>
         </div>
       )}
-      {hideHeader && type.hint && <p className="mb-2 text-[12px] leading-4 text-slate-500">{type.hint}</p>}
+      {!headless && hideHeader && type.hint && <p className="mb-2 text-[12px] leading-4 text-slate-500">{type.hint}</p>}
 
       <input
         ref={inputRef}
@@ -89,7 +90,7 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
         onChange={(event) => { addFiles(event.target.files); event.target.value = '' }}
       />
 
-      {existing.length > 0 && (
+      {!headless && existing.length > 0 && (
         <ul className="mb-2 flex min-w-0 flex-col gap-1.5">
           {existing.map((file) => {
             const id = idOf(file)
@@ -142,7 +143,7 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
         </ul>
       )}
 
-      {files.length > 0 && (
+      {!headless && files.length > 0 && (
         <ul className="mb-2 flex min-w-0 flex-col gap-1.5">
           {files.map((file, index) => {
             const state = uploadState[fileKey(type.key, file)] || { status: 'uploading' }
@@ -204,17 +205,17 @@ function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadStat
         </button>
       )}
 
-      {problem && (
+      {!headless && problem && (
         <p role="alert" className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium leading-4 text-red-600">
           <AlertCircle size={13} className="mt-px shrink-0" aria-hidden="true" /> {problem}
         </p>
       )}
-      {missing && !problem && (
+      {!headless && missing && !problem && (
         <p role="alert" className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium leading-4 text-red-600">
           <AlertCircle size={13} className="mt-px shrink-0" aria-hidden="true" /> The {type.label} is mandatory. Attach it to continue.
         </p>
       )}
-      <FlagNote flag={flag} onConfirm={onConfirm} onUnconfirm={onUnconfirm} />
+      {!headless && <FlagNote flag={flag} onConfirm={onConfirm} onUnconfirm={onUnconfirm} />}
     </div>
   )
 }
@@ -363,35 +364,25 @@ export default function SupportingDocuments({ documents, onPick, onRemovePicked,
             ))}
           </div>
 
-          <div className="vr-docpanel">
-            <label htmlFor="doc-type-select" className="vr-docpanel-label">Document Type</label>
-            <select id="doc-type-select" className="app-field" value={active.key} onChange={(event) => choose(event.target.value)}>
-              {sections.map((section) => {
-                const options = section.rows.map((row) => <option key={`${section.id}:${row.key}`} value={row.key}>{row.type.label}</option>)
-                return section.title ? <optgroup key={section.id} label={section.title}>{options}</optgroup> : options
-              })}
-            </select>
-            <DocumentSlot
-              key={active.key}
-              hideHeader
-              dock
-              controlRef={slotRef}
-              type={active}
-              files={documents[active.key] || []}
-              onPick={onPick}
-              onRemovePicked={onRemovePicked}
-              onRetry={onRetry}
-              uploadState={uploadState}
-              existing={existing[active.key] || []}
-              onDeleteExisting={onDeleteExisting}
-              onPreview={setPreviewId}
-              flag={flags[active.key]}
-              onConfirm={() => onConfirm?.(active.key)}
-              onUnconfirm={() => onUnconfirm?.(active.key)}
-              required={Boolean(allRows.find((row) => row.key === active.key)?.required)}
-              missing={missing.includes(active.key)}
-            />
-          </div>
+          {/* The file input the preview's Change button and drop zone drive: it has nothing of its own on screen. */}
+          <DocumentSlot
+            key={active.key}
+            headless
+            dock
+            controlRef={slotRef}
+            type={active}
+            files={documents[active.key] || []}
+            onPick={onPick}
+            onRemovePicked={onRemovePicked}
+            onRetry={onRetry}
+            uploadState={uploadState}
+            existing={existing[active.key] || []}
+            onDeleteExisting={onDeleteExisting}
+            onPreview={setPreviewId}
+            flag={flags[active.key]}
+            required={Boolean(allRows.find((row) => row.key === active.key)?.required)}
+            missing={missing.includes(active.key)}
+          />
         </div>
 
         <div className="vr-docs-right">
@@ -402,6 +393,8 @@ export default function SupportingDocuments({ documents, onPick, onRemovePicked,
               <p className="truncate text-[12px] text-slate-500" title={shown?.name}>{shown?.name || 'No File Yet'}</p>
             </div>
           </div>
+          {/* A returned application's flag on this document, with its confirm / undo (it used to sit in the slot beside the list). */}
+          <FlagNote flag={flags[active.key]} onConfirm={() => onConfirm?.(active.key)} onUnconfirm={() => onUnconfirm?.(active.key)} />
           {activeItems.length > 1 && (
             <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Files of This Type">
               {activeItems.map((item) => (

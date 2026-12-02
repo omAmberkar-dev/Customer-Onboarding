@@ -6,7 +6,7 @@ const IDLE = { loading: false, dematId: '', verified: false, failed: false, unav
 const NOT_FOUND = 'No Demat Details Found for This Demat ID.'
 // The form's field names, and the backend's fill (column names) -> the form's fields.
 const FORM_NAMES = { dematId: 'dematId', dpId: 'dpId', boId: 'boId', depository: 'depository' }
-const lookupOnboarding = (dematId) => verifyIdentity('DEMAT', dematId)
+const lookupOnboarding = (dematId, { cachedOnly = false } = {}) => verifyIdentity('DEMAT', dematId, cachedOnly ? { cached_only: true } : {})
 
 // The Verify beside the Demat ID: the backend looks the Demat ID up with the demat service and, when an account is found under
 // exactly that ID, fills its DP ID, BO ID and depository (all still editable). Verifying is optional: it only saves typing.
@@ -46,6 +46,18 @@ export default function useDematVerification({ watch, setValue, clearErrors, loo
       inFlight.current = false
     }
   }
+
+  // A reloaded form: a Demat ID this customer already verified (kept in SAP) shows as verified again without a new lookup; with nothing
+  // kept it stays unverified until Verify is pressed. The values in the form are left as they are.
+  useEffect(() => {
+    if (lookup !== lookupOnboarding || !dematId || !DEMAT_RULES.dematId[0].test(dematId)) return
+    let live = true
+    lookup(dematId, { cachedOnly: true })
+      .then((result) => live && result?.verified && current.current === dematId && setCheck({ ...IDLE, dematId, verified: true, message: result.message }))
+      .catch(() => {})
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // The Demat ID was edited after a check: that check no longer stands.
   useEffect(() => {

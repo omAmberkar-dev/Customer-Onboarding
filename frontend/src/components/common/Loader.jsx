@@ -1,13 +1,15 @@
-// The portal's loader: four arrows in the Fourth Signal logo's colours (red, yellow, green, grey), moving forward one after another.
-// Styled by .portal-loader in styles/index.css. Hidden from screen readers; the text beside it says what is loading.
+import { createPortal } from 'react-dom'
+
+// The portal's loader: a strip along the very top of the window (over everything, taking no room), about three quarters of the width
+// long, sweeping across in the logo's colours (red, yellow, green, grey) one after another. It replaces the spinners that used to sit
+// inside buttons: a button that is working is simply disabled, and this shows that something is loading.
+// Styled by .portal-loader in styles/index.css. Hidden from screen readers; the text beside the control says what is loading.
 export default function Loader() {
-  return (
-    <span className="portal-loader" aria-hidden="true">
-      {["arrow-red", "arrow-yellow", "arrow-green", "arrow-grey"].map((c) => (
-        <svg key={c} className={`portal-loader__arrow ${c}`} viewBox="0 0 10 10" focusable="false">
-          <path d="M1 1 L9 5 L1 9 Z" />
-        </svg>
-      ))}
-    </span>
+  if (typeof document === 'undefined') return null
+  return createPortal(
+    <span className="portal-loader portal-loader--top" aria-hidden="true">
+      <i />
+    </span>,
+    document.body,
   )
 }

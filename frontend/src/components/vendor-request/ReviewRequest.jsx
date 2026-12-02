@@ -65,7 +65,7 @@ const combine = (...statuses) => {
 // session, which replace it. unresolvedCount is how many flagged items of a returned application are still open.
 // Laid out section by section, each card collapsible with its status, its Edit going to the step that fills it; then the
 // declarations with Back and the submit button.
-export default function ReviewRequest({ values, documents = {}, existingDocuments = {}, onPreview, register, setValue, errors, onEdit, onBack, submitting, declarationsComplete, isResubmission = false, unresolvedCount = 0, requiredDocuments = [] }) {
+export default function ReviewRequest({ values, documents = {}, existingDocuments = {}, onPreview, register, setValue, errors, onEdit, onBack, submitting, declarationsComplete, readyToSubmit = true, isResubmission = false, unresolvedCount = 0, requiredDocuments = [] }) {
   const [termsOpen, setTermsOpen] = useState(false)
   const role = roleOf(values.legalEntityType)
   const people = values.keyIndividuals || []
@@ -212,7 +212,7 @@ export default function ReviewRequest({ values, documents = {}, existingDocument
           </div>
           <div className="vr-actions">
             <Button type="button" variant="secondary" className="vr-btn" onClick={onBack}><ArrowLeft size={16} /> Back</Button>
-            <Button type="submit" className="vr-btn" disabled={!declarationsComplete || submitting || unresolvedCount > 0}>
+            <Button type="submit" className="vr-btn" disabled={!declarationsComplete || !readyToSubmit || submitting || unresolvedCount > 0}>
               {submitting ? <><Loader /> Sending…</> : <><Send size={16} /> {isResubmission ? 'Resubmit to LAS' : 'Send Request'}</>}
             </Button>
           </div>

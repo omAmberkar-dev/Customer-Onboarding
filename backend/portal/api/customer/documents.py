@@ -17,7 +17,7 @@ from flask import Blueprint, Response, g, jsonify, request
 from portal.core import auth
 from portal.integrations import sap_client
 from portal.integrations.shared_services import _now_ist_text
-from portal.services import agreement_hold, document_checklist, key_individuals, rejections, sap_customers, sap_documents
+from portal.services import agreement_hold, document_checklist, key_individuals, rejections, sap_customers, sap_dms, sap_documents
 from portal.services.sap_documents import (  # noqa: F401  (re-exported: other modules and tests name them here)
     DOCUMENT_CONTENT_TYPES, DOCUMENT_MAX_BYTES, DOCUMENT_MAX_PER_VENDOR, DOCUMENT_SIGNATURES, DOCUMENT_TYPES, StorageError,
 )
@@ -89,6 +89,19 @@ def _checked_files(files):
     return staged, digests, None
 
 
+def _sha_of(item):
+    """The SHA-256 of a document on record: the one stored with it, else (a file uploaded before the hash was kept) the hash of its stored bytes
+    read back from SAP DMS, so that no old file escapes the duplicate check. "" when it cannot be read."""
+    if item.get("sha256"):
+        return item["sha256"]
+    try:
+        content, _mime, _name = sap_dms.get_original(item["blob_name"], item.get("version") or "00")
+    except (StorageError, sap_client.SapError):
+        log.warning("The stored bytes of document %s could not be read for the duplicate check", item.get("blob_name"))
+        return ""
+    return hashlib.sha256(content).hexdigest()
+
+
 def handle_upload(vendor, files, form, args):
     """The upload, apart from the HTTP plumbing: (body, status). `vendor` is the signed-in customer (g.vendor)."""
     vendor_id = vendor["vendor_id"]
@@ -146,8 +159,11 @@ def handle_upload(vendor, files, form, args):
         # A file already on record (other than one this upload replaces) is refused, compared by SHA-256.
         replaced_numbers = {item["blob_name"] for item in replaced}
         for item in existing:
-            if item["sha256"] in digests and item["blob_name"] not in replaced_numbers:
-                return {"error": f"{digests[item['sha256']]} is already uploaded (as {item['original_name']}). Attach each document once."}, 409
+            if item["blob_name"] in replaced_numbers:
+                continue
+            sha = _sha_of(item)
+            if sha and sha in digests:
+                return {"error": f"{digests[sha]} is already uploaded (as {item['original_name']}). Attach each document once."}, 409
 
         round_no = customer.get("submission_round") or 0
         for doc_type, original_name, extension, content in staged:

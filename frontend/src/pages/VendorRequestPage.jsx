@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertCircle, ArrowLeft, ArrowRight, Check, Save } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/common/Button'
 import Loader from '../components/common/Loader'
 import Modal from '../components/common/Modal'
 import FormProgress from '../components/vendor-request/FormProgress'
-import StepAside from '../components/vendor-request/StepAside'
+import StepAside, { ProgressStrip } from '../components/vendor-request/StepAside'
+import { sectionDone, sectionStatus, stepSections } from '../utils/formSections'
 import ContactDetails from '../components/vendor-request/ContactDetails'
 import VendorInformation from '../components/vendor-request/VendorInformation'
 import DematDetails from '../components/vendor-request/DematDetails'
@@ -260,9 +261,11 @@ export default function VendorRequestPage() {
     const run = async () => {
       try {
         await uploadVendorDocuments(profile.vendor_id, { [type]: files }, { append: multiple })
-      } catch (err) {
-        const message = err.message || 'The Upload Failed. Please Try Again.'
-        setUploadState((current) => ({ ...current, ...Object.fromEntries(keys.map((key) => [key, { status: 'failed', error: message }])) }))
+      } catch {
+        // The new file could not be uploaded: nothing was replaced in SAP, so the document that was there stays, and the picked file is
+        // dropped from the list without an error (there is nothing extra to show).
+        setUploadState((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !keys.includes(key))))
+        dropPending(type, files)
         return
       }
       // The row keeps showing "Uploading…" until the refreshed uploaded list is ready; then the two are swapped in ONE update
@@ -304,12 +307,6 @@ export default function VendorRequestPage() {
     await saveOnboardingDraft(toSave)
     autosave.markSaved(toSave)
     setSavedAt(new Date())
-  }
-
-  const saveDraft = async () => {
-    setSaving(true)
-    setSubmitError('')
-    try { await persist() } catch (err) { setSubmitError(conflictMessage(err, 'Unable to Save Your Progress.')) } finally { setSaving(false) }
   }
 
   const saveAndExit = async () => {
@@ -418,19 +415,21 @@ export default function VendorRequestPage() {
   }
 
   // A click on the step list: back to an earlier step freely, on to the next one through Continue's checks.
-  const goToStep = async (target) => {
+  // Any step can be opened, the next one included: nothing is held back by the checks of the steps before it. Submitting still needs everything.
+  const goToStep = (target) => {
     if (target === step) return
-    if (target < step) {
-      setAttempted(false)
-      setStep(target)
-      toTop()
-    } else if (target === step + 1) {
-      await nextStep()
-    }
+    setAttempted(false)
+    setStep(target)
+    toTop()
   }
 
+  // Everything the request needs before it can be sent: every section of the customer, address and people, and the documents.
+  const outstandingSections = [...stepSections(1, values), ...stepSections(3, values)]
+    .filter((section) => !sectionDone(sectionStatus(section.key, values, { documentsMissing: missingDocuments })))
+  const readyToSubmit = outstandingSections.length === 0
+
   const submitRequest = handleSubmit(async (data) => {
-    if (!declarationsComplete || unresolvedCount > 0) return
+    if (!declarationsComplete || unresolvedCount > 0 || !readyToSubmit) return
     if (identity.blocked) {
       setSubmitError(`Go Back and Verify the ${identity.pending.map((service) => VERIFY_LABELS[service]).join(', ')} You Entered.`)
       return
@@ -538,6 +537,7 @@ export default function VendorRequestPage() {
         onBack={previousStep}
         submitting={submitting || uploading}
         declarationsComplete={declarationsComplete}
+        readyToSubmit={readyToSubmit}
         isResubmission={returned}
         unresolvedCount={unresolvedCount}
         requiredDocuments={requiredDocuments}
@@ -564,11 +564,12 @@ export default function VendorRequestPage() {
                   <Check size={13} /> Progress Saved at {savedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}
                 </p>
               )}
+                <ProgressStrip step={step} values={values} documentsMissing={[...basicLabels, ...entityProblems]} documentsDone={Math.max(0, new Set([...shownRequired, ...missingDocuments]).size - missingDocuments.length)} />
             </header>
 
             <FormProgress currentStep={step} flaggedSteps={flaggedSteps} onSelect={goToStep} />
             <div className="vr-layout">
-            <StepAside step={step} flaggedSteps={flaggedSteps} onSelect={goToStep} values={values} />
+            <StepAside step={step} flaggedSteps={flaggedSteps} onSelect={goToStep} values={values} documentsMissing={[...basicLabels, ...entityProblems]} documentsDone={Math.max(0, new Set([...shownRequired, ...missingDocuments]).size - missingDocuments.length)} />
             <form className="vr-form" onSubmit={submitRequest} noValidate>
               <div ref={bodyRef} className="vr-body">
                 {rejection &&<ReturnedBanner rules={fieldRules} rejection={rejection} items={flaggedItems} onGo={(item) => goToItem(item)} history={correctionHistory} />}
@@ -596,9 +597,6 @@ export default function VendorRequestPage() {
 
               {step !== 4 && (
                 <footer className="vr-foot">
-                  <Button type="button" variant="secondary" className="vr-btn" onClick={saveDraft} disabled={saving || uploading} aria-label="Save Draft">
-                    {saving ? <Loader /> : <Save size={16} />} Save<span className="vr-hide-xs">Draft</span>
-                  </Button>
                   <div className="vr-foot-actions">
                     {step > 1 && <Button type="button" variant="secondary" className="vr-btn" onClick={previousStep}><ArrowLeft size={16} /> Back</Button>}
                     <Button
@@ -615,9 +613,12 @@ export default function VendorRequestPage() {
             </form>
             {/* Container B: the static illustration. Its own column on the right, outside the form's scrolling area, so it never moves
                 with the form. Decorative: pointer-events none; hidden below 1101px. */}
-            <div className="vr-art" aria-hidden="true">
-              <img src="/vr-office-illustration.png" alt="" draggable={false} />
-            </div>
+            {/* Not on the documents step: the list and the preview take the whole width there. */}
+            {step !== 3 && (
+              <div className="vr-art" aria-hidden="true">
+                <img src="/vr-office-illustration.png" alt="" draggable={false} />
+              </div>
+            )}
             </div>
           </section>
         </PageContainer>

@@ -15,6 +15,7 @@ import hashlib
 import logging
 import os
 import secrets
+import time
 from datetime import datetime, timezone
 from functools import wraps
 
@@ -76,6 +77,27 @@ def error_response(err):
     503 when SAP cannot be reached). The SAP detail is in the log, never in the answer."""
     body, status = err.as_response()
     return jsonify(body), status
+
+
+SESSION_SCOPE = "SESSION"
+
+
+def start_session(vendor_id):
+    """Records that this customer has just signed in: every session token issued before now stops working (one sign-in at a time, per
+    customer). The mark lives in SAP's cache table and lasts as long as the longest session (the remember-me cookie's 30 days)."""
+    sap_core.cache_put(f"SESS:{vendor_id}", SESSION_SCOPE, {"at": int(time.time())}, REMEMBER_MAX_AGE_SECONDS)
+
+
+def _signed_in_elsewhere(vendor_id, issued_at):
+    """Whether a later sign-in of this customer replaced the session that issued_at belongs to. An unreadable mark does not end a session
+    here (the customer row was read just before, and that check still refuses when SAP is down)."""
+    try:
+        marker = sap_core.cache_get(f"SESS:{vendor_id}")
+    except sap_client.SapError:
+        return False
+    if not isinstance(marker, dict):
+        return False
+    return issued_at < float(marker.get("at") or 0)
 
 
 def issue_token(vendor_id, email):
@@ -190,6 +212,8 @@ def vendor_required(*allowed_stages):
                 return error_response(err)
             if row is None or _changed_after(row.get("password_changed_at"), issued_at):
                 return jsonify({"error": "Please sign in again.", "code": "unauthenticated"}), 401
+            if _signed_in_elsewhere(payload["vid"], issued_at):
+                return jsonify({"error": "This account was signed in from another device, so this session has ended. Please sign in again.", "code": "session_replaced"}), 401
 
             vendor = {
                 "vendor_id": row["vendor_id"], "email": row.get("email"), "status": row.get("status"), "stage": row["stage"],

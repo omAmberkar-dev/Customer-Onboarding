@@ -21,7 +21,7 @@ from pathlib import Path
 
 from flask import Blueprint, g, jsonify, request
 
-from portal.api.customer.documents import file_response
+from portal.api.customer.documents import _sha_of, file_response
 from portal.core import auth
 from portal.integrations import sap_client
 from portal.services import agreement_hold, sap_doc_changes, sap_documents, update_requests
@@ -136,7 +136,7 @@ def handle_stage(vendor, form, files):
         return {"error": "Unable to check your documents right now. Please try again."}, 502
     if any(c.get(P_DOC_CHANGE["doc_type_id"]) == doc_type and c.get(P_DOC_CHANGE["status"]) in OPEN for c in changes):
         return {"error": f"You already have a {label} change with our team. Please wait for it to be reviewed."}, 409
-    held = {d["sha256"] for d in on_file if d["sha256"]} | {
+    held = {_sha_of(d) for d in on_file} - {""} | {
         c.get(P_DOC_CHANGE["sha256"]) for c in changes if c.get(P_DOC_CHANGE["status"]) in OPEN_OR_APPROVED and c.get(P_DOC_CHANGE["sha256"])}
     if sha in held:
         return {"error": f"{item.filename} is already one of your documents. Attach a different file."}, 409

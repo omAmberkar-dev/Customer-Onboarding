@@ -657,8 +657,7 @@
     box-shadow: 0 2px 8px rgb(15 31 61 / 0.05);
   }
   .vendor-login__phone-actions .vendor-login__open { width: 100%; justify-content: center; }
-  /* The sign-in form is a pop-up over the intro, not a section below it. */
-  .vendor-login:not(.is-phone-form) .vendor-login__panel { display: none; }
+  /* (Retired: the sign-in form used to be a pop-up over a landing; the landing is gone, see the end of this file.) */
   .vendor-login.is-phone-form .vendor-login__panel {
     position: fixed; left: 0; right: 0; bottom: 0; height: 65svh; z-index: 60; display: flex; align-items: flex-start; justify-content: center; padding: 2.5rem 1rem 0.25rem;
     background: var(--lg-page); overflow-y: auto; border-radius: 1.25rem 1.25rem 0 0; box-shadow: 0 -12px 32px -12px rgb(15 31 61 / 0.35);
@@ -803,3 +802,19 @@
   cursor: pointer;
 }
 .vendor-login__signup-back:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Phones and small tablets: no intro or landing. The page opens on the same card as the desktop one (with its lock, top bar and shadow),
+   centred; the install offer, when there is one, sits under it. */
+.vendor-login__install-wrap { display: none; }
+@media (max-width: 1000px) {
+  .vendor-login__intro { display: none; }
+  .vendor-login { align-items: center; }
+  .vendor-login__panel { justify-content: center; min-height: calc(100svh - 1.5rem); padding: 1rem 0; }
+  /* The sign-up card, too, is its natural height (it was a 60svh bottom sheet over the landing). */
+  .vendor-login__signup { width: min(100%, 28rem); height: auto; max-height: none; border-radius: 1.25rem; animation: none; }
+  .vendor-login__install-wrap { display: grid; width: min(100%, 28rem); gap: 0.5rem; }
+  .vendor-login__install {
+    display: flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.75rem; border-radius: 0.75rem;
+    border: 1.5px solid var(--lg-blue); background: transparent; color: var(--lg-blue); font-size: 0.9rem; font-weight: 700; cursor: pointer;
+  }
+}

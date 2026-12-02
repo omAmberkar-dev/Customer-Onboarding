@@ -266,7 +266,8 @@ describe('LAS’s current customer-type and document rules', () => {
     await renderForm(DRAFT)
     const info = within(screen.getByRole('region', { name: 'Customer Information' }))
     expect(info.getByText('GSTIN').parentElement.textContent).toContain('*')
-    expect(info.getByLabelText(/^Year of Establishment/).value).toBe('2014')
+    // The year is chosen from a picker, never typed: its box is a button showing the year.
+    expect(info.getByLabelText(/^Year of Establishment/).textContent).toContain('2014')
     expect(info.queryByLabelText(/^Date of Birth/)).toBeNull()
     await continueTo('Bank')
     await continueTo('Documents')
@@ -371,7 +372,9 @@ describe('LAS’s current customer-type and document rules', () => {
     await choose(/^Customer Type/, 'Individual')
     await act(async () => { fireEvent.change(info.getByLabelText(/^Aadhaar Number/), { target: { value: '2345 6789 0123' } }) })
     await act(async () => { fireEvent.change(info.getByLabelText(/^Date of Birth/), { target: { value: '1990-04-12' } }) })
-    await click(button('Verify Aadhaar Number'))
+    // No Verify button: the Aadhaar number is checked on its own once it is complete.
+    expect(screen.queryByRole('button', { name: /^Verify/ })).toBeNull()
+    await waitFor(() => expect(api.verifyIdentity).toHaveBeenCalledWith('AADHAAR', '234567890123', expect.anything()), SLOW)
     await continueTo('Bank')
     await continueTo('Documents')
     const docs = screen.getByRole('region', { name: 'Upload Supporting Documents' })

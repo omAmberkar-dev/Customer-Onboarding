@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import Input from '../common/Input'
 import FormSection from './FormSection'
-import { VERIFIED_CHIP, VerifyButton } from './VerifyControls'
+import useAutoVerify from '../../hooks/useAutoVerify'
 
 // The bank details are not mandatory when the customer applies (they are asked for again when a drawdown is requested), so nothing here
 // is required. An account number that is entered is verified with FS TPI, against the holder name, IFSC and PAN entered with it.
@@ -11,7 +11,11 @@ export default function BankDetails({ register, errors, watch, identity }) {
   const accountDigits = String(watch?.('accountNumber') ?? '').replace(/\D/g, '')
   const verifiable = Boolean(identity?.available?.('BANK'))
   const failure = identity?.failure?.('BANK')
-  const needsVerify = verifiable && accountDigits && identity.pending.includes('BANK') ? 'Verify the Bank Account Number to continue.' : undefined
+  // The account is checked on its own once it is complete (no Verify button): the holder name and IFSC it is checked against are needed
+  // first, and an account number can be 6 to 17 digits, so it waits a moment after the last key before it is sent.
+  useAutoVerify(identity?.keyOf?.('BANK'), Boolean(verifiable && identity.due('BANK') && !errors.accountNumber), () => identity.verify('BANK'), 1000)
+  const needsVerify = verifiable && accountDigits && identity.pending.includes('BANK') && !identity.isBusy('BANK') && !identity.complete('BANK')
+    ? 'Enter the Account Holder Name and IFSC Code so the Account Number can be verified.' : undefined
 
   return (
     <FormSection id="bank-details" title="Bank Details">
@@ -50,9 +54,7 @@ export default function BankDetails({ register, errors, watch, identity }) {
           error={errors.accountNumber || (failure ? { message: failure } : undefined)}
           alert={needsVerify}
           autoComplete="new-password"
-          action={verifiable ? (identity.isVerified('BANK') ? VERIFIED_CHIP : (
-            <VerifyButton onClick={() => identity.verify('BANK')} busy={identity.isBusy('BANK')} disabled={!/^\d{6,17}$/.test(accountDigits)} label="Verify Bank Account Number" />
-          )) : undefined}
+          verify={verifiable ? (identity.isVerified('BANK') ? 'verified' : identity.isBusy('BANK') ? 'busy' : undefined) : undefined}
           endAdornment={(
             <button
               type="button"

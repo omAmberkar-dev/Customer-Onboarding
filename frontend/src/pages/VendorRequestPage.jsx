@@ -613,12 +613,12 @@ export default function VendorRequestPage() {
             </form>
             {/* Container B: the static illustration. Its own column on the right, outside the form's scrolling area, so it never moves
                 with the form. Decorative: pointer-events none; hidden below 1101px. */}
-            {/* Not on the documents step: the list and the preview take the whole width there. */}
-            {step !== 3 && (
-              <div className="vr-art" aria-hidden="true">
-                <img src="/vr-office-illustration.png" alt="" draggable={false} />
-              </div>
-            )}
+            {/* The cutout (person, desk, laptop, chair, plants; no backdrop). On the documents step it folds away to nothing, so the list and
+                the preview take the whole width there (.vr-art.is-collapsed). The full picture with its backdrop is public/vr-office-illustration.png. */}
+            <div className={`vr-art${step === 3 ? ' is-collapsed' : ''}`} aria-hidden="true">
+              <img src="/vr-office-cutout.png" alt="" draggable={false} />
+            </div>
+
             </div>
           </section>
         </PageContainer>

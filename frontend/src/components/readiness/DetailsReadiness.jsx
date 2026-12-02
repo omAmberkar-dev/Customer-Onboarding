@@ -6,7 +6,8 @@ import Input from '../common/Input'
 import Loader from '../common/Loader'
 import SelectMenu from '../common/SelectMenu'
 import { Drawer } from '../finance/FinanceUi'
-import { VERIFIED_CHIP, VerifyButton } from '../vendor-request/VerifyControls'
+import { AutoVerify } from '../../hooks/useAutoVerify'
+import { DEMAT_RULES, dematText } from '../../utils/demat'
 import '../vendor-request/vendorRequest.css'
 import { submitDetailsRequest, verifyBankAccount, verifyDematId } from '../../api/vendorApi'
 import useDematVerification from '../../hooks/useDematVerification'
@@ -37,6 +38,11 @@ export function UpdateDetailsDialog({ kind, missing, onClose, onSent }) {
   const asksDematId = fields.some((f) => f.key === 'demat_id')
   // Sent only once the Demat ID is verified. When the service itself cannot be reached the check cannot be made, and (as on the onboarding
   // form, where verifying is optional) the details can still go to LAS, whose maker checks them.
+  // Both are looked up on their own once they pass the form's check (no Verify buttons); a value that can still grow waits a moment after the
+  // last key, and one that was refused is not sent again until it is edited.
+  const dematId = dematText(watch('demat_id'))
+  const accountDigits = String(watch('bank_account_no') ?? '').replace(/\D/g, '')
+  const bankKey = [accountDigits, String(watch('ifsc_code') ?? '').trim().toUpperCase(), String(watch('account_holder_name') ?? '').trim().toUpperCase()].join('|')
   const waitingToVerify = (asksDematId && !verification.verified && !verification.unavailable) || waitsOnBank
   const full = 'sm:col-span-3' // a field that takes the whole row
   const [busy, setBusy] = useState(false)
@@ -67,20 +73,18 @@ export function UpdateDetailsDialog({ kind, missing, onClose, onSent }) {
       <form onSubmit={send} noValidate aria-label={text.button}>
         {/* A plain line, not an alert box (2026-11-26). */}
         {kind === 'demat' && <p className="mb-3 text-[13px] text-slate-600">Enter Your Demat Details</p>}
+        {asksDematId && <AutoVerify valueKey={dematId} ready={DEMAT_RULES.dematId[0].test(dematId) && !verification.verified && !verification.loading && !verification.failed} run={verification.verify} delay={1000} />}
+        {showsBankVerify && <AutoVerify valueKey={bankKey} ready={/^\d{6,17}$/.test(accountDigits) && !bank.verified && !bank.loading && !bank.failure} run={bank.verify} delay={1000} />}
         {/* Compact: smaller fields. Demat: DP ID, BO ID and Depository share one row; Bank: Bank, Branch and IFSC do. */}
         <fieldset disabled={busy} className={`grid gap-x-3 gap-y-2.5 border-0 p-0 sm:grid-cols-3 [&_label]:mb-1! [&_label]:text-xs! [&_.app-field]:min-h-9! [&_.app-field]:py-1.5! [&_.app-field]:text-[13px]!`}>
           {fields.map((f) => (f.key === 'demat_id' ? (
             <Input key={f.key} label={f.label} name={f.key} register={register} maxLength={f.maxLength} autoComplete="off" className={full}
               error={errors[f.key] || (verification.failed ? { message: verification.message } : undefined)}
-              action={verification.verified ? VERIFIED_CHIP : (
-                <VerifyButton onClick={verification.verify} busy={verification.loading} disabled={!String(watch(f.key) || '').trim()} label="Verify Demat ID" />
-              )} />
+              verify={verification.verified ? 'verified' : verification.loading ? 'busy' : undefined} />
           ) : f.key === 'bank_account_no' && showsBankVerify ? (
             <Input key={f.key} label={f.label} name={f.key} register={register} maxLength={f.maxLength} autoComplete="off" inputMode="numeric" className={full}
               error={errors[f.key] || (bank.failure ? { message: bank.failure } : undefined)}
-              action={bank.verified ? VERIFIED_CHIP : (
-                <VerifyButton onClick={bank.verify} busy={bank.loading} disabled={!String(watch(f.key) || '').trim()} label="Verify bank account number" />
-              )} />
+              verify={bank.verified ? 'verified' : bank.loading ? 'busy' : undefined} />
           ) : f.options ? (
             <SelectMenu key={f.key} label={f.label} name={f.key} register={register} watch={watch} setValue={setValue} error={errors[f.key]}
               options={f.options} placeholder={`Select ${f.label}`} />
@@ -92,8 +96,8 @@ export function UpdateDetailsDialog({ kind, missing, onClose, onSent }) {
         {asksDematId && verification.verified && <p role="status" className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><BadgeCheck size={14} aria-hidden="true" /> {verification.message}</p>}
         {asksDematId && verification.unavailable && <p role="status" className="mt-2 text-xs text-amber-800">The Demat ID could not be checked right now. You can still send it, and LAS will check it.</p>}
         {showsBankVerify && bank.verified && <p role="status" className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><BadgeCheck size={14} aria-hidden="true" /> Bank account number verified. Check the details filled in above.</p>}
-        {showsBankVerify && bank.unavailable && <p role="status" className="mt-2 text-xs text-amber-800">The bank account could not be checked right now. You can press Verify again in a moment, or send the details and the check is made when they are sent.</p>}
-        {waitingToVerify && <p className="mt-3 text-xs text-slate-600">{waitsOnBank ? 'Verify your bank account number to send your details.' : 'Verify your Demat ID to send your details.'}</p>}
+        {showsBankVerify && bank.unavailable && <p role="status" className="mt-2 text-xs text-amber-800">The bank account could not be checked right now. Edit the number to try again in a moment, or send the details and the check is made when they are sent.</p>}
+        {waitingToVerify && <p className="mt-3 text-xs text-slate-600">{waitsOnBank ? 'Your bank account number has to be verified before you can send your details.' : 'Your Demat ID has to be verified before you can send your details.'}</p>}
         {refusal && (
           <p role="alert" className="mt-3 flex items-start gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
             <AlertCircle size={14} className="mt-px shrink-0" aria-hidden="true" /> {refusal}

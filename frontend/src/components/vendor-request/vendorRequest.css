@@ -392,45 +392,65 @@
   }
 }
 
-/* Verify and the Verified badge beside an input. */
-.vr-verify-btn,
-.vr-verified,
-.vr-unverified {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--vr-control-h, 38px);
-  padding: 0 12px;
-  border-radius: var(--radius-md);
-  font-size: 12.5px;
-  font-weight: 650;
+/* The state of a verified field, pinned inside the right edge of its box (components/vendor-request/VerifyControls.jsx): a spinner while the
+   check runs, a green tick in a circle once it passes. It takes no room of its own, so the box keeps its width; the typed text stops
+   short of it (.has-vmark) and, when it is longer than the box, scrolls along a single line (see the end of this block). Also used outside
+   the request form (Edit details, the Demat / Bank dialog), where the form's --vr-* tokens are not defined: each falls back to the portal's own. */
+.has-vmark {
+  position: relative;
+}
+.has-vmark > input,
+.has-vmark input.app-field {
+  padding-right: 2.5rem;
+}
+.vr-vmark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0.7rem;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  pointer-events: none;
+}
+/* Beside another control inside the box (the eye of the Aadhaar and account number fields): left of it. */
+.vr-vmark--shifted {
+  right: 2.7rem;
+}
+.has-vmark.has-vmark--shifted input.app-field {
+  padding-right: 4.6rem;
+}
+.vr-vmark--verified {
+  color: var(--vr-green, #1a9a55);
+}
+.vr-vmark--unverified {
+  color: var(--vr-warn-ink, #b26a00);
+}
+.vr-spinner {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--vr-field-border, #c5d5e5);
+  border-top-color: var(--vr-blue, var(--primary));
+  border-radius: 50%;
+  animation: vr-spin 0.7s linear infinite;
+}
+@keyframes vr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vr-spinner {
+    animation-duration: 1.6s;
+  }
+}
+/* A long entry stays on one line: the box does not grow or wrap, the text runs on to the right and is read by scrolling along it (type
+   on, move the cursor, or scroll sideways). Nothing is cut with an ellipsis, so every character can be reached. */
+input.app-field {
+  overflow-x: auto;
+  text-overflow: clip;
   white-space: nowrap;
-}
-/* The Verify button and Verified chip are also used outside the request form (Edit details, the Demat / Bank dialog), where the
-   form's --vr-* tokens are not defined: each falls back to the portal's own. */
-.vr-verify-btn {
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--vr-blue, var(--primary));
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
-}
-.vr-verify-btn:hover:not(:disabled) {
-  border-color: var(--vr-blue, var(--primary));
-  background: var(--vr-blue, var(--primary));
-  color: #fff;
-}
-.vr-verify-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-.vr-verified {
-  background: var(--vr-green-soft, #e8f6ee);
-  color: var(--vr-green-ink, #146c43);
-}
-.vr-unverified {
-  background: var(--vr-warn-soft, #fff6e5);
-  color: var(--vr-warn-ink, #8a5a00);
 }
 
 /* Notes inside a card: the locked note (amber), the bank note (blue). */
@@ -1015,15 +1035,29 @@
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  /* No panel of its own: the graphic's edge fades into the form's canvas, so the two read as one surface. */
+  /* The cutout stands on the bottom of the column, over the form's own canvas (no panel, no backdrop of its own). */
+  align-items: flex-end;
   background: transparent;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22%);
-  mask-image: linear-gradient(to right, transparent 0, #000 22%);
+  /* Folds away on the documents step: the column's width eases to nothing, and the picture fades. */
+  transition: flex-basis 0.38s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+}
+.vr-art.is-collapsed {
+  flex-basis: 0;
+  min-width: 0;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vr-art { transition: none; }
 }
 .vr-art img {
   display: block;
   width: 100%;
   height: auto;
+  /* The picture keeps its width while the column narrows, so it is cut off rather than squeezed. */
+  min-width: 170px;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: bottom;
   user-select: none;
 }
 @media (min-width: 1101px) {
@@ -1643,7 +1677,6 @@
     min-height: 44px;
     font-size: 16px;
   }
-  .vr-screen .vr-verify-btn,
   .vr-screen .vr-btn {
     min-height: 44px;
   }

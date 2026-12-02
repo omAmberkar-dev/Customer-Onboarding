@@ -3,12 +3,13 @@ import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { maskAadhaarInput } from '../../utils/formatters'
 import FlagNote from './FlagNote'
+import { VerifyMark } from '../vendor-request/VerifyControls'
 import { flagClass, useFlag, useLocked } from '../../context/flags-context'
 
 // One field that groups what is typed or pasted into three sets of four digits ("1234 5678 9012").
 // The value kept in the form carries the spaces; strip them before sending it anywhere.
-// The digits are hidden (dots) until the eye is pressed; `action` is an optional button beside the field (Verify).
-export default function AadhaarInput({ tooltip, label, name, register, error, alert, required, action, className = '' }) {
+// The digits are hidden (dots) until the eye is pressed; `verify` ('busy' | 'verified') shows the check's state inside the box, left of the eye.
+export default function AadhaarInput({ tooltip, label, name, register, error, alert, required, action, verify, className = '' }) {
   const field = register(name)
   const errorId = error ? `${name}-error` : undefined
   const flag = useFlag(name)
@@ -27,7 +28,7 @@ export default function AadhaarInput({ tooltip, label, name, register, error, al
       </label>
       <FieldTip name={name} tooltip={tooltip} />
       <div className={action ? 'flex items-center gap-2' : undefined}>
-        <div className="relative min-w-0 flex-1">
+        <div className={`relative min-w-0 flex-1${verify ? ' has-vmark has-vmark--shifted' : ''}`}>
           <input
             id={name}
             className={`app-field min-w-0 pr-11 tracking-wider tabular-nums ${locked ? 'app-field--locked' : ''} ${flagClass(flag)}`}
@@ -54,6 +55,7 @@ export default function AadhaarInput({ tooltip, label, name, register, error, al
           >
             {revealed ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
+          <VerifyMark state={verify} shifted />
         </div>
         {action}
       </div>

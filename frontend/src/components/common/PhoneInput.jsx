@@ -2,11 +2,13 @@ import FieldTip from './FieldTip'
 import { DEFAULT_COUNTRY_CODE, phoneRuleFor } from '../../data/countryCodes'
 import PhoneField from './PhoneField'
 import FlagNote from './FlagNote'
+import { VerifyMark } from '../vendor-request/VerifyControls'
 import { flagClass, useFlag, useLocked } from '../../context/flags-context'
 
 // react-hook-form wrapper around PhoneField. The country code and the number are two separate form values
 // (`codeName` and `name`); join them with joinPhone() when the full number is needed.
-export default function PhoneInput({ tooltip, label, name, codeName, register, watch, setValue, error, alert, required, action, locked: lockedProp = false, className = '' }) {
+// `verify` ('verified' | 'unverified') shows whether the number is the verified one, inside the right edge of the number box.
+export default function PhoneInput({ tooltip, label, name, codeName, register, watch, setValue, error, alert, required, action, verify, locked: lockedProp = false, className = '' }) {
   const code = watch(codeName) || DEFAULT_COUNTRY_CODE
   const errorId = error ? `${name}-error` : undefined
   const flag = useFlag(name)
@@ -27,7 +29,8 @@ export default function PhoneInput({ tooltip, label, name, codeName, register, w
       <FieldTip name={name} tooltip={tooltip} />
       <input type="hidden" {...register(codeName)} />
       <div className={action ? 'flex items-center gap-2' : undefined}>
-        <div className="min-w-0 flex-1">
+        {/* The mark sits at the right edge of the whole control, which is the number box's right edge (the code picker is on the left). */}
+        <div className={`min-w-0 flex-1${verify ? ' has-vmark' : ''}`}>
         <PhoneField
           id={name}
           codeId={codeName}
@@ -41,6 +44,7 @@ export default function PhoneInput({ tooltip, label, name, codeName, register, w
           controlClassName={flagClass(flag)}
           locked={locked}
         />
+        <VerifyMark state={verify} />
         </div>
         {action}
       </div>

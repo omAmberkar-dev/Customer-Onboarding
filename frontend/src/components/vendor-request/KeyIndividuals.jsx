@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import FormSection from './FormSection'
 import FieldTip from '../common/FieldTip'
 import { useFlags } from '../../context/flags-context'
 import { verifyIdentity } from '../../api/verification'
 import usePincodeAutofill, { pincodeStatusHint } from '../../hooks/usePincodeAutofill'
-import { VERIFIED_CHIP, VerifyButton } from './VerifyControls'
+import { VerifyMark } from './VerifyControls'
+import { AutoVerify } from '../../hooks/useAutoVerify'
 import { MAX_INDIVIDUALS, PAN_PATTERN, blankPerson, isVerified, missingForPeople, roleOf } from '../../utils/keyIndividuals'
 
 // Address in the order of the rest of the form: the lines across two columns each, then PIN code, district, city, state.
@@ -16,7 +17,7 @@ const ADDRESS = [
 
 // A hover / focus tip for the fields that need a word of help (the same custom tip as the other fields of the form).
 const TIPS = {
-  pan: 'Enter the 10-character PAN, then press Verify. Name and mobile number are filled in from it when available.',
+  pan: 'Enter the 10-character PAN: it is verified on its own. Name and mobile number are filled in from it when available.',
   aadhaar: 'Optional. The 12-digit Aadhaar number.',
   mobile: 'A 10-digit Indian mobile number.',
   pinCode: 'City, District and State are filled in from the PIN code. You can still edit them.',
@@ -52,51 +53,59 @@ function PinAutofill({ address, onFill, onStatus }) {
 export default function KeyIndividuals({ entityType, people, onChange, tried = false }) {
   const { restrict } = useFlags()
   const role = roleOf(entityType)
-  const [checking, setChecking] = useState(-1)
+  const [checking, setChecking] = useState({}) // person index -> a PAN check is running
+  // The people as they are now: a check that comes back after the customer went on typing (or removed someone) must not undo that.
+  const latest = useRef(people)
+  useEffect(() => { latest.current = people })
   const [notes, setNotes] = useState({})
   const [pinStatus, setPinStatus] = useState({})
   if (!role) return null
   const missing = missingForPeople(entityType, people)
 
-  const update = (index, patch) => onChange(people.map((person, i) => (i === index ? { ...person, ...patch } : person)))
-  const setAddress = (index, key, value) => update(index, { address: { ...people[index].address, [key]: value } })
-  const fillAddress = (index, patch) => update(index, { address: { ...people[index].address, ...patch } })
+  const update = (index, patch) => onChange(latest.current.map((person, i) => (i === index ? { ...person, ...patch } : person)))
+  const setAddress = (index, key, value) => update(index, { address: { ...latest.current[index].address, [key]: value } })
+  const fillAddress = (index, patch) => update(index, { address: { ...latest.current[index].address, ...patch } })
   const reportPin = (index, status) => setPinStatus((current) => (current[index] === status ? current : { ...current, [index]: status }))
   const setPan = (index, value) => {
     setNotes((current) => ({ ...current, [index]: '' }))
     update(index, { pan: value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) })
   }
+  // A PAN is verified on its own once it is complete (see <AutoVerify> below); a refused one stays refused until it is edited.
   const verify = async (index) => {
-    const person = people[index]
-    const pan = person.pan.trim().toUpperCase()
-    setChecking(index)
+    const pan = latest.current[index].pan.trim().toUpperCase()
+    const done = (patch) => latest.current[index]?.pan.trim().toUpperCase() === pan && patch()
+    setChecking((current) => ({ ...current, [index]: true }))
     setNotes((current) => ({ ...current, [index]: '' }))
     try {
       const result = await verifyIdentity('PAN', pan, { field_key: `keyIndividual${index + 1}` })
       if (result.verified && result.attestation) {
         const prefill = result.prefill || {}
-        update(index, {
-          verifiedPan: pan, attestation: result.attestation,
-          name: person.name || prefill.name || '',
-          mobile: person.mobile || String(prefill.mobile || '').replace(/\D/g, '').slice(-10),
+        done(() => {
+          const person = latest.current[index]
+          update(index, {
+            verifiedPan: pan, attestation: result.attestation,
+            name: person.name || prefill.name || '',
+            mobile: person.mobile || String(prefill.mobile || '').replace(/\D/g, '').slice(-10),
+          })
         })
       } else {
-        setNotes((current) => ({ ...current, [index]: result.message || 'The PAN could not be verified.' }))
+        done(() => setNotes((current) => ({ ...current, [index]: result.message || 'The PAN could not be verified.' })))
       }
     } catch (err) {
-      setNotes((current) => ({ ...current, [index]: err.message || 'Verification is unavailable right now.' }))
+      done(() => setNotes((current) => ({ ...current, [index]: err.message || 'Verification is unavailable right now.' })))
     } finally {
-      setChecking(-1)
+      setChecking((current) => ({ ...current, [index]: false }))
     }
   }
 
   return (
-    <FormSection id="key-individuals" title={role.plural} description={`Add each ${role.singular.toLowerCase()} of the ${String(entityType).toLowerCase()} and verify each PAN. Up to ${MAX_INDIVIDUALS}.`}>
+    <FormSection id="key-individuals" title={role.plural} description={`Add each ${role.singular.toLowerCase()} of the ${String(entityType).toLowerCase()} and its PAN is verified. Up to ${MAX_INDIVIDUALS}.`}>
       {/* LAS's Required Changes never name a partner / director: in a returned application they stay as submitted. */}
       <fieldset disabled={restrict} className="vr-people">
         {people.map((person, index) => {
           const verified = isVerified(person)
-          const canVerify = PAN_PATTERN.test(person.pan.trim().toUpperCase()) && !verified
+          const pan = person.pan.trim().toUpperCase()
+          const canVerify = PAN_PATTERN.test(pan) && !verified && !checking[index] && !notes[index]
           const title = `${role.singular} ${index + 1}`
           return (
             <section key={index} aria-label={title} className="vr-person">
@@ -106,12 +115,13 @@ export default function KeyIndividuals({ entityType, people, onChange, tried = f
                   <Trash2 size={14} aria-hidden="true" /> Remove
                 </button>
               </div>
+              <AutoVerify valueKey={`${index}:${pan}`} ready={canVerify} run={() => verify(index)} />
               <PinAutofill address={person.address} onFill={(patch) => fillAddress(index, patch)} onStatus={(status) => reportPin(index, status)} />
               <div className="vr-grid">
                 <Field label="PAN" required span2 error={notes[index]} id={`ki-${index}-pan`} tooltip={TIPS.pan}>
-                  <div className="vr-input-row">
+                  <div className={verified || checking[index] ? 'has-vmark' : undefined}>
                     <input id={`ki-${index}-pan`} aria-label={`${title} PAN`} className="app-field" value={person.pan} onChange={(event) => setPan(index, event.target.value)} placeholder="ABCDE1234F" maxLength={10} />
-                    {verified ? VERIFIED_CHIP : <VerifyButton onClick={() => verify(index)} busy={checking === index} disabled={!canVerify} label={`Verify ${title} PAN`} />}
+                    <VerifyMark state={verified ? 'verified' : checking[index] ? 'busy' : undefined} />
                   </div>
                 </Field>
                 <Field label="Aadhaar Number" id={`ki-${index}-aadhaar`} tooltip={TIPS.aadhaar}>

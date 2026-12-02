@@ -1,4 +1,4 @@
-import { trackerOf } from './loanTracker'
+import { drawdownStatusOf, trackerOf } from './loanTracker'
 
 // The lifecycles drawn as a horizontal track (components/loans/LifecycleTrack.jsx): the stages along the line, and for each
 // application, drawdown or invoice group, the stage it has reached (its racer). Built from the same rules as the phase tracker.
@@ -38,7 +38,7 @@ export function sanctionRacers(journey) {
 
 // Each drawdown: requested, approved, disbursed, then repaid.
 export function drawdownRacers(journey) {
-  return (journey?.drawdowns || []).map((d) => {
+  return (journey?.drawdowns || []).map(drawdownStatusOf).map((d) => {
     const at = d.status === 'settled' ? 3 : PAID.includes(d.status) ? 2 : APPROVED_ON.includes(d.status) ? 1 : 0
     const no = d.drawdownNo || d.transactionNo || d.id
     return racer(d.id, `#${no}`, `Drawdown ${no} · ${DRAWDOWN_STAGES[at]}`, at, d.status === 'not_approved')
@@ -47,7 +47,7 @@ export function drawdownRacers(journey) {
 
 // Each paid drawdown's dues: invoiced, then settled.
 export function invoiceRacers(journey) {
-  return (journey?.drawdowns || []).filter((d) => PAID.includes(d.status)).map((d) => {
+  return (journey?.drawdowns || []).map(drawdownStatusOf).filter((d) => PAID.includes(d.status)).map((d) => {
     const at = d.status === 'settled' ? 1 : 0
     const no = d.drawdownNo || d.transactionNo || d.id
     return racer(d.id, `#${no}`, `Drawdown ${no} · ${INVOICE_STAGES[at]}`, at)

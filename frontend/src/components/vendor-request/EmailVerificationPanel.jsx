@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { MailCheck, RefreshCw } from 'lucide-react'
 import Button from '../common/Button'
-import Loader from '../common/Loader'
 
 const CODE_PATTERN = /^\d{6}$/
 
@@ -72,8 +71,8 @@ export default function EmailVerificationPanel({ email, verification, message, I
                 confirm()
               }}
             />
-            <Button type="button" className="shrink-0 justify-center whitespace-nowrap px-5" onClick={confirm} disabled={busy || !CODE_PATTERN.test(code)}>
-              {busy ? <><Loader /> Checking…</> : 'Confirm Code'}
+            <Button type="button" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-brand-600 bg-transparent px-4 text-xs font-medium text-brand-700 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50" onClick={confirm} disabled={busy || !CODE_PATTERN.test(code)}>
+              {'Confirm Code'}
             </Button>
           </div>
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#d3e7fa] pt-2.5">
@@ -99,7 +98,7 @@ export default function EmailVerificationPanel({ email, verification, message, I
       {/* No code is pending (it expired, was locked or replaced): one click sends a fresh one and brings the code box back. */}
       {!pending && error && (
         <Button type="button" variant="secondary" className="mt-2.5 w-full justify-center" onClick={resend} disabled={busy || waitSeconds > 0}>
-          {busy ? <><Loader /> Sending…</> : <><RefreshCw size={14} aria-hidden="true" /> {waitSeconds > 0 ? `Send a New Code in ${waitText(waitSeconds)}` : 'Send a New Code'}</>}
+          <><RefreshCw size={14} aria-hidden="true" /> {waitSeconds > 0 ? `Send a New Code in ${waitText(waitSeconds)}` : 'Send a New Code'}</>
         </Button>
       )}
     </div>

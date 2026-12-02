@@ -377,6 +377,35 @@ def receipt_item(row):
 
 # ---- journey and finance ----------------------------------------------------------------------------------------------------------
 
+def drawdown_word(item, settled=frozenset()):
+    """A drawdown's status as the screens read it. SAP: 01 pending (requested), 02 approved and, once it has a disbursement number, paid out
+    (disbursed; settled when every principal due of it is paid), 03 rejected (not_approved)."""
+    code = item["status"]
+    if code == "03":
+        return "not_approved"
+    if code == "01":
+        return "requested"
+    if code == "02":
+        if not item.get("transactionNo"):
+            return "approved"
+        return "settled" if item["transactionNo"] in settled else "disbursed"
+    return code
+
+
+def _settled_disbursements(me, vendor_id):
+    """The disbursement numbers whose principal dues are all paid (there are some, and none is outstanding). Empty when the dues cannot be read."""
+    try:
+        principal = {}
+        for r in rows("due", customer_filter("due", me), top=500):
+            line = due_item(r)
+            if flow_kind(line["kind"]) == "principal":
+                principal[line["disbursementNo"]] = principal.get(line["disbursementNo"], 0.0) + line["outstanding"]
+    except sap_client.SapError as err:
+        log.warning("LOAN_DUES_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
+        return frozenset()
+    return frozenset(no for no, outstanding in principal.items() if no and outstanding == 0)
+
+
 def journey(vendor_id, stage):
     """{customerNo, customerName, onboarded, stage, steps, sanctions, drawdowns, invoices, invoicesAvailable} for My loans."""
     base = {"onboarded": True, "stage": stage, "steps": [], "sanctions": [], "drawdowns": [], "invoices": [], "invoicesAvailable": True}
@@ -398,6 +427,10 @@ def journey(vendor_id, stage):
             if signed:
                 s["agreementSignedOn"] = str(signed[0].get("DocDate") or signed[0].get("CreatedDate") or "")[:10] or None
     out["drawdowns"] = [drawdown_item(r) for r in rows("drawdown", customer_filter("drawdown", me), orderby="StartDate desc")]
+    settled = _settled_disbursements(me, vendor_id)
+    for d in out["drawdowns"]:
+        # The screens read LAS's words for a drawdown (requested, approved, disbursed, settled, not_approved), not SAP's 01/02/03.
+        d["statusCode"], d["status"] = d["status"], drawdown_word(d, settled)
     try:
         out["invoices"] = [invoice_item(r) for r in rows("invoice", customer_filter("invoice", me), orderby="DueDate desc")]
     except sap_client.SapError as err:

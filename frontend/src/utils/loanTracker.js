@@ -38,13 +38,22 @@ export const sameSanction = (a, b) => Boolean(sanctionKey(a)) && sanctionKey(a) 
 const SANCTION_STATUS = { '02': 'approved', approved: 'approved', '01': 'under_review', under_review: 'under_review', '04': 'under_review', '03': 'not_approved', not_approved: 'not_approved' }
 export const sanctionStatusOf = (s) => ({ ...s, status: SANCTION_STATUS[String(s.status)] ?? s.status })
 
+// A drawdown's status as the tracker reads it. LAS's own words pass through; the SAP codes it can still arrive with are read the same way:
+// 01 pending is requested, 03 rejected is not_approved, 02 approved is disbursed once it has a disbursement number (transactionNo), else approved.
+export const drawdownStatusOf = (d) => {
+  const code = String(d.status)
+  const status = code === '01' ? 'requested' : code === '03' ? 'not_approved' : code === '02' ? (d.transactionNo ? 'disbursed' : 'approved') : d.status
+  return status === d.status ? d : { ...d, status }
+}
+
 export function scopeOf(journey, sanctionId) {
   const sanctions = (journey.sanctions || []).map(sanctionStatusOf)
-  if (!sanctionId || sanctionId === 'all') return { sanctions, drawdowns: journey.drawdowns, invoices: journey.invoices }
+  const allDrawdowns = (journey.drawdowns || []).map(drawdownStatusOf)
+  if (!sanctionId || sanctionId === 'all') return { sanctions, drawdowns: allDrawdowns, invoices: journey.invoices }
   const s = sanctions.find((x) => x.id === sanctionId)
   if (!s) return { sanctions: [], drawdowns: [], invoices: [] }
   const mine = (x) => sameSanction(s.sanctionNo, x.sanctionNo)
-  return { sanctions: [s], drawdowns: journey.drawdowns.filter(mine), invoices: journey.invoices.filter(mine) }
+  return { sanctions: [s], drawdowns: allDrawdowns.filter(mine), invoices: journey.invoices.filter(mine) }
 }
 
 const step = (label, state, note = '', date = '') => ({ label, state, note, date })

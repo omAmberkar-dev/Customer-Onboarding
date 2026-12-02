@@ -85,10 +85,11 @@ def _render(code):
 
 
 def issue():
-    """A new code: {"captcha_id", "image"}. The code is in neither (only its keyed hash, inside the signed id)."""
+    """A new code: {"captcha_id", "image", "expires_in"}. The code is in neither (only its keyed hash, inside the signed id)."""
     code = "".join(secrets.choice(CHARACTERS) for _ in range(LENGTH))
     nonce = secrets.token_urlsafe(16)
-    return {"captcha_id": _serializer.dumps({"n": nonce, "h": _digest(nonce, code)}), "image": _render(code)}
+    # expires_in: how long the code lasts, in seconds, so the screen can count it down without trusting the clock of the browser.
+    return {"captcha_id": _serializer.dumps({"n": nonce, "h": _digest(nonce, code)}), "image": _render(code), "expires_in": CAPTCHA_TTL_SECONDS}
 
 
 def verify(captcha_id, answer):

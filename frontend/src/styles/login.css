@@ -336,6 +336,22 @@
   background: linear-gradient(90deg, var(--lg-blue-deep), #3d8bf2);
   content: '';
 }
+/* While the sign-in is sent, the top bar runs in the Fourth Signal logo's colours (red, yellow, green, grey), moving across the card. */
+.vendor-login__card.is-submitting::before {
+  /* Solid strips of the logo's colours (red, yellow, green, grey), one after another, moving along the bar. */
+  background: linear-gradient(90deg,
+    #c72027 0 12.5%, #f0b319 12.5% 25%, #148842 25% 37.5%, #828286 37.5% 50%,
+    #c72027 50% 62.5%, #f0b319 62.5% 75%, #148842 75% 87.5%, #828286 87.5% 100%);
+  background-size: 200% 100%;
+  animation: vendor-login-bar 1.2s linear infinite;
+}
+@keyframes vendor-login-bar {
+  from { background-position: 0% 0; }
+  to { background-position: 100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vendor-login__card.is-submitting::before { animation-duration: 4s; }
+}
 
 .vendor-login__lock {
   display: grid;
@@ -699,69 +715,67 @@
   .vendor-login.is-phone-form .vendor-login__card { width: 100%; max-width: 100%; margin: 0 auto; }
 }
 
-/* The sign-up dialog (SignupModal) opens over the login page: the sign-in sheet or dialog steps aside, and the dialog gets the
-   same rounded card and top accent bar as the sign-in card. */
-.vendor-login.is-signup-open .vendor-login__panel { display: none; }
-.vendor-login .fixed[role="presentation"] { background: rgb(15 31 61 / 0.55); backdrop-filter: blur(3px); }
-.vendor-login [role="dialog"][aria-labelledby="signup-title"] {
+/* The sign-up step (SignupPanel) takes the sign-in card's place: it is the same rounded card with its top accent bar, and its fields and
+   buttons use the sign-in card's look. */
+.vendor-login__signup {
   border: 0; border-radius: 1.25rem; overflow: hidden; box-shadow: 0 30px 70px -20px rgb(15 31 61 / 0.55);
 }
-.vendor-login [role="dialog"][aria-labelledby="signup-title"]::before {
+.vendor-login__signup::before {
   content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, var(--lg-blue-deep), #3d8bf2);
 }
 
 /* Every step of the sign-up dialog uses the sign-in card's fields and primary button (SignupModal's own classes are overridden here). */
-.vendor-login [role="dialog"][aria-labelledby="signup-title"] input:not([type="checkbox"]):not([type="radio"]),
-.vendor-login [role="dialog"][aria-labelledby="signup-title"] select,
-.vendor-login [role="dialog"][aria-labelledby="signup-title"] textarea {
+.vendor-login__signup input:not([type="checkbox"]):not([type="radio"]),
+.vendor-login__signup select,
+.vendor-login__signup textarea {
   border: 1px solid var(--lg-line); border-radius: 0.75rem; background: var(--lg-field); color: var(--lg-ink);
   min-height: 2.75rem; font-size: 0.9rem;
 }
-.vendor-login [role="dialog"][aria-labelledby="signup-title"] input:focus,
-.vendor-login [role="dialog"][aria-labelledby="signup-title"] select:focus,
-.vendor-login [role="dialog"][aria-labelledby="signup-title"] textarea:focus {
+.vendor-login__signup input:focus,
+.vendor-login__signup select:focus,
+.vendor-login__signup textarea:focus {
   border-color: var(--lg-blue); box-shadow: 0 0 0 3px rgb(26 95 214 / 0.15); outline: none;
 }
-.vendor-login [role="dialog"][aria-labelledby="signup-title"] button.bg-brand-600,
-.vendor-login [role="dialog"][aria-labelledby="signup-title"] button[type="submit"] {
+.vendor-login__signup button.bg-brand-600,
+.vendor-login__signup button[type="submit"] {
   border-radius: 0.75rem; background: linear-gradient(90deg, var(--lg-blue-deep), var(--lg-blue)); border-color: transparent; color: #fff;
   box-shadow: 0 10px 20px -12px rgb(26 95 214 / 0.7);
 }
-.vendor-login [role="dialog"][aria-labelledby="signup-title"] label { color: var(--lg-ink); }
+.vendor-login__signup label { color: var(--lg-ink); }
 
 /* Phone: the sign-up dialog rises from the bottom like the sign-in sheet, full width with rounded top corners. */
 @media (max-width: 600px) {
   .vendor-login .fixed[role="presentation"] { place-items: end center; padding: 0; }
-  .vendor-login [role="dialog"][aria-labelledby="signup-title"] {
+  .vendor-login__signup {
     width: 100%; max-width: 100%; height: 60svh; max-height: 60svh; overflow-y: auto; border-radius: 1.25rem 1.25rem 0 0;
     padding: 1.4rem 1.25rem 1.5rem; animation: login-sheet-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
-  .vendor-login [role="dialog"][aria-labelledby="signup-title"] h2 { font-size: 1.2rem; }
+  .vendor-login__signup h2 { font-size: 1.2rem; }
 }
 
 /* Phone: the Verify button sits on the line under its field, full width; the field (and +91 code) keep the line above. */
 @media (max-width: 1000px) {
-  .vendor-login [role="dialog"][aria-labelledby="signup-title"] .flex:has(input):has(> button) {
+  .vendor-login__signup .flex:has(input):has(> button) {
     flex-wrap: wrap; align-items: center; gap: 0.5rem;
   }
-  .vendor-login [role="dialog"][aria-labelledby="signup-title"] .flex:has(input):has(> button) > button {
+  .vendor-login__signup .flex:has(input):has(> button) > button {
     flex: 0 0 100%; width: 100%; justify-content: center; min-height: 2.75rem; order: 3;
   }
 }
 
 /* Phone: the sign-up sheet is a column that fills its 60%: the fields take the space and the submit button is the footer at the bottom. */
 @media (max-width: 1000px) {
-  .vendor-login [role="dialog"][aria-labelledby="signup-title"] {
+  .vendor-login__signup {
     display: flex; flex-direction: column;
   }
-  .vendor-login [role="dialog"][aria-labelledby="signup-title"] form {
+  .vendor-login__signup form {
     display: flex; flex-direction: column; flex: 1; min-height: 0; margin-top: 0.6rem; justify-content: flex-start; gap: 0;
   }
-  .vendor-login [role="dialog"][aria-labelledby="signup-title"] form > div {
+  .vendor-login__signup form > div {
     flex: 1; display: flex; flex-direction: column; justify-content: center;
   }
-  .vendor-login [role="dialog"][aria-labelledby="signup-title"] form > button[type="submit"] { flex: none; }
-  .vendor-login [role="dialog"][aria-labelledby="signup-title"] form button[type="submit"] {
+  .vendor-login__signup form > button[type="submit"] { flex: none; }
+  .vendor-login__signup form button[type="submit"] {
     margin-top: 0.6rem; width: 100%;
   }
 }
@@ -769,8 +783,23 @@
 /* Tablet (601–1000px): the sign-up is a centred pop-up, like the sign-in dialog. */
 @media (min-width: 601px) and (max-width: 1000px) {
   .vendor-login .fixed[role="presentation"] { place-items: center; }
-  .vendor-login [role="dialog"][aria-labelledby="signup-title"] {
+  .vendor-login__signup {
     width: min(34rem, 92vw); max-width: none; max-height: 84svh; overflow-y: auto;
     border-radius: 1.25rem; padding: 1.6rem 1.6rem 1.6rem;
   }
 }
+
+/* The new customer's application, in the sign-in card's place (components/auth/SignupPanel.jsx). */
+.vendor-login__signup-back {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--lg-line);
+  border-radius: 0.6rem;
+  background: var(--lg-field);
+  color: var(--lg-ink);
+  cursor: pointer;
+}
+.vendor-login__signup-back:disabled { opacity: 0.5; cursor: not-allowed; }

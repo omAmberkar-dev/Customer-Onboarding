@@ -2,8 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AlertCircle, ArrowRight, ChevronDown, Download, Eye, EyeOff, FileText, Lock, RefreshCw, ShieldCheck, UserRound, Wallet } from 'lucide-react'
 import AppLogo from '../components/common/AppLogo'
-import Loader from '../components/common/Loader'
-import SignupModal from '../components/auth/SignupModal'
+import SignupPanel, { CheckMailPanel } from '../components/auth/SignupPanel'
 import LoginPreview from '../components/auth/LoginPreview'
 import useAuth from '../hooks/useAuth'
 import { isInstalledApp } from '../utils/installedApp'
@@ -24,12 +23,16 @@ const highlights = [
   ['Secure Details', 'Shared only with our onboarding team'],
 ]
 
+// The sign-in code is shown for this many seconds, then a new one is loaded on its own.
+const CAPTCHA_REFRESH_SECONDS = 30
+
 export default function LoginPage() {
   const { login, logout, updateProfile, isAuthenticated, stage } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   // A rejected vendor can come back here from their status page to start a new application.
-  const [signupOpen, setSignupOpen] = useState(Boolean(location.state?.startNewApplication))
+  // The card shows one step at a time: Sign In, the new customer's application (in its place), or the check-mail step after it.
+  const [view, setView] = useState(location.state?.startNewApplication ? 'signup' : 'signin')
   // Set when the login was right but the application was rejected: the reasons, and a way to start again.
   const [rejected, setRejected] = useState(null)
   const [email, setEmail] = useState(location.state?.email || '')
@@ -45,6 +48,8 @@ export default function LoginPage() {
   const [captchaLoading, setCaptchaLoading] = useState(true)
   const [captchaInput, setCaptchaInput] = useState('')
   const [captchaError, setCaptchaError] = useState('')
+  const [captchaExpiresAt, setCaptchaExpiresAt] = useState(0) // when the code on screen stops being accepted (ms)
+  const [now, setNow] = useState(() => Date.now())
   // Back here because the server ended the session (401, e.g. one from before a system change): say so, once.
   const [error, setError] = useState(() => (sessionExpiredNotice() ? 'Your Session Has Ended. Please Sign in Again.' : ''))
   const [submitting, setSubmitting] = useState(false)
@@ -56,7 +61,7 @@ export default function LoginPage() {
     setCaptchaError(message)
     setCaptchaLoading(true)
     getLoginCaptcha()
-      .then(setCaptcha)
+      .then((next) => { setCaptcha(next); setCaptchaExpiresAt(Date.now() + CAPTCHA_REFRESH_SECONDS * 1000) })
       .catch((err) => {
         setCaptcha(null)
         setCaptchaError(err?.message || 'The Security Code Could Not Be Loaded. Please Try Again.')
@@ -64,6 +69,17 @@ export default function LoginPage() {
       .finally(() => setCaptchaLoading(false))
   }, [])
   useEffect(() => { refreshCaptcha() }, [refreshCaptcha])
+  useEffect(() => {
+    if (!captchaExpiresAt) return undefined
+    setNow(Date.now())
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [captchaExpiresAt])
+  const captchaSecondsLeft = captchaExpiresAt ? Math.max(0, Math.ceil((captchaExpiresAt - now) / 1000)) : null
+  // The code has run out: a new one is asked for at once (its id is refused after the time, so the form never sends a dead code).
+  useEffect(() => {
+    if (captchaSecondsLeft === 0 && !captchaLoading) refreshCaptcha()
+  }, [captchaSecondsLeft, captchaLoading, refreshCaptcha])
 
   const handleSubmit = async (event) => {
     event.preventDefault()
@@ -114,22 +130,29 @@ export default function LoginPage() {
     }
   }
 
-  // After signing up, drop the vendor at the login form with their email filled in.
-  const handleSignedUp = (signedUpEmail) => {
-    setSignupOpen(false)
+  // The account is created: the check-mail step asks for the e-mailed password; the email is filled in for the sign-in that follows.
+  const handleAccountCreated = (createdEmail) => {
     // The new account replaces the rejected application, so its message and any earlier error no longer apply.
     setRejected(null)
     setError('')
-    setEmail(signedUpEmail)
+    setEmail(createdEmail)
     setPassword('')
+    setView('checkmail')
+  }
+  const goToSignIn = () => {
+    setView('signin')
     refreshCaptcha()
     setTimeout(() => document.getElementById('login-password')?.focus(), 0)
+  }
+  const startApplication = () => {
+    setView('signup')
+    setPhoneForm(true)
   }
 
   if (isAuthenticated && stage) return <Navigate to={homeForStage(stage)} replace />
 
   return (
-    <main className={`vendor-login${phoneForm ? ' is-phone-form' : ''}${signupOpen ? ' is-signup-open' : ''}`}>
+    <main className={`vendor-login${phoneForm ? ' is-phone-form' : ''}${view !== 'signin' ? ' is-signup-open' : ''}`}>
       <section className="vendor-login__intro">
         {/* Phone only: the area graph behind the landing (decorative), with its scale and months (illustrative, no real figures). */}
         <svg className="vendor-login__bg-graph" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -222,7 +245,7 @@ export default function LoginPage() {
         <div className="vendor-login__phone-actions">
           <button type="button" className="vendor-login__open" onClick={() => setPhoneForm(true)}>Sign In <ArrowRight size={16} /></button>
           <div className="vendor-login__phone-divider"><span>New customer?</span></div>
-          <button type="button" className="vendor-login__open vendor-login__open--outline" onClick={() => setSignupOpen(true)}>Start Customer Application</button>
+          <button type="button" className="vendor-login__open vendor-login__open--outline" onClick={startApplication}>Start Customer Application</button>
           {canInstall && (
             <button type="button" className="vendor-login__open vendor-login__open--outline vendor-login__install" onClick={() => (installOffer ? promptInstall() : setShowIosGuide((shown) => !shown))}>
               <Download size={16} aria-hidden="true" /> Install the app
@@ -236,7 +259,9 @@ export default function LoginPage() {
 
       <section className="vendor-login__panel">
         <button type="button" className="vendor-login__back" onClick={() => setPhoneForm(false)} aria-label="Close sign in"><ChevronDown size={20} aria-hidden="true" /></button>
-        <form className="vendor-login__card" onSubmit={handleSubmit} noValidate>
+        {view === 'signup' && <SignupPanel onBack={() => setView('signin')} onAccountCreated={handleAccountCreated} />}
+        {view === 'checkmail' && <CheckMailPanel email={email} onContinue={goToSignIn} />}
+        {view === 'signin' && <form className={`vendor-login__card${submitting ? " is-submitting" : ""}`} onSubmit={handleSubmit} aria-busy={submitting} noValidate>
           <span className="vendor-login__lock"><Lock size={22} /></span>
           <h2>Welcome Back</h2>
           <p className="vendor-login__sub">Sign In to Continue to Customer Self Service Portal.</p>
@@ -292,9 +317,13 @@ export default function LoginPage() {
                   required
                 />
               </div>
-              <p id="captcha-help" className={captchaError ? 'vendor-login__captcha-error' : 'vendor-login__captcha-help'}>
-                {captchaError || 'Not Case-Sensitive.'}
-              </p>
+              {captchaError ? (
+                <p id="captcha-help" className="vendor-login__captcha-error">{captchaError}</p>
+              ) : captchaSecondsLeft > 0 ? (
+                <p id="captcha-help" className="vendor-login__captcha-help" role="timer">
+                  Code Expires In {Math.floor(captchaSecondsLeft / 60)}:{String(captchaSecondsLeft % 60).padStart(2, '0')}
+                </p>
+              ) : null}
             </div>
 
             {error && <div className="vendor-login__error" role="alert">{error}</div>}
@@ -303,27 +332,24 @@ export default function LoginPage() {
               <div className="vendor-login__error" role="alert">
                 <p className="flex items-center gap-1.5 font-bold"><AlertCircle size={14} /> Your Application Was Not Approved</p>
                 <p className="mt-1.5 font-medium">This Application Is Closed, and the Reason Was Sent to Your Email. You Can Apply Again With a New Application.</p>
-                <button type="button" onClick={() => setSignupOpen(true)} className="mt-2 font-bold underline underline-offset-2">
+                <button type="button" onClick={startApplication} className="mt-2 font-bold underline underline-offset-2">
                   Start a New Application
                 </button>
               </div>
             )}
 
-            <button type="submit" className="vendor-login__secondary" disabled={submitting}>
-              {submitting ? <><Loader /> Logging In…</> : <>Sign In <ArrowRight size={17} /></>}
-            </button>
+            <button type="submit" className="vendor-login__secondary" disabled={submitting}>Sign In</button>
           </div>
 
           <div className="vendor-login__divider"><span>New Customer?</span></div>
-          <button type="button" className="vendor-login__start" onClick={() => setSignupOpen(true)}>
+          <button type="button" className="vendor-login__start" onClick={startApplication}>
             Start Customer Application <ArrowRight size={16} />
           </button>
 
           <p className="vendor-login__secure"><ShieldCheck size={15} /> Workspace login · Application data</p>
-        </form>
+        </form>}
         <p className="vendor-login__foot">© Fourth Signal Finance Private Limited · <a href="mailto:Support@fourthsignal.com">Support@fourthsignal.com</a></p>
       </section>
-      <SignupModal open={signupOpen} onClose={() => setSignupOpen(false)} onSignedUp={handleSignedUp} initialEmail={email.trim()} />
     </main>
   )
 }

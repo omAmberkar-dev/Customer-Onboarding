@@ -127,3 +127,19 @@ def test_the_journey_reads_a_signed_copy_in_t015_as_the_agreement_signed(monkeyp
     assert out["agreementSignedOn"] == "2026-12-02" and out["pledge"]["state"] == "not_started"   # signed, but SAP has not sent the securities yet
     monkeypatch.setattr(sap_loans, "rows", lambda key, *a, **k: {"sanction": [sanction], "sanction_doc": docs[:1]}.get(key, []))
     assert sap_loans.journey("CR1", "active")["sanctions"][0]["agreementSignedOn"] is None   # only an offered copy: still to be signed
+
+
+def test_the_journey_gives_drawdowns_in_las_words(monkeypatch):
+    drawdowns = [{"CompanyCode": "9990", "SrNo": "1", "Status": "01"},
+                 {"CompanyCode": "9990", "SrNo": "2", "Status": "02", "TransactionNo": "80000031"},
+                 {"CompanyCode": "9990", "SrNo": "3", "Status": "02", "TransactionNo": "80000032"},
+                 {"CompanyCode": "9990", "SrNo": "4", "Status": "02"},
+                 {"CompanyCode": "9990", "SrNo": "5", "Status": "03"}]
+    dues = [{"Zflow": "1110", "Zamt": "100", "ZaAmt": "100", "ZdisburseRfha": "80000032"},          # paid in full: settled
+            {"Zflow": "1110", "Zamt": "500", "ZaAmt": "0", "ZdisburseRfha": "80000031"}]            # still owing: disbursed
+    monkeypatch.setattr(sap_loans, "customer", lambda vid: {"business_partner": "7", "vendor_legal_name": "X"})
+    monkeypatch.setattr(sap_loans, "customer_filter", lambda key, me: "")
+    monkeypatch.setattr(sap_loans, "rows", lambda key, *a, **k: {"drawdown": drawdowns, "due": dues}.get(key, []))
+    out = sap_loans.journey("CR1", "active")["drawdowns"]
+    assert [d["status"] for d in out] == ["requested", "disbursed", "settled", "approved", "not_approved"]
+    assert out[1]["statusCode"] == "02"

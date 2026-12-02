@@ -219,3 +219,19 @@ describe('where an application sits on the track', () => {
     expect(at(approved({ pledge: { state: 'pledged', initiatedOn: '2026-10-07', pledgedOn: '2026-10-09', lines: [] } }))).toBe(6)
   })
 })
+
+describe('drawdowns that arrive with SAP codes', () => {
+  const codes = journey({ drawdowns: [
+    drawdown({ id: 'a', status: '01' }), drawdown({ id: 'b', status: '02', transactionNo: '80000031' }),
+    drawdown({ id: 'c', status: '02', transactionNo: '' }), drawdown({ id: 'd', status: '03' }),
+  ] })
+  it('are read as requested, disbursed, approved and not approved on the track', async () => {
+    const { drawdownRacers, DRAWDOWN_STAGES } = await import('./loanTrack')
+    expect(drawdownRacers(codes).map((r) => DRAWDOWN_STAGES[r.at])).toEqual(['Requested', 'Disbursed', 'Approved', 'Requested'])
+    expect(drawdownRacers(codes)[3].stopped).toBe(true)
+  })
+  it('settled is Repaid, in LAS words or through the journey', async () => {
+    const { drawdownRacers, DRAWDOWN_STAGES } = await import('./loanTrack')
+    expect(DRAWDOWN_STAGES[drawdownRacers(journey({ drawdowns: [drawdown({ status: 'settled' })] }))[0].at]).toBe('Repaid')
+  })
+})

@@ -337,27 +337,31 @@ td:has(.field-tip:hover), td:has(.field-tip:focus-within) { z-index: 30; }
   opacity: 1;
 }
 
-/* The portal's loader (components/common/Loader.jsx): four dots in the LAS colours, pulsing in turn. */
+/* The portal's loader (components/common/Loader.jsx): four arrows in the logo's colours, each moving on in turn. */
 .portal-loader {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   vertical-align: middle;
 }
-.portal-loader i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #a7b4c8;
-  animation: portal-loader-pulse 1.2s ease-in-out infinite;
+.portal-loader__arrow {
+  width: 0.6em;
+  height: 0.6em;
+  min-width: 8px;
+  min-height: 8px;
+  animation: portal-loader-step 1.2s ease-in-out infinite;
 }
-.portal-loader i:nth-child(1) { background: #ff3b3b; }
-.portal-loader i:nth-child(2) { background: #ffc400; animation-delay: 0.15s; }
-.portal-loader i:nth-child(3) { background: #00d26a; animation-delay: 0.3s; }
-.portal-loader i:nth-child(4) { animation-delay: 0.45s; }
-@keyframes portal-loader-pulse {
-  0%, 100% { opacity: 0.3; transform: scale(0.8); }
-  50% { opacity: 1; transform: scale(1); }
+.portal-loader__arrow path { fill: currentColor; }
+.portal-loader__arrow.arrow-red { color: #c72027; }
+.portal-loader__arrow.arrow-yellow { color: #f0b319; animation-delay: 0.15s; }
+.portal-loader__arrow.arrow-green { color: #148842; animation-delay: 0.3s; }
+.portal-loader__arrow.arrow-grey { color: #828286; animation-delay: 0.45s; }
+@keyframes portal-loader-step {
+  0%, 100% { opacity: 0.3; transform: translateX(-2px); }
+  50% { opacity: 1; transform: translateX(2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-loader__arrow { animation-duration: 2.4s; }
 }
 
 /* Card links (the home and finance KPI tiles): no underline on the link or the text in it. */

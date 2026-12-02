@@ -188,6 +188,52 @@ def las_lookup(las_path):
     return jsonify({"records": records}), 200
 
 
+LENDING_PRODUCT = {"id": "LAS", "name": "Loans Against Securities"}
+INTEREST_CALC = "3"      # LAS's default interest calculation method, ACT/365 (portal-drawdowns.mjs DEFAULTS.interestCalc)
+SANCTIONED_STAGE = 40   # LAS's own number for a sanction whose facility exists (31-80 is "sanctioned"): the form lists only those as drawable
+
+
+def _lines_of(sanction):
+    """The sanction's collateral lines (T003) as the drawdown form shows them: the security, its quantity, one unit's value and the LTV, with the
+    security's name and ISIN from the collateral master (the form falls back to the code when the master gives none)."""
+    key = f"CompanyCode eq {sap_loans.q(sanction['companyCode'])} and SrNo eq {sap_loans.q(sanction['srNo'])}"
+    lines = []
+    for row in sap_loans.rows("sanction_line", key, top=50):
+        security = _text(row.get("Security"))
+        try:
+            master = (sap_loans.rows("security", f"SecurityClass eq {sap_loans.q(security)}", top=1) or [{}])[0] if security else {}
+        except sap_client.SapError:
+            master = {}
+        lines.append({"lineNo": _text(row.get("LineNum")), "securityClass": security, "securityId": security, "name": _text(master.get("ShortName")),
+                      "isin": _text(master.get("Isin")), "productType": _text(master.get("ProductType")), "quantity": sap_loans._num(row.get("Quantity")),
+                      "unitValue": sap_loans._num(row.get("CollateralValue")), "ltvPercent": sap_loans._num(row.get("LtvPct"))})
+    return lines
+
+
+def form_workspace(me, sanctions):
+    """What LAS's own Request a drawdown form reads of the customer's workspace ({proposals, requests, products, customers, drawingPower}, LAS's
+    portal-las-forms.mjs portalDrawdownFormContext), built from SAP: the customer's approved sanctions (a sanction without its number is not a
+    facility yet), each with what it may still draw. Without this the form finds no sanction to draw on and says "This sanction cannot be drawn right
+    now". A sanction holds no rate in SAP, so the maker's entry stands; the frequency starts at Monthly."""
+    partner = _text(me.get("business_partner"))
+    proposals, power = [], {}
+    for s in sanctions:
+        if not s.get("sanctionNo"):
+            continue
+        key = f"{s['companyCode']}/{s['srNo']}"
+        proposals.append({
+            "id": key, "companyCode": s["companyCode"], "productId": LENDING_PRODUCT["id"], "customerId": partner, "partner": partner,
+            "partnerDesc": me.get("vendor_legal_name") or s.get("customerName") or "", "sanctionNo": s["sanctionNo"], "sanctionName": s["sanctionNo"],
+            "startDate": _text(s.get("startDate"))[:10], "endDate": _text(s.get("endDate"))[:10], "rate": None, "frequency": "Monthly",
+            "interestCalc": INTEREST_CALC, "sanction": s.get("maxLoanAmount"),
+            "stage": SANCTIONED_STAGE, "returned": False, "currency": s.get("currency") or "INR", "loanType": "LAS", "requested": s.get("requestedAmount"),
+            "collateralLines": _lines_of(s),
+        })
+        power[key] = s.get("available") or 0
+    customers = [{"id": partner, "name": me.get("vendor_legal_name") or "", "customerCode": partner}] if proposals else []
+    return {"proposals": proposals, "requests": [], "products": [LENDING_PRODUCT] if proposals else [], "customers": customers, "drawingPower": power}
+
+
 @bp.get("/vendors/me/las-drawdown-context")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 def las_drawdown_context():
@@ -196,9 +242,10 @@ def las_drawdown_context():
         options = drawdowns._options(vendor_id)
         me = sap_loans.customer(vendor_id) or {}
         earlier = [sap_loans.drawdown_item(r) for r in sap_loans.rows("drawdown", sap_loans.customer_filter("drawdown", me))] if me.get("business_partner") else []
+        form = form_workspace(me, options["sanctions"])
     except sap_client.SapError as err:
         return _unavailable("drawdown-context", CONTEXT_UNAVAILABLE, err)
-    return jsonify({**options, "drawdowns": earlier, "customer": {"businessPartner": me.get("business_partner"), "name": me.get("vendor_legal_name")}}), 200
+    return jsonify({**options, **form, "drawdowns": earlier, "customer": {"businessPartner": me.get("business_partner"), "name": me.get("vendor_legal_name")}}), 200
 
 
 def _application_values(form):

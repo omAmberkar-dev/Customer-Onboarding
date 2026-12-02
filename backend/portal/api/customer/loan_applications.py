@@ -235,20 +235,32 @@ def sap_body(customer, values, company_code):
             line["MaxLoanAmount"] = float(maximum)
             total_value, total_max = total_value + worth, total_max + maximum
         lines.append(line)
+    # The same shape LAS's own create sends (server/integrations/sap/loan-sanction.mjs buildLasSanctionPayload): CustomerCode in SAP's
+    # 10-character ALPHA form, the header's collateral fields always present (blank or 0 when there is no collateral), and no Remark: LAS
+    # sends a remark only where SAP exposes a field for it (RemarksProperty), and the customer's words are kept on the origin record.
+    total_value_out = float(total_value.quantize(Decimal("0.01"))) if total_value > 0 else 0
+    total_max_out = float(total_max) if total_max > 0 else 0
+    ltv_out = float((total_max / total_value * 100).quantize(Decimal("0.01"))) if total_value > 0 else 0
     body = {
-        "CompanyCode": company_code, "CustomerCode": customer["business_partner"], "CustomerName": customer.get("vendor_legal_name") or "",
-        "CustomerType": str(customer.get("vendor_type") or "").upper(), "LoanType": "LAS", "ProposalDate": date.today().isoformat(),
+        "CompanyCode": company_code, "Status": "01",
+        "ProposalDate": date.today().isoformat(),
+        "CustomerCode": alpha_partner(customer["business_partner"]), "CustomerName": customer.get("vendor_legal_name") or "",
+        "CustomerType": str(customer.get("vendor_type") or "").upper(),
+        "PenalInterest": float(values["penal_interest"]), "LoanType": "LAS",
+        "RequestedAmount": float(values["sanction_amount"]),
         "StartDate": values["start_date"].isoformat(), "EndDate": default_end_date(values["start_date"]).isoformat(),
-        "RequestedAmount": float(values["sanction_amount"]), "PenalInterest": float(values["penal_interest"]), "Currency": currency, "Status": "01", "Remark": values.get("remarks") or "",
+        "CollateralType": "", "Security": "", "Quantity": 0, "Currency": currency,
+        "CollateralValue": total_value_out, "LtvPct": ltv_out, "MaxLoanAmount": total_max_out,
+        "SanctionNo": "",
         "_Collateral": lines,
     }
-    if total_max > 0 and total_value > 0:
-        # The header carries the totals, as LAS's own maker leaves them: the maximum loan over all lines, the collateral's total value and the
-        # LTV that follows from the two (10000299 and 10000271 in SAP: 165500 / 50 / 82750 for one line of 100 x 1655 at 50%).
-        body["MaxLoanAmount"] = float(total_max)
-        body["CollateralValue"] = float(total_value.quantize(Decimal("0.01")))
-        body["LtvPct"] = float((total_max / total_value * 100).quantize(Decimal("0.01")))
     return body
+
+
+def alpha_partner(partner):
+    """A numeric business partner in SAP's ALPHA form (10 characters, zero-padded), as LAS sends it; any other value as it is."""
+    text = str(partner or "").strip()
+    return text.zfill(10) if text.isdigit() else text
 
 
 def _audit(action, application_id, detail):
@@ -282,6 +294,17 @@ def _own_rows(customer):
     return sap_loans.rows("sanction", sap_loans.customer_filter("sanction", customer), orderby="ProposalDate desc") if customer.get("business_partner") else []
 
 
+def _purpose(row):
+    """The purpose of loan as the customer gave it: T050's Remarks (the portal's own loan request) first, then T001's Remark where an
+    application kept it there. T001's Remark is also the decision remark for a rejection, so it is only used when T050 has no purpose."""
+    company, serial = row.get("CompanyCode"), row.get("SrNo")
+    if company and serial:
+        origin = sap_loans.rows("origin", f"CompanyCode eq {sap_loans.q(company)} and SrNo eq {sap_loans.q(serial)}", top=1)
+        if origin and (origin[0].get("Remarks") or "").strip():
+            return origin[0]["Remarks"].strip()
+    return (row.get("Remark") or "").strip()
+
+
 @bp.get("/vendors/me/loan-applications")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 def my_applications():
@@ -292,7 +315,7 @@ def my_applications():
         for row in _own_rows(customer):
             item = sap_loans.sanction_item(row)
             pushback = open_return(item["id"]) if item["status"] in ("01", "04") else None
-            apps.append(_application(row, pushback))
+            apps.append({**_application(row, pushback), "purpose": _purpose(row)})
     except sap_client.SapError as err:
         # The page still renders; it says SAP can't be reached.
         log.warning("LOAN_APPLICATIONS_SAP_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)

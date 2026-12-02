@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AlertCircle, ArrowRight, ChevronDown, Download, Eye, EyeOff, FileText, Lock, RefreshCw, ShieldCheck, UserRound, Wallet } from 'lucide-react'
 import AppLogo from '../components/common/AppLogo'
 import SignupPanel, { CheckMailPanel } from '../components/auth/SignupPanel'
+import SessionActiveNotice from '../components/auth/SessionActiveNotice'
 import LoginPreview from '../components/auth/LoginPreview'
 import useAuth from '../hooks/useAuth'
 import { isInstalledApp } from '../utils/installedApp'
@@ -35,6 +36,7 @@ export default function LoginPage() {
   const [view, setView] = useState(location.state?.startNewApplication ? 'signup' : 'signin')
   // Set when the login was right but the application was rejected: the reasons, and a way to start again.
   const [rejected, setRejected] = useState(null)
+  const [sessionActive, setSessionActive] = useState(null) // the 409 body when another device holds the account
   const [email, setEmail] = useState(location.state?.email || '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -81,6 +83,15 @@ export default function LoginPage() {
     if (captchaSecondsLeft === 0 && !captchaLoading) refreshCaptcha()
   }, [captchaSecondsLeft, captchaLoading, refreshCaptcha])
 
+  // The session token is stored by login(); the vendor's record is then read with it. Where they land depends
+  // on their stage: the application form, the progress page, or (once approved) invoices.
+  const finishSignIn = async (session, fallbackEmail) => {
+    login({ email: session.email || fallbackEmail, vendorId: session.vendor_id, token: session.token })
+    const profile = await getVendorProfile()
+    updateProfile(profile)
+    navigate(homeForStage(profile.stage), { replace: true })
+  }
+
   const handleSubmit = async (event) => {
     event.preventDefault()
     const normalizedEmail = email.trim()
@@ -99,18 +110,20 @@ export default function LoginPage() {
 
     setError('')
     setRejected(null)
+    setSessionActive(null)
     setCaptchaError('')
     setSubmitting(true)
     try {
       const session = await loginVendor(normalizedEmail, password, captcha.captcha_id, captchaInput.trim())
-      // The session token is stored by login(); the vendor's record is then read with it. Where they land depends
-      // on their stage: the application form, the progress page, or (once approved) invoices.
-      login({ email: session.email || normalizedEmail, vendorId: session.vendor_id, token: session.token })
-      const profile = await getVendorProfile()
-      updateProfile(profile)
-      navigate(homeForStage(profile.stage), { replace: true })
+      await finishSignIn(session, normalizedEmail)
     } catch (requestError) {
       logout()
+      if (requestError?.code === 'session_active') {
+        // First come, first served: another device already holds the account. Its details show on hover, and a WhatsApp code can end it.
+        setSessionActive(requestError.body)
+        refreshCaptcha()
+        return
+      }
       if (requestError?.code === 'captcha_invalid') {
         // The server's own check failed: its reason under the code, and a new code (each is good for one attempt).
         refreshCaptcha(requestError.message || 'The Security Code Does Not Match. Please Try Again With the New Code.')
@@ -327,6 +340,15 @@ export default function LoginPage() {
             </div>
 
             {error && <div className="vendor-login__error" role="alert">{error}</div>}
+
+            {sessionActive && (
+              <SessionActiveNotice
+                info={sessionActive}
+                email={email.trim()}
+                password={password}
+                onSignedIn={(session) => finishSignIn(session, email.trim()).catch(() => { logout(); setError('Unable to Connect to the Server. Please Try Again.') })}
+              />
+            )}
 
             {rejected && (
               <div className="vendor-login__error" role="alert">

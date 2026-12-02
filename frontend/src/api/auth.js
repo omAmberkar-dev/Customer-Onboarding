@@ -20,7 +20,7 @@ export async function resumeRememberedSession() {
 
 // Sign out: clears the remember-me cookie, so the installed app asks for the password next time.
 export async function endRememberedSession() {
-  await fetch(`${API_BASE_URL}/vendors/session/end`, { method: 'POST', credentials: 'include', cache: 'no-store' }).catch(() => {})
+  await authFetch('/vendors/session/end', { method: 'POST', cache: 'no-store' }).catch(() => {})
 }
 
 export async function loginVendor(email, password, captchaId, captcha) {
@@ -52,6 +52,28 @@ export async function loginVendor(email, password, captchaId, captcha) {
 
   return session
 }
+
+// One session at a time: when another device holds the account the sign-in answers 409 (code "session_active", with `device`, `since`,
+// `can_sign_out_other` and `phone_hint`). These two end that session: a WhatsApp code to the account's mobile, then the code.
+async function takeoverCall(path, payload, failure) {
+  const response = await fetch(`${API_BASE_URL}${path}`, { ...jsonRequest('POST', payload), credentials: 'include' })
+  const body = await response.json().catch(() => null)
+  if (!response.ok) {
+    const error = new Error(body?.error || failure)
+    error.status = response.status
+    error.code = body?.code
+    error.body = body
+    throw error
+  }
+  return body
+}
+
+export const sendSessionTakeoverCode = (email, password) =>
+  takeoverCall('/vendors/session/takeover/send', { email, password }, 'We could not send the code. Please try again.')
+
+// Signs the other device out and this one in; answers like a sign-in ({ vendor_id, email, status, stage, token }).
+export const confirmSessionTakeover = (email, password, verificationId, otp) =>
+  takeoverCall('/vendors/session/takeover/confirm', { email, password, verification_id: verificationId, otp }, 'We could not verify the code. Please try again.')
 
 // The signed-in vendor's own record, with their lifecycle `stage` and, if the application was returned, the
 // open `rejection` (reasons and flagged fields).

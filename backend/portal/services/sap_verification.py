@@ -22,6 +22,7 @@ VALID_SECONDS = 10 * 60
 
 CHANNEL_EMAIL, CHANNEL_PHONE = "EMAIL", "PHONE"
 PURPOSE_SIGNUP_EMAIL, PURPOSE_SIGNUP_PHONE = "SIGNUP_EMAIL", "SIGNUP_PHONE"
+PURPOSE_SESSION_TAKEOVER = "SESSION_TAKEOVER"   # the WhatsApp code that signs the account out of another device
 
 # Without AUTH_SECRET_KEY the key is per process: a restart only invalidates codes that are at most VALID_SECONDS old.
 _KEY = (os.getenv("AUTH_SECRET_KEY") or secrets.token_hex(32)).encode()

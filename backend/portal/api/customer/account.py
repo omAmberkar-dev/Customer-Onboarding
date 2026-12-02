@@ -8,9 +8,9 @@ from datetime import datetime, timezone
 from flask import Blueprint, g, jsonify, request
 
 from portal.core import auth
-from portal.api.onboarding import login_captcha
+from portal.api.onboarding import login_captcha, phone_verification
 from portal.integrations import sap_client
-from portal.services import sap_customers, vendors
+from portal.services import sap_customers, sap_verification, vendors
 
 import logging
 
@@ -62,25 +62,142 @@ def login_vendor():
             return jsonify({"error": "Invalid email or password"}), 401
 
         auth.clear_login_failures(email)
-        # One sign-in at a time: this sign-in ends any session the customer had open elsewhere.
-        auth.start_session(vendor["vendor_id"])
         stage = vendor["stage"]
         if stage == auth.STAGE_REJECTED:
             # No session for a rejected application. The customer is told why and can start a new application.
             return jsonify({"error": "Your application was not approved.", "code": "application_rejected"}), 403
+        # One session at a time, first come first served: another device already signed in keeps the account (auth.acquire_session).
+        sid, held = auth.acquire_session(vendor["vendor_id"], auth.request_session_sid(vendor["vendor_id"]))
+        if held:
+            return _session_active(vendor, held)
         if vendors.needs_upgrade(stored_hash):
             _upgrade_hash(vendor, password)
-        response = jsonify(
-            {
-                "message": "Login successful",
-                "vendor_id": vendor["vendor_id"],
-                "email": vendor["email"],
-                "status": vendor["status"],
-                "stage": stage,
-                "token": auth.issue_token(vendor["vendor_id"], vendor["email"]),
-            }
-        )
-        return auth.set_remember_cookie(response, vendor["vendor_id"], vendor["email"]), 200
+        return _signed_in(vendor, sid)
+    except auth.SessionLockUnavailable:
+        return jsonify({"error": "We can't sign you in right now. Please try again shortly.", "code": "session_unavailable"}), 503
+    except sap_client.SapError as err:
+        return auth.error_response(err)
+
+
+def _signed_in(vendor, sid):
+    response = jsonify(
+        {
+            "message": "Login successful",
+            "vendor_id": vendor["vendor_id"],
+            "email": vendor["email"],
+            "status": vendor["status"],
+            "stage": vendor["stage"],
+            "token": auth.issue_token(vendor["vendor_id"], vendor["email"], sid),
+        }
+    )
+    return auth.set_remember_cookie(response, vendor["vendor_id"], vendor["email"], sid), 200
+
+
+def _takeover_phone(vendor):
+    """The customer's registered mobile number in international form, or '' when there is none the code can go to."""
+    phone = phone_verification.normalise_phone(vendor.get("contact_no"))
+    return phone if phone_verification.PHONE_RE.match(phone) else ""
+
+
+def _mask(phone):
+    return f"{phone[:3]}{'•' * max(0, len(phone) - 6)}{phone[-3:]}" if phone else ""
+
+
+def _session_active(vendor, lock):
+    """The refusal when another device holds the account: which device (shown on hover) and whether a code can end that session."""
+    phone = _takeover_phone(vendor)
+    return jsonify({"error": "Another session is already signed in to this account.", "code": "session_active",
+                    "device": lock.get("device") or {}, "since": lock.get("at"),
+                    "can_sign_out_other": bool(phone), "phone_hint": _mask(phone)}), 409
+
+
+def _checked_credentials(data):
+    """(vendor, None) when the e-mail and password are right (the same throttle as sign-in), else (None, (response, status))."""
+    email, password = (data or {}).get("email"), (data or {}).get("password")
+    if not isinstance(email, str) or not email.strip() or not isinstance(password, str) or not password:
+        return None, (jsonify({"error": "email and password are required"}), 400)
+    wait = auth.login_blocked_for(email)
+    if wait:
+        return None, (_too_many(wait), 429)
+    vendor = sap_customers.by_email(email, include_secrets=True, include_rejected=True)
+    stored_hash = vendor.get("password_hash") if vendor else None
+    if not stored_hash or not vendors.verify_password(password, stored_hash):
+        auth.record_login_failure(email)
+        return None, (jsonify({"error": "Invalid email or password"}), 401)
+    auth.clear_login_failures(email)
+    return vendor, None
+
+
+@bp.post("/vendors/session/takeover/send")
+def takeover_send():
+    """Step 1 of signing the other device out: the right e-mail and password, then a code on WhatsApp to the account's registered mobile."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be JSON"}), 400
+    try:
+        vendor, problem = _checked_credentials(data)
+        if problem:
+            return problem
+        if auth.read_session_lock(vendor["vendor_id"]) is None:
+            return jsonify({"error": "No other session is signed in. Please sign in.", "code": "session_free"}), 409
+        phone = _takeover_phone(vendor)
+        if not phone:
+            return jsonify({"error": "There is no mobile number on this account to send a code to.", "code": "no_phone"}), 400
+        code = sap_verification.new_code(phone_verification.CODE_LENGTH)
+        try:
+            verification_id = sap_verification.register(sap_verification.CHANNEL_PHONE, phone, sap_verification.PURPOSE_SESSION_TAKEOVER, code)
+        except sap_client.SapError as err:
+            if err.code == "OTP_RATE_LIMITED":
+                return jsonify({"error": "Please wait a little before asking for another code.", "retry_after": phone_verification.RESEND_SECONDS}), 429
+            raise
+        try:
+            phone_verification._send_whatsapp(phone, code, verification_id)
+        except phone_verification.CodeNotSent as err:
+            sap_verification.discard(verification_id)
+            return jsonify({"error": err.message}), err.status
+        return jsonify({"message": "We sent a code to your WhatsApp.", "verification_id": verification_id, "phone_hint": _mask(phone),
+                        "resend_after_seconds": phone_verification.RESEND_SECONDS, "expires_in_seconds": sap_verification.VALID_SECONDS}), 200
+    except sap_client.SapError as err:
+        return auth.error_response(err)
+
+
+_TAKEOVER_DEAD = {"expired": ("This code has expired. Send a new one.", 410), "locked": ("Too many incorrect attempts. Send a new code.", 429),
+                  "superseded": ("A newer code was sent. Use the latest one.", 409), "already_used": ("A newer code was sent. Use the latest one.", 409),
+                  "not_found": ("This verification was not found. Send a new code.", 404)}
+
+
+@bp.post("/vendors/session/takeover/confirm")
+def takeover_confirm():
+    """Step 2: the code is right, so the other device is signed out and this one signs in (answers like sign-in)."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be JSON"}), 400
+    verification_id, otp = data.get("verification_id"), data.get("otp")
+    if not isinstance(verification_id, str) or not verification_id.strip() or not isinstance(otp, str) or not phone_verification.CODE_RE.match(otp.strip()):
+        return jsonify({"error": f"Enter the {phone_verification.CODE_LENGTH}-digit code."}), 400
+    verification_id, otp = verification_id.strip(), otp.strip()
+    try:
+        vendor, problem = _checked_credentials(data)
+        if problem:
+            return problem
+        phone = _takeover_phone(vendor)
+        outcome = sap_verification.check(verification_id, sap_verification.PURPOSE_SESSION_TAKEOVER, otp)
+        if outcome == "wrong":
+            return jsonify({"error": "That code is not correct."}), 400
+        if outcome != "verified":
+            message, status = _TAKEOVER_DEAD.get(outcome, ("This code can't be used. Send a new one.", 400))
+            return jsonify({"error": message}), status
+        record = sap_verification.row(verification_id)
+        if not phone or record is None or record["address"] != phone:
+            return jsonify({"error": "This code was not sent to this account."}), 403
+        sap_verification.consume(verification_id, sap_verification.CHANNEL_PHONE, phone)
+        auth.release_session(vendor["vendor_id"])
+        sid, held = auth.acquire_session(vendor["vendor_id"])
+        if held:
+            return _session_active(vendor, held)
+        return _signed_in(vendor, sid)
+    except auth.SessionLockUnavailable:
+        return jsonify({"error": "We can't sign you in right now. Please try again shortly.", "code": "session_unavailable"}), 503
     except sap_client.SapError as err:
         return auth.error_response(err)
 
@@ -140,8 +257,8 @@ def change_vendor_password():
         auth.clear_login_failures(email, auth.PASSWORD_CHANGE)
         sap_customers.patch(vendor_id, {}, row.get("etag") or "*",
                             secrets={"password_hash": vendors.hash_password(new), "password_changed_at": _now_iso()})
-        response = jsonify({"message": "Your password has been changed.", "token": auth.issue_token(vendor_id, email)})
-        return auth.set_remember_cookie(response, vendor_id, email), 200
+        response = jsonify({"message": "Your password has been changed.", "token": auth.issue_token(vendor_id, email, g.session_sid)})
+        return auth.set_remember_cookie(response, vendor_id, email, g.session_sid), 200
     except sap_client.SapError as err:
         return auth.error_response(err)
 
@@ -152,11 +269,14 @@ def resume_session():
     """The installed app's start: the remember-me cookie signs the customer in again. Answers the same as sign-in, with a fresh tab token."""
     vendor = g.vendor
     response = jsonify({"vendor_id": vendor["vendor_id"], "email": vendor["email"], "status": vendor["status"], "stage": vendor["stage"],
-                        "token": auth.issue_token(vendor["vendor_id"], vendor["email"])})
-    return auth.set_remember_cookie(response, vendor["vendor_id"], vendor["email"]), 200
+                        "token": auth.issue_token(vendor["vendor_id"], vendor["email"], g.session_sid)})
+    return auth.set_remember_cookie(response, vendor["vendor_id"], vendor["email"], g.session_sid), 200
 
 
 @bp.post("/vendors/session/end")
 def end_session():
-    """Sign out: the remember-me cookie is cleared, so the installed app asks for the password next time."""
+    """Sign out: the account is freed for another device, and the remember-me cookie is cleared, so the installed app asks for the password next time."""
+    payload, _ = auth._token()
+    if payload:
+        auth.release_session(payload["vid"], payload.get("sid") or "legacy")
     return auth.clear_remember_cookie(jsonify({"message": "Signed out."})), 200

@@ -47,8 +47,7 @@ export default function SessionActiveNotice({ info, email, password, onSignedIn 
     }
   }
 
-  const confirm = async (event) => {
-    event.preventDefault()
+  const confirm = async () => {
     if (!/^[0-9]{6}$/.test(otp.trim())) { setMessage('Enter the 6-digit code.'); return }
     setBusy(true)
     setMessage('')
@@ -85,19 +84,20 @@ export default function SessionActiveNotice({ info, email, password, onSignedIn 
       )}
 
       {step === 'code' && (
-        <form onSubmit={confirm} className="mt-2 grid gap-2">
+        // A div, not a form: this sits inside the sign-in form, and a nested form is ignored by the browser, so its button would submit the sign-in.
+        <div className="mt-2 grid gap-2">
           <label className="grid gap-1 font-medium">
             Code sent to WhatsApp{hint ? ` (${hint})` : ''}
             <input value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" maxLength={6}
               className="h-9 rounded-md border border-current/30 bg-white px-2 text-sm tracking-[0.3em] text-navy-950" aria-label="WhatsApp code" />
           </label>
           <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={busy} className="font-bold underline underline-offset-2">{busy ? 'Checking…' : 'Verify and sign in'}</button>
+            <button type="button" onClick={confirm} disabled={busy} className="font-bold underline underline-offset-2">{busy ? 'Checking…' : 'Verify and sign in'}</button>
             <button type="button" onClick={send} disabled={busy || wait > 0} className="font-semibold underline underline-offset-2 disabled:no-underline disabled:opacity-60">
               {wait > 0 ? `Send again in ${wait}s` : 'Send again'}
             </button>
           </div>
-        </form>
+        </div>
       )}
       {message && <p className="mt-1.5 font-semibold">{message}</p>}
     </div>

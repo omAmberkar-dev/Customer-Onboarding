@@ -175,7 +175,7 @@ def test_the_maximum_loan_is_sent_per_line_and_in_total_so_the_maker_can_send_it
     one = la.sap_body(me, la.validate({**data, "lines": data["lines"][:1]}), "9990")
     assert (one["MaxLoanAmount"], one["CollateralValue"], one["LtvPct"]) == (82750.0, 165500.0, 50.0)   # exactly what SAP holds on 10000299
     unpriced = la.sap_body(me, la.validate({**data, "lines": [{"productType": "ST", "securityId": "400119", "quantity": "100"}]}), "9990")
-    assert "MaxLoanAmount" not in unpriced and "MaxLoanAmount" not in unpriced["_Collateral"][0]       # no price or LTV: nothing is invented
+    assert "MaxLoanAmount" not in unpriced["_Collateral"][0] and unpriced["MaxLoanAmount"] == 0   # no price or LTV: nothing invented, LAS sends 0
 
 
 def test_the_end_date_defaults_to_36_months_from_the_start_date():
@@ -188,3 +188,22 @@ def test_the_end_date_defaults_to_36_months_from_the_start_date():
     me = {"vendor_id": "CR1", "business_partner": "BP1", "vendor_type": "Organization", "currency": "INR"}
     body = la.sap_body(me, la.validate({**DATA, "startDate": "2026-12-01"}), "9990")
     assert (body["StartDate"], body["EndDate"]) == ("2026-12-01", "2029-11-30")
+
+
+def test_the_t001_body_has_the_shape_lasms_create_sends():
+    """Mirrors LAS's buildLasSanctionPayload: ALPHA partner, header collateral fields always present, no Remark."""
+    data = {**DATA, "startDate": "2026-12-01", "sanctionAmount": "1000"}
+    me = {"vendor_id": "CR1", "business_partner": "700000046", "vendor_type": "Organization", "currency": "INR"}
+    body = la.sap_body(me, la.validate(data), "9990")
+    assert body["CustomerCode"] == "0700000046"
+    assert {"CollateralType", "Security", "Quantity", "CollateralValue", "LtvPct", "MaxLoanAmount", "SanctionNo"} <= set(body)
+    assert "Remark" not in body
+
+
+def test_the_purpose_is_read_from_t050_then_t001(monkeypatch):
+    """The purpose shown on the application: the portal's loan request (T050 Remarks) first, T001's Remark only when T050 has none."""
+    row = {"CompanyCode": "9990", "SrNo": "0000000007", "Remark": "Rejected: short of collateral"}
+    monkeypatch.setattr(la.sap_loans, "rows", lambda entity, flt, top=None: [{"Remarks": "Working capital"}] if entity == "origin" else [])
+    assert la._purpose(row) == "Working capital"
+    monkeypatch.setattr(la.sap_loans, "rows", lambda entity, flt, top=None: [{"Remarks": "  "}] if entity == "origin" else [])
+    assert la._purpose(row) == "Rejected: short of collateral"

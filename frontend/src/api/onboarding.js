@@ -96,7 +96,8 @@ export function toFormValues(vendor) {
     legalEntityType: text(vendor.legal_entity_type),
     keyIndividuals: peopleFromApi(vendor.keyIndividuals),
     dateOfBirth: text(vendor.date_of_birth).slice(0, 10),
-    yearEstablished: text(vendor.year_established),
+    // Only a real year comes back into the form (the picker shows nothing else); 0, "0000" or a year from the future is a blank one.
+    yearEstablished: /^\d{4}$/.test(text(vendor.year_established)) && +vendor.year_established >= 1800 && +vendor.year_established <= new Date().getFullYear() ? text(vendor.year_established) : '',
     currency: text(vendor.currency) || 'INR',
     registrationNumber: text(vendor.registration_number),
     msmeStatus: text(vendor.msme_status) || 'Not registered',

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import KeyIndividuals from './KeyIndividuals'
+import { verifyIdentity } from '../../api/verification'
 import { missingForPeople, peopleToApi, blankPerson } from '../../utils/keyIndividuals'
 
 vi.mock('../../api/verification', () => ({
@@ -32,16 +33,27 @@ describe('key individuals', () => {
     expect(screen.getByTestId('count').textContent).toBe('0')
   })
 
-  it('verifies a PAN, fills the empty name and mobile, and loses it when the PAN is edited', async () => {
+  it('verifies a PAN on its own, fills the empty name and mobile, and loses it when the PAN is edited (then checks the new one)', async () => {
     render(<Harness entityType="Trust" />)
     fireEvent.click(screen.getByRole('button', { name: /add trustee/i }))
+    // No Verify button: the check starts once the PAN is complete.
+    expect(screen.queryByRole('button', { name: /^Verify/ })).toBeNull()
     fireEvent.change(screen.getByLabelText('Trustee 1 PAN'), { target: { value: 'abcde1234f' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Verify Trustee 1 PAN' }))
-    await waitFor(() => expect(screen.getByText('Verified')).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Verified' })).toBeTruthy())
     expect(screen.getByLabelText('Trustee 1 Name').value).toBe('Asha Rao')
     expect(screen.getByLabelText('Trustee 1 Mobile').value).toBe('9876543210')
     fireEvent.change(screen.getByLabelText('Trustee 1 PAN'), { target: { value: 'ABCDE1234G' } })
-    expect(screen.queryByText('Verified')).toBeNull()
+    expect(screen.queryByRole('img', { name: 'Verified' })).toBeNull()
+    await waitFor(() => expect(verifyIdentity).toHaveBeenLastCalledWith('PAN', 'ABCDE1234G', expect.anything()))
+  })
+
+  it('does not check a PAN that is still being typed', async () => {
+    verifyIdentity.mockClear()
+    render(<Harness entityType="Trust" />)
+    fireEvent.click(screen.getByRole('button', { name: /add trustee/i }))
+    fireEvent.change(screen.getByLabelText('Trustee 1 PAN'), { target: { value: 'ABCDE12' } })
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(verifyIdentity).not.toHaveBeenCalled()
   })
 })
 

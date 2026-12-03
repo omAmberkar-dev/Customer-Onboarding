@@ -1,8 +1,10 @@
 import FieldTip from './FieldTip'
 import FlagNote from './FlagNote'
+import { VerifyMark } from '../vendor-request/VerifyControls'
 import { flagClass, useFlag, useLocked } from '../../context/flags-context'
 
-export default function Input({ tooltip, label, name, register, error, alert, required, action, endAdornment, locked: lockedProp = false, className = '', ...props }) {
+// `verify` ('busy' | 'verified' | 'unverified') pins that state inside the right edge of the box, left of `endAdornment` when there is one.
+export default function Input({ tooltip, label, name, register, error, alert, required, action, endAdornment, verify, locked: lockedProp = false, className = '', ...props }) {
   const errorId = error ? `${name}-error` : undefined
   const flag = useFlag(name)
   const locked = useLocked(name, lockedProp)
@@ -13,7 +15,7 @@ export default function Input({ tooltip, label, name, register, error, alert, re
       </label>
       <FieldTip name={name} tooltip={tooltip} />
       <div className={action ? 'flex items-center gap-2' : undefined}>
-        <div className="relative min-w-0 flex-1">
+        <div className={`relative min-w-0 flex-1${verify ? ` has-vmark${endAdornment ? ' has-vmark--shifted' : ''}` : ''}`}>
           <input
             id={name}
             className={`app-field min-w-0 ${endAdornment ? 'pr-11' : ''} ${locked ? 'app-field--locked' : ''} ${flagClass(flag)}`}
@@ -25,6 +27,7 @@ export default function Input({ tooltip, label, name, register, error, alert, re
             readOnly={locked || props.readOnly}
           />
           {endAdornment && <div className="absolute inset-y-0 right-1 flex items-center">{endAdornment}</div>}
+          <VerifyMark state={verify} shifted={Boolean(endAdornment)} />
         </div>
         {action}
       </div>

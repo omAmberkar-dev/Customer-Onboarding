@@ -4,15 +4,16 @@ import Input from '../common/Input'
 import AadhaarInput from '../common/AadhaarInput'
 import SelectMenu from '../common/SelectMenu'
 import FormSection from './FormSection'
-import { VERIFIED_CHIP, VerifyButton } from './VerifyControls'
 import { relationshipManagers } from '../../data/mockData'
 import { checkPanExists, lookupPincode, verifyGstin } from '../../api/vendorApi'
 import useDuplicateCheck from '../../hooks/useDuplicateCheck'
+import useAutoVerify from '../../hooks/useAutoVerify'
+import YearPicker from '../common/YearPicker'
 import { PIN_PATTERN } from '../../hooks/usePincodeAutofill'
 import { useFlag } from '../../context/flags-context'
 import { PAN_TAKEN_MESSAGE } from '../../utils/constants'
 import { indianStates } from '../../data/mockData'
-import { LEGAL_ENTITY_TYPES, VENDOR_TYPES, cinApplies, isIndividual, isOrganization, latestBirthDate, panOptional, udyamApplies } from '../../data/vendorTypes'
+import { LEGAL_ENTITY_TYPES, VENDOR_TYPES, cinApplies, isIndividual, isOrganization, isoDate, latestBirthDate, panOptional, udyamApplies } from '../../data/vendorTypes'
 
 const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
@@ -52,7 +53,10 @@ export default function VendorInformation({ register, errors, watch, setValue, s
   // The PAN is not typed: it comes from the verified GSTIN and is shown greyed out, like the legal name.
   const panFromGstin = identity.enabled
   const failureOf = (service) => (identity.failure(service) ? { message: identity.failure(service) } : undefined)
-  const needsVerify = (service, label, filled) => (identity.enabled && filled && identity.pending.includes(service) ? `Verify the ${label} to continue.` : undefined)
+  // A value that is still being completed, or is waiting for its turn, is not nagged about; one being checked shows the spinner instead.
+  const needsVerify = (service, label, filled) => (identity.enabled && filled && identity.pending.includes(service) && !identity.isBusy(service) && identity.complete(service) ? `The ${label} has to be verified to continue.` : undefined)
+  // What the field shows inside its box: a spinner while it is checked, a green tick once it is verified, nothing otherwise.
+  const markOf = (verified, busy) => (verified ? 'verified' : busy ? 'busy' : undefined)
 
   // City and District come from the GSTIN's PIN code, right after the lookup rather than once the vendor reaches the
   // address step. They stay editable. A failed PIN lookup is silent: the address step retries it and tells the vendor.
@@ -182,6 +186,17 @@ export default function VendorInformation({ register, errors, watch, setValue, s
     setGstLookup({ loading: false, gstin: '', message: '' })
   }, [gstin, gstLookup.gstin, setGstLookup, setValue, clearErrors, onPanTakenChange, takenRef, identity.enabled])
 
+  // The checks start by themselves once the value is complete and passes the form's own validation (no Verify buttons). A refused value is
+  // not sent again until it is changed (useAutoVerify), and one that failed validation is left alone.
+  const gstinDue = !lockedFields.includes('gstin') && !gstLookup.loading && !errors.gstin && (identity.enabled ? identity.due('GSTIN') : GSTIN_PATTERN.test(gstin) && !gstVerified)
+  useAutoVerify(gstin, gstinDue, identity.enabled ? handleGstVerify : handleLegacyGstLookup)
+  useAutoVerify(pan, identity.due('PAN') && !errors.pan && !gstLookup.loading, () => identity.verify('PAN'))
+  useAutoVerify(identity.keyOf('AADHAAR'), identity.due('AADHAAR') && !errors.aadhaar, () => identity.verify('AADHAAR'))
+  useAutoVerify(identity.keyOf('UDYAM'), udyamVerifiable && identity.due('UDYAM') && !errors.udyamNumber, () => identity.verify('UDYAM'))
+  // A date of birth entered (or changed) after the Aadhaar was verified: the record is asked again, quietly, so the date can be compared with it.
+  const dateOfBirth = watch('dateOfBirth')
+  useAutoVerify(`${identity.keyOf('AADHAAR')}|${isoDate(dateOfBirth)}`, identity.enabled && identity.settled && identity.isVerified('AADHAAR') && !identity.isBusy('AADHAAR') && Boolean(isoDate(dateOfBirth)) && identity.birthDateCheck(dateOfBirth) === 'unknown', () => identity.verify('AADHAAR', { silent: true }))
+
   useDuplicateCheck({
     value: pan,
     isValid: PAN_PATTERN.test(pan),
@@ -208,6 +223,28 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           registration no. / type, year, currency / MSME, CIN or Udyam, relationship manager. */}
       <fieldset disabled={disabled} className={`vr-grid vr-fieldset ${disabled ? 'vr-dim' : ''}`}>
         <div className="vr-row">
+          <Input
+            className="vr-field vr-trio-name"
+            label="Customer Legal Name"
+            name="vendorLegalName"
+            register={register}
+            error={errors.vendorLegalName}
+            locked={lockedFields.includes('vendorLegalName')}
+            required
+          />
+          <Input
+            className="vr-field vr-box"
+            label="PAN"
+            name="pan"
+            register={register}
+            error={errors.pan || failureOf('PAN')}
+            alert={needsVerify('PAN', 'PAN', Boolean(pan))}
+            locked={panFromGstin}
+            verify={identity.enabled ? markOf(identity.isVerified('PAN'), identity.isBusy('PAN')) : undefined}
+            required={!panFree}
+          />
+        </div>
+        <div className="vr-row">
         <Input
           className="vr-field vr-box"
           label="GSTIN"
@@ -217,27 +254,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           alert={needsVerify('GSTIN', 'GSTIN', Boolean(gstin))}
           locked={lockedFields.includes('gstin')}
           required={organization}
-          action={gstVerified ? VERIFIED_CHIP : (
-            <VerifyButton
-              onClick={identity.enabled ? handleGstVerify : handleLegacyGstLookup}
-              busy={gstLookup.loading || identity.isBusy('GSTIN')}
-              disabled={!gstin}
-              label="Verify GSTIN"
-            />
-          )}
-        />
-        <Input
-          className="vr-field vr-box"
-          label="PAN"
-          name="pan"
-          register={register}
-          error={errors.pan || failureOf('PAN')}
-          alert={needsVerify('PAN', 'PAN', Boolean(pan))}
-          locked={panFromGstin}
-          action={identity.enabled ? (identity.isVerified('PAN') ? VERIFIED_CHIP : pan ? (
-            <VerifyButton onClick={() => identity.verify('PAN')} busy={identity.isBusy('PAN')} label="Verify PAN" />
-          ) : undefined) : undefined}
-          required={!panFree}
+          verify={markOf(gstVerified, gstLookup.loading || identity.isBusy('GSTIN'))}
         />
         <AadhaarInput
           className="vr-field vr-box"
@@ -247,21 +264,10 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           error={errors.aadhaar || failureOf('AADHAAR')}
           alert={needsVerify('AADHAAR', 'Aadhaar Number', aadhaarFilled)}
           required={individual}
-          action={identity.enabled ? (identity.isVerified('AADHAAR') ? VERIFIED_CHIP : (
-            <VerifyButton onClick={() => identity.verify('AADHAAR')} busy={identity.isBusy('AADHAAR')} disabled={!aadhaarFilled} label="Verify Aadhaar Number" />
-          )) : undefined}
+          verify={identity.enabled ? markOf(identity.isVerified('AADHAAR'), identity.isBusy('AADHAAR')) : undefined}
         />
         </div>
-        <div className="vr-trio">
-        <Input
-          className="vr-field vr-trio-name"
-          label="Customer Legal Name"
-          name="vendorLegalName"
-          register={register}
-          error={errors.vendorLegalName}
-          locked={lockedFields.includes('vendorLegalName')}
-          required
-        />
+        {/* <div className="vr-trio"> */}
         <SelectMenu
           className="vr-field vr-box"
           label="Customer Type"
@@ -273,6 +279,19 @@ export default function VendorInformation({ register, errors, watch, setValue, s
           options={VENDOR_TYPES}
           required
         />
+        {/* Year of Establishment sits in line with Legal Entity Type (moved here 2026-11-30). */}
+        {organization && (
+          <YearPicker
+            className="vr-field vr-box vr-year"
+            label="Year of Establishment"
+            name="yearEstablished"
+            register={register}
+            watch={watch}
+            setValue={setValue}
+            error={errors.yearEstablished}
+            required
+          />
+        )}
         {organization && (
           <SelectMenu
             className="vr-field vr-box"
@@ -286,20 +305,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
             required
           />
         )}
-        {/* Year of Establishment sits in line with Legal Entity Type (moved here 2026-11-30). */}
-        {organization && (
-          <Input
-            className="vr-field vr-box vr-year"
-            label="Year of Establishment"
-            name="yearEstablished"
-            inputMode="numeric"
-            maxLength={4}
-            register={register}
-            error={errors.yearEstablished}
-            required
-          />
-        )}
-        </div>
+        {/* </div> */}
         {/* The short field (date of birth / year of establishment), MSME status, CIN / Udyam and the relationship manager sit side by side: the short field keeps its
             short box and the others follow right after it (see .vr-row). */}
         <div className="vr-row">
@@ -353,9 +359,7 @@ export default function VendorInformation({ register, errors, watch, setValue, s
               required={udyamRequired}
               style={{ textTransform: 'uppercase' }}
               alert={needsVerify('UDYAM', 'Udyam Registration Number', udyamFilled)}
-              action={udyamVerifiable ? (identity.isVerified('UDYAM') ? VERIFIED_CHIP : (
-                <VerifyButton onClick={() => identity.verify('UDYAM')} busy={identity.isBusy('UDYAM')} disabled={!udyamFilled} label="Verify Udyam Number" />
-              )) : undefined}
+              verify={udyamVerifiable ? markOf(identity.isVerified('UDYAM'), identity.isBusy('UDYAM')) : undefined}
             />
           )}
         <SelectMenu

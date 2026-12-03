@@ -12,7 +12,8 @@ import { CIN_PATTERN, cinApplies, udyamApplies } from '../../data/vendorTypes'
 import { LOCKED_KEYS, displayProfileValue, isRegisteredMsme, requiredKeys, sameValue, sections, toDraft, toUpdatePayload } from './profileFields'
 import useDialogFocus from '../../hooks/useDialogFocus'
 import useIdentityVerification from '../../hooks/useIdentityVerification'
-import { VERIFIED_CHIP, VerifyButton } from '../vendor-request/VerifyControls'
+import { VerifyMark } from '../vendor-request/VerifyControls'
+import { AutoVerify } from '../../hooks/useAutoVerify'
 import '../vendor-request/vendorRequest.css'
 import { FIELD_SERVICE, servicesToCheck, verificationValues, verifyMessage } from './profileVerification'
 
@@ -73,8 +74,8 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
     [draft, profile],
   )
 
-  // The details that can be verified (PAN, GSTIN, Aadhaar, Udyam, bank account) are checked with FS TPI when changed: each gets a
-  // Verify button, and the request is sent once they pass (the server checks them again). A blank or an untouched value is never checked.
+  // The details that can be verified (PAN, GSTIN, Aadhaar, Udyam, bank account) are checked with FS TPI when changed: each is
+  // verified on its own once the new value is complete (the state shows inside its box), and the request is sent once they pass (the server checks them again). A blank or an untouched value is never checked.
   const identity = useIdentityVerification(verificationValues(draft))
   const toCheck = servicesToCheck(draft, changedKeys).filter((service) => identity.available(service))
   const unverified = toCheck.filter((service) => !identity.isVerified(service))
@@ -173,6 +174,8 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
             <Lock size={14} className="mt-px shrink-0" aria-hidden="true" /> {lockReason}
           </p>
         )}
+        {/* Each changed value that is checked with FS TPI starts its check by itself once it is complete (no Verify buttons). */}
+        {toCheck.map((service) => <AutoVerify key={service} valueKey={identity.keyOf(service)} ready={identity.due(service)} run={() => verify(service)} delay={service === 'BANK' ? 1000 : 250} />)}
         <div className="min-h-0 flex-1 overflow-y-auto text-[13px]">
           <div className="sticky top-0 z-10 hidden grid-cols-2 border-b border-[#dce5ef] bg-white md:grid">
             <div className="bg-white px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#5b708c]">
@@ -270,8 +273,10 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
                             {changed && <span className="rounded-full bg-[#1769e8] px-1.5 text-[9px] font-bold normal-case leading-4 tracking-normal text-white">Changed</span>}
                           </label>
                           <div className="mt-1 flex items-center gap-2" style={{ '--vr-control-h': '40px' }}>
-                            <div className="min-w-0 flex-1">{control}</div>
-                            {check && (checked ? VERIFIED_CHIP : <VerifyButton onClick={() => verify(service)} busy={identity.isBusy(service)} disabled={locked} label={`Verify ${label}`} />)}
+                            <div className={`min-w-0 flex-1${check ? ' relative has-vmark' : ''}`}>
+                              {control}
+                              {check && <VerifyMark state={checked ? 'verified' : identity.isBusy(service) ? 'busy' : undefined} />}
+                            </div>
                           </div>
                           {why && <p role="alert" className="mt-1 flex items-start gap-1 text-[12px] font-medium leading-4 text-red-600"><AlertCircle size={13} className="mt-px shrink-0" aria-hidden="true" /> {why}</p>}
                         </div>

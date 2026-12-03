@@ -1,7 +1,6 @@
 import Input from '../common/Input'
 import PhoneInput from '../common/PhoneInput'
 import FormSection from './FormSection'
-import { VERIFIED_CHIP, NOT_VERIFIED_CHIP } from './VerifyControls'
 
 // The contact details given at signup. The email was verified then and is the login name, so it can't be changed
 // here. The phone number was verified at signup (a WhatsApp code), so it shows Verified like the email and cannot be edited either
@@ -25,7 +24,7 @@ export default function ContactDetails({ register, errors, watch, setValue, veri
           error={errors.vendorEmail}
           locked
           required
-          action={VERIFIED_CHIP}
+          verify="verified"
         />
         <PhoneInput
           className="vr-field"
@@ -38,7 +37,7 @@ export default function ContactDetails({ register, errors, watch, setValue, veri
           error={errors.vendorPhone}
           required
           locked={phoneVerified}
-          action={phoneVerified ? VERIFIED_CHIP : NOT_VERIFIED_CHIP}
+          verify={phoneVerified ? 'verified' : 'unverified'}
         />
       </div>
     </FormSection>

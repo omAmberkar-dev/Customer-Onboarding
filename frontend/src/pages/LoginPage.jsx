@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { AlertCircle, ArrowRight, ChevronDown, Download, Eye, EyeOff, FileText, Lock, RefreshCw, ShieldCheck, UserRound, Wallet } from 'lucide-react'
+import { AlertCircle, ArrowRight, Download, Eye, EyeOff, Lock, RefreshCw, ShieldCheck } from 'lucide-react'
 import AppLogo from '../components/common/AppLogo'
 import SignupPanel, { CheckMailPanel } from '../components/auth/SignupPanel'
 import SessionActiveNotice from '../components/auth/SessionActiveNotice'
@@ -40,8 +40,8 @@ export default function LoginPage() {
   const [email, setEmail] = useState(location.state?.email || '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  // Phone only: a new visitor sees the landing first; the installed app (a returning customer) goes straight to the sign-in form.
-  const [phoneForm, setPhoneForm] = useState(() => isInstalledApp())
+  // Narrow screens no longer open on a landing: the intro is left out (login.css) and the card below is shown as on desktop. The old
+  // landing's pop-up state (phoneForm) is gone with it.
   const installOffer = useSyncExternalStore(subscribeInstallPrompt, getInstallPrompt, () => null)
   const [showIosGuide, setShowIosGuide] = useState(false)
   const canInstall = !isInstalledApp() && (Boolean(installOffer) || isIosDevice())
@@ -159,16 +159,15 @@ export default function LoginPage() {
   }
   const startApplication = () => {
     setView('signup')
-    setPhoneForm(true)
   }
 
   if (isAuthenticated && stage) return <Navigate to={homeForStage(stage)} replace />
 
   return (
-    <main className={`vendor-login${phoneForm ? ' is-phone-form' : ''}${view !== 'signin' ? ' is-signup-open' : ''}`}>
+    <main className={`vendor-login${view !== 'signin' ? ' is-signup-open' : ''}`}>
       <section className="vendor-login__intro">
         {/* Phone only: the area graph behind the landing (decorative), with its scale and months (illustrative, no real figures). */}
-        <svg className="vendor-login__bg-graph" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        {/* <svg className="vendor-login__bg-graph" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <defs>
             <linearGradient id="vl-bg-area" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#1a5fd6" stopOpacity="0.22" />
@@ -189,7 +188,7 @@ export default function LoginPage() {
           <span className="vendor-login__graph-y">50</span>
           <span className="vendor-login__graph-y">0</span>
           <div className="vendor-login__graph-x"><span>Jan</span><span>Mar</span><span>Jun</span><span>Sep</span><span>Dec</span></div>
-        </div>
+        </div> */}
         <AppLogo subtitle="Customer Onboarding" />
 
         {/* <span className="vendor-login__pill"><i aria-hidden="true" />Loans · Invoices · Profile, One Place</span> */}
@@ -254,24 +253,11 @@ export default function LoginPage() {
           <span>Customer Self Service Portal</span>
           <span>Fourth Signal Finance</span>
         </div> */}
-        {/* Phone only: the intro is the landing; these open the sign-in form as a pop-up, or the new-customer application. */}
-        <div className="vendor-login__phone-actions">
-          <button type="button" className="vendor-login__open" onClick={() => setPhoneForm(true)}>Sign In <ArrowRight size={16} /></button>
-          <div className="vendor-login__phone-divider"><span>New customer?</span></div>
-          <button type="button" className="vendor-login__open vendor-login__open--outline" onClick={startApplication}>Start Customer Application</button>
-          {canInstall && (
-            <button type="button" className="vendor-login__open vendor-login__open--outline vendor-login__install" onClick={() => (installOffer ? promptInstall() : setShowIosGuide((shown) => !shown))}>
-              <Download size={16} aria-hidden="true" /> Install the app
-            </button>
-          )}
-          {showIosGuide && !installOffer && (
-            <p className="vendor-login__install-hint" role="status">Tap the Share button in Safari, then choose “Add to Home Screen”.</p>
-          )}
-        </div>
+        {/* The old phone landing (Sign In and New customer buttons that opened the card as a pop-up) is retired: narrow screens skip the
+            intro and show the card itself. Its install button moved under the card (below). */}
       </section>
 
       <section className="vendor-login__panel">
-        <button type="button" className="vendor-login__back" onClick={() => setPhoneForm(false)} aria-label="Close sign in"><ChevronDown size={20} aria-hidden="true" /></button>
         {view === 'signup' && <SignupPanel onBack={() => setView('signin')} onAccountCreated={handleAccountCreated} />}
         {view === 'checkmail' && <CheckMailPanel email={email} onContinue={goToSignIn} />}
         {view === 'signin' && <form className={`vendor-login__card${submitting ? " is-submitting" : ""}`} onSubmit={handleSubmit} aria-busy={submitting} noValidate>
@@ -370,6 +356,17 @@ export default function LoginPage() {
 
           <p className="vendor-login__secure"><ShieldCheck size={15} /> Workspace login · Application data</p>
         </form>}
+        {/* Narrow screens only (hidden from 1001px up, where the intro was never the install offer): add the portal to the home screen. */}
+        {view === 'signin' && canInstall && (
+          <div className="vendor-login__install-wrap">
+            <button type="button" className="vendor-login__install" onClick={() => (installOffer ? promptInstall() : setShowIosGuide((shown) => !shown))}>
+              <Download size={16} aria-hidden="true" /> Install the app
+            </button>
+            {showIosGuide && !installOffer && (
+              <p className="vendor-login__install-hint" role="status">Tap the Share button in Safari, then choose “Add to Home Screen”.</p>
+            )}
+          </div>
+        )}
         <p className="vendor-login__foot">© Fourth Signal Finance Private Limited · <a href="mailto:Support@fourthsignal.com">Support@fourthsignal.com</a></p>
       </section>
     </main>

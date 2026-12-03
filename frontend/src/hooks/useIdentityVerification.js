@@ -21,6 +21,13 @@ const FORM_FIELD = { PAN: 'pan', GSTIN: 'gstin', AADHAAR: 'aadhaar', UDYAM: 'udy
 // A bank account is verified against the holder name, IFSC and PAN entered with it, so changing any of them drops the verification too.
 const bankKey = (form) => [SHAPES.BANK.normalise(form.accountNumber), String(form.ifsc ?? '').trim().toUpperCase(), String(form.accountHolderName ?? '').trim().toUpperCase(), String(form.pan ?? '').trim().toUpperCase()].join('|')
 const keyOf = (service, form) => (service === 'BANK' ? (SHAPES.BANK.normalise(form.accountNumber) ? bankKey(form) : '') : SHAPES[service].normalise(form[FORM_FIELD[service]]))
+// Whether the value in the form is complete enough to be sent for checking (its own shape; a bank account also needs the IFSC and the holder name
+// it is checked against). Nothing is sent, and nothing is said, for a value that is still being typed.
+const IFSC_PATTERN = /^[A-Z]{4}0[A-Z0-9]{6}$/
+const isComplete = (service, form) => {
+  if (!SHAPES[service].pattern.test(SHAPES[service].normalise(form[FORM_FIELD[service]]))) return false
+  return service !== 'BANK' || (IFSC_PATTERN.test(String(form.ifsc ?? '').trim().toUpperCase()) && Boolean(String(form.accountHolderName ?? '').trim()))
+}
 // Which services are asked for on which step of the form: the bank account is on the bank step, the rest on the customer information step.
 const STEP_SERVICES = { 1: ['PAN', 'GSTIN', 'AADHAAR', 'UDYAM'], 2: ['BANK'] }
 // Verified only once the server says it can be (GET /vendors/verify): FS TPI has no Udyam endpoint until its URL is configured,
@@ -53,14 +60,17 @@ export default function useIdentityVerification(values, trusted = null, restore 
   const [birth, setBirth] = useState(null)
   // The optional services the server can verify now (UDYAM once configured); none until it has said so.
   const [optional, setOptional] = useState([])
+  // The list is read once; the restore below waits for it too (it needs to know whether Udyam and the bank account can be checked).
+  const servicesRead = useRef(Promise.resolve(null))
   useEffect(() => {
     if (!enabled) return undefined
     let live = true
     // Unreadable (an older backend, a network fault): no optional service, so nothing extra is shown or waited on.
-    Promise.resolve()
+    servicesRead.current = Promise.resolve()
       .then(() => getVerificationServices())
-      .then((services) => live && Array.isArray(services) && setOptional(OPTIONAL.filter((s) => services.includes(s))))
-      .catch(() => {})
+      .then((services) => (Array.isArray(services) ? services : null))
+      .catch(() => null)
+    servicesRead.current.then((services) => live && services && setOptional(OPTIONAL.filter((s) => services.includes(s))))
     return () => { live = false }
   }, [enabled])
   const available = (service) => !OPTIONAL.includes(service) || optional.includes(service)
@@ -144,6 +154,9 @@ export default function useIdentityVerification(values, trusted = null, restore 
 
   const verifiedNow = useRef(verified)
   verifiedNow.current = verified
+  // A saved draft: what it holds is checked again once, in the background (cached answers only), before anything starts on its own.
+  // `settled` turns true when that is over (at once when there is no draft to restore), so a value is never sent twice at the start.
+  const [settled, setSettled] = useState(!restore || !enabled)
   useEffect(() => {
     if (!restore || !enabled) return undefined
     let cancelled = false
@@ -155,6 +168,18 @@ export default function useIdentityVerification(values, trusted = null, restore 
         if (!value || !SHAPES[service].pattern.test(value) || verifiedNow.current[service] === value) continue
         await verify(service, { silent: true, cachedOnly: true })
       }
+      // A saved Udyam number and bank account number are re-checked the same way once the server says they can be verified. The PAN the
+      // bank account is checked against may only just have filled in from a verified GSTIN, so a mismatch found here shows nothing and is
+      // judged when the account is verified for real.
+      const services = await servicesRead.current
+      for (const service of ['UDYAM', 'BANK']) {
+        if (cancelled) return
+        if (!services?.includes(service)) continue
+        const value = SHAPES[service].normalise(latest.current[FORM_FIELD[service]])
+        if (!value || !SHAPES[service].pattern.test(value) || verifiedNow.current[service] === keyOf(service, latest.current)) continue
+        await verify(service, { silent: true, cachedOnly: true })
+      }
+      if (!cancelled) setSettled(true)
     })()
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -187,5 +212,9 @@ export default function useIdentityVerification(values, trusted = null, restore 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bankAvailable])
 
-  return { enabled, available: (service) => enabled && available(service), isVerified, isBusy: (service) => Boolean(busy[service]), failure, pending, pendingOn, blocked: pending.length > 0, verify, birthDateCheck }
+  // A value that should be sent for checking now (see useAutoVerify): this service is checked here, its value is complete, and it is not
+  // verified, being verified or already refused.
+  const due = (service) => enabled && settled && available(service) && applies(service) && isComplete(service, values) && !isVerified(service) && !busy[service] && !failure(service)
+
+  return { enabled, settled, available: (service) => enabled && available(service), isVerified, isBusy: (service) => Boolean(busy[service]), failure, pending, pendingOn, blocked: pending.length > 0, verify, birthDateCheck, due, keyOf: current, complete: (service) => isComplete(service, values) }
 }

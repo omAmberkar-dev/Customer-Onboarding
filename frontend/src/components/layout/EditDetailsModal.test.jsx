@@ -117,7 +117,8 @@ describe('the MSME status decides between the CIN and the Udyam number, for ever
 describe('verifying the details that were changed (FS TPI)', () => {
   const SERVICES = ['PAN', 'GSTIN', 'AADHAAR', 'UDYAM', 'BANK']
   const AADHAAR = '2345 6789 0123'
-  const verifyButton = (dialog, name) => within(dialog).queryByRole('button', { name })
+  // A changed value is verified on its own once it is complete, a moment after the last key (a bank account number waits longer).
+  const settle = (ms = 400) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
   const setup = async (profile = PROFILE) => {
     api.getUpdateEligibility.mockResolvedValue({ allowed: true, reason: null })
     api.getVerificationServices.mockResolvedValue(SERVICES)
@@ -126,7 +127,7 @@ describe('verifying the details that were changed (FS TPI)', () => {
     return openEditor(profile)
   }
 
-  it('shows no Verify button, and asks for nothing, for details that were not changed', async () => {
+  it('has no Verify buttons, and checks nothing, for details that were not changed', async () => {
     const { dialog } = await setup()
     expect(within(dialog).queryAllByRole('button', { name: /^Verify/ })).toHaveLength(0)
     fireEvent.change(within(dialog).getByLabelText(/^City/), { target: { value: 'Mumbai' } })
@@ -142,9 +143,9 @@ describe('verifying the details that were changed (FS TPI)', () => {
     await act(async () => { fireEvent.submit(dialog) })
     expect(api.createUpdateRequest).not.toHaveBeenCalled()
     expect(within(dialog).getAllByRole('alert').map((a) => a.textContent.trim())).toContain('Verify the Aadhaar number before sending.')
-    await act(async () => { fireEvent.click(verifyButton(dialog, 'Verify Aadhaar number')) })
+    await settle()
     expect(api.verifyIdentity).toHaveBeenCalledWith('AADHAAR', '234567890123', expect.objectContaining({ pan: 'ABCDE1234F' }))
-    expect(within(dialog).getByText('Verified')).toBeTruthy()
+    expect(within(dialog).getByRole('img', { name: 'Verified' })).toBeTruthy()
     await act(async () => { fireEvent.submit(dialog) })
     expect(onSent).toHaveBeenCalled()
   })
@@ -153,7 +154,7 @@ describe('verifying the details that were changed (FS TPI)', () => {
     const { dialog } = await setup()
     api.verifyIdentity.mockResolvedValue({ verified: false, message: 'The IFSC does not match this bank account.' })
     fireEvent.change(within(dialog).getByLabelText(/^Account number/), { target: { value: '50200012345678' } })
-    await act(async () => { fireEvent.click(verifyButton(dialog, 'Verify Account number')) })
+    await settle(1200)
     expect(api.verifyIdentity).toHaveBeenCalledWith('BANK', '50200012345678', expect.objectContaining({ pan: 'ABCDE1234F', ifsc: 'HDFC0000001', account_holder_name: 'Osprey Ltd' }))
     expect(within(dialog).getByText('The IFSC does not match this bank account.')).toBeTruthy()
     await act(async () => { fireEvent.submit(dialog) })
@@ -164,11 +165,13 @@ describe('verifying the details that were changed (FS TPI)', () => {
     const { dialog } = await setup()
     const field = within(dialog).getByLabelText(/^Aadhaar number/)
     fireEvent.change(field, { target: { value: AADHAAR } })
-    await act(async () => { fireEvent.click(verifyButton(dialog, 'Verify Aadhaar number')) })
-    expect(within(dialog).getByText('Verified')).toBeTruthy()
+    await settle()
+    expect(within(dialog).getByRole('img', { name: 'Verified' })).toBeTruthy()
     fireEvent.change(field, { target: { value: '2345 6789 0124' } })
-    expect(within(dialog).queryByText('Verified')).toBeNull()
-    expect(verifyButton(dialog, 'Verify Aadhaar number')).toBeTruthy()
+    expect(within(dialog).queryByRole('img', { name: 'Verified' })).toBeNull()
+    await settle()
+    expect(api.verifyIdentity).toHaveBeenLastCalledWith('AADHAAR', '234567890124', expect.anything())
+    expect(within(dialog).getByRole('img', { name: 'Verified' })).toBeTruthy()
   })
 
   it('does not ask for a bank or Udyam check the server cannot make yet', async () => {

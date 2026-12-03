@@ -1951,7 +1951,7 @@ tfoot td {
 :is(.modal form, .vr-screen, .ld-modal) .field > span {
   font-size: var(--text-xs);
 }
-.vr-screen :is(.vr-inline .button.small, .vr-verified, .vr-code) {
+.vr-screen :is(.vr-inline .button.small, .vr-code) {
   min-height: var(--control-height-sm);
 }
 .vr-screen .vr-drop {

@@ -27,7 +27,6 @@ else the code of the customer's earlier sanctions) and the T024/T025 entities ar
 """
 import calendar
 import logging
-import os
 import re
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
@@ -187,11 +186,12 @@ def _application(row, pushback=None):
     return app
 
 
+DEFAULT_COMPANY_CODE = "9990"  # the company code of a new application; an existing application keeps its own (its sanction's)
+
+
 def _company_code(customer, existing):
-    code = (os.getenv("SAP_COMPANY_CODE") or "").strip() or next((r.get("CompanyCode") for r in existing if r.get("CompanyCode")), "")
-    if not code:
-        raise sap_client.SapError("NOT_SET_UP", NOT_SET_UP, 422)
-    return code
+    """The company code the application is written under: the one its existing rows carry (the sanction's), else the default."""
+    return next((r.get("CompanyCode") for r in existing if r.get("CompanyCode")), DEFAULT_COMPANY_CODE)
 
 
 DEFAULT_TENURE_MONTHS = 36  # the facility runs 36 months from its start date unless LAS's maker sets another end date

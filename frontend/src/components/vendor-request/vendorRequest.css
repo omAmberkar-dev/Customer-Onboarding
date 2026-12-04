@@ -7,1433 +7,1461 @@
  * Unlayered on purpose: these rules win over the Tailwind utilities of the shared inputs they restyle.
  */
 .vr-screen {
-  --vr-blue: var(--primary);
-  --vr-line: var(--border);
-  --vr-muted: var(--text-muted);
-  /* The tinted ground the white cards sit on, and the tint of each card's title bar (the portal's brand blue, soft). */
-  --vr-canvas: #f4f8fd;
-  --vr-head-tint: var(--surface-head, #edf4fc);
-  --vr-danger: var(--danger);
-  --vr-danger-soft: #fdf0ef;
-  --vr-danger-border: #f3c4bf;
-  --vr-warn: #e5a900;
-  --vr-warn-soft: #fff6db;
-  --vr-warn-border: #efd583;
-  --vr-warn-ink: #6b4e00;
-  --vr-green-soft: #e8f6ee;
-  --vr-green-ink: #146c43;
-  --vr-field-bg: #fff;
-  --vr-field-border: #a9b8cb;
-  --vr-field-border-hover: #7f95b0;
-  --vr-field-locked-bg: #e9edf3;
-  --vr-field-locked-border: #d5dde8;
-  --vr-flag: #c9362b;
-  --vr-veil: rgb(255 255 255 / 0.7);
-  --vr-amber-line: #f1e3b5;
-  --vr-amber-ink: #b07d00;
-  --vr-saved-warn: #9a6700;
-  --vr-note-line: #c9d6f2;
-  --vr-aside-bg: linear-gradient(180deg, #f4f8fd, #eef4fb);
-  --vr-track: #dbe6f3;
-  --vr-chip-neutral: #eef2f7;
-  --vr-remove-hover: #fdecea;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: 1840px;
-  margin: 0 auto;
-  border: 1px solid var(--vr-line);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  /* clip, not hidden: hidden would make this a scroll container and stop the footer sticking on phones. */
-  overflow: clip;
+    --vr-blue: var(--primary);
+    --vr-line: var(--border);
+    --vr-muted: var(--text-muted);
+    /* The tinted ground the white cards sit on, and the tint of each card's title bar (the portal's brand blue, soft). */
+    --vr-canvas: #f4f8fd;
+    --vr-head-tint: var(--surface-head, #edf4fc);
+    --vr-danger: var(--danger);
+    --vr-danger-soft: #fdf0ef;
+    --vr-danger-border: #f3c4bf;
+    --vr-warn: #e5a900;
+    --vr-warn-soft: #fff6db;
+    --vr-warn-border: #efd583;
+    --vr-warn-ink: #6b4e00;
+    --vr-green-soft: #e8f6ee;
+    --vr-green-ink: #146c43;
+    --vr-field-bg: #fff;
+    --vr-field-border: #a9b8cb;
+    --vr-field-border-hover: #7f95b0;
+    --vr-field-locked-bg: #e9edf3;
+    --vr-field-locked-border: #d5dde8;
+    --vr-flag: #c9362b;
+    --vr-veil: rgb(255 255 255 / 0.7);
+    --vr-amber-line: #f1e3b5;
+    --vr-amber-ink: #b07d00;
+    --vr-saved-warn: #9a6700;
+    --vr-note-line: #c9d6f2;
+    --vr-aside-bg: linear-gradient(180deg, #f4f8fd, #eef4fb);
+    --vr-track: #dbe6f3;
+    --vr-chip-neutral: #eef2f7;
+    --vr-remove-hover: #fdecea;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 1840px;
+    margin: 0 auto;
+    border: 1px solid var(--vr-line);
+    border-radius: var(--radius-xl);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    /* clip, not hidden: hidden would make this a scroll container and stop the footer sticking on phones. */
+    overflow: clip;
 }
 
 /* Header: the title and the step being filled in, the autosave state on the right. */
 .vr-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 4px 16px;
-  padding: 12px 22px 10px;
-  border-bottom: 1px solid var(--vr-line);
-  position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding: 12px 22px 10px;
+    border-bottom: 1px solid var(--vr-line);
+    position: relative;
 }
 .vr-head h1 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 800;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  color: var(--text);
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    color: var(--text);
 }
 .vr-head p {
-  margin: 2px 0 0;
-  font-size: 13px;
-  color: var(--vr-muted);
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--vr-muted);
 }
 .vr-head .vr-saved {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin: 6px 0 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--vr-green-ink);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: 6px 0 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--vr-green-ink);
 }
 .vr-head .vr-saved.warn {
-  color: var(--vr-saved-warn);
+    color: var(--vr-saved-warn);
 }
 
 /* Step indicator */
 .vr-steps-wrap {
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--vr-line);
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--vr-line);
 }
 .vr-steps {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 .vr-steps li {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--vr-muted);
-  white-space: nowrap;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--vr-muted);
+    white-space: nowrap;
 }
 .vr-steps li:not(:last-child) {
-  flex: 1;
+    flex: 1;
 }
 .vr-steps li:not(:last-child)::after {
-  content: "";
-  flex: 1;
-  min-width: 12px;
-  height: 1px;
-  margin: 0 4px;
-  background: var(--vr-line);
+    content: "";
+    flex: 1;
+    min-width: 12px;
+    height: 1px;
+    margin: 0 4px;
+    background: var(--vr-line);
 }
 .vr-steps li.done::after {
-  background: var(--vr-blue);
+    background: var(--vr-blue);
 }
 .vr-steps i {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-  background: var(--surface);
-  font-size: 12px;
-  font-style: normal;
-  font-weight: 700;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    flex: none;
+    border: 1px solid var(--border-strong);
+    border-radius: 50%;
+    background: var(--surface);
+    font-size: 12px;
+    font-style: normal;
+    font-weight: 700;
 }
 .vr-steps .active {
-  color: var(--text);
+    color: var(--text);
 }
 .vr-steps .active i,
 .vr-steps .done i {
-  border-color: var(--vr-blue);
-  background: var(--vr-blue);
-  color: #fff;
+    border-color: var(--vr-blue);
+    background: var(--vr-blue);
+    color: #fff;
 }
 /* A step with items still to correct: a red ring and dot. */
 .vr-steps .flagged i {
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--vr-danger);
+    box-shadow:
+        0 0 0 2px var(--surface),
+        0 0 0 4px var(--vr-danger);
 }
 .vr-steps .vr-step-flag {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--vr-danger);
+    width: 7px;
+    height: 7px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--vr-danger);
 }
 
 /* The form: a scrolling body of cards over a grey canvas, the actions underneath. */
 .vr-form {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
 }
 .vr-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 14px;
-  min-height: 0;
-  padding: 16px 20px 20px;
-  overflow-x: hidden;
-  overflow-y: auto;
-  background: var(--vr-canvas);
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    padding: 16px 20px 20px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    background: var(--vr-canvas);
 }
 
 /* A titled subsection of the form (no box, no bar: a heading over a rule). */
 .vr-section {
-  min-width: 0;
-  border: 1px solid var(--vr-line);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  box-shadow: var(--shadow-xs);
+    min-width: 0;
+    border: 1px solid var(--vr-line);
+    border-radius: var(--radius-xl);
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
 }
 .vr-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 52px;
-  padding: 9px 18px;
-  border-bottom: 1px solid var(--vr-line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 52px;
+    padding: 9px 18px;
+    border-bottom: 1px solid var(--vr-line);
 }
 .vr-section-head > div {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 14px;
-  min-width: 0;
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    min-width: 0;
 }
 /* The section's icon: a soft blue rounded square, as the DSA Portal's cards. */
 .vr-section-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-md);
-  background: var(--primary-soft);
-  color: var(--vr-blue);
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-md);
+    background: var(--primary-soft);
+    color: var(--vr-blue);
 }
 .vr-section-head h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 750;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  color: var(--text);
+    margin: 0;
+    font-size: 16px;
+    font-weight: 750;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    color: var(--text);
 }
 .vr-section-head p {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.4;
-  color: var(--vr-muted);
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--vr-muted);
 }
 .vr-section-head > :last-child:not(:first-child) {
-  flex-shrink: 0;
+    flex-shrink: 0;
 }
 .vr-section-body {
-  padding: 14px 18px 16px;
+    padding: 14px 18px 16px;
 }
 
 /* Fields: three even columns, two on a tablet, one on a phone. LAS's 16px between columns; rows a little closer
    than LAS's 8px, since the portal keeps each field's hint as a line under it rather than a tooltip. */
 .vr-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px 18px;
-  align-items: start;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 18px;
+    align-items: start;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
 }
 .vr-grid > .vr-span-2 {
-  grid-column: span 2;
+    grid-column: span 2;
 }
 .vr-grid > .vr-span-3 {
-  grid-column: span 3;
+    grid-column: span 3;
 }
 .vr-grid > .vr-span-4 {
-  grid-column: span 4;
+    grid-column: span 4;
 }
 .vr-grid > :not(.vr-field) {
-  grid-column: 1 / -1;
+    grid-column: 1 / -1;
 }
 .vr-fieldset {
-  transition: opacity 0.15s;
+    transition: opacity 0.15s;
 }
 .vr-dim {
-  opacity: 0.5;
+    opacity: 0.5;
 }
 
 /* A field (the shared Input / SelectMenu / PhoneInput / AadhaarInput, given className="vr-field"): its caption in
    LAS's style, sentence case on one line so the inputs of a row line up (a long one ends in "…", whole on hover). */
 .vr-field {
-  min-width: 0;
+    min-width: 0;
 }
 .vr-field > label {
-  margin-bottom: 4px;
-  overflow: hidden;
-  font-size: 12.5px;
-  font-weight: 650;
-  line-height: 18px;
-  text-overflow: ellipsis;
-  text-transform: none;
-  white-space: nowrap;
-  color: var(--text);
+    display: block; /* a label left inline (the Partners form's) sits in the parent's taller text line and shifts its box */
+    margin-bottom: 4px;
+    overflow: hidden;
+    font-size: 12.5px;
+    font-weight: 650;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    text-transform: none;
+    white-space: nowrap;
+    color: var(--text);
 }
 /* The required marker: red, as in the DSA Portal. */
 .vr-field > label > span[aria-hidden="true"] {
-  margin-left: 3px;
-  color: var(--vr-danger);
+    margin-left: 3px;
+    color: var(--vr-danger);
 }
 
 /* A field the maker or checker sent back: its caption turns red as well as its input. */
 .vr-field:has(.app-field--flagged) > label,
 .vr-field:has(.app-field--flagged) > label > span[aria-hidden="true"] {
-  color: var(--vr-danger);
+    color: var(--vr-danger);
 }
 /* The hint or message under a field (and the flag status line): 2px under the input, LAS's caption size. */
 .vr-field > p {
-  margin-top: 4px;
-  font-size: 12px;
-  line-height: 16px;
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 16px;
 }
 /* A message under a field: a red marker before the words. */
 .vr-field > p[id$="-error"]::before {
-  content: "!";
-  display: inline-grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: var(--vr-danger);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 800;
-  vertical-align: 1px;
+    content: "!";
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--vr-danger);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    vertical-align: 1px;
 }
 /* The state of a verified field, pinned inside the right edge of its box (components/vendor-request/VerifyControls.jsx): a spinner while the
    check runs, a green tick in a circle once it passes. It takes no room of its own, so the box keeps its width; the typed text stops
    short of it (.has-vmark) and, when it is longer than the box, scrolls along a single line (see the end of this block). Also used outside
    the request form (Edit details, the Demat / Bank dialog), where the form's --vr-* tokens are not defined: each falls back to the portal's own. */
 .has-vmark {
-  position: relative;
+    position: relative;
 }
 .has-vmark > input,
 .has-vmark input.app-field {
-  padding-right: 2.5rem;
+    padding-right: 2.5rem;
 }
 .vr-vmark {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  right: 0.7rem;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  pointer-events: none;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0.7rem;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    pointer-events: none;
 }
 /* Beside another control inside the box (the eye of the Aadhaar and account number fields): left of it. */
 .vr-vmark--shifted {
-  right: 2.7rem;
+    right: 2.7rem;
 }
 .has-vmark.has-vmark--shifted input.app-field {
-  padding-right: 4.6rem;
+    padding-right: 4.6rem;
 }
 .vr-vmark--verified {
-  color: var(--vr-green, #1a9a55);
+    color: var(--vr-green, #1a9a55);
 }
 .vr-vmark--unverified {
-  color: var(--vr-warn-ink, #b26a00);
+    color: var(--vr-warn-ink, #b26a00);
 }
 .vr-spinner {
-  display: block;
-  width: 16px;
-  height: 16px;
-  border: 2px solid var(--vr-field-border, #c5d5e5);
-  border-top-color: var(--vr-blue, var(--primary));
-  border-radius: 50%;
-  animation: vr-spin 0.7s linear infinite;
+    display: block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--vr-field-border, #c5d5e5);
+    border-top-color: var(--vr-blue, var(--primary));
+    border-radius: 50%;
+    animation: vr-spin 0.7s linear infinite;
 }
 @keyframes vr-spin {
-  to {
-    transform: rotate(360deg);
-  }
+    to {
+        transform: rotate(360deg);
+    }
 }
 @media (prefers-reduced-motion: reduce) {
-  .vr-spinner {
-    animation-duration: 1.6s;
-  }
+    .vr-spinner {
+        animation-duration: 1.6s;
+    }
 }
 /* A long entry stays on one line: the box does not grow or wrap, the text runs on to the right and is read by scrolling along it (type
    on, move the cursor, or scroll sideways). Nothing is cut with an ellipsis, so every character can be reached. */
 input.app-field {
-  overflow-x: auto;
-  text-overflow: clip;
-  white-space: nowrap;
+    overflow-x: auto;
+    text-overflow: clip;
+    white-space: nowrap;
 }
 
 /* Notes inside a card: the locked note (amber), the bank note (blue). */
 .vr-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 8px 12px;
-  border: 1px solid var(--vr-warn-border);
-  border-radius: var(--radius-sm);
-  background: var(--vr-warn-soft);
-  color: var(--vr-warn-ink);
-  font-size: 12.5px;
-  font-weight: 550;
-  line-height: 1.45;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border: 1px solid var(--vr-warn-border);
+    border-radius: var(--radius-sm);
+    background: var(--vr-warn-soft);
+    color: var(--vr-warn-ink);
+    font-size: 12.5px;
+    font-weight: 550;
+    line-height: 1.45;
 }
 .vr-note.info {
-  border-color: var(--vr-note-line);
-  background: var(--color-brand-50, #e8f1fc);
-  color: var(--primary-dark);
+    border-color: var(--vr-note-line);
+    background: var(--color-brand-50, #e8f1fc);
+    color: var(--primary-dark);
 }
 .vr-note svg {
-  flex: none;
-  margin-top: 1px;
+    flex: none;
+    margin-top: 1px;
 }
 
 /* Alerts above the cards (LAS .error / .notice). */
 .vr-alert {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 0;
-  padding: 9px 14px;
-  border: 1px solid var(--vr-danger-border);
-  border-left: 4px solid var(--vr-danger);
-  border-radius: var(--radius-md);
-  background: var(--vr-danger-soft);
-  color: var(--text);
-  font-size: 13px;
-  line-height: 1.45;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0;
+    padding: 9px 14px;
+    border: 1px solid var(--vr-danger-border);
+    border-left: 4px solid var(--vr-danger);
+    border-radius: var(--radius-md);
+    background: var(--vr-danger-soft);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.45;
 }
 .vr-alert svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--vr-danger);
+    flex: none;
+    margin-top: 2px;
+    color: var(--vr-danger);
 }
 
 /* Correction Required: the maker's / checker's remark and what they flagged (LAS .cq-return-note). */
 .vr-return {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 16px;
-  border: 1px solid var(--vr-warn-border);
-  border-left: 4px solid var(--vr-warn);
-  border-radius: var(--radius-lg);
-  background: var(--vr-warn-soft);
-  color: var(--text);
-  font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 16px;
+    border: 1px solid var(--vr-warn-border);
+    border-left: 4px solid var(--vr-warn);
+    border-radius: var(--radius-lg);
+    background: var(--vr-warn-soft);
+    color: var(--text);
+    font-size: 13px;
 }
 .vr-return-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 12px;
 }
 .vr-return h2 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 15px;
-  font-weight: 750;
-  color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 750;
+    color: var(--text);
 }
 .vr-return h2 svg {
-  color: var(--vr-amber-ink);
+    color: var(--vr-amber-ink);
 }
 .vr-return-meta {
-  font-size: 12px;
-  color: var(--vr-muted);
+    font-size: 12px;
+    color: var(--vr-muted);
 }
 .vr-return-remark {
-  margin: 0;
-  padding: 7px 12px;
-  border-radius: var(--radius-md);
-  background: var(--vr-veil);
-  line-height: 1.5;
+    margin: 0;
+    padding: 7px 12px;
+    border-radius: var(--radius-md);
+    background: var(--vr-veil);
+    line-height: 1.5;
 }
 .vr-return-remark b {
-  display: block;
-  font-size: 11px;
-  font-weight: 650;
-  color: var(--vr-muted);
+    display: block;
+    font-size: 11px;
+    font-weight: 650;
+    color: var(--vr-muted);
 }
 .vr-return-items {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 .vr-return-items li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
-  padding: 8px 6px 8px 12px;
-  border: 1px solid var(--vr-amber-line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  font-size: 12.5px;
-  line-height: 1.45;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+    padding: 8px 6px 8px 12px;
+    border: 1px solid var(--vr-amber-line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    font-size: 12.5px;
+    line-height: 1.45;
 }
 .vr-return-items li > svg {
-  flex: none;
-  margin-top: 2px;
+    flex: none;
+    margin-top: 2px;
 }
 .vr-return-items li.open > svg {
-  color: var(--vr-danger);
+    color: var(--vr-danger);
 }
 .vr-return-items li.done > svg {
-  color: var(--vr-green-ink);
+    color: var(--vr-green-ink);
 }
 .vr-return-items .vr-return-text {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 .vr-return-items .vr-return-text small {
-  display: block;
-  color: var(--vr-muted);
-  font-size: 12px;
+    display: block;
+    color: var(--vr-muted);
+    font-size: 12px;
 }
 .vr-return-go {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 3px;
-  min-height: 30px;
-  margin: -4px 0;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  color: var(--vr-blue);
-  font-size: 12.5px;
-  font-weight: 700;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 3px;
+    min-height: 30px;
+    margin: -4px 0;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    color: var(--vr-blue);
+    font-size: 12.5px;
+    font-weight: 700;
 }
 .vr-return-go:hover {
-  background: var(--surface-hover);
+    background: var(--surface-hover);
 }
 .vr-return-count {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--vr-warn-ink);
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--vr-warn-ink);
 }
 /* Earlier corrections: collapsed under one line. */
 .vr-history {
-  border-top: 1px solid var(--vr-amber-line);
-  padding-top: 6px;
+    border-top: 1px solid var(--vr-amber-line);
+    padding-top: 6px;
 }
 .vr-history summary {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--vr-warn-ink);
-  cursor: pointer;
-  list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--vr-warn-ink);
+    cursor: pointer;
+    list-style: none;
 }
 .vr-history summary::-webkit-details-marker {
-  display: none;
+    display: none;
 }
 .vr-history summary svg {
-  transition: transform 0.15s;
+    transition: transform 0.15s;
 }
 .vr-history[open] summary svg {
-  transform: rotate(90deg);
+    transform: rotate(90deg);
 }
 .vr-history ol {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
 }
 .vr-history ol > li {
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--vr-veil);
-  font-size: 12px;
-  line-height: 1.45;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--vr-veil);
+    font-size: 12px;
+    line-height: 1.45;
 }
 .vr-history ol > li > b {
-  display: block;
-  font-size: 11.5px;
+    display: block;
+    font-size: 11.5px;
 }
 .vr-history ol > li > span {
-  display: block;
-  color: var(--vr-muted);
+    display: block;
+    color: var(--vr-muted);
 }
 .vr-history ul {
-  margin: 2px 0 0;
-  padding-left: 16px;
+    margin: 2px 0 0;
+    padding-left: 16px;
 }
 
 /* Footer of the step: Save draft on the left, Back and Continue on the right. Sticks to the bottom of the screen
    while the page scrolls (phones, short windows); with the body scrolling inside, it simply sits under it. */
 .vr-foot {
-  position: sticky;
-  bottom: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 22px;
-  border-top: 1px solid var(--vr-line);
-  background: var(--surface);
-  box-shadow: 0 -4px 14px rgb(11 55 104 / 0.07);
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 22px;
+    border-top: 1px solid var(--vr-line);
+    background: var(--surface);
+    box-shadow: 0 -4px 14px rgb(11 55 104 / 0.07);
 }
 .vr-foot-actions,
 .vr-actions {
-  display: flex;
-  gap: 12px;
+    display: flex;
+    gap: 12px;
 }
-.vr-foot-actions { margin-left: auto; }
+.vr-foot-actions {
+    margin-left: auto;
+}
 /* LAS .button: one height with the inputs, 14px sides. */
 .vr-btn {
-  min-height: var(--vr-control-h, 38px);
-  gap: 7px;
-  padding: 0 18px;
-  border-radius: var(--radius-md);
-  font-size: 13.5px;
-  font-weight: 650;
-  line-height: 1;
-  box-shadow: none;
+    min-height: var(--vr-control-h, 38px);
+    gap: 7px;
+    padding: 0 18px;
+    border-radius: var(--radius-md);
+    font-size: 13.5px;
+    font-weight: 650;
+    line-height: 1;
+    box-shadow: none;
 }
 .vr-btn svg {
-  width: 16px;
-  height: 16px;
+    width: 16px;
+    height: 16px;
 }
 
 /* Review: label / value groups, three to a row. */
 .vr-edit {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 0 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 12.5px;
-  font-weight: 600;
-  transition: border-color 0.15s, color 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 30px;
+    padding: 0 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 600;
+    transition:
+        border-color 0.15s,
+        color 0.15s;
 }
 .vr-edit:hover {
-  border-color: var(--vr-blue);
-  color: var(--vr-blue);
+    border-color: var(--vr-blue);
+    color: var(--vr-blue);
 }
 .vr-review {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px 18px;
-  margin: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 18px;
+    margin: 0;
 }
 .vr-review dt {
-  margin-bottom: 2px;
-  font-size: 12px;
-  color: var(--vr-muted);
+    margin-bottom: 2px;
+    font-size: 12px;
+    color: var(--vr-muted);
 }
 .vr-review dd {
-  margin: 0;
-  font-size: 13.5px;
-  font-weight: 550;
-  overflow-wrap: anywhere;
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 550;
+    overflow-wrap: anywhere;
 }
 .vr-review .wide {
-  grid-column: span 2;
+    grid-column: span 2;
 }
 /* A value sent back for correction and not yet dealt with. */
 .vr-review .flagged dt {
-  font-weight: 650;
-  color: var(--vr-danger);
+    font-weight: 650;
+    color: var(--vr-danger);
 }
 .vr-review .flagged dd {
-  color: var(--vr-danger);
+    color: var(--vr-danger);
 }
 .vr-review-docs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
-  gap: 10px 16px;
-  margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: 10px 16px;
+    margin: 0;
 }
 .vr-declare {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
 }
 /* The two declarations as a list, one under the other. */
 .vr-declare-checks {
-  display: grid;
-  flex: 0 1 auto;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  max-width: 100%;
+    display: grid;
+    flex: 0 1 auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    max-width: 100%;
 }
 /* Each declaration's box is as wide as its own text (not stretched across the card); the Back / Send buttons stay where they were. */
 .vr-declare-checks > div {
-  width: fit-content;
-  max-width: 100%;
+    width: fit-content;
+    max-width: 100%;
 }
 
 /* Supporting documents, compact: as many to a row as fit, a slim drop zone. */
 .vr-docs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: 16px;
 }
 
 /* Terms dialog (LAS Modal: head, scrolling body, foot). */
 .vr-modal-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 18px 24px;
-  border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--border);
 }
 .vr-modal-head h2 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--text);
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
 }
 .vr-modal-head p {
-  margin: 4px 0 0;
-  font-size: 13.5px;
-  color: var(--text-muted);
+    margin: 4px 0 0;
+    font-size: 13.5px;
+    color: var(--text-muted);
 }
 .vr-modal-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 24px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-subtle);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 24px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-subtle);
 }
 .vr-modal-foot small {
-  font-size: 13px;
-  color: var(--text-muted);
+    font-size: 13px;
+    color: var(--text-muted);
 }
 
 /* Controls: 44px tall, 10px corners, 14px type (the DSA Portal's inputs). Inputs, pick lists, the phone code, Verify and
    the footer buttons all share this one height; a touch screen gets a little more. */
 .vr-screen {
-  --vr-control-h: 38px;
+    --vr-control-h: 38px;
 }
 @media (pointer: coarse) {
-  .vr-screen {
-    --vr-control-h: 42px;
-  }
+    .vr-screen {
+        --vr-control-h: 42px;
+    }
 }
 .vr-screen .app-field {
-  min-height: var(--vr-control-h, 38px);
-  padding-top: 8px;
-  padding-bottom: 8px;
-  padding-left: 12px;
-  border-radius: var(--radius-md);
-  font-size: 13.5px;
-  line-height: 20px;
+    min-height: var(--vr-control-h, 38px);
+    padding-top: 8px;
+    padding-bottom: 8px;
+    padding-left: 12px;
+    border-radius: var(--radius-md);
+    font-size: 13.5px;
+    line-height: 20px;
 }
 /* Every control on this screen (text inputs, dropdown buttons, phone and Aadhaar inputs; Customer, Address, Bank and Review steps alike) sits
    in the same visible box. Locked, read-only, flagged and invalid fields override it below. */
 .vr-screen .app-field {
-  border: 1px solid var(--vr-field-border);
-  background-color: var(--vr-field-bg);
+    border: 1px solid var(--vr-field-border);
+    background-color: var(--vr-field-bg);
 }
 .vr-screen .app-field:hover {
-  border-color: var(--vr-field-border-hover);
-  background-color: var(--vr-field-bg);
+    border-color: var(--vr-field-border-hover);
+    background-color: var(--vr-field-bg);
 }
 .vr-screen .app-field:focus {
-  border-color: var(--primary);
-  background-color: var(--vr-field-bg);
+    border-color: var(--primary);
+    background-color: var(--vr-field-bg);
 }
 .vr-screen .app-field:disabled,
 .vr-screen .app-field[readonly],
 .vr-screen .app-field--locked {
-  border-color: var(--vr-field-locked-border);
-  background-color: var(--vr-field-locked-bg);
-  color: var(--text-muted);
+    border-color: var(--vr-field-locked-border);
+    background-color: var(--vr-field-locked-bg);
+    color: var(--text-muted);
 }
 .vr-screen .app-field--flagged,
 .vr-screen .app-field[aria-invalid="true"] {
-  border-color: var(--vr-flag);
+    border-color: var(--vr-flag);
 }
 /* Focus: the blue border and ring. */
-.vr-screen .app-field:focus:not([aria-invalid="true"], .app-field--flagged, .app-field--locked) {
-  box-shadow: 0 0 0 4px var(--focus);
+.vr-screen
+    .app-field:focus:not(
+        [aria-invalid="true"],
+        .app-field--flagged,
+        .app-field--locked
+    ) {
+    box-shadow: 0 0 0 4px var(--focus);
 }
 /* The eye inside the Aadhaar and account number inputs. */
 .vr-screen .vr-field .relative > button,
 .vr-screen .vr-field .interactive-icon {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  min-height: 28px;
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    min-height: 28px;
 }
 /* Supporting documents: the drop zone at the screen's control height, the file rows with room to breathe. */
 .vr-screen .vr-docs > [id^="doc-"] > button {
-  min-height: var(--vr-control-h, 44px);
+    min-height: var(--vr-control-h, 44px);
 }
 .vr-screen .vr-docs > [id^="doc-"] > div:first-child {
-  margin-bottom: 8px;
+    margin-bottom: 8px;
 }
 .vr-screen .vr-docs > [id^="doc-"] > ul {
-  margin-bottom: 8px;
-  gap: 8px;
+    margin-bottom: 8px;
+    gap: 8px;
 }
 .vr-screen .vr-docs > [id^="doc-"] > ul > li {
-  padding-top: 8px;
-  padding-bottom: 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
 }
 /* Declarations (the shared Checkbox). */
 .vr-screen .vr-declare-checks label {
-  min-height: 0;
-  padding: 9px 12px;
+    min-height: 0;
+    padding: 9px 12px;
 }
 .vr-screen .vr-declare-checks label > span {
-  font-size: 13px;
-  line-height: 1.5;
+    font-size: 13px;
+    line-height: 1.5;
 }
 .vr-screen .vr-declare-checks input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  margin-top: 2px;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
 }
 
 @media (max-width: 1180px) {
-  .vr-review {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+    .vr-review {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
 }
 @media (max-width: 900px) {
-  .vr-review {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+    .vr-review {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 @media (max-width: 1180px) {
-  .vr-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+    .vr-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
 }
 @media (max-width: 900px) {
-  .vr-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+    .vr-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 @media (max-width: 720px) {
-  .vr-steps li span {
-    display: none;
-  }
-  /* On a phone only the current step keeps its name. */
-  .vr-steps li.active span {
-    display: inline;
-  }
-  /* The review keeps two values to a row on a phone (LAS goes to one): half the scrolling. */
-  .vr-declare-checks {
-    grid-template-columns: minmax(0, 1fr);
-  }
+    .vr-steps li span {
+        display: none;
+    }
+    /* On a phone only the current step keeps its name. */
+    .vr-steps li.active span {
+        display: inline;
+    }
+    /* The review keeps two values to a row on a phone (LAS goes to one): half the scrolling. */
+    .vr-declare-checks {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 @media (max-width: 560px) {
-  .vr-screen {
-    border-radius: var(--radius-md);
-  }
-  .vr-head,
-  .vr-steps-wrap {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
-  .vr-body {
-    padding: 14px;
-  }
-  .vr-section-head,
-  .vr-section-body {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
-  .vr-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .vr-grid > .vr-span-2 {
-    grid-column: auto;
-  }
-  .vr-foot {
-    padding: 12px 16px;
-  }
-  .vr-btn {
-    padding: 0 16px;
-  }
-  .vr-hide-xs {
-    display: none;
-  }
-  .vr-actions {
-    width: 100%;
-  }
-  .vr-actions > * {
-    flex: 1;
-  }
+    .vr-screen {
+        border-radius: var(--radius-md);
+    }
+    .vr-head,
+    .vr-steps-wrap {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+    .vr-body {
+        padding: 14px;
+    }
+    .vr-section-head,
+    .vr-section-body {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+    .vr-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .vr-grid > .vr-span-2 {
+        grid-column: auto;
+    }
+    .vr-foot {
+        padding: 12px 16px;
+    }
+    .vr-btn {
+        padding: 0 16px;
+    }
+    .vr-hide-xs {
+        display: none;
+    }
+    .vr-actions {
+        width: 100%;
+    }
+    .vr-actions > * {
+        flex: 1;
+    }
 }
 
 /* The step and its progress panel (StepAside): the DSA Portal's "Application Progress", the steps stacked and joined by
    a line, on the left of the cards. Below 1100px the panel gives way to the horizontal step bar above the form. */
 .vr-layout {
-  display: flex;
-  flex: 1;
-  min-height: 0;
+    display: flex;
+    flex: 1;
+    min-height: 0;
 }
 /* Pin the request screen to the window: its wrapper takes the space left in the page (a definite size), so the screen and
    the form inside it cannot grow with their content. Only the form body scrolls; the illustration column stays put. */
 .vendor-workspace:has(> .vr-screen) {
-  flex: 1 1 0;
-  min-height: 0;
-  height: auto;
-  overflow: hidden;
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    overflow: hidden;
 }
 .vr-screen {
-  height: 100%;
-  min-height: 0;
+    height: 100%;
+    min-height: 0;
 }
 /* The form still scrolls (wheel, trackpad, touch, keyboard) when the step is taller than the window; only its scrollbar is hidden. */
 .vr-body,
 .vr-aside {
-  scrollbar-width: none;
+    scrollbar-width: none;
 }
 .vr-body::-webkit-scrollbar,
 .vr-aside::-webkit-scrollbar {
-  display: none;
+    display: none;
 }
 .vr-art {
-  z-index: 0;
+    z-index: 0;
 }
 .vr-layout > .vr-form {
-  z-index: 1;
+    z-index: 1;
 }
 .vr-layout > .vr-form {
-  min-width: 0;
-  /* Above the decorative illustration column (z-index 0), so no field can sit under it. */
-  position: relative;
-  z-index: 1;
+    min-width: 0;
+    /* Above the decorative illustration column (z-index 0), so no field can sit under it. */
+    position: relative;
+    z-index: 1;
 }
 /* The Corporate Memphis office illustration: a narrow decorative column on the right of the form, on desktop only. It takes
    no pointer events and is laid out as its own flex column, so it never shifts or covers a field. */
 .vr-art {
-  display: none;
-  flex: 0 0 18%;
-  min-width: 170px;
-  max-width: 250px;
-  /* Container B: stationary. Its own column outside the form's scrolling area, so it does not move when the form scrolls. */
-  position: relative;
-  align-self: stretch;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  /* The cutout stands on the bottom of the column, over the form's own canvas (no panel, no backdrop of its own). */
-  align-items: flex-end;
-  background: transparent;
-  /* Folds away on the documents step: the column's width eases to nothing, and the picture fades. */
-  transition: flex-basis 0.38s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    display: none;
+    flex: 0 0 18%;
+    min-width: 170px;
+    max-width: 250px;
+    /* Container B: stationary. Its own column outside the form's scrolling area, so it does not move when the form scrolls. */
+    position: relative;
+    align-self: stretch;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    /* The cutout stands on the bottom of the column, over the form's own canvas (no panel, no backdrop of its own). */
+    align-items: flex-end;
+    background: transparent;
+    /* Folds away on the documents step: the column's width eases to nothing, and the picture fades. */
+    transition:
+        flex-basis 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        min-width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.25s ease;
 }
 .vr-art.is-collapsed {
-  flex-basis: 0;
-  min-width: 0;
-  opacity: 0;
+    flex-basis: 0;
+    min-width: 0;
+    opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .vr-art { transition: none; }
+    .vr-art {
+        transition: none;
+    }
 }
 .vr-art img {
-  display: block;
-  width: 100%;
-  height: auto;
-  /* The picture keeps its width while the column narrows, so it is cut off rather than squeezed. */
-  min-width: 170px;
-  max-height: 100%;
-  object-fit: contain;
-  object-position: bottom;
-  user-select: none;
+    display: block;
+    width: 100%;
+    height: auto;
+    /* The picture keeps its width while the column narrows, so it is cut off rather than squeezed. */
+    min-width: 170px;
+    max-height: 100%;
+    object-fit: contain;
+    object-position: bottom;
+    user-select: none;
 }
 @media (min-width: 1101px) {
-  .vr-art {
-    display: flex;
-  }
+    .vr-art {
+        display: flex;
+    }
 }
 .vr-aside {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  /* The tracker is its own layer (z-index 0); the form sits above it (z-index 1) and takes the room the narrower tracker frees. */
-  position: relative;
-  z-index: 0;
-  width: 232px;
-  padding: 16px 12px;
-  overflow-y: auto;
-  border-right: 1px solid var(--vr-line);
-  background: var(--vr-aside-bg);
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    /* The tracker is its own layer (z-index 0); the form sits above it (z-index 1) and takes the room the narrower tracker frees. */
+    position: relative;
+    z-index: 0;
+    width: 232px;
+    padding: 16px 12px;
+    overflow-y: auto;
+    border-right: 1px solid var(--vr-line);
+    background: var(--vr-aside-bg);
 }
 /* The thin progress bar under the page header; its percentage appears on hover or focus. */
 .vr-progress {
-  position: absolute;
-  inset: auto 0 0;
-  z-index: 3;
-  height: 3px;
-  background: var(--vr-track);
-  cursor: default;
-  outline: none;
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 3;
+    height: 3px;
+    background: var(--vr-track);
+    cursor: default;
+    outline: none;
 }
 .vr-progress i {
-  display: block;
-  height: 100%;
-  background: var(--vr-blue);
-  transition: width 0.3s;
+    display: block;
+    height: 100%;
+    background: var(--vr-blue);
+    transition: width 0.3s;
 }
 .vr-progress::after {
-  content: attr(data-percent);
-  position: absolute;
-  top: 8px;
-  left: min(var(--vr-progress, 50%), calc(100% - 44px));
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--text);
-  color: var(--surface);
-  font-size: 11px;
-  font-weight: 650;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.12s;
-  z-index: 5;
+    content: attr(data-percent);
+    position: absolute;
+    top: 8px;
+    left: min(var(--vr-progress, 50%), calc(100% - 44px));
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--text);
+    color: var(--surface);
+    font-size: 11px;
+    font-weight: 650;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s;
+    z-index: 5;
 }
 .vr-progress:hover::after,
-.vr-progress:focus-visible::after { opacity: 1; }
+.vr-progress:focus-visible::after {
+    opacity: 1;
+}
 .vr-aside-steps {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 .vr-aside-steps > li {
-  position: relative;
-  display: block;
-  padding: 7px 9px;
-  border-radius: var(--radius-lg);
-  color: var(--vr-muted);
+    position: relative;
+    display: block;
+    padding: 7px 9px;
+    border-radius: var(--radius-lg);
+    color: var(--vr-muted);
 }
 .vr-aside-steps > li:not(:last-child) {
-  margin-bottom: 10px;
+    margin-bottom: 10px;
 }
 .vr-aside-steps > li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  left: 24px;
-  top: 100%;
-  width: 2px;
-  height: 10px;
-  background: var(--vr-line);
+    content: "";
+    position: absolute;
+    left: 24px;
+    top: 100%;
+    width: 2px;
+    height: 10px;
+    background: var(--vr-line);
 }
 .vr-aside-steps > li.done:not(:last-child)::after {
-  background: var(--vr-blue);
+    background: var(--vr-blue);
 }
 .vr-aside-steps > li.active {
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  color: var(--text);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    color: var(--text);
 }
 .vr-aside-steps i {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-  background: var(--surface);
-  font-size: 13px;
-  font-style: normal;
-  font-weight: 700;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    flex: none;
+    border: 1px solid var(--border-strong);
+    border-radius: 50%;
+    background: var(--surface);
+    font-size: 13px;
+    font-style: normal;
+    font-weight: 700;
 }
 .vr-aside-steps .active i {
-  border-color: var(--vr-blue);
-  background: var(--vr-blue);
-  color: #fff;
-  box-shadow: 0 0 0 4px var(--focus);
+    border-color: var(--vr-blue);
+    background: var(--vr-blue);
+    color: #fff;
+    box-shadow: 0 0 0 4px var(--focus);
 }
 .vr-aside-steps .done i {
-  border-color: var(--vr-blue);
-  background: var(--primary-soft);
-  color: var(--vr-blue);
+    border-color: var(--vr-blue);
+    background: var(--primary-soft);
+    color: var(--vr-blue);
 }
 .vr-aside-steps .flagged i {
-  border-color: var(--vr-danger);
+    border-color: var(--vr-danger);
 }
 .vr-aside-steps strong {
-  display: block;
-  font-size: 13.5px;
-  font-weight: 700;
-  line-height: 1.25;
-  color: var(--text);
+    display: block;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--text);
 }
 .vr-aside-steps small {
-  display: block;
-  margin-top: 1px;
-  font-size: 11.5px;
-  color: var(--vr-muted);
+    display: block;
+    margin-top: 1px;
+    font-size: 11.5px;
+    color: var(--vr-muted);
 }
 .vr-aside-steps .active small {
-  color: var(--vr-blue);
-  font-weight: 600;
+    color: var(--vr-blue);
+    font-weight: 600;
 }
 .vr-aside-steps .flagged small {
-  color: var(--vr-danger);
-  font-weight: 600;
+    color: var(--vr-danger);
+    font-weight: 600;
 }
 /* The sections of a step, listed under it: a line from the step's circle down to each, a tick when ready, a ring when still to fill. */
 .vr-aside-steps > li > .vr-step-btn {
-  gap: 10px;
+    gap: 10px;
 }
 .vr-aside-sections {
-  margin: 8px 0 2px 12px;
-  padding: 0 0 0 8px;
-  border-left: 2px solid var(--vr-line);
-  list-style: none;
+    margin: 8px 0 2px 12px;
+    padding: 0 0 0 8px;
+    border-left: 2px solid var(--vr-line);
+    list-style: none;
 }
 .vr-aside-steps .done > .vr-aside-sections {
-  border-left-color: var(--vr-blue);
+    border-left-color: var(--vr-blue);
 }
 .vr-aside-sections > li + li {
-  margin-top: 4px;
+    margin-top: 4px;
 }
 /* A section is a row of its own: the tick or ring, then the title with its status under it, so a long title never runs into the status. */
 .vr-aside-sections button {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr);
-  column-gap: 9px;
-  align-items: start;
-  width: 100%;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: none;
-  font: inherit;
-  text-align: left;
-  color: var(--vr-muted);
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    column-gap: 9px;
+    align-items: start;
+    width: 100%;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    font: inherit;
+    text-align: left;
+    color: var(--vr-muted);
 }
 .vr-aside-sections button:not(:disabled) {
-  color: var(--text);
+    color: var(--text);
 }
 .vr-aside-sections button:not(:disabled):hover {
-  background: var(--primary-soft);
+    background: var(--primary-soft);
 }
 .vr-aside-sections button:disabled {
-  cursor: default;
+    cursor: default;
 }
 .vr-aside-sections svg {
-  grid-row: 1 / span 2;
-  margin-top: 1px;
-  color: var(--text-muted);
+    grid-row: 1 / span 2;
+    margin-top: 1px;
+    color: var(--text-muted);
 }
 .vr-aside-sections span {
-  grid-column: 2;
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 1.3;
-  overflow-wrap: break-word;
+    grid-column: 2;
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.3;
+    overflow-wrap: break-word;
 }
 .vr-aside-sections em {
-  grid-column: 2;
-  margin-top: 1px;
-  font-size: 11.5px;
-  font-style: normal;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--vr-muted);
+    grid-column: 2;
+    margin-top: 1px;
+    font-size: 11.5px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--vr-muted);
 }
 .vr-aside-sections .is-complete svg,
 .vr-aside-sections .is-added svg,
 .vr-aside-sections .is-complete em,
 .vr-aside-sections .is-added em {
-  color: var(--vr-green-ink);
+    color: var(--vr-green-ink);
 }
 .vr-aside-sections .is-incomplete svg,
 .vr-aside-sections .is-incomplete em {
-  color: var(--vr-warn-ink);
+    color: var(--vr-warn-ink);
 }
 .vr-aside-fields {
-  list-style: none;
-  margin: 0 0 4px 12px;
-  padding: 0 0 0 8px;
-  border-left: 1px solid var(--vr-line, #d9e2ec);
+    list-style: none;
+    margin: 0 0 4px 12px;
+    padding: 0 0 0 8px;
+    border-left: 1px solid var(--vr-line, #d9e2ec);
 }
 .vr-aside-fields li {
-  display: flex;
-  align-items: flex-start;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  gap: 6px;
-  font-size: 11.5px;
-  line-height: 1.7;
-  color: var(--vr-muted);
+    display: flex;
+    align-items: flex-start;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    gap: 6px;
+    font-size: 11.5px;
+    line-height: 1.7;
+    color: var(--vr-muted);
 }
-.vr-aside-fields li.is-done { color: #15803d; }
-.vr-aside-fields li { align-items: center; overflow-wrap: normal; }
-.vr-aside-fields li svg { flex: none; }
+.vr-aside-fields li.is-done {
+    color: #15803d;
+}
+.vr-aside-fields li {
+    align-items: center;
+    overflow-wrap: normal;
+}
+.vr-aside-fields li svg {
+    flex: none;
+}
 .vr-aside-fields li span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11.5px;
-  font-weight: 500;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    font-weight: 500;
 }
-.vr-aside-sections li.is-merged > .vr-aside-fields { margin-left: 2px; }
+.vr-aside-sections li.is-merged > .vr-aside-fields {
+    margin-left: 2px;
+}
 @media (min-width: 1101px) {
-  .vr-steps-wrap {
-    display: none;
-  }
+    .vr-steps-wrap {
+        display: none;
+    }
 }
 @media (max-width: 1100px) {
-  .vr-aside {
-    display: none;
-  }
+    .vr-aside {
+        display: none;
+    }
 }
 
 /* Supporting documents: the list of types and the upload panel on the left, the chosen document's preview on the right. */
 .vr-docs-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: stretch;
-  /* Fills the space the step has: the step itself does not scroll (like the progress panel), only the list of types does. */
-  flex: 1;
-  min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
+    /* Fills the space the step has: the step itself does not scroll (like the progress panel), only the list of types does. */
+    flex: 1;
+    min-height: 0;
 }
 .vr-docs-left {
-  overflow: hidden;
+    overflow: hidden;
 }
 .vr-docs-right {
-  overflow: hidden;
+    overflow: hidden;
 }
 /* The documents step is pinned to the window: its stack, section and body hand their height down to the split. */
 .vr-body:has(.vr-docs-split) {
-  overflow-y: hidden;
+    overflow-y: hidden;
 }
 .vr-body:has(.vr-docs-split) > .vr-stack,
 .vr-body:has(.vr-docs-split) #supporting-documents,
 .vr-body:has(.vr-docs-split) #supporting-documents-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
 }
 /* Only the list of types scrolls; its heading row stays. */
 .vr-body:has(.vr-docs-split) .vr-doctable {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
 }
 .vr-body:has(.vr-docs-split) .vr-doctable-head {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--surface);
 }
 .vr-docs-left,
 .vr-docs-right {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
 }
 .vr-docs-right {
-  padding: 12px;
-  border: 1px solid var(--vr-line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-xs);
+    padding: 12px;
+    border: 1px solid var(--vr-line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
 }
 .vr-docview-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
 }
 .vr-doctable {
-  overflow: hidden;
-  border: 1px solid var(--vr-line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+    overflow: hidden;
+    border: 1px solid var(--vr-line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
 }
 .vr-doctable-head,
 .vr-docrow {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 96px;
-  align-items: center;
-  gap: 10px;
-  padding: 0 14px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 96px;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
 }
 .vr-doctable-head {
-  min-height: 34px;
-  border-bottom: 1px solid var(--vr-line);
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--vr-muted);
+    min-height: 34px;
+    border-bottom: 1px solid var(--vr-line);
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--vr-muted);
 }
 .vr-docrow {
-  min-height: 42px;
-  border-bottom: 1px solid var(--divider);
-  border-left: 3px solid transparent;
-  font-size: 13px;
-  cursor: pointer;
-  transition: background-color 0.12s;
+    min-height: 42px;
+    border-bottom: 1px solid var(--divider);
+    border-left: 3px solid transparent;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background-color 0.12s;
 }
 .vr-docgroup {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--divider);
-  background: var(--surface-hover);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--divider);
+    background: var(--surface-hover);
 }
 .vr-docgroup-title {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--vr-blue);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--vr-blue);
 }
 .vr-docgroup-note {
-  font-size: 11.5px;
-  color: var(--vr-muted);
+    font-size: 11.5px;
+    color: var(--vr-muted);
 }
 .vr-docrow:last-child {
-  border-bottom: 0;
+    border-bottom: 0;
 }
 .vr-docrow:hover {
-  background: var(--surface-hover);
+    background: var(--surface-hover);
 }
 .vr-docrow.active {
-  border-left-color: var(--vr-blue);
-  background: var(--primary-soft);
+    border-left-color: var(--vr-blue);
+    background: var(--primary-soft);
 }
 .vr-docrow[data-flagged] {
-  border-left-color: var(--vr-danger);
+    border-left-color: var(--vr-danger);
 }
 .vr-docrow:focus-visible {
-  outline-offset: -2px;
+    outline-offset: -2px;
 }
 .vr-docrow-type {
-  overflow: hidden;
-  font-weight: 650;
-  color: var(--text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+    overflow: hidden;
+    font-weight: 650;
+    color: var(--text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .vr-docrow-type b {
-  color: var(--vr-danger);
+    color: var(--vr-danger);
 }
 .vr-docrow-info {
-  display: inline-block;
-  margin-left: 5px;
-  vertical-align: -2px;
-  color: var(--vr-muted);
-  cursor: help;
+    display: inline-block;
+    margin-left: 5px;
+    vertical-align: -2px;
+    color: var(--vr-muted);
+    cursor: help;
 }
 .vr-docrow-info:hover {
-  color: var(--vr-blue);
+    color: var(--vr-blue);
 }
 .vr-docrow-file {
-  overflow: hidden;
-  color: var(--vr-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+    overflow: hidden;
+    color: var(--vr-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .vr-docstatus {
-  display: inline-block;
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-style: normal;
-  font-weight: 650;
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-style: normal;
+    font-weight: 650;
 }
 .vr-docpanel {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px;
-  border: 1px solid var(--vr-line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px;
+    border: 1px solid var(--vr-line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
 }
 .vr-docpanel-label {
-  font-size: 12.5px;
-  font-weight: 650;
-  color: var(--text);
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--text);
 }
 @media (max-width: 1000px) {
-  .vr-docs-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  /* On a narrow screen the step is one normal column again, and the page scrolls. */
-  .vr-body:has(.vr-docs-split) {
-    overflow-y: auto;
-  }
-  .vr-body:has(.vr-docs-split) .vr-doctable {
-    overflow: visible;
-  }
-  .vr-docs-left {
-    overflow: visible;
-  }
-  .vr-docs-right {
-    min-height: 420px;
-  }
+    .vr-docs-split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    /* On a narrow screen the step is one normal column again, and the page scrolls. */
+    .vr-body:has(.vr-docs-split) {
+        overflow-y: auto;
+    }
+    .vr-body:has(.vr-docs-split) .vr-doctable {
+        overflow: visible;
+    }
+    .vr-docs-left {
+        overflow: visible;
+    }
+    .vr-docs-right {
+        min-height: 420px;
+    }
 }
 
 /* A step in either step list is a button: it looks like the plain row it replaces. */
 .vr-step-btn {
-  display: flex;
-  align-items: center;
-  gap: inherit;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
+    display: flex;
+    align-items: center;
+    gap: inherit;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
 }
 .vr-steps .vr-step-btn {
-  width: auto;
-  gap: 8px;
+    width: auto;
+    gap: 8px;
 }
 .vr-step-btn:disabled {
-  cursor: default;
+    cursor: default;
 }
 .vr-step-btn:not(:disabled):hover strong,
 .vr-step-btn:not(:disabled):hover span {
-  color: var(--vr-blue);
+    color: var(--vr-blue);
 }
 
 /* One screen, no scrolling (2026-11-20): on a desktop the workspace is already the height of the window, so the step is made to fit
@@ -1441,393 +1469,436 @@ input.app-field {
    Nothing is hidden that the customer needs: errors, alerts and notes keep their room. A very short window still scrolls the body
    rather than cut a field off. Phones and tablets keep the layout above. */
 @media (min-width: 1101px) {
-  .vr-screen {
-    --vr-control-h: 34px;
-  }
-  .vr-head {
-    padding: 8px 18px 6px;
-  }
-  .vr-head h1 {
-    font-size: 17px;
-    line-height: 1.25;
-  }
-  .vr-head p {
-    margin-top: 0;
-    font-size: 12px;
-  }
-  .vr-head .vr-saved {
-    margin-top: 2px;
-    font-size: 12px;
-  }
-  .vr-aside {
-    width: 232px;
-    padding: 12px 10px;
-  }
-  .vr-body {
-    gap: 8px;
-    padding: 10px 14px 12px;
-  }
-  .vr-section-head {
-    min-height: 34px;
-    padding: 4px 14px;
-  }
-  .vr-section-icon {
-    width: 24px;
-    height: 24px;
-  }
-  .vr-section-head h2 {
-    font-size: 14px;
-  }
-  .vr-section-head p {
-    display: none;
-  }
-  .vr-section-body {
-    padding: 8px 14px 10px;
-  }
-  .vr-grid {
-    gap: 6px 14px;
-  }
-  .vr-field > label {
-    margin-bottom: 2px;
-    font-size: 12px;
-    line-height: 16px;
-  }
-  .vr-screen .app-field {
-    padding-top: 5px;
-    padding-bottom: 5px;
-    font-size: 13px;
-    line-height: 20px;
-  }
-  .vr-foot {
-    padding: 6px 18px;
-  }
+    .vr-screen {
+        --vr-control-h: 34px;
+    }
+    .vr-head {
+        padding: 8px 18px 6px;
+    }
+    .vr-head h1 {
+        font-size: 17px;
+        line-height: 1.25;
+    }
+    .vr-head p {
+        margin-top: 0;
+        font-size: 12px;
+    }
+    .vr-head .vr-saved {
+        margin-top: 2px;
+        font-size: 12px;
+    }
+    .vr-aside {
+        width: 232px;
+        padding: 12px 10px;
+    }
+    .vr-body {
+        gap: 8px;
+        padding: 10px 14px 12px;
+    }
+    .vr-section-head {
+        min-height: 34px;
+        padding: 4px 14px;
+    }
+    .vr-section-icon {
+        width: 24px;
+        height: 24px;
+    }
+    .vr-section-head h2 {
+        font-size: 14px;
+    }
+    .vr-section-head p {
+        display: none;
+    }
+    .vr-section-body {
+        padding: 8px 14px 10px;
+    }
+    .vr-grid {
+        gap: 6px 14px;
+    }
+    .vr-grid-newline {
+        grid-column-start: 1;
+    }
+    .vr-field > label {
+        margin-bottom: 2px;
+        font-size: 12px;
+        line-height: 16px;
+    }
+    .vr-screen .app-field {
+        padding-top: 5px;
+        padding-bottom: 5px;
+        font-size: 13px;
+        line-height: 20px;
+    }
+    .vr-foot {
+        padding: 6px 18px;
+    }
 }
 
 /* LAS's look for the whole form (2026-11-25, human: "change the layout entirely ... aligned to LAS"). Sections are a heading over a
    rule, separated by space, not boxes; the fields sit in three columns (two on a tablet, one on a phone); captions and controls at
    LAS's sizes. Appended after the layers above so it wins over them where they overlap. */
 .vr-screen .vr-body {
-  gap: 18px;
-  padding: 18px 22px 22px;
-  background: var(--surface);
+    gap: 18px;
+    padding: 18px 22px 22px;
+    background: var(--surface);
 }
 .vr-screen .vr-section {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
 }
 .vr-screen .vr-section-head {
-  min-height: 0;
-  padding: 0 0 6px;
-  border-bottom: 1px solid var(--divider, #e9eff6);
+    min-height: 0;
+    padding: 0 0 6px;
+    border-bottom: 1px solid var(--divider, #e9eff6);
 }
 .vr-screen .vr-section-head h2.section-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  font-size: 13px;
-  font-weight: 650;
-  letter-spacing: 0;
-  color: var(--text-primary, var(--text));
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: 0;
+    color: var(--text-primary, var(--text));
 }
 /* No blue bar before a heading: the sections are plain subsections of the one form. */
 .vr-screen .vr-section-head h2.section-label::before {
-  content: none;
-  display: none;
+    content: none;
+    display: none;
 }
 .vr-screen .vr-section-body {
-  padding: 12px 0 0;
+    padding: 12px 0 0;
 }
 .vr-screen .vr-grid {
-  /*grid-template-columns: repeat(3, minmax(0, 1fr));*/
-  gap: 12px 16px;
+    /*grid-template-columns: repeat(3, minmax(0, 1fr));*/
+    gap: 12px 16px;
 }
 @media (max-width: 1100px) {
-  .vr-screen .vr-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+    .vr-screen .vr-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 @media (max-width: 680px) {
-  .vr-screen .vr-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+    .vr-screen .vr-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 .vr-screen .vr-field > label {
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--text-primary, var(--text));
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--text-primary, var(--text));
 }
 
 /* Phones (the form is in the PWA, so it must work on a phone): one column, the body's padding and the sections' headings
    brought back in, every control and button at least 44px tall (a finger), and 16px type in an input so iOS does not zoom
    in on it. Set here so the LAS block above does not undo the phone layout. */
 @media (max-width: 680px) {
-  .vr-screen .vr-body {
-    gap: 14px;
-    padding: 14px;
-  }
-  .vr-screen .vr-section-head,
-  .vr-screen .vr-section-body {
-    padding-left: 0;
-    padding-right: 0;
-  }
-  .vr-screen .vr-section-head h2.section-label {
-    font-size: 14px;
-  }
-  .vr-screen .vr-section-body {
-    padding-top: 10px;
-  }
-  .vr-screen .vr-grid {
-    gap: 14px;
-  }
-  .vr-screen .vr-grid > .vr-span-2 {
-    grid-column: auto;
-  }
-  .vr-screen {
-    --vr-control-h: 44px;
-  }
-  .vr-screen .app-field {
-    min-height: 44px;
-    font-size: 16px;
-  }
-  .vr-screen .vr-btn {
-    min-height: 44px;
-  }
-  .vr-screen .vr-field > label {
-    font-size: 13px;
-  }
+    .vr-screen .vr-body {
+        gap: 14px;
+        padding: 14px;
+    }
+    .vr-screen .vr-section-head,
+    .vr-screen .vr-section-body {
+        padding-left: 0;
+        padding-right: 0;
+    }
+    .vr-screen .vr-section-head h2.section-label {
+        font-size: 14px;
+    }
+    .vr-screen .vr-section-body {
+        padding-top: 10px;
+    }
+    .vr-screen .vr-grid {
+        gap: 14px;
+    }
+    .vr-screen .vr-grid > .vr-span-2 {
+        grid-column: auto;
+    }
+    .vr-screen {
+        --vr-control-h: 44px;
+    }
+    .vr-screen .app-field {
+        min-height: 44px;
+        font-size: 16px;
+    }
+    .vr-screen .vr-btn {
+        min-height: 44px;
+    }
+    .vr-screen .vr-field > label {
+        font-size: 13px;
+    }
 }
 
 /* Section status and the review's folding cards (2026-11-25): a chip beside each section's heading says whether it is complete,
    what is still to fill, or that it is optional; the review's cards fold away from their heading, which is then a button. */
 .vr-screen .vr-status {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  min-height: 22px;
-  padding: 0 9px;
-  border-radius: var(--radius-pill, 999px);
-  font-size: 11.5px;
-  font-weight: 700;
-  white-space: nowrap;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: 22px;
+    padding: 0 9px;
+    border-radius: var(--radius-pill, 999px);
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
 }
 .vr-screen .vr-status-complete,
 .vr-screen .vr-status-added {
-  background: var(--vr-green-soft, #e8f6ee);
-  color: var(--vr-green-ink, #146c43);
+    background: var(--vr-green-soft, #e8f6ee);
+    color: var(--vr-green-ink, #146c43);
 }
 .vr-screen .vr-status-incomplete {
-  background: var(--vr-warn-soft, #fff6db);
-  color: var(--vr-warn-ink, #6b4e00);
+    background: var(--vr-warn-soft, #fff6db);
+    color: var(--vr-warn-ink, #6b4e00);
 }
 .vr-screen .vr-status-optional {
-  background: var(--vr-chip-neutral);
-  color: var(--text-secondary, #637690);
+    background: var(--vr-chip-neutral);
+    color: var(--text-secondary, #637690);
 }
 .vr-screen .vr-section-toggle {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
 }
 .vr-screen .vr-section-toggle:focus-visible {
-  outline: 2px solid var(--primary-blue, #1265c8);
-  outline-offset: 3px;
-  border-radius: 4px;
+    outline: 2px solid var(--primary-blue, #1265c8);
+    outline-offset: 3px;
+    border-radius: 4px;
 }
 .vr-screen .vr-section-chevron {
-  flex: none;
-  margin-left: auto;
-  color: var(--text-secondary, #637690);
-  transition: transform 0.15s;
+    flex: none;
+    margin-left: auto;
+    color: var(--text-secondary, #637690);
+    transition: transform 0.15s;
 }
 .vr-screen .vr-section-chevron.is-open {
-  transform: rotate(180deg);
+    transform: rotate(180deg);
 }
 .vr-screen .vr-section.is-folded .vr-section-head {
-  border-bottom: 0;
-  padding-bottom: 0;
+    border-bottom: 0;
+    padding-bottom: 0;
 }
 .vr-screen .vr-review-group + .vr-review-group {
-  margin-top: 14px;
+    margin-top: 14px;
 }
 .vr-screen .vr-review-group-title {
-  margin: 0 0 6px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--text-secondary, #637690);
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--text-secondary, #637690);
 }
 @media (max-width: 680px) {
-  .vr-screen .vr-section-head {
-    flex-wrap: wrap;
-  }
-  .vr-screen .vr-section-toggle {
-    min-height: 44px;
-  }
-  .vr-screen .vr-section-head > .vr-edit {
-    min-height: 44px;
-    padding: 0 12px;
-  }
+    .vr-screen .vr-section-head {
+        flex-wrap: wrap;
+    }
+    .vr-screen .vr-section-toggle {
+        min-height: 44px;
+    }
+    .vr-screen .vr-section-head > .vr-edit {
+        min-height: 44px;
+        padding: 0 12px;
+    }
 }
 
 /* Key individuals (partners, directors, co-parceners, trustees): one bordered card each, its fields on the form's own grid. */
 .vr-people {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
 }
 .vr-person {
-  padding: 12px 16px 16px;
-  border: 1px dotted var(--border-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+    padding: 12px 16px 16px;
+    border: 1px dotted var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface);
 }
 .vr-person-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
 }
 .vr-person-head h3 {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--text);
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
 }
 .vr-remove-btn,
 .vr-add-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  font-weight: 650;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 650;
 }
 .vr-remove-btn {
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-  color: var(--vr-danger, #c9362b);
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    color: var(--vr-danger, #c9362b);
 }
 .vr-remove-btn:hover {
-  background: var(--vr-remove-hover);
+    background: var(--vr-remove-hover);
 }
 .vr-add-btn {
-  align-self: flex-start;
-  min-height: var(--vr-control-h, 38px);
-  padding: 0 16px;
-  border: 1px dashed var(--vr-blue, var(--primary));
-  border-radius: var(--radius-md);
-  color: var(--vr-blue, var(--primary));
+    align-self: flex-start;
+    min-height: var(--vr-control-h, 38px);
+    padding: 0 16px;
+    border: 1px dashed var(--vr-blue, var(--primary));
+    border-radius: var(--radius-md);
+    color: var(--vr-blue, var(--primary));
 }
 .vr-add-btn:hover:not(:disabled) {
-  background: var(--color-brand-50, #e8f1fc);
+    background: var(--color-brand-50, #e8f1fc);
 }
 .vr-add-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
+    cursor: not-allowed;
+    opacity: 0.5;
 }
 /* An input with something beside it (the Verify button, the +91 code). */
 .vr-input-row {
-  display: flex;
-  gap: 8px;
+    display: flex;
+    gap: 8px;
 }
 .vr-input-row > .app-field {
-  min-width: 0;
-  flex: 1;
+    min-width: 0;
+    flex: 1;
 }
 .vr-input-row > .vr-code {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 52px;
-  padding-left: 0;
-  font-size: 13px;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 52px;
+    padding-left: 0;
+    font-size: 13px;
 }
 .vr-field-error {
-  color: var(--vr-danger, #c9362b);
-  font-weight: 500;
+    color: var(--vr-danger, #c9362b);
+    font-weight: 500;
 }
 
 /* The step's fields and, beside them, the checklist: the pair is centred in the card, so a wide window is filled by the checklist
    rather than by stretched inputs or empty margins. Without the room for it (under 1360px) the fields take the whole width. */
 .vr-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
 }
 
 /* Night. The form's own light colours (above) are tokens, so the night palette only has to set them: quiet blue-slate fields that read as
    inputs against the card, softer alert tints with readable text, and the progress panel in the same surface family as the page. */
 :root[data-theme="dark"] .vr-screen {
-  --vr-canvas: #0f1a27;
-  --vr-head-tint: #1b2a3b;
-  --vr-danger-soft: #3a1f26;
-  --vr-danger-border: #6b2f3a;
-  --vr-warn: #e0b13a;
-  --vr-warn-soft: #3a3013;
-  --vr-warn-border: #6b5a22;
-  --vr-warn-ink: #f2cf74;
-  --vr-green-soft: #12342a;
-  --vr-green-ink: #6fd6a3;
-  --vr-field-bg: #1a2736;
-  --vr-field-border: #425770;
-  --vr-field-border-hover: #6486ab;
-  --vr-field-locked-bg: #202c3a;
-  --vr-field-locked-border: #2f3d4e;
-  --vr-flag: #ff8a96;
-  --vr-veil: rgb(255 255 255 / 0.05);
-  --vr-amber-line: #5a4a1e;
-  --vr-amber-ink: #f2cf74;
-  --vr-saved-warn: #f2cf74;
-  --vr-note-line: #2f5b8a;
-  --vr-aside-bg: linear-gradient(180deg, #14212f, #101b28);
-  --vr-track: #243445;
-  --vr-chip-neutral: #243445;
-  --vr-remove-hover: #3a1f26;
+    --vr-canvas: #0f1a27;
+    --vr-head-tint: #1b2a3b;
+    --vr-danger-soft: #3a1f26;
+    --vr-danger-border: #6b2f3a;
+    --vr-warn: #e0b13a;
+    --vr-warn-soft: #3a3013;
+    --vr-warn-border: #6b5a22;
+    --vr-warn-ink: #f2cf74;
+    --vr-green-soft: #12342a;
+    --vr-green-ink: #6fd6a3;
+    --vr-field-bg: #1a2736;
+    --vr-field-border: #425770;
+    --vr-field-border-hover: #6486ab;
+    --vr-field-locked-bg: #202c3a;
+    --vr-field-locked-border: #2f3d4e;
+    --vr-flag: #ff8a96;
+    --vr-veil: rgb(255 255 255 / 0.05);
+    --vr-amber-line: #5a4a1e;
+    --vr-amber-ink: #f2cf74;
+    --vr-saved-warn: #f2cf74;
+    --vr-note-line: #2f5b8a;
+    --vr-aside-bg: linear-gradient(180deg, #14212f, #101b28);
+    --vr-track: #243445;
+    --vr-chip-neutral: #243445;
+    --vr-remove-hover: #3a1f26;
 }
-:root[data-theme="dark"] .vr-screen .app-field:focus:not(.app-field--locked, .app-field--flagged, [aria-invalid="true"]) {
-  box-shadow: 0 0 0 3px rgb(79 169 240 / 0.28);
+:root[data-theme="dark"]
+    .vr-screen
+    .app-field:focus:not(
+        .app-field--locked,
+        .app-field--flagged,
+        [aria-invalid="true"]
+    ) {
+    box-shadow: 0 0 0 3px rgb(79 169 240 / 0.28);
 }
 :root[data-theme="dark"] .vr-screen .app-field::placeholder {
-  color: #7d90a6;
+    color: #7d90a6;
 }
 :root[data-theme="dark"] .vr-screen .vr-aside-steps > li.active {
-  background: #1b2b3d;
+    background: #1b2b3d;
 }
 :root[data-theme="dark"] .vr-screen .vr-aside-steps .done i {
-  background: #17304a;
+    background: #17304a;
 }
 
 /* Text inputs and dropdown buttons are one control size (2026-11-30, human: the dropdown boxes must match the other fields):
    the same height, type, padding and border. Phones keep their 44px / 16px rule above. */
 @media (min-width: 681px) {
-  .vr-screen .vr-field input.app-field,
-  .vr-screen .vr-field button.app-field {
-    box-sizing: border-box;
-    height: var(--vr-control-h, 38px);
-    min-height: var(--vr-control-h, 38px);
-    padding: 0 12px;
-    border-width: 1px;
-    border-style: solid;
-    font-size: 13px;
-    line-height: 20px;
-  }
+    .vr-screen .vr-field input.app-field,
+    .vr-screen .vr-field button.app-field {
+        box-sizing: border-box;
+        height: var(--vr-control-h, 38px);
+        min-height: var(--vr-control-h, 38px);
+        padding: 0 12px;
+        border-width: 1px;
+        border-style: solid;
+        font-size: 13px;
+        line-height: 20px;
+    }
+}
+
+/* The "i" tip of a field sits right after its caption (2026-12-04, human: it was pinned to the far right of the field, over the box).
+   A field that has a tip becomes a small grid: caption and tip share the first row, and everything else (the box, the messages)
+   spans the full width below, so the row is as tall as it is for a field without a tip and the boxes still line up. A long caption
+   still ends in "...", and the tip stays beside it. */
+.vr-field:has(> .field-tip) {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr);
+    align-items: start;
+}
+.vr-field:has(> .field-tip) > * {
+    grid-column: 1 / -1;
+}
+.vr-field:has(> .field-tip) > label {
+    grid-column: 1;
+    grid-row: 1;
+}
+.vr-field > .field-tip {
+    position: relative;
+    top: auto;
+    right: auto;
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    margin-left: 4px;
+}
+.vr-field > .field-tip .field-tip-btn {
+    width: 1rem;
+    height: 1rem;
+}
+.vr-field > .field-tip .field-tip-pop {
+    right: auto;
+    left: -8px;
 }

@@ -144,9 +144,8 @@ describe('Customer request form', () => {
     expect(screen.getByRole('region', { name: 'Registered Address' })).toBeTruthy()
     await continueTo('Bank')
     expect(api.checkPanExists).toHaveBeenCalledWith('AABCO1234F')
-    // A draft still carries the saved registration number it was loaded with (the submit does not: the form has no field
-    // for it). Either way the stored value is kept, since the backend writes only the fields it is sent.
-    expect(api.saveOnboardingDraft).toHaveBeenLastCalledWith({ ...FORM_VALUES, registrationNumber: 'U74999MH2014PTC123456', accurateDeclaration: false, termsDeclaration: false })
+    // Nothing was changed since the draft was loaded, so Continue sends nothing (a changed form is saved: see the tests on saving below).
+    expect(api.saveOnboardingDraft).not.toHaveBeenCalled()
     expect(footer().getByRole('button', { name: /Back/ })).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Bank Details' })).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Demat Account Details' })).toBeTruthy()
@@ -292,7 +291,7 @@ describe('LAS’s current customer-type and document rules', () => {
     expect(info.queryByLabelText(/^Year of Establishment/)).toBeNull()
     await continueTo('Bank')
     expect(api.verifyIdentity).toHaveBeenCalledWith('AADHAAR', '234567890123', expect.objectContaining({ date_of_birth: '1990-04-12' }))
-    expect(api.saveOnboardingDraft).toHaveBeenLastCalledWith(expect.objectContaining({ vendorType: 'Individual', dateOfBirth: '1990-04-12', yearEstablished: '' }))
+    expect(api.saveOnboardingDraft).not.toHaveBeenCalled() // nothing changed since it was loaded
     await continueTo('Documents')
     await click(button(/^Review Request/))
     expect(screen.getByText('Attach the Aadhaar Card to continue: it is mandatory.')).toBeTruthy()
@@ -393,5 +392,45 @@ describe('LAS’s current customer-type and document rules', () => {
     await continueTo('Bank')
     await continueTo('Documents')
     await continueTo('Review')
+  })
+})
+
+describe('saving and reading the documents lazily', () => {
+  const editDistrict = async (value) => {
+    const district = within(screen.getByRole('region', { name: 'Registered Address' })).getByLabelText(/^District/)
+    await act(async () => { fireEvent.change(district, { target: { value } }) })
+  }
+
+  it('saves on Continue only what changed, and reads the document list into memory as soon as step 1 is saved', async () => {
+    await renderForm(DRAFT)
+    await waitFor(() => expect(api.getMyDocumentsWithStatus).toHaveBeenCalledTimes(1)) // once, when the form opens
+    await editDistrict('Thane')
+    await continueTo('Bank')
+    expect(api.saveOnboardingDraft).toHaveBeenCalledTimes(1)
+    expect(api.saveOnboardingDraft).toHaveBeenLastCalledWith(expect.objectContaining({ registeredDistrict: 'Thane' }))
+    // The list was asked for again right after the save (for the entity type the form holds), not on every keystroke.
+    await waitFor(() => expect(api.getMyDocumentsWithStatus).toHaveBeenCalledTimes(2))
+    expect(api.getMyDocumentsWithStatus).toHaveBeenLastCalledWith('Sole proprietorship')
+    // Back and on again with nothing changed: no second save.
+    await click(footer().getByRole('button', { name: /Back/ }))
+    await continueTo('Bank')
+    expect(api.saveOnboardingDraft).toHaveBeenCalledTimes(1)
+    // PAN availability is not asked again for the same PAN.
+    expect(api.checkPanExists).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads the list again when the Documents step opens, with a skeleton until it arrives', async () => {
+    await renderForm(DRAFT)
+    await continueTo('Bank')
+    let answer
+    api.getMyDocumentsWithStatus.mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+    const before = api.getMyDocumentsWithStatus.mock.calls.length
+    await continueTo('Documents')
+    expect(api.getMyDocumentsWithStatus.mock.calls.length).toBe(before + 1)
+    expect(screen.getByText('Loading the documents to collect…')).toBeTruthy()
+    expect(screen.queryByRole('table', { name: 'Documents to Collect' })).toBeNull()
+    await act(async () => { answer({ documents: { pan: [PAN_CARD] }, storageConfigured: true }) })
+    expect(screen.queryByText('Loading the documents to collect…')).toBeNull()
+    expect(screen.getByRole('table', { name: 'Documents to Collect' })).toBeTruthy()
   })
 })

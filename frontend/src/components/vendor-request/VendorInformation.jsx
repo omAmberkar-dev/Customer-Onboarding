@@ -417,7 +417,7 @@ export default function VendorInformation({
             required
           />
         )}
-        <span className="vr-field vr-span-2"></span>
+        {organization && (<span className="vr-field vr-span-2"></span>) }
         <Input
           className="vr-field"
           label="GSTIN"
@@ -506,7 +506,7 @@ export default function VendorInformation({
           <SelectMenu className="vr-field" label="Transaction Currency" name="currency" register={register} watch={watch} setValue={setValue}
             error={errors.currency} options={currencies} required /> */}
         <SelectMenu
-          className="vr-field"
+          className="vr-field vr-grid-newline"
           label="MSME Status"
           name="msmeStatus"
           register={register}

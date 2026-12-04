@@ -28,6 +28,21 @@ export default function useDuplicateCheck({ value, isValid, checkFn, message, fi
       return undefined
     }
 
+    // A value already answered (here, or by Continue) keeps its answer while it stays the same: coming back to the step does not ask again.
+    const trimmed = String(value).trim()
+    if (takenRef && takenRef.current[`${fieldName}Checked`] === trimmed) {
+      const exists = takenRef.current[fieldName] === trimmed
+      onChecked?.(exists)
+      if (exists) {
+        setError(fieldName, { type: 'manual', message })
+        onTakenChange?.(true)
+      } else {
+        clearErrors(fieldName)
+      }
+      setChecking(false)
+      return undefined
+    }
+
     clearErrors(fieldName)
     setChecking(true)
     const timer = setTimeout(async () => {
@@ -38,6 +53,7 @@ export default function useDuplicateCheck({ value, isValid, checkFn, message, fi
         if (takenRef) {
           takenRef.current[fieldName] = exists ? String(value).trim() : ''
           takenRef.current[`${fieldName}Message`] = ''
+          takenRef.current[`${fieldName}Checked`] = String(value).trim()
         }
         if (exists) {
           setError(fieldName, { type: 'manual', message })

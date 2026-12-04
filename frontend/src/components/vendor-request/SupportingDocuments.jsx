@@ -2,6 +2,7 @@ import { Fragment, useMemo, useRef, useState } from 'react'
 import { AlertCircle, Eye, FileText, Info, UploadCloud, X } from 'lucide-react'
 import StatusBadge from '../common/StatusBadge'
 import Loader from '../common/Loader'
+import { Bone, SkeletonRegion } from '../common/Skeleton'
 import FormSection from './FormSection'
 import FlagNote from '../common/FlagNote'
 import { useFlags } from '../../context/flags-context'
@@ -302,7 +303,31 @@ function buildSections(checklist, required, people = []) {
   })
 }
 
-export default function SupportingDocuments({ documents, onPick, onRemovePicked, onRetry, uploadState = {}, uploading = false, existing = {}, onDeleteExisting, flags = {}, onConfirm, onUnconfirm, required = [], missing = [], checklist = null, people = [] }) {
+// The table's shape while the document list is being read: a heading row, a group row and a few document rows.
+function DocumentTableSkeleton() {
+  return (
+    <SkeletonRegion label="Loading the documents to collect…" className="vr-doctable">
+      <div className="vr-doctable-head" aria-hidden="true">
+        <Bone className="h-3 w-10" /><Bone className="h-3 w-8" /><Bone className="h-3 w-12" />
+      </div>
+      {[0, 1, 2, 3, 4, 5].map((row) => (
+        <div key={row} className={row === 0 || row === 4 ? 'vr-docgroup' : 'vr-docrow'} aria-hidden="true">
+          {row === 0 || row === 4
+            ? <Bone className="h-3 w-40" />
+            : (
+              <>
+                <Bone className={`h-3 ${['w-4/5', 'w-3/5', 'w-2/3', 'w-3/4'][row % 4]}`} />
+                <Bone className="h-3 w-1/2" />
+                <Bone className="h-5 w-16 rounded-full" />
+              </>
+            )}
+        </div>
+      ))}
+    </SkeletonRegion>
+  )
+}
+
+export default function SupportingDocuments({ documents, onPick, onRemovePicked, onRetry, uploadState = {}, uploading = false, existing = {}, onDeleteExisting, flags = {}, onConfirm, onUnconfirm, required = [], missing = [], checklist = null, people = [], loading = false }) {
   const sections = useMemo(() => buildSections(checklist, required, people), [checklist, required, people])
   const allRows = sections.flatMap((section) => section.rows)
   const [activeKey, setActiveKey] = useState(documentTypes[0].key)
@@ -329,6 +354,7 @@ export default function SupportingDocuments({ documents, onPick, onRemovePicked,
       {uploading && <p className="mb-3 flex items-center gap-2 text-xs font-semibold text-slate-600" role="status"><Loader /> Uploading Documents…</p>}
       <div className="vr-docs-split">
         <div className="vr-docs-left">
+          {loading ? <DocumentTableSkeleton /> : (
           <div className="vr-doctable" role="table" aria-label="Documents to Collect">
             <div className="vr-doctable-head" role="row">
               <span role="columnheader">Type</span><span role="columnheader">File</span><span role="columnheader">Status</span>
@@ -363,6 +389,7 @@ export default function SupportingDocuments({ documents, onPick, onRemovePicked,
               </Fragment>
             ))}
           </div>
+          )}
 
           {/* The file input the preview's Change button and drop zone drive: it has nothing of its own on screen. */}
           <DocumentSlot

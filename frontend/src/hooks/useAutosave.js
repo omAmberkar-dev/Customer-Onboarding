@@ -88,5 +88,8 @@ export default function useAutosave({ value, save, enabled = true, onSaved }) {
     setStatus('idle')
   }, [])
 
-  return { status, markSaved }
+  // Whether `current` differs from what was last saved: a manual save (Continue, Save draft) that finds nothing changed sends nothing.
+  const isDirty = useCallback((current) => JSON.stringify(current) !== lastSaved.current, [])
+
+  return { status, markSaved, isDirty }
 }

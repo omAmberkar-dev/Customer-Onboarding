@@ -35,7 +35,7 @@ import { isValidPhone } from '../data/countryCodes'
 import { BIRTH_MISMATCH_MESSAGE, isIndividual, mandatoryDocumentKeys, mandatoryDocumentsMessage, udyamApplies } from '../data/vendorTypes'
 import { FlagsContext } from '../context/flags-context'
 import useAutosave from '../hooks/useAutosave'
-import { checkPanExists, deleteMyDocument, getMyDocuments, getMyDocumentsWithStatus, saveOnboardingDraft, submitOnboarding, uploadVendorDocuments } from '../api/vendorApi'
+import { checkPanExists, deleteMyDocument, getMyDocumentsWithStatus, saveOnboardingDraft, submitOnboarding, uploadVendorDocuments } from '../api/vendorApi'
 import '../components/vendor-request/vendorRequest.css'
 
 const GST_MANAGED_FIELDS = ['vendorLegalName', 'registeredAddress1', 'registeredState', 'registeredPostalCode']
@@ -121,24 +121,58 @@ export default function VendorRequestPage() {
 
   // Whether document storage is configured: without it nothing can be uploaded, so no document is held to be mandatory.
   const [storageConfigured, setStorageConfigured] = useState(true)
-  useEffect(() => {
-    getMyDocumentsWithStatus().then((result) => {
-      if (!result) return
-      setExistingDocuments(result.documents || {})
-      setStorageConfigured(result.storageConfigured !== false)
-      setChecklist(result.checklist || null)
-    }).catch(() => {})
-  }, [])
-  // The document checklist (groups by legal entity type) follows the type chosen on step 1, saved or not.
+  // The document list (what is uploaded, and the checklist of groups for the legal entity type) is kept in memory and read lazily:
+  //   - once when the form opens (a resumed or returned application already has documents, and the sections' status needs them),
+  //   - in the background as soon as step 1 is saved (its people and legal entity type decide the checklist), so it is ready by the time
+  //     the Documents step opens,
+  //   - again when the Documents step is opened, and after a document is uploaded or removed.
+  // It is NOT read again just because a field changed: the checklist held for another entity type is simply not used until its own list arrives.
   const [checklist, setChecklist] = useState(null)
-  const refreshChecklist = useCallback((entity) => {
-    Promise.resolve(getMyDocumentsWithStatus(entity)).then((result) => { if (result) setChecklist(result.checklist || null) }).catch(() => {})
-  }, [])
-  // Also when the documents step opens: the people added on step 2 were saved on Continue, and each one gets a KYC section of their own.
+  const [docState, setDocState] = useState({ blocking: false, entity: null }) // `entity`: whom the held checklist was read for; `blocking`: the Documents step waiting for its list
+  const inflightLoad = useRef(null) // { entity, promise }: a read of the same list already under way is joined, not repeated
+  const entityNow = () => {
+    const current = getValues()
+    return current.vendorType === 'Organization' && current.legalEntityType ? current.legalEntityType : ''
+  }
+  // Puts one answer in memory, unless a later read or a removal has already put something newer there.
+  const applyDocuments = (result, entity, seq) => {
+    if (seq < appliedSeq.current) return
+    appliedSeq.current = seq
+    setExistingDocuments(result.documents || {})
+    setStorageConfigured(result.storageConfigured !== false)
+    setChecklist(result.checklist || null)
+    setDocState((current) => ({ ...current, entity }))
+  }
+  const loadDocuments = ({ force = false } = {}) => {
+    const entity = entityNow()
+    if (!force && inflightLoad.current?.entity === entity) return inflightLoad.current.promise
+    const mine = ++listSeq.current
+    const promise = Promise.resolve(getMyDocumentsWithStatus(entity))
+      .then((result) => { if (result) applyDocuments(result, entity, mine) })
+      .catch(() => {})
+      .finally(() => {
+        if (inflightLoad.current?.promise === promise) inflightLoad.current = null
+      })
+    inflightLoad.current = { entity, promise }
+    return promise
+  }
   useEffect(() => {
-    if (values.vendorType === 'Organization' && values.legalEntityType) refreshChecklist(values.legalEntityType)
-    else setChecklist(null)
-  }, [values.vendorType, values.legalEntityType, step, refreshChecklist])
+    loadDocuments()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // The Documents step reads the list afresh each time it is opened (the people saved on step 1 each get a KYC section of their own), and shows
+  // a skeleton for the list until the answer is in. A read already under way (the one started when step 1 was saved) is joined, not repeated.
+  useEffect(() => {
+    if (step !== 3) return
+    setDocState((current) => ({ ...current, blocking: true }))
+    loadDocuments().finally(() => setDocState((current) => ({ ...current, blocking: false })))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step])
+  // The checklist belongs to one legal entity type: it is used only while the form still holds that type. Until its own list has
+  // arrived there is no checklist, and the Documents step shows a skeleton instead of another type's groups.
+  const entityKey = values.vendorType === 'Organization' && values.legalEntityType ? values.legalEntityType : ''
+  const activeChecklist = entityKey && docState.entity === entityKey ? checklist : null
+  const documentsLoading = step === 3 && docState.blocking
 
   // The mandatory documents (LAS, 2026-11-11 and 2026-11-15): the PAN card, and the Aadhaar card unless an Organization. Only an
   // uploaded file counts. Once the customer tried to go on without them, the slots and the alert say which are missing, until
@@ -146,13 +180,13 @@ export default function VendorRequestPage() {
   const requiredDocuments = storageConfigured ? mandatoryDocumentKeys(values.vendorType, values.legalEntityType) : []
   // An Organization with a legal entity type also needs that entity's own documents and each key individual's KYC (the checklist's
   // base and keyIndividuals groups; the server checks the same at submit). `missingSlots` is what the checklist still lacks.
-  const entitySlots = storageConfigured && values.vendorType === 'Organization' && values.legalEntityType && checklist
-    ? (checklist.missingSlots || []).filter((slot) => (slot.kind === 'base' || slot.kind === 'keyIndividuals') && !slot.optional) : []
+  const entitySlots = storageConfigured && activeChecklist
+    ? (activeChecklist.missingSlots || []).filter((slot) => (slot.kind === 'base' || slot.kind === 'keyIndividuals') && !slot.optional) : []
   const missingDocuments = [
     ...requiredDocuments.filter((key) => !existingDocuments[key]?.length),
     ...entitySlots.filter((slot) => slot.type).map((slot) => slotKey(slot.type, slot.holder)),
   ].filter((key, index, all) => all.indexOf(key) === index)
-  const shownRequired = [...requiredDocuments, ...((storageConfigured && checklist && values.legalEntityType && values.vendorType === 'Organization' ? checklist.groups || [] : [])
+  const shownRequired = [...requiredDocuments, ...((storageConfigured && activeChecklist ? activeChecklist.groups || [] : [])
     .filter((group) => group.kind === 'base' && !group.optional).flatMap((group) => (group.mode === 'all' ? group.items.map((item) => slotKey(item.type, group.holder)) : [])))]
   const entityProblems = entitySlots.map((slot) => (slot.kind === 'keyIndividuals' ? `${slot.groupTitle}: ${slot.label}` : slot.label))
   const [documentsTried, setDocumentsTried] = useState(false)
@@ -270,18 +304,21 @@ export default function VendorRequestPage() {
       }
       // The row keeps showing "Uploading…" until the refreshed uploaded list is ready; then the two are swapped in ONE update
       // (these state changes are batched), so there is never a moment with neither row.
+      // One read brings both the uploaded list and the checklist (what the upload satisfied), so nothing is asked twice.
       const mine = ++listSeq.current
-      let fresh = null
-      for (let attempt = 0; attempt < 2 && !fresh; attempt += 1) fresh = await getMyDocuments().catch(() => null)
-      if (!fresh) {
+      const entity = entityNow()
+      let result = null
+      for (let attempt = 0; attempt < 2 && !result; attempt += 1) result = await Promise.resolve(getMyDocumentsWithStatus(entity)).catch(() => null)
+      if (result) {
+        applyDocuments(result, entity, mine) // a late older answer never overwrites a newer one
+      } else {
         // The file is stored but the list could not be read: show it from what we know rather than losing the row.
-        fresh = { ...existingDocuments }
+        const fresh = { ...existingDocuments }
         const known = files.map((file) => ({ type: splitSlot(type).type, holder: splitSlot(type).holder, original_name: file.name, size: file.size }))
         fresh[type] = multiple ? [...(existingDocuments[type] || []), ...known] : known
+        if (mine >= appliedSeq.current) { appliedSeq.current = mine; setExistingDocuments(fresh) }
       }
-      if (mine >= appliedSeq.current) { appliedSeq.current = mine; setExistingDocuments(fresh) } // a late older answer never overwrites a newer one
       setUploadedTypes((current) => (current.includes(type) ? current : [...current, type]))
-      refreshChecklist(values.vendorType === 'Organization' ? values.legalEntityType : '')
       dropPending(type, files)
     }
     uploadChain.current[type] = (uploadChain.current[type] || Promise.resolve()).then(run)
@@ -302,11 +339,14 @@ export default function VendorRequestPage() {
   }
 
   // Saves the form (and any newly picked documents) to the vendor's account. Throws on failure.
+  // Nothing is sent when nothing changed since the last save (the autosave, an earlier Continue or Save draft).
   const persist = async () => {
     const toSave = getValues()
+    if (!autosave.isDirty(toSave)) return false
     await saveOnboardingDraft(toSave)
     autosave.markSaved(toSave)
     setSavedAt(new Date())
+    return true
   }
 
   const saveAndExit = async () => {
@@ -372,9 +412,10 @@ export default function VendorRequestPage() {
       setCheckingDuplicates(true)
       try {
         const normalizedPan = values.pan.trim().toUpperCase()
-        const panExists = await checkPanExists(normalizedPan)
+        // A PAN already answered (as it was typed, or by an earlier Continue) is not asked about again while it stays the same.
+        const panExists = normalizedPan === form.takenRef.current.panChecked ? form.takenRef.current.pan === normalizedPan : await checkPanExists(normalizedPan)
         setPanTaken(panExists)
-        form.takenRef.current = { ...form.takenRef.current, pan: panExists ? normalizedPan : '' }
+        form.takenRef.current = { ...form.takenRef.current, pan: panExists ? normalizedPan : '', panChecked: normalizedPan }
         if (panExists) {
           setError('pan', { type: 'manual', message: PAN_TAKEN_MESSAGE })
           return
@@ -395,14 +436,18 @@ export default function VendorRequestPage() {
 
     // Every step saves what has been entered so far, so the vendor can leave and pick up where they stopped.
     setSaving(true)
+    let saved = false
     try {
-      await persist()
+      saved = await persist()
     } catch (err) {
       setSubmitError(conflictMessage(err, 'Unable to Save Your Progress. Please Try Again.'))
       return
     } finally {
       setSaving(false)
     }
+    // Step 1 decides the document list (legal entity type, people): read it into memory now, while the next step is still being shown, so it is
+    // ready when the Documents step opens. Not again if nothing was saved and the list held already belongs to this entity type.
+    if (step === 1 && (saved || docState.entity !== entityNow())) loadDocuments()
     setAttempted(false)
     setStep((current) => Math.min(current + 1, 4))
     toTop()
@@ -511,13 +556,15 @@ export default function VendorRequestPage() {
               const mine = ++listSeq.current
               const left = await deleteMyDocument(type, file.blob_name)
               if (mine >= appliedSeq.current) { appliedSeq.current = mine; setExistingDocuments(left) }
+              loadDocuments({ force: true }) // the checklist changes with what is uploaded: the row is gone at once, the groups follow
             }}
             onPreview={setPreviewId}
             flags={documentFlags}
             onConfirm={confirmDocument}
             onUnconfirm={unconfirmDocument}
             required={shownRequired}
-            checklist={checklist}
+            checklist={activeChecklist}
+            loading={documentsLoading}
             people={values.keyIndividuals}
             missing={documentsTried ? missingDocuments : []}
           />

@@ -16,7 +16,7 @@ export default function ContactDetails({ register, errors, watch, setValue, veri
     <FormSection id="contact-details" title="Contact Details">
       <div className="vr-grid">
         <Input
-          className="vr-field"
+          className="vr-field vr-span-2"
           label="Email Address"
           name="vendorEmail"
           type="email"

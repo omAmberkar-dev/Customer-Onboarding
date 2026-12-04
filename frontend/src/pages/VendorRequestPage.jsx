@@ -491,7 +491,7 @@ export default function VendorRequestPage() {
     if (step === 2) {
       return (
         <div className="vr-stack">
-          <BankDetails {...props} identity={identity} />
+          <BankDetails {...props} identity={identity} lockedFields={['bankName', 'branchName', 'accountHolderName']} />
           <DematDetails {...props} disabled={!contactReady} demat={demat} />
         </div>
       )

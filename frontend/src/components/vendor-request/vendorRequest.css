@@ -249,6 +249,12 @@
 .vr-grid > .vr-span-2 {
   grid-column: span 2;
 }
+.vr-grid > .vr-span-3 {
+  grid-column: span 3;
+}
+.vr-grid > .vr-span-4 {
+  grid-column: span 4;
+}
 .vr-grid > :not(.vr-field) {
   grid-column: 1 / -1;
 }
@@ -307,91 +313,6 @@
   font-weight: 800;
   vertical-align: 1px;
 }
-/* The customer's name and type on one row: the legal name about 50 characters wide (a longer name scrolls inside its box, and the
-   value itself is never cut), the two short choices beside it. The row wraps on a narrow screen instead of squeezing the fields. */
-.vr-trio {
-  display: flex;
-  flex-wrap: wrap;
-  grid-column: 1 / -1;
-  gap: 12px 18px;
-  align-items: flex-start;
-  min-width: 0;
-}
-.vr-trio > .vr-trio-name {
-  flex: 0 1 26rem;
-  max-width: 100%;
-}
-/* The identity boxes share one width (--vr-box, 16rem, the GSTIN box of the approved reference): GSTIN, PAN, Customer Type and Legal
-   Entity Type. A box with a Verify button beside it gives up width only when the form is too narrow for both. */
-.vr-field.vr-box {
-  --vr-box: 16rem;
-  min-width: 0;
-}
-.vr-field.vr-box div.relative:has(> input.app-field) {
-  flex: 0 1 var(--vr-box);
-  width: var(--vr-box);
-  max-width: 100%;
-}
-.vr-field.vr-box > button {
-  width: var(--vr-box);
-  max-width: 100%;
-}
-.vr-trio > .vr-box {
-  flex: 0 1 var(--vr-box);
-}
-/* Year of Establishment: four digits, so a short box that fits on the Customer Type / Legal Entity Type line. */
-.vr-field.vr-box.vr-year {
-  --vr-box: 10rem;
-}
-.vr-trio > .vr-year {
-  flex: 0 1 10rem;
-}
-/* Customer Information: every box takes the shared width, so the fields are equal in size. A field with a Verify button is its
-   box plus the button, nothing more. Each label is kept to one line, so the boxes in a row start at the same height. */
-.vr-row > .vr-field.vr-box {
-  flex: 0 1 auto;
-  width: auto;
-}
-/* A field with a Verify button / Verified chip beside its box (Udyam, GSTIN, PAN) never shrinks below box + button: the full
-   number stays readable, and the field wraps to the next line instead of squeezing the box. */
-.vr-row > .vr-field.vr-box:has(> .flex) {
-  flex: 0 0 auto;
-  max-width: 100%;
-}
-.vr-field.vr-box > label {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* Short values keep a short input instead of stretching across their column. */
-.vr-field.vr-narrow > div,
-.vr-field.vr-narrow > button {
-  max-width: 14rem;
-}
-/* The row of the short field, MSME status, CIN / Udyam and Relationship Manager: the short field keeps its short box and the rest follow right after it,
-   each as wide as a column of the grid (4 columns, 5 from 1600px). On a narrower screen the row dissolves into the grid's own cells. */
-.vr-row {
-  display: flex;
-  flex-wrap: wrap;
-  grid-column: 1 / -1;
-  gap: 12px 18px;
-  align-items: flex-start;
-  min-width: 0;
-}
-.vr-row > .vr-narrow {
-  flex: 0 1 14rem;
-}
-/* Each field keeps at least 12rem, so a long label or a Verify button is never squeezed: a field that does not fit wraps to the
-   next line (the row used to shrink its fields, and the Udyam number lost most of its width). Equal fields share the line. */
-.vr-row > .vr-field:not(.vr-narrow) {
-  flex: 1 1 12rem;
-}
-@media (max-width: 1180px) {
-  .vr-row {
-    display: contents;
-  }
-}
-
 /* The state of a verified field, pinned inside the right edge of its box (components/vendor-request/VerifyControls.jsx): a spinner while the
    check runs, a green tick in a circle once it passes. It takes no room of its own, so the box keeps its width; the typed text stops
    short of it (.has-vmark) and, when it is longer than the box, scrolls along a single line (see the end of this block). Also used outside
@@ -960,10 +881,6 @@ input.app-field {
   }
   .vr-grid > .vr-span-2 {
     grid-column: auto;
-  }
-  .vr-field.vr-narrow > div,
-  .vr-field.vr-narrow > button {
-    max-width: none;
   }
   .vr-foot {
     padding: 12px 16px;
@@ -1626,7 +1543,7 @@ input.app-field {
   padding: 12px 0 0;
 }
 .vr-screen .vr-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /*grid-template-columns: repeat(3, minmax(0, 1fr));*/
   gap: 12px 16px;
 }
 @media (max-width: 1100px) {
@@ -1778,7 +1695,7 @@ input.app-field {
 }
 .vr-person {
   padding: 12px 16px 16px;
-  border: 1px solid var(--border-strong);
+  border: 1px dotted var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--surface);
 }

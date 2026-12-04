@@ -32,7 +32,23 @@ export default function AddressFields({ prefix, register, errors, watch, setValu
         required
       />
       <Input
-        className="vr-field vr-narrow"
+        className="vr-field"
+        label="District / County"
+        name={districtName}
+        register={register}
+        error={errors[districtName]}
+        required
+      />
+      <Input
+        className="vr-field"
+        label="City"
+        name={cityName}
+        register={register}
+        error={errors[cityName]}
+        required
+      />
+      <Input
+        className="vr-field"
         label="Postal / PIN Code"
         name={postalName}
         register={register}
@@ -42,24 +58,8 @@ export default function AddressFields({ prefix, register, errors, watch, setValu
         locked={lockedFields.includes(postalName)}
         required
       />
-      <Input
-        className="vr-field vr-narrow"
-        label="District / County"
-        name={districtName}
-        register={register}
-        error={errors[districtName]}
-        required
-      />
-      <Input
-        className="vr-field vr-narrow"
-        label="City"
-        name={cityName}
-        register={register}
-        error={errors[cityName]}
-        required
-      />
       <SelectMenu
-        className="vr-field vr-narrow"
+        className="vr-field"
         label="State"
         name={`${prefix}State`}
         register={register}

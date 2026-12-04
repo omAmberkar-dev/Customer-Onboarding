@@ -37,6 +37,7 @@ export default function LoginPage() {
   // Set when the login was right but the application was rejected: the reasons, and a way to start again.
   const [rejected, setRejected] = useState(null)
   const [sessionActive, setSessionActive] = useState(null) // the 409 body when another device holds the account
+  const [takeover, setTakeover] = useState(null) // while the WhatsApp code is being entered: { ready, busy, verify }, and its button takes the place of Sign In
   const [email, setEmail] = useState(location.state?.email || '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -44,6 +45,7 @@ export default function LoginPage() {
   // landing's pop-up state (phoneForm) is gone with it.
   const installOffer = useSyncExternalStore(subscribeInstallPrompt, getInstallPrompt, () => null)
   const [showIosGuide, setShowIosGuide] = useState(false)
+  // Shown only when an install can happen: the browser has made its install offer, or the device is an iPhone or iPad (Share menu).
   const canInstall = !isInstalledApp() && (Boolean(installOffer) || isIosDevice())
   // The security check is made and checked by the server (login_captcha.py): an image and its id, never the code itself.
   const [captcha, setCaptcha] = useState(null) // { captcha_id, image }
@@ -333,6 +335,7 @@ export default function LoginPage() {
                 email={email.trim()}
                 password={password}
                 onSignedIn={(session) => finishSignIn(session, email.trim()).catch(() => { logout(); setError('Unable to Connect to the Server. Please Try Again.') })}
+                onCodeStep={setTakeover}
               />
             )}
 
@@ -346,7 +349,13 @@ export default function LoginPage() {
               </div>
             )}
 
-            <button type="submit" className="vendor-login__secondary" disabled={submitting}>Sign In</button>
+            {takeover ? (
+              <button type="button" className="vendor-login__secondary" onClick={takeover.verify} disabled={!takeover.ready || takeover.busy}>
+                {takeover.busy ? 'Checking…' : 'Verify and Sign In'}
+              </button>
+            ) : (
+              <button type="submit" className="vendor-login__secondary" disabled={submitting}>Sign In</button>
+            )}
           </div>
 
           <div className="vendor-login__divider"><span>New Customer?</span></div>

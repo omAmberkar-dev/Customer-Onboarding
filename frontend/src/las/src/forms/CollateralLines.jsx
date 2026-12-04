@@ -190,13 +190,30 @@ function coverNote({ line: l, n, ltv, rate, max }) {
   return null;
 }
 
-export function CollateralLines({ value: lines, onChange, master, error, valuationDateOf, values }) {
+// On a phone (the card layout in las-forms-portal.css) a new security is added in its own popup over the form, not in the list.
+const PHONE_QUERY = "(max-width: 640px)";
+function usePhone() {
+  const [phone, setPhone] = useState(() => typeof window !== "undefined" && Boolean(window.matchMedia?.(PHONE_QUERY).matches));
+  useEffect(() => {
+    const media = window.matchMedia?.(PHONE_QUERY);
+    if (!media) return undefined;
+    const update = () => setPhone(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return phone;
+}
+
+export function CollateralLines({ value: lines, onChange, master, error, valuationDateOf, values, hideTools = false }) {
   /* The day the prices are of: the sanction's start date when the form gives one before today; ""
      (today's prices, as before) otherwise. A start date after today is priced today (FSDB has no
      future prices). */
   const startDay = String((valuationDateOf ? valuationDateOf(values || {}) : "") || "");
   const asOf = /^\d{4}-\d{2}-\d{2}$/.test(startDay) && startDay < localDay() ? startDay : "";
   const [ticked, setTicked] = useState([]);
+  // The line being added in its own popup (phone only); it joins the list when the popup is confirmed.
+  const [draft, setDraft] = useState(null);
+  const phone = usePhone();
   // The latest FSDB time among the lines valued, shown once in the price field's hover tip.
   const pricedAt = lines
     .map((l) => (l.rate?.for === l.securityId && l.rate.status === "ok" ? l.rate : null))
@@ -351,12 +368,13 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
           {e}
         </div>
       ))}
+      {!hideTools && (
       <div className="collateral-tools" style={{ display: "flex", gap: 8, marginBottom: 10, justifyContent: "flex-end" }}>
         <Button
           type="button"
           secondary
           tip="Add another security to this application"
-          onClick={() => onChange([...lines, newLine()])}
+          onClick={() => (phone ? setDraft(newLine()) : onChange([...lines, newLine()]))}
         >
           <Plus size={14} />
           Add collateral
@@ -372,6 +390,7 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
           Delete selected
         </Button>
       </div>
+      )}
       <div
         className="table-wrap"
         style={{ border: "1px solid var(--line)", borderRadius: 6 }}
@@ -380,7 +399,7 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
             security name never pushes the table wider than the form. The security column is the
             narrow one now (human, 2026-11-26: more room for quantity and the figures), and at least
             840px in all, so a tablet (1024) shows every column without scrolling sideways. */}
-        <table style={{ tableLayout: "fixed", minWidth: 840 }}>
+        <table className="collateral-table" style={{ tableLayout: "fixed", minWidth: 840 }}>
           <thead>
             <tr>
               <th style={{ ...cell, width: 34 }}>
@@ -454,8 +473,8 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
                 rate = l.rate?.for === l.securityId ? l.rate : null;
               return (
                 <React.Fragment key={l.key}>
-                  <tr>
-                    <td style={cell}>
+                  <tr className="collateral-line">
+                    <td style={cell} data-label="Select">
                       <input
                         type="checkbox"
                         aria-label={`Select collateral line ${i + 1}`}
@@ -469,7 +488,7 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
                         }
                       />
                     </td>
-                    <td style={cell}>
+                    <td style={cell} data-label="Collateral type" data-wide="">
                       <Combo
                         label={`Collateral type, line ${i + 1}`}
                         options={typeOptions}
@@ -491,7 +510,7 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
                         }
                       />
                     </td>
-                    <td style={cell}>
+                    <td style={cell} data-label="Security" data-wide="">
                       <Combo
                         label={`Security, line ${i + 1}`}
                         // The name and ticker shown; the ISIN and class only searched by.
@@ -528,7 +547,7 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
                         }
                       />
                     </td>
-                    <td style={cell}>
+                    <td style={cell} data-label="Quantity">
                       <input
                         style={full}
                         aria-label={`Quantity, line ${i + 1}`}
@@ -549,6 +568,7 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
                     <td
                       style={{ ...cell, color: "var(--text-primary)", fontWeight: 600 }}
                       className="numeric"
+                      data-label="Collateral value (₹)"
                       aria-label={`Collateral value, line ${i + 1}`}
                       aria-busy={rate?.status === "loading" || undefined}
                       data-tip={`FSDB's market price of one unit. It cannot be typed.${pricedAt ? ` Prices as of ${pricedAt} · FSDB${asOf ? ` · for the start date ${asOf.split("-").reverse().join("-")}` : ""}.` : ""}`}
@@ -565,6 +585,7 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
                       style={cell}
                       className="numeric"
                       aria-label={`Total value, line ${i + 1}`}
+                      data-label="Total value (₹)"
                     >
                       {total == null ? "—" : isZero(total) ? "" : indian(total)}
                     </td>
@@ -572,12 +593,13 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
                       style={cell}
                       className="numeric"
                       aria-label={`LTV %, line ${i + 1}`}
+                      data-label="LTV %"
                       data-tip="From the security's collateral master record. It cannot be edited."
                     >
                       {/* The security's own LTV, as text: never typed or assumed. */}
                       {isZero(ltv) || ltv == null ? "—" : ltv + "%"}
                     </td>
-                    <td style={cell} className="numeric">
+                    <td style={cell} className="numeric" data-label="Max loan (₹)" data-wide="">
                       {max == null ? "—" : isZero(max) ? "" : indian(max)}
                     </td>
                   </tr>
@@ -646,6 +668,39 @@ export function CollateralLines({ value: lines, onChange, master, error, valuati
           />
         </table>
       </div>
+      {draft && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Add collateral"
+          style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(16, 32, 52, 0.45)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}
+        >
+          <div style={{ background: "#fff", width: "100%", maxHeight: "92svh", overflowY: "auto", borderRadius: "12px 12px 0 0", padding: 14, display: "grid", gap: 10 }}>
+            <strong>Add collateral</strong>
+            <CollateralLines
+              value={[draft]}
+              onChange={(next) => setDraft(next[0])}
+              master={master}
+              valuationDateOf={valuationDateOf}
+              values={values}
+              hideTools
+            />
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <Button type="button" secondary onClick={() => setDraft(null)}>Cancel</Button>
+              <Button
+                type="button"
+                disabled={!draft.securityId || units(draft.quantity) == null}
+                onClick={() => {
+                  onChange([...lines, draft])
+                  setDraft(null)
+                }}
+              >
+                Add to application
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
       {error && (
         <small role="alert" style={{ display: "block", marginTop: 8 }}>
           <em style={alert}>{error}</em>

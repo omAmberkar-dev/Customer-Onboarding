@@ -15,7 +15,7 @@ export function HistoryList({ steps }) {
       {steps.map((step, i) => {
         const latest = i === steps.length - 1
         return (
-          <li key={`${step.key || 'step'}-${i}`} className="relative grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 py-2.5 pl-6 text-sm">
+          <li key={`${step.key || 'step'}-${i}`} className="relative grid grid-cols-1 gap-0.5 py-2.5 pl-6 text-sm sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:gap-3">
             <span aria-hidden="true" className={`absolute left-0 top-[1.05rem] size-[11px] rounded-full border-2 border-white ${latest ? 'bg-emerald-500' : 'bg-[#9fb6d2]'}`} />
             <span className="font-semibold tabular-nums text-slate-600">{step.on ? formatLoanDate(step.on) : '—'}</span>
             <span className="font-semibold text-navy-950">{step.label}</span>

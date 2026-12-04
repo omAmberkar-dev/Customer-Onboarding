@@ -654,3 +654,70 @@
 .overlay.las-scope .modal:has([data-field="collateralLines"]) .collateral-tools {
   margin-bottom: 6px !important;
 }
+
+/* On a phone the eight collateral columns cannot sit side by side, so each line becomes a card: the fields stack in two columns,
+   each with its name above it (data-label), and the type, security and max loan take a full row. The table keeps its markup, so
+   desktop and tablet are unchanged. */
+@media (max-width: 640px) {
+  .collateral-table {
+    min-width: 0 !important;
+    table-layout: auto !important;
+  }
+  .collateral-table thead {
+    display: none;
+  }
+  .collateral-table,
+  .collateral-table tbody,
+  .collateral-table tr,
+  .collateral-table td {
+    display: block;
+    width: 100%;
+  }
+  .collateral-table tr.collateral-line {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .collateral-table tr.collateral-line > td[data-label] {
+    display: grid;
+    gap: 3px;
+    align-content: start;
+    min-width: 0;
+    padding: 0 !important;
+    border: 0 !important;
+    text-align: left !important;
+  }
+  .collateral-table tr.collateral-line > td[data-label]::before {
+    content: attr(data-label);
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .collateral-table tr.collateral-line > td[data-label="Select"] {
+    grid-column: 1 / -1;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+  }
+  .collateral-table tr.collateral-line > td[data-wide] {
+    grid-column: 1 / -1;
+  }
+  .collateral-table tr:not(.collateral-line) > td {
+    padding: 0 10px 10px !important;
+    border: 0 !important;
+  }
+  .collateral-table tr:not(.collateral-line) > td[colspan] {
+    width: 100%;
+  }
+  /* The start date and penal interest share one row on a phone; the max loan card takes the full width below them. */
+  .overlay.las-scope .modal:has([data-field="collateralLines"]) .form-row.kpi-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .overlay.las-scope .modal:has([data-field="collateralLines"]) .form-row.kpi-row > .field.kpi {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+}

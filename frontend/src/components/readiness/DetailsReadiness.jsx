@@ -125,9 +125,9 @@ export default function DetailsNotice({ kind, gate, onSent, className = '' }) {
     <>
       {gate?.blocked && (
         <section id={noticeId(kind)} aria-labelledby={id} className={`rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-3 ${className}`}>
-          <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0 flex-1">
-              <h2 id={id} className="flex items-center gap-2 text-sm font-bold text-amber-950"><AlertTriangle size={16} className="shrink-0" aria-hidden="true" /> {text.title}</h2>
+              <h2 id={id} className="flex items-start gap-2 text-sm font-bold text-amber-950"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> <span className="min-w-0">{text.title}</span></h2>
               <p className="mt-1 text-xs leading-5 text-amber-900">
                 {listed ? `LAS does not have your ${listed} yet. ` : `LAS does not have all your ${text.name} details yet. `}
                 Send them to LAS to update your record, and this opens once LAS has updated it.

@@ -279,7 +279,7 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
         )}
 
 
-        <main className={`app-shell__main shell-content relative flex min-w-0 flex-1 flex-col ${backTo ? 'guest-shell__main min-h-0 pt-2' : ''}`}>
+        <main className={`app-shell__main shell-content relative flex min-w-0 flex-1 flex-col ${backTo ? 'guest-shell__main min-h-0 p-2' : ''}`}>
           {backTo && (
             <div className="no-print mx-auto mb-1 w-full shrink-0 px-3">
               {onBack ? (

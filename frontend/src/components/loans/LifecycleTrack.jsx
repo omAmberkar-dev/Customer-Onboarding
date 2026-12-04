@@ -35,7 +35,8 @@ export default function LifecycleTrack({ kicker, title, label = title, info, sta
         {stages.map((label, i) => (
           <div key={label} className="absolute -translate-x-1/2" style={{ left: `${at(i)}%`, top: DOT_TOP }}>
             <span className={`block size-3.5 rounded-full border-2 border-white shadow-sm ${i <= furthest ? 'bg-emerald-500' : 'bg-[#9fb6d2]'}`} aria-hidden="true" />
-            <span className="absolute left-1/2 w-24 -translate-x-1/2 whitespace-nowrap text-center text-[10.5px] font-semibold text-slate-600" style={{ top: LABEL_TOP - DOT_TOP }}>{label}</span>
+            {/* On a phone the names would overlap, so only the stage reached is named; the dots still show the rest. */}
+            <span className={`absolute left-1/2 w-24 -translate-x-1/2 whitespace-nowrap text-center text-[10.5px] font-semibold text-slate-600 ${i === furthest ? '' : 'max-sm:hidden'}`} style={{ top: LABEL_TOP - DOT_TOP }}>{label}</span>
           </div>
         ))}
 

@@ -28,7 +28,7 @@ export function KpiCard({ label: name, value, valueTitle, caption, icon: Icon, t
   const tile = KPI_TONE[tone] || KPI_TONE.blue
   const figure = unavailable
     ? <p className="text-[13px] font-semibold text-slate-500">Unavailable</p>
-    : <p title={valueTitle} className="whitespace-nowrap text-lg font-extrabold leading-7 tracking-[-0.02em] text-[#253e5c] sm:text-[21px]">{value}</p>
+    : <p title={valueTitle} className="min-w-0 max-w-full truncate text-base font-extrabold leading-7 tracking-[-0.02em] text-[#253e5c] sm:text-[21px]">{value}</p>
   const badge = (
     <span className="flex min-w-0 items-center gap-1.5">
       <h3 className="min-w-0 truncate text-[11.5px] font-bold tracking-[0.01em] text-[#65768d]">{name}</h3>

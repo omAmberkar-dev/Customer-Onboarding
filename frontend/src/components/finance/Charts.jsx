@@ -181,7 +181,7 @@ export function CategoryBars({ rows, color = SERIES.inflow }) {
   return (
     <ul className="grid gap-2" aria-label="Breakdown by Category">
       {shown.map((r) => (
-        <li key={r.label} className="grid grid-cols-[minmax(0,140px)_minmax(0,1fr)_auto] items-center gap-2 text-[11.5px]" title={`${r.label}: ${formatMoney(r.value)}`}>
+        <li key={r.label} className="grid grid-cols-[minmax(0,92px)_minmax(0,1fr)_auto] items-center gap-2 text-[11.5px] sm:grid-cols-[minmax(0,140px)_minmax(0,1fr)_auto]" title={`${r.label}: ${formatMoney(r.value)}`}>
           <span className="truncate text-slate-600">{r.label}</span>
           <span className="h-2.5 rounded bg-[#f4f8fc]"><i className="block h-full rounded" style={{ width: `${(r.value / max) * 100}%`, background: color }} /></span>
           <b className="tabular-nums text-navy-950">{compactMoney(r.value)}</b>

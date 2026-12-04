@@ -10,7 +10,7 @@ from flask import Blueprint, g, jsonify, request
 from portal.core import auth
 from portal.api.onboarding import login_captcha, phone_verification
 from portal.integrations import sap_client
-from portal.services import sap_customers, sap_verification, vendors
+from portal.services import sap_core, sap_customers, sap_verification, vendors
 
 import logging
 
@@ -128,6 +128,10 @@ def _checked_credentials(data):
     return vendor, None
 
 
+TAKEOVER_CODES = 2                  # WhatsApp codes allowed to sign the other device out
+TAKEOVER_WINDOW_SECONDS = 30 * 60   # the window those codes are counted in
+
+
 @bp.post("/vendors/session/takeover/send")
 def takeover_send():
     """Step 1 of signing the other device out: the right e-mail and password, then a code on WhatsApp to the account's registered mobile."""
@@ -143,6 +147,13 @@ def takeover_send():
         phone = _takeover_phone(vendor)
         if not phone:
             return jsonify({"error": "There is no mobile number on this account to send a code to.", "code": "no_phone"}), 400
+        # Two WhatsApp codes per takeover window, counted in SAP. The send after the second is refused; the first leaves one attempt.
+        counted = sap_core.hit("RATE", f"takeover:{vendor['vendor_id']}", window_seconds=TAKEOVER_WINDOW_SECONDS, maximum=TAKEOVER_CODES)
+        if counted["blocked"]:
+            wait = counted["retry_after"] or TAKEOVER_WINDOW_SECONDS
+            return jsonify({"error": "You have used both code attempts. Please try again later.", "code": "takeover_attempts_used",
+                            "retry_after": wait, "attempts_left": 0}), 429
+        attempts_left = max(0, TAKEOVER_CODES - counted["count"])
         code = sap_verification.new_code(phone_verification.CODE_LENGTH)
         try:
             verification_id = sap_verification.register(sap_verification.CHANNEL_PHONE, phone, sap_verification.PURPOSE_SESSION_TAKEOVER, code)
@@ -156,7 +167,8 @@ def takeover_send():
             sap_verification.discard(verification_id)
             return jsonify({"error": err.message}), err.status
         return jsonify({"message": "We sent a code to your WhatsApp.", "verification_id": verification_id, "phone_hint": _mask(phone),
-                        "resend_after_seconds": phone_verification.RESEND_SECONDS, "expires_in_seconds": sap_verification.VALID_SECONDS}), 200
+                        "resend_after_seconds": phone_verification.RESEND_SECONDS, "expires_in_seconds": sap_verification.VALID_SECONDS,
+                        "attempts_left": attempts_left}), 200
     except sap_client.SapError as err:
         return auth.error_response(err)
 

@@ -256,7 +256,7 @@ export default function HomePage() {
   return (
     <AppShell breadcrumb="Dashboard" heading={false}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#dce5ef] pb-4">
-        <div className="min-w-0">
+        <div className="min-w-0 px-3.5  ">
           <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-brand-700">Welcome back</p>
           <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-navy-950">Hello, {greetingName(profile, user)}!</h1>
         </div>

@@ -98,7 +98,7 @@ CURRENT_STAGE = {
     "registered": ("draft", "pending", "Finish and submit your application", "action"),
     "pending": ("maker", "pending", "Your application is with the maker for review", "update"),
     "": ("maker", "pending", "Your application is with the maker for review", "update"),
-    "01": ("checker", "pending", "Your application is with the checker for approval", "update"),
+    "01": ("maker", "pending", "Your application is with the maker for review", "update"),
     "sent for approval": ("checker", "pending", "Your application is with the checker for approval", "update"),
     "returned_to_maker": ("maker", "back", "Your application is back with the maker for correction", "update"),
     "returned": ("returned", "back", RETURN_ASK, "action"),
@@ -130,7 +130,7 @@ APPROVALS = {
 
 # --- what SAP holds of the application (the customer record T009 and the history T030; the portal keeps nothing) -------------------
 
-STAGE_STATUS = {auth.STAGE_DRAFT: "registered", auth.STAGE_MAKER_REVIEW: "pending", auth.STAGE_CHECKER_REVIEW: "01",
+STAGE_STATUS = {auth.STAGE_DRAFT: "registered", auth.STAGE_MAKER_REVIEW: "pending", auth.STAGE_CHECKER_REVIEW: "sent for approval",
                 auth.STAGE_RETURNED: "returned", auth.STAGE_ACTIVE: "active", auth.STAGE_REJECTED: "rejected",
                 auth.STAGE_CHANGE_REQUESTED: "change_req_maker"}
 

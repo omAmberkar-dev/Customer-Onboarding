@@ -579,9 +579,14 @@
   .shell-topbar {
     height: 49px;
     gap: 6px;
+    padding-right: 16px;
   }
   .shell-account__name,
   .shell-account__chevron {
+    display: none;
+  }
+  /* On a phone the top bar is just the menu, the day/night switch, notifications and the account; the page title is already in the page header. */
+  .shell-crumbs {
     display: none;
   }
   .shell-account__button {

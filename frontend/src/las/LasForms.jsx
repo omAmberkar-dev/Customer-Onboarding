@@ -25,6 +25,8 @@ import { workflowForms } from './src/forms/workflowForms.js'
 import { nf } from './src/forms/fields.js'
 import { CALC_METHODS, FREQUENCIES, INTEREST_CATEGORIES, MONTH_END, REPAYMENT_TYPES, repaymentTypeName } from './src/pages/loans/drawdownCodes.js'
 import { date } from './src/utils/format.js'
+// The SAP product type of the product the customer picked (Term Loan 23A, Credit Line - Regular 23E, Tranche 23F), as LAS's own drawdown rule.
+import { drawdownProductTypeOf, productOfDrawdownType } from './src/utils/productTypes.js'
 import { getBusinessPartners, getCompanyCodes } from './src/api/endpoints.js'
 import { getLasDrawdownContext, getMyDrawdowns, resubmitDrawdown, submitDrawdown, submitLasSanction } from '../api/vendorApi'
 import { withEarlierDrawdowns } from '../utils/drawdowns'
@@ -290,7 +292,15 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
         } else {
           // The customer's own drawdowns count too, so a further drawdown keeps its sanction's Product Type and offers no other (one being corrected excepted).
           const [context, mine] = await Promise.all([getLasDrawdownContext(), Promise.resolve().then(() => getMyDrawdowns()).catch(() => null)])
-          const data = withEarlierDrawdowns(context, mine?.drawdowns, drawdown?.id)
+          // The product of each earlier drawdown SAP holds on a sanction (the portal's own list does not cover those raised in SAP): the form
+          // keeps a later drawdown on that sanction to the same product, as LAS does for its own (2026-12-04).
+          const sapRequests = (context?.drawdowns || []).filter((d) => d.productType && d.sanctionNo && String(d.status) !== '03').flatMap((d) => {
+            const proposal = (context?.proposals || []).find((p) => String(p.sanctionNo || '').replace(/^0+(?=\d)/, '') === String(d.sanctionNo).replace(/^0+(?=\d)/, ''))
+            const drawdownProduct = productOfDrawdownType(d.productType)?.key
+            return proposal && drawdownProduct ? [{ id: `${d.companyCode}-${d.srNo}`, type: 'Drawdown', proposalId: proposal.id, status: 'Approved', terms: { drawdownProduct } }] : []
+          })
+          const withSap = sapRequests.length ? { ...context, requests: [...(context?.requests || []), ...sapRequests] } : context
+          const data = withEarlierDrawdowns(withSap, mine?.drawdowns, drawdown?.id)
           const forms = workflowForms(workspaceFor(data, form))
           // The portal names a sanction "<company code>-<SrNo>", LAS's workspace "<company code>/<SrNo>".
           const wanted = String(drawdown?.sanctionId || sanctionId || '')
@@ -326,8 +336,10 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
     try {
       let result
       if (modal.action === 'proposalCreate') result = (await submitLasSanction(body))?.application
-      else if (drawdown?.id) result = (await resubmitDrawdown(drawdown.id, { ...body, sanctionId: body.proposalId }))?.drawdown
-      else result = (await submitDrawdown({ ...body, sanctionId: body.proposalId }))?.drawdown
+      // SAP's product type follows the product picked (the form's own 23A is only its starting value).
+      const drawdownBody = { ...body, sanctionId: body.proposalId, productType: drawdownProductTypeOf(body.drawdownProduct) }
+      if (drawdown?.id) result = (await resubmitDrawdown(drawdown.id, drawdownBody))?.drawdown
+      else result = (await submitDrawdown(drawdownBody))?.drawdown
       saving.current = false
       onSaved?.(result || null)
     } catch (e) {

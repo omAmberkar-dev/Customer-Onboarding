@@ -268,6 +268,22 @@ def pdf(title, columns, rows, customer, period):
     return buffer.getvalue()
 
 
+@bp.get("/vendors/me/cashflows")
+@auth.vendor_required(auth.STAGE_ACTIVE)
+def my_cashflows():
+    """The customer's cashflow lines, as LAS's Cashflow table shows them (services/customer_cashflows.py). Read from SAP each time."""
+    from portal.services import customer_cashflows
+    try:
+        me = sap_loans.customer(g.vendor["vendor_id"]) or {}
+        if not me.get("business_partner"):
+            return jsonify({"lines": [], "drawdowns": [], "totals": customer_cashflows.totals([]), "unavailable": []}), 200
+        lines, unavailable, drawdowns = customer_cashflows.lines_for(me)
+    except sap_client.SapError as err:
+        log.warning("CASHFLOWS_UNAVAILABLE vendor=%s: %s", g.vendor["vendor_id"], err.code)
+        return jsonify({"error": "Your cashflows can't be loaded right now. Please try again in a little while."}), 503
+    return jsonify({"lines": lines, "drawdowns": drawdowns, "totals": customer_cashflows.totals(lines), "unavailable": unavailable}), 200
+
+
 @bp.get("/vendors/me/finance/statement")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 def my_statement():

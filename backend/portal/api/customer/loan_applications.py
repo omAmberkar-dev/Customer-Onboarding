@@ -27,6 +27,7 @@ else the code of the customer's earlier sanctions) and the T024/T025 entities ar
 """
 import calendar
 import logging
+import os
 import re
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
@@ -186,7 +187,7 @@ def _application(row, pushback=None):
     return app
 
 
-DEFAULT_COMPANY_CODE = "9990"  # the company code of a new application; an existing application keeps its own (its sanction's)
+DEFAULT_COMPANY_CODE = os.getenv("SAP_COMPANY_CODE", "").strip()  # only for a customer with no sanction yet; their sanctions decide it otherwise (2026-12-03)
 
 
 def _company_code(customer, existing):
@@ -381,7 +382,7 @@ def origin_rows(customer, values, company, serial, submitted_at=None):
         "CompanyCode": company, "SrNo": serial, "CustomerId": str(customer["vendor_id"]),
         "SubmittedAt": _submitted_stamp(submitted_at), "RequestedAmount": float(values["sanction_amount"]),
         "Currency": _currency(customer), "StartDateCust": values["start_date"].isoformat(), "PenalInterestCust": float(values["penal_interest"]),
-        "Remarks": values.get("remarks") or "",
+        "Remarks": values.get("remarks") or "", "Purpose": values.get("remarks") or "",
     }
     lines = []
     for number, line in enumerate(values["lines"], start=1):

@@ -445,6 +445,8 @@ def journey(vendor_id, stage):
 # every other flow a fee (GST types are not told apart here).
 INTEREST_FLOW = "1200"
 PRINCIPAL_FLOWS = ("1110", "1130", "1140", "1120")
+# A prepayment (SAP flow 1108) is money the customer has paid in, not a due or a charge: LAS shows it as Prepayment (2026-12-04).
+PREPAYMENT_FLOWS = ("1108",)
 DISBURSEMENT_FLOWS = ("1100", "1106")  # flow category 10: money paid out, never a due (LAS allocation.mjs PAID_OUT_CATEGORY)
 DUE_WINDOW_DAYS = 7  # a due falling within this many days is "due", else "upcoming"
 
@@ -588,7 +590,7 @@ def finance(vendor_id):
     payments = [{**receipt_item(r), "allocations": None} for r in rows("receipt", customer_filter("receipt", me), orderby="ZrecDate desc")]
     schedule = []
     for r in rows("due", customer_filter("due", me), orderby="ZdueDate asc", top=500):
-        if str(r.get("Zflow") or "").strip() in DISBURSEMENT_FLOWS:
+        if str(r.get("Zflow") or "").strip() in DISBURSEMENT_FLOWS or str(r.get("Zflow") or "").strip() in PREPAYMENT_FLOWS:
             continue
         line = due_item(r)
         line = {**line, "kind": flow_kind(line["kind"]), "advance": 0.0, "id": f"{line['disbursementNo']}/{line['dueDate']}/{r.get('Zflow')}/{r.get('Zsno')}"}

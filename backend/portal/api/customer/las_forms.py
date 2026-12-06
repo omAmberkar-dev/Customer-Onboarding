@@ -241,7 +241,9 @@ def las_drawdown_context():
     try:
         options = drawdowns._options(vendor_id)
         me = sap_loans.customer(vendor_id) or {}
-        earlier = [sap_loans.drawdown_item(r) for r in sap_loans.rows("drawdown", sap_loans.customer_filter("drawdown", me))] if me.get("business_partner") else []
+        # Each earlier drawdown with its SAP product type, so the form keeps a later drawdown on its sanction to the same product (2026-12-04).
+        earlier = [{**sap_loans.drawdown_item(r), "productType": r.get("ProductType") or "", "companyCode": r.get("CompanyCode")}
+                   for r in sap_loans.rows("drawdown", sap_loans.customer_filter("drawdown", me))] if me.get("business_partner") else []
         form = form_workspace(me, options["sanctions"])
     except sap_client.SapError as err:
         return _unavailable("drawdown-context", CONTEXT_UNAVAILABLE, err)

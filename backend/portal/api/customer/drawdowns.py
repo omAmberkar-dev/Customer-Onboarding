@@ -22,6 +22,7 @@ PROVISIONAL: the T004 property names (BusinessPartner, ProductType, DrawdownAmou
 (FIELDS: SAP has no field catalogue and LAS's own list is not available to the portal) and the headroom rule (the sanction's MaxLoanAmount
 less the customer's pending and approved drawdowns on it) are assumptions until the SAP service and its validations are built.
 """
+import json
 import logging
 import re
 from datetime import date, datetime, timezone
@@ -43,7 +44,18 @@ MAX_TEXT = 255
 _ID = re.compile(r"^[\w.-]{1,64}$")
 NUMBER_TYPES = {"amount", "number", "percent", "decimal", "money", "integer", "currency"}
 STATUS_TEXT = sap_loans.STATUS_TEXT
+DEFAULT_FREQUENCY = "01"  # Monthly, the default (the applicant may change it)
+DEFAULT_MONTH_END = "01"  # Yes, the default (the applicant may change it)
+DEFAULT_CALC_METHOD = "3"  # ACT/365, the first option of LAS's list: used when the customer leaves it blank
+DEFAULT_INTEREST_RATE = "12"  # percent, as SAP holds it (Edm.Decimal); the LAS maker can change it before approval
 CHOICES = {
+    # The interest terms the customer sees on the form (LAS's codes, workflowForms / drawdownCodes.js). SAP's record needs all of them.
+    "interestCategory": [{"value": "1", "label": "Fixed"}, {"value": "2", "label": "Variable"}],
+    "interestCalc": [{"value": "3", "label": "ACT/365"}, {"value": "4", "label": "ACT/366"}, {"value": "6", "label": "ACT/ACTY"}],
+    "monthEnd": [{"value": "01", "label": "Yes"}, {"value": "02", "label": "No"}],
+    # Interest frequency: monthly by default, editable by the applicant (LAS's DRAWDOWN_FREQUENCIES codes).
+    "frequency": [{"value": "01", "label": "Monthly"}, {"value": "02", "label": "Quarterly"}, {"value": "03", "label": "Semi-Annually"},
+                  {"value": "04", "label": "Annually"}, {"value": "05", "label": "End of Term"}],
     "principalRepaymentType": [{"value": "01", "label": "Installment"}, {"value": "02", "label": "Bullet"},
                                {"value": "03", "label": "EMI"}, {"value": "04", "label": "User Defined"}],
     "principalRepaymentFreq": [{"value": "01", "label": "Monthly"}, {"value": "02", "label": "Quarterly"},
@@ -56,6 +68,11 @@ FIELDS = [
     {"key": "principalRepaymentType", "label": "Principal repayment", "type": "select", "required": False},
     {"key": "principalRepaymentFreq", "label": "Repayment frequency", "type": "select", "required": False},
     {"key": "remarks", "label": "Remarks", "type": "text", "required": False},
+    {"key": "productType", "label": "Product type", "type": "text", "required": False},
+    {"key": "interestCategory", "label": "Interest category", "type": "select", "required": True},
+    {"key": "interestCalc", "label": "Interest calc. method", "type": "select", "required": False},
+    {"key": "monthEnd", "label": "Month end", "type": "select", "required": False},
+    {"key": "frequency", "label": "Interest frequency", "type": "select", "required": False},
 ]
 EMPTY_OPTIONS = {"sanctions": [], "choices": {}, "defaults": {}, "fields": []}
 SEND_FAILED = "Your drawdown request could not be sent right now. Please try again in a little while."
@@ -105,12 +122,17 @@ def validate(fields, data, new=True):
     SAP's own validations check the limits, the dates against the sanction and the product rules."""
     if not isinstance(data, dict):
         raise Invalid("Request body must be JSON.")
+    # LAS's form sends its own names for the repayment type and frequency (repaymentType, repaymentFreq): read them as the portal's.
+    data = {**data, "principalRepaymentType": data.get("principalRepaymentType") or data.get("repaymentType"),
+            "principalRepaymentFreq": data.get("principalRepaymentFreq") or data.get("repaymentFreq")}
     values = {}
     if new:
         sanction = data.get("sanctionId")
         if _empty(sanction) or not isinstance(sanction, (str, int)) or isinstance(sanction, bool) or len(str(sanction)) > 64:
             raise Invalid("Choose the sanction to draw from.")
-        values["sanctionId"] = sanction.strip() if isinstance(sanction, str) else sanction
+        # LAS's form names a sanction "<company>/<SrNo>", the portal's own "<company>-<SrNo>" (sanction_item's id): read both the same way,
+        # or the sanction is never found and every drawdown is refused as "Choose one of your approved sanctions" (2026-12-03).
+        values["sanctionId"] = sanction.strip().replace("/", "-") if isinstance(sanction, str) else sanction
     for field in fields:
         key = field["key"]
         label = field.get("label") or key
@@ -216,13 +238,32 @@ def _checked(new):
         return None, (jsonify({"error": str(err)}), 400)
 
 
+def _fixed_product(vendor_id, sanction, requested):
+    """The SAP product type already set on this sanction's drawdowns (not rejected), when the request names a different one; else ''."""
+    me = sap_loans.customer(vendor_id) or {}
+    if not me.get("business_partner") or not requested:
+        return ""
+    rows = sap_loans.rows("drawdown", sap_loans.customer_filter("drawdown", me) + f" and SanctionNo eq {sap_loans.q(sanction['sanctionNo'])}", top=500)
+    earlier = {str(r.get("ProductType") or "").strip() for r in rows if str(r.get("Status") or "").strip() != "03" and str(r.get("ProductType") or "").strip()}
+    if not earlier or str(requested).strip() in earlier:
+        return ""
+    return ", ".join(sorted(earlier))
+
+
 def _body_for_sap(values, sanction, customer):
     return {
         "BusinessPartner": customer["business_partner"], "SanctionNo": sanction["sanctionNo"], "CompanyCode": sanction["companyCode"],
-        "ProductType": sanction.get("productType") or "", "DrawdownAmount": str(values["amount"]), "Currency": sanction["currency"],
+        "ProductType": values.get("productType") or sanction.get("productType") or "", "DrawdownAmount": float(values["amount"]), "Currency": sanction["currency"],
         "StartDate": values["startDate"], "EndDate": values["endDate"], "PrincipleRepaymentType": values.get("principalRepaymentType", ""),
         "PrincipleRepaymentFreq": values.get("principalRepaymentFreq", ""), "Remark": values.get("remarks", ""), "Status": "01",
-        "PortalCustomerId": str(customer["vendor_id"]), "PortalStage": "maker", "PortalRound": 1, "PortalSubmittedAt": _now(),
+        "PortalCustomerId": str(customer["vendor_id"]), "PortalStage": "maker", "PortalRound": "1", "PortalSubmittedAt": _now(),
+        # The interest terms the customer chose, and the record's own required fields (SAP's $metadata 2026-12-03: all non-nullable).
+        "InterestCategory": values["interestCategory"], "InterestCalculationMethod": values.get("interestCalc") or DEFAULT_CALC_METHOD,
+        # The rate is the LAS maker's: the customer never sets it. SAP needs a value to hold the record, so the default applies until
+        # the maker sets the real rate in LAS before approving (2026-12-03: default 12%).
+        "InterestRate": float(DEFAULT_INTEREST_RATE), "InterestFrequency": values.get("frequency") or DEFAULT_FREQUENCY, "MonthEnd": values.get("monthEnd") or DEFAULT_MONTH_END,
+        "PortalSanctionId": str(sanction.get("id") or ""), "PortalTermsJson": json.dumps({k: values.get(k, "") for k in ("amount", "startDate", "endDate", "interestCategory", "monthEnd")} | {"interestCalc": values.get("interestCalc") or DEFAULT_CALC_METHOD}),
+        "PortalHistoryJson": "[]",
     }
 
 
@@ -243,6 +284,10 @@ def submit_drawdown():
         sanction = next((s for s in options["sanctions"] if str(s["id"]) == str(values["sanctionId"])), None)
         if sanction is None:
             return jsonify({"error": "Choose one of your approved sanctions to draw from."}), 409
+        # The product type is fixed by the sanction's first drawdown: a later one on the same sanction must be of that product (2026-12-04).
+        fixed = _fixed_product(vendor_id, sanction, values.get("productType"))
+        if fixed:
+            return jsonify({"error": f"This sanction's drawdowns are of product type {fixed}. A later drawdown on it cannot change the product type."}), 409
         if values["amount"] > sanction["available"]:
             return jsonify({"error": "The amount is more than this sanction still allows you to draw."}), 409
         body = sap_loans.post("drawdown", _body_for_sap(values, sanction, sap_loans.customer(vendor_id)))

@@ -62,6 +62,16 @@ def signature_blocks(meta):
     return {"customer": {"page": int(page), "x": float(x), "y": float(y), "width": float(width), "height": float(height)}}
 
 
+def _stamp(row):
+    """When a T015 document was created, as an ISO moment in IST: its CreatedDate with its CreatedTime (SAP keeps the time on the row,
+    2026-12-03 check: 2026-12-01 12:03:52). A bare date becomes midnight IST, which the bell showed as 05:30 am (midnight UTC)."""
+    day = _day(row.get("CreatedDate"))
+    if not day:
+        return None
+    clock = re.match(r"^(\d{2}:\d{2}(?::\d{2})?)", str(row.get("CreatedTime") or ""))
+    return f"{day}T{clock.group(1) if clock else '00:00:00'}+05:30"
+
+
 def _day(value):
     text = str(value or "")[:10]
     return text if re.match(r"^\d{4}-\d{2}-\d{2}$", text) else None
@@ -117,12 +127,12 @@ def _build(vendor_id):
             meta = slot.get("offered_meta") or {}
             items.append({
                 "agreement_id": agreement_id, "reference": sanction.get("SanctionNo") or agreement_id, "version": version, "status": status,
-                "tenure": None, "issued_at": (offered or signed).get("CreatedDate"), "effective_date": _day(sanction.get("StartDate")),
+                "tenure": None, "issued_at": _stamp(offered or signed), "effective_date": _day(sanction.get("StartDate")),
                 "end_date": _day(sanction.get("EndDate")), "issued_sha256": meta.get("sha256"), "signatory": signatory,
                 "document": {"filename": (offered or {}).get("FileName"), "byte_size": (offered or {}).get("FileSize"),
                              "doc_number": (offered or {}).get("DocNumber"), "doc_version": (offered or {}).get("DocVersion") or "00"},
                 "signed": None if not signed else {
-                    "signed_at": signed.get("CreatedDate"), "signed_sha256": (slot.get("signed_meta") or {}).get("sha256"),
+                    "signed_at": _stamp(signed), "signed_sha256": (slot.get("signed_meta") or {}).get("sha256"),
                     "filename": signed.get("FileName"), "byte_size": signed.get("FileSize"), "doc_number": signed.get("DocNumber"),
                     "doc_version": signed.get("DocVersion") or "00"},
                 "signature_blocks": signature_blocks(meta), "renewal": _renewal(_renewal_row(agreement_id)),

@@ -24,6 +24,7 @@ import useLiveRefresh from '../../hooks/useLiveRefresh'
 // event and a short alert under the icon. The bell's own items (several SAP reads) are read when the panel opens and when the tab returns.
 export const LATEST = 10
 export const REFRESH_MS = 10000
+export const BELL_EVERY = 6 // the bell's own items every 6th poll: 60 s
 export const ALERT_MS = 10000
 const ICONS = { pending: Clock, back: Undo2, rejected: XCircle, approved: CheckCircle2, overdue: AlertTriangle }
 const TONES = {
@@ -100,7 +101,15 @@ export default function NotificationBell() {
   useLiveRefresh(loadCenter)
   useEffect(() => {
     // Only the cheap read polls; the bell's own items (SAP behind them) are read again only when the customer comes back to the tab.
-    const poll = () => { if (document.visibilityState === 'visible') loadCenter() }
+    // The bell's own items (agreements issued, stages, change requests) are read on the same cycle as the messages, every BELL_EVERY polls:
+    // they hold SAP reads, so not every 10 s. A new agreement or stage now reaches the bell without the customer reopening it.
+    let ticks = 0
+    const poll = () => {
+      if (document.visibilityState !== 'visible') return
+      ticks += 1
+      loadCenter()
+      if (ticks % BELL_EVERY === 0) loadBell()
+    }
     const back = () => { if (document.visibilityState === 'visible') loadAll() }
     const interval = setInterval(poll, REFRESH_MS)
     document.addEventListener('visibilitychange', back)
@@ -112,7 +121,7 @@ export default function NotificationBell() {
       document.removeEventListener('visibilitychange', back)
       window.removeEventListener(NOTIFICATION_CENTER_CHANGED_EVENT, loadCenter)
     }
-  }, [loadAll, loadCenter])
+  }, [loadAll, loadBell, loadCenter])
 
   const closePanel = useCallback((refocus = true) => {
     setOpen(false)

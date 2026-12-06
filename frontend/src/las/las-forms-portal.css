@@ -721,3 +721,38 @@
     justify-self: stretch;
   }
 }
+
+/* The drawdown popup (Request a drawdown) also shows everything at once (human, 2026-12-03: "don't make the drawdown popup scrollable, you can
+   broaden it a bit"): wider than the sanction popup, no height cap or scroll of its own, tighter spacing. */
+.overlay.las-scope:has(table[aria-label="Sanction collateral"]) {
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 12px;
+}
+.overlay.las-scope .modal:has(table[aria-label="Sanction collateral"]) {
+  width: min(1180px, calc(100vw - 24px)) !important;
+  max-height: none;
+  margin: auto;
+  overflow: visible;
+}
+.overlay.las-scope .modal:has(table[aria-label="Sanction collateral"]) .modal-body {
+  max-height: none;
+  overflow: visible;
+  padding: 10px 24px 8px;
+}
+.overlay.las-scope .modal:has(table[aria-label="Sanction collateral"]) .modal-head {
+  padding-top: 12px;
+  padding-bottom: 10px;
+}
+.overlay.las-scope .modal:has(table[aria-label="Sanction collateral"]) .modal-foot {
+  position: static;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.overlay.las-scope .modal:has(table[aria-label="Sanction collateral"]) .form-grid > .form-row.kpi-row {
+  position: static;
+}
+.overlay.las-scope .modal:has(table[aria-label="Sanction collateral"]) .form-grid {
+  gap: 8px 16px;
+}

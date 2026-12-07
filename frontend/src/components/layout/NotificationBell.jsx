@@ -10,6 +10,7 @@ import { NOTIFICATION_CENTER_ARRIVED_EVENT, NOTIFICATION_UNREAD_EVENT } from '..
 import { isReadableNotice, mergeNotifications, markUnifiedRead, unreadOf, workflowLabel } from '../../utils/notifications'
 import { typeKeyOf, typeMeta } from './notificationTypes'
 import useLiveRefresh from '../../hooks/useLiveRefresh'
+import { authFetch } from '../../api/client'
 
 // The ONE notifications icon (2026-11-23; it replaces the bell and the Notification Center icon that sat beside it). On a desktop it opens a
 // Windows-style panel that slides in from the right edge with the TEN newest notifications, newest at the top, and one plain link to the
@@ -23,8 +24,8 @@ import useLiveRefresh from '../../hooks/useLiveRefresh'
 // one cheap read of the latest ten every REFRESH_MS while the tab is visible, an unread LAS message not seen on an earlier check raising the
 // event and a short alert under the icon. The bell's own items (several SAP reads) are read when the panel opens and when the tab returns.
 export const LATEST = 10
-export const REFRESH_MS = 10000
-export const BELL_EVERY = 6 // the bell's own items every 6th poll: 60 s
+export const REFRESH_MS = 5000 // polled from SAP every 5 s while the tab is visible (2026-12-07)
+export const BELL_EVERY = 6 // the bell's own items every 6th poll: 30 s
 export const ALERT_MS = 10000
 const ICONS = { pending: Clock, back: Undo2, rejected: XCircle, approved: CheckCircle2, overdue: AlertTriangle }
 const TONES = {
@@ -63,6 +64,7 @@ export default function NotificationBell() {
   const closeButton = useRef(null)
   const seen = useRef(null) // the ids of the last check; null until the first one
   const timer = useRef(null)
+  const streaming = useRef(false) // true while the server's live stream is open (2026-12-07); the 5 s check then skips the list
 
   const dismiss = useCallback(() => {
     clearTimeout(timer.current)
@@ -99,15 +101,56 @@ export default function NotificationBell() {
   useEffect(() => { loadAll() }, [loadAll])
   useEffect(() => { if (open) loadAll() }, [open, loadAll])
   useLiveRefresh(loadCenter)
+  // The live stream (notification_center.py /stream): a "change" reloads the list at once, in any tab that is open, visible or not.
+  // It is refused or drops when the server is busy; then the polling above carries on and this retries every 5 s.
+  useEffect(() => {
+    let stop = false
+    let controller = null
+    let retry = null
+    const connect = async () => {
+      controller = new AbortController()
+      try {
+        const response = await authFetch('/vendors/me/notification-center/stream', { signal: controller.signal, headers: { Accept: 'text/event-stream' } })
+        if (!response.ok || !response.body) throw new Error('stream refused')
+        streaming.current = true
+        const reader = response.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ''
+        while (!stop) {
+          const { value, done } = await reader.read()
+          if (done) break
+          buffer += decoder.decode(value, { stream: true })
+          let cut = buffer.indexOf('\n\n')
+          while (cut !== -1) {
+            const block = buffer.slice(0, cut)
+            buffer = buffer.slice(cut + 2)
+            if (block.includes('event: change')) loadCenter()
+            cut = buffer.indexOf('\n\n')
+          }
+        }
+      } catch {
+        // refused, or the connection dropped: the polling carries on
+      }
+      streaming.current = false
+      if (!stop) retry = setTimeout(connect, 5000)
+    }
+    connect()
+    return () => {
+      stop = true
+      streaming.current = false
+      clearTimeout(retry)
+      controller?.abort()
+    }
+  }, [loadCenter])
   useEffect(() => {
     // Only the cheap read polls; the bell's own items (SAP behind them) are read again only when the customer comes back to the tab.
     // The bell's own items (agreements issued, stages, change requests) are read on the same cycle as the messages, every BELL_EVERY polls:
-    // they hold SAP reads, so not every 10 s. A new agreement or stage now reaches the bell without the customer reopening it.
+    // they hold SAP reads, so not every 5 s. A new agreement or stage now reaches the bell without the customer reopening it.
     let ticks = 0
     const poll = () => {
       if (document.visibilityState !== 'visible') return
       ticks += 1
-      loadCenter()
+      if (!streaming.current) loadCenter()
       if (ticks % BELL_EVERY === 0) loadBell()
     }
     const back = () => { if (document.visibilityState === 'visible') loadAll() }

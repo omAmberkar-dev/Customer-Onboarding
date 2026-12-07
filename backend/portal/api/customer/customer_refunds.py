@@ -40,7 +40,8 @@ def _comm_of(vendor_id, ref):
 
 
 def _pdf_attachment(comm):
-    found = sap_loans.rows("comm_att", f"CommId eq {sap_loans.q(comm['CommId'])} and Seq eq '001'", top=1) if comm else []
+    # The refund's first PDF, whatever its Seq is written as ("001" or "1"): SAP holds both forms.
+    found = sap_loans.rows("comm_att", f"CommId eq {sap_loans.q(comm['CommId'])}", orderby="Seq asc", top=1) if comm else []
     return found[0] if found else None
 
 

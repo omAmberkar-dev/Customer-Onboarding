@@ -161,7 +161,7 @@ function NotificationCard({ n, index, open, detail, onFollow, onToggle, onView, 
   const rowLinks = showRowLinks()
   const item = n.raw
   const hasMore = item.hasBody || item.files?.length > 0 || item.document || item.attachment || item.summary
-  const refs = [['Application', item.applicationRef], ['Sanction', item.sanctionNo], ['Drawdown', item.drawdownNo]].filter(([, value]) => value)
+  const refs = [['Application', item.applicationRef], ['Sanction', item.sanctionNo], ['Drawdown', item.drawdownNo], ['Reference', item.document?.id]].filter(([, value]) => value)
   return (
     <article data-testid="nc-item" role="listitem" style={{ '--card-index': index }} className={`mobile-record-card overflow-hidden rounded-lg border shadow-[0_1px_2px_rgb(11_55_104/0.05)] ${n.read ? 'border-[#dce5ef] bg-white' : 'border-[#b7d4f5] bg-[#f7fafd]'}`}>
       <div className="p-3">

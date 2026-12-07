@@ -22,11 +22,14 @@ A loan closure, refund and sanction notice opens the screen of its record (see _
 PROVISIONAL (not read from live SAP): the T033/T034/T035 property names are in services/sap_loans.py (P_COMM, P_COMM_ATT, P_COMM_READ).
 """
 import logging
+import os
 import re
+import threading
+import time
 from datetime import datetime
 from urllib.parse import quote
 
-from flask import Blueprint, Response, g, jsonify, request
+from flask import Blueprint, Response, g, jsonify, request, stream_with_context
 
 from portal.core import auth
 from portal.api.customer import customer_home, notifications_feed
@@ -298,17 +301,22 @@ def my_notification_file(item_id, index):
         return jsonify({"error": "We couldn't find that document."}), 404
     try:
         # The attachment must be one of this customer's own T034 rows: looked up by customer and communication, never by number alone.
+        # SAP's Seq is a number text ("001"), so compare as numbers: the list gives index = int(Seq).
         found = [a for a in sap_loans.comm_attachments(vendor_id, match.group(1))
-                 if str(a.get(sap_loans.P_COMM_ATT["seq"])) == str(index)]
+                 if int(a.get(sap_loans.P_COMM_ATT["seq"]) or 0) == index]
         if not found:
             return jsonify({"error": "We couldn't find that document."}), 404
         att = found[0]
-        content, mime, name = sap_loans.dms_content("comm_att", att[sap_loans.P_COMM_ATT["doc_number"]],
+        content, mime, name = sap_loans.dms_content("comm_att", att.get(sap_loans.P_COMM_ATT["doc_number"]),
                                                     att.get(sap_loans.P_COMM_ATT["doc_version"]) or "00")
     except sap_client.SapError as err:
         if err.code == "NOT_FOUND":
             return jsonify({"error": "We couldn't find that document."}), 404
         log.warning("NOTIFICATION_FILE_UNAVAILABLE vendor=%s item=%s: %s", vendor_id, item_id, err.code)
+        return jsonify({"error": "This document can't be loaded right now. Please try again."}), 503
+    except Exception:
+        # Never a bare 500 page: the cause goes to the log with its traceback, the customer gets a readable answer.
+        log.exception("NOTIFICATION_FILE_FAILED vendor=%s item=%s file=%s", vendor_id, item_id, index)
         return jsonify({"error": "This document can't be loaded right now. Please try again."}), 503
     name = att.get(sap_loans.P_COMM_ATT["file_name"]) or name or f"document-{index}.pdf"
     ascii_name = re.sub(r"[^\w.-]+", "_", name)
@@ -364,3 +372,73 @@ def mark_read():
         log.warning("NOTIFICATION_CENTER_READ_FAILED vendor=%s: %s", vendor_id, err.code)
         return jsonify({"error": "Your notifications can't be marked as read right now."}), 503
     return jsonify({"marked": len(new)}), 200
+
+
+# --- live: one stream per open browser (2026-12-07) ----------------------------------------------------------------------------------
+# Every STREAM_EVERY seconds the server reads the newest few notices from SAP and sends "event: change" only when one is new or its
+# mail status moved; the browser then reloads the list at once. A stream ends after STREAM_SECONDS (the sign-in is checked again on
+# reconnect). Above MAX_STREAMS open per process it is refused (503) and the browser keeps polling. Each stream holds one server thread.
+STREAM_EVERY = 5
+STREAM_SECONDS = 600
+HEARTBEAT_EVERY = 20
+MAX_STREAMS = int(os.getenv("NOTIFICATION_STREAMS", "20"))
+_stream_lock = threading.Lock()
+_open_streams = 0
+
+
+def _take_stream():
+    global _open_streams
+    with _stream_lock:
+        if _open_streams >= MAX_STREAMS:
+            return False
+        _open_streams += 1
+        return True
+
+
+def _give_stream():
+    global _open_streams
+    with _stream_lock:
+        _open_streams = max(0, _open_streams - 1)
+
+
+def _marker(vendor_id):
+    """What the customer's newest notices are now: (id, sent time, mail status) of the five newest. Changes when one is added or moves."""
+    p = sap_loans.P_COMM
+    rows = sap_loans.comm_rows(vendor_id, top=5, orderby=f"{p['sent_at']} desc")
+    return tuple((r.get(p["id"]), r.get(p["sent_at"]), r.get(p["mail_status"])) for r in rows)
+
+
+@bp.get("/vendors/me/notification-center/stream")
+@auth.vendor_required()
+def stream():
+    vendor_id = g.vendor["vendor_id"]
+    if not _take_stream():
+        return jsonify({"error": "Live updates are busy. Checking again shortly."}), 503
+
+    def events():
+        try:
+            last, quiet = None, 0
+            started = time.monotonic()
+            yield "retry: 5000\n\n"
+            while time.monotonic() - started < STREAM_SECONDS:
+                try:
+                    marker = _marker(vendor_id)
+                except sap_client.SapError as err:
+                    log.warning("NOTIFICATION_STREAM_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
+                    marker = None
+                if marker is not None:
+                    # The first reading is only the starting point; a later one that differs means something arrived or moved.
+                    if last is not None and marker != last:
+                        yield "event: change\ndata: {}\n\n"
+                    last = marker
+                quiet += STREAM_EVERY
+                if quiet >= HEARTBEAT_EVERY:
+                    yield ": keep-alive\n\n"
+                    quiet = 0
+                time.sleep(STREAM_EVERY)
+            yield "event: reconnect\ndata: {}\n\n"
+        finally:
+            _give_stream()
+
+    return Response(stream_with_context(events()), mimetype="text/event-stream",
+                    headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

@@ -56,8 +56,8 @@ STATUS_TEXT = {"01": "Pending", "02": "Approved", "03": "Rejected", "04": "Retur
 # in SAP DMS: DocNumber / DocVersion, read through GetContent), T035 the customer's read marks (ItemId = "comm-<id>" or "agr-...").
 P_COMM = {"id": "CommId", "customer": "CustomerId", "type": "CommType", "subject": "Subject", "summary": "Summary", "sent_to": "SentTo",
           "application_ref": "ApplicationRef", "sanction_no": "SanctionNo", "drawdown_no": "DrawdownNo", "doc_kind": "DocKind",
-          "doc_id": "DocId", "attachment": "Attachment", "sent_at": "SentAt", "source_key": "SourceKey", "body_format": "BodyFormat",
-          "body": "Body"}
+          "doc_id": "DocId", "attachment": "AttachmentNames", "sent_at": "SentAt", "source_key": "SourceKey", "body_format": "BodyFormat",
+          "body": "Body", "mail_status": "MailStatus"}
 # T034 has NO customer column (SAP, 2026-11-27): ownership is checked through the communication (comm_attachments below).
 P_COMM_ATT = {"comm": "CommId", "seq": "Seq", "file_name": "FileName", "content_type": "ContentType", "size": "SizeBytes",
               "doc_number": "DocNumber", "doc_version": "DocVersion"}
@@ -257,7 +257,10 @@ def _num(value):
 def comm_rows(customer_id, flt=None, *, top=200, orderby=None):
     """This customer's communications (T033), newest first when `orderby` says so. Only ever this customer's own rows."""
     clause = f"{P_COMM['customer']} eq {q(customer_id)}" + (f" and ({flt})" if flt else "")
-    return rows("comm", clause, top=top, orderby=orderby)
+    found = rows("comm", clause, top=top, orderby=orderby)
+    # A notice whose mail failed (MailStatus "failed", 2026-12-07) is not shown to the customer: not in the list, the bell, its
+    # PDFs, or as a read mark. Filtered here so every read of T033 has the same rule.
+    return [r for r in found if str(r.get(P_COMM["mail_status"]) or "").strip().lower() != "failed"]
 
 
 def _guid(value):

@@ -175,6 +175,12 @@ def when(value):
     if not value:
         return None
     text = str(value).strip().replace("Z", "+00:00")
+    # SAP's long timestamp (DEC 21 in T033/T034: YYYYMMDDhhmmss plus fractions, UTC), e.g. 20261207084603.4200000.
+    if re.fullmatch(r"\d{14}(\.\d+)?", text):
+        try:
+            return datetime.strptime(text[:14], "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None
     try:
         moment = datetime.fromisoformat(text)
     except ValueError:

@@ -75,17 +75,38 @@ def _file_name(name, kind, doc_id):
     return clean if clean.lower().endswith(".pdf") else f"{clean}.pdf"
 
 
+def _drawdown_memo(vendor_id, doc_id):
+    """(bytes, mime_type, file_name) of a Drawdown Memo, or None when SAP holds none for this customer and drawdown.
+
+    The memo is not a T015 sanction document: LAS sends it as a notice (T033, DocKind "drawdown", DocId the drawdown's id) with its PDF
+    in T034 / SAP DMS. Only this customer's own notices are read (sap_loans.comm_rows / comm_attachments)."""
+    p, pa = sap_loans.P_COMM, sap_loans.P_COMM_ATT
+    # Newest first: the drawdown's own notices (its steps have no PDF; the memo does), and the first one with a PDF is the memo.
+    for notice in sap_loans.comm_rows(vendor_id, top=200, orderby=f"{p['sent_at']} desc"):
+        if str(notice.get(p["doc_kind"]) or "") != "drawdown" or str(notice.get(p["doc_id"]) or "") != str(doc_id):
+            continue
+        for att in sap_loans.comm_attachments(vendor_id, notice.get(p["id"])):
+            return sap_loans.dms_content("comm_att", att.get(pa["doc_number"]), att.get(pa["doc_version"]) or "00")
+    return None
+
+
 @bp.get("/vendors/me/loans/documents/<kind>/<doc_id>")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 def my_loan_document(kind, doc_id):
     if kind not in DOCUMENT_KINDS or not _DOC_ID.match(doc_id):
         return jsonify({"error": NOT_FOUND}), 404
     try:
-        # The document must be one of this customer's own T015 rows: it is looked up in their sanctions' documents, never by id alone.
-        own = next((d for d in sap_loans.sanction_documents(g.vendor["vendor_id"]) if str(d.get("DocNumber")).lstrip("0") == doc_id.lstrip("0")), None)
-        if own is None:
-            return jsonify({"error": NOT_FOUND}), 404
-        content, mime, name = sap_loans.dms_content("sanction_doc", own["DocNumber"], own.get("DocVersion") or "00")
+        if kind == "drawdown":
+            found = _drawdown_memo(g.vendor["vendor_id"], doc_id)
+            if found is None:
+                return jsonify({"error": NOT_FOUND}), 404
+            content, mime, name = found
+        else:
+            # The document must be one of this customer's own T015 rows: it is looked up in their sanctions' documents, never by id alone.
+            own = next((d for d in sap_loans.sanction_documents(g.vendor["vendor_id"]) if str(d.get("DocNumber")).lstrip("0") == doc_id.lstrip("0")), None)
+            if own is None:
+                return jsonify({"error": NOT_FOUND}), 404
+            content, mime, name = sap_loans.dms_content("sanction_doc", own["DocNumber"], own.get("DocVersion") or "00")
     except sap_client.SapError as err:
         if err.code == "NOT_FOUND":
             return jsonify({"error": NOT_FOUND}), 404

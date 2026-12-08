@@ -5,17 +5,18 @@ in T054 (Source customer, Status Requested) with its lines in one deep create; L
 the history and the refund.requested event. The checker's approval is listed by customer_refunds.py (the Refunds page); this module does not touch that.
 
 Customer routes (signed in, active):
-    GET  /vendors/me/refund-options    {receipts, asOf, notAvailable, unavailable}   the confirmed receipts with an unapplied amount not already claimed
+    GET  /vendors/me/refund-options    {receipts, asOf, notAvailable, unavailable}   the confirmed receipts with an excess (remaining) not already claimed
     GET  /vendors/me/refund-requests   {requests, unavailable}                       SAP unreachable -> 200, [], unavailable true
     POST /vendors/me/refund-requests   {lines: [{receiptId, amount}], note} -> 201 {request}; SAP's 4xx words pass through with their status
 
 The customer id is always the signed-in customer's, never taken from the request.
-PROVISIONAL: the T054/T055 property names and the "refundable excess" rule (a confirmed receipt's amount not applied to dues and not claimed in an open
-request): LAS recomputed it with its own allocation logic, which the portal cannot see; SAP's validations must refuse what the portal cannot.
+PROVISIONAL: the T054/T055 property names. The "refundable excess" (remaining = held − dues it pays, LAS sap/prepayment.mjs receiptsOf) is
+worked out here from SAP's T007 / T008 rows as of today in India; it leaves out the T012 priority order and carried advances, so SAP's validations
+must still refuse what the portal cannot see.
 """
 import logging
 import re
-from datetime import date, datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, g, jsonify, request
@@ -104,22 +105,84 @@ def _claimed(customer_id, exclude=None):
     return claimed
 
 
-def _options(customer, customer_id, exclude=None):
-    """(receipts offered, receipts not offered with the reason). Raises sap_client.SapError."""
-    claimed = _claimed(customer_id, exclude)
-    offered, not_available = [], []
-    for row in sap_loans.rows("receipt", sap_loans.customer_filter("receipt", customer), orderby="ZrecDate desc", top=500):
-        item = sap_loans.receipt_item(row)
-        if item["status"] != "confirmed" or item["unapplied"] <= 0:
+DUE_FLOWS = ("1110", "1120", "1130", "1140", "1200")  # principal and interest: LAS prepayment.mjs PRINCIPAL_FLOW_TYPES, INTEREST_FLOW_TYPE
+INDIA = timezone(timedelta(hours=5, minutes=30))  # LAS works "as of today in India"; this server runs in UTC
+
+
+def _today():
+    return datetime.now(INDIA).date()
+
+
+def _cents(value):
+    return round(float(value or 0) * 100)
+
+
+def _unpad(value):
+    return re.sub(r"^0+(?=\d)", "", str(value or "").strip())
+
+
+def _open_dues(customer):
+    """The customer's open principal and interest dues a receipt can pay, as LAS's allocation queue sees them (allocation-queue.mjs eligible):
+    due on or before today and something still open. Each: company, sanction, disbursement, pay date, open (paise).
+    Not read here: the T012 priority order (only the order of pay-off changes, not the total a receipt takes) and carried advances."""
+    today = _today().isoformat()
+    dues = []
+    for row in sap_loans.rows("due", sap_loans.customer_filter("due", customer), top=500):
+        if str(row.get("Zflow") or "").strip() not in DUE_FLOWS:
             continue
-        free = round(item["unapplied"] - claimed.get(item["receiptId"], 0.0), 2)
+        pay = str(row.get("ZpayDate") or row.get("ZdueDate") or "")[:10]
+        if not pay or pay > today:
+            continue
+        open_paise = 0 if sap_loans._flag(row.get("ZaFull")) else max(_cents(row.get("Zamt")) - _cents(row.get("ZaAmt")), 0)
+        if open_paise > 0:
+            dues.append({"company": str(row.get("Zbukrs") or "").strip(), "sanction": _unpad(row.get("ZsanctionNo")),
+                         "disbursement": _unpad(row.get("ZdisburseRfha")), "pay": pay, "open": open_paise})
+    return sorted(dues, key=lambda d: (d["pay"], d["disbursement"]))
+
+
+def _options(customer, customer_id, exclude=None):
+    """(receipts offered, receipts not offered with the reason). Raises sap_client.SapError.
+
+    The Refund screen's figures, as LAS's receiptsOf works them (sap/prepayment.mjs): a confirmed receipt holds its ZbAmt once allocation
+    began, else its whole Amount (SAP's ZbAmt is the balance still held, not the part applied). The dues it would pay come first; what is left
+    is its excess (`remaining`), the most it can refund. Receipts are taken oldest first, each against what the older ones left open."""
+    claimed = _claimed(customer_id, exclude)
+    dues = _open_dues(customer)
+    rows = sorted(sap_loans.rows("receipt", sap_loans.customer_filter("receipt", customer), orderby="ZrecDate asc", top=500),
+                  key=lambda r: (str(r.get("ZrecDate") or ""), str(r.get("SrNo") or "")))
+    entries = []
+    for row in rows:
+        item = sap_loans.receipt_item(row)
+        if item["status"] != "confirmed":
+            continue
+        balance = _cents(row.get("ZbAmt"))
+        held = balance if balance > 0 else _cents(row.get("Amount"))
+        company, sanction = str(row.get("CompanyCode") or "").strip(), _unpad(item["sanctionNo"])
+        taken = 0
+        for due in dues:  # every receipt takes from the same open dues, claimed or not: LAS does the same before it offers anything
+            if taken >= held:
+                break
+            if due["company"] != company or (sanction and due["sanction"] != sanction):
+                continue
+            pay = min(due["open"], held - taken)
+            due["open"] -= pay
+            taken += pay
+        entries.append({"item": item, "dues": taken, "remaining": held - taken})
+    offered, not_available = [], []
+    for entry in reversed(entries):  # newest first
+        item, taken, left = entry["item"], entry["dues"], entry["remaining"]
+        free = round(left / 100, 2)
         if free <= 0:
+            continue
+        # LAS (portal-refunds.mjs) takes a whole receipt into one open request: a receipt with any claim in flight is not offered at all.
+        if claimed.get(item["receiptId"], 0.0) > 0:
             not_available.append({"receiptId": item["receiptId"], "srNo": item["receiptNo"], "date": item["paymentDate"], "amount": item["amount"],
                                   "reason": "This receipt is already in an open refund request."})
             continue
         # The fields the Refunds dialog reads (frontend RefundRequests.jsx): srNo, date, utrNo, dues, excess, open.
         offered.append({**item, "available": free, "refundable": free, "srNo": item["receiptNo"], "date": item["paymentDate"],
-                        "utrNo": item["reference"], "dues": item["applied"], "excess": free, "open": False})
+                        "utrNo": item["reference"], "applied": round(taken / 100, 2), "unapplied": free,
+                        "dues": round(taken / 100, 2), "excess": free, "open": False})
     return offered, not_available
 
 
@@ -143,7 +206,7 @@ def _lines_for(values, by_id):
         company, serial = sap_loans.key_of(line["receiptId"])
         lines.append({"LineNo": f"{number:03d}", "ReceiptCompanyCode": company, "ReceiptSrNo": serial, "ReceiptDate": receipt["paymentDate"],
                       "SanctionNo": receipt["sanctionNo"], "DisbursementNo": receipt["disbursementNo"], "UtrNo": receipt["reference"],
-                      "ReceiptAmount": float(receipt["amount"]), "KeptForDues": round(receipt["amount"] - receipt["available"], 2),
+                      "ReceiptAmount": float(receipt["amount"]), "KeptForDues": round(receipt["dues"], 2),
                       "RefundAmount": float(line["amount"])})
     return lines, None
 
@@ -160,7 +223,7 @@ def refund_options():
     except sap_client.SapError as err:
         log.warning("REFUND_OPTIONS_SAP_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
         return jsonify({"receipts": [], "asOf": None, "notAvailable": [], "outstanding": None, "unavailable": True}), 200
-    return jsonify({"receipts": offered, "asOf": date.today().isoformat(), "notAvailable": not_available[:20], "outstanding": outstanding, "unavailable": False}), 200
+    return jsonify({"receipts": offered, "asOf": _today().isoformat(), "notAvailable": not_available[:20], "outstanding": outstanding, "unavailable": False}), 200
 
 
 @bp.get("/vendors/me/refund-requests")
@@ -213,7 +276,7 @@ def submit_refund_request():
         if refused:
             return jsonify({"error": refused}), 409
         created = sap_loans.post("refund_req", {
-            "CompanyCode": lines[0]["ReceiptCompanyCode"], "AsOf": date.today().isoformat(), "BusinessPartner": customer["business_partner"],
+            "CompanyCode": lines[0]["ReceiptCompanyCode"], "AsOf": _today().isoformat(), "BusinessPartner": customer["business_partner"],
             "CustomerId": str(vendor_id), "CustomerName": customer.get("vendor_legal_name") or "", "Amount": round(sum(l["amount"] for l in values["lines"]), 2),
             "Currency": "INR", "Status": "Requested", "Source": "customer", "Note": values.get("note", ""),
             "RequestedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})

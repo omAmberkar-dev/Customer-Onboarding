@@ -82,7 +82,7 @@ function ReceiptOption({ r, on, busy, err, value, onToggle, onAmount }) {
         <Fact label="Sanction No." value={r.sanctionNo} />
         <Fact label="Drawdown No." value={r.disbursementNo} />
         <Fact label="Receipt Amount" value={formatMoney(r.amount, r.currency)} />
-        <Fact label="Dues Payable" value={formatMoney(r.dues, r.currency)} />
+        <Fact label="Kept for Dues" value={formatMoney(r.dues, r.currency)} />
       </dl>
       {open && <div className="border-t border-[#edf2f7] px-3.5 py-2"><StatusBadge tone="review" size="xs">Request In Progress</StatusBadge></div>}
       {on && !open && (

@@ -19,8 +19,14 @@ export async function resumeRememberedSession() {
 }
 
 // Sign out: clears the remember-me cookie, so the installed app asks for the password next time.
-export async function endRememberedSession() {
-  await authFetch('/vendors/session/end', { method: 'POST', cache: 'no-store' }).catch(() => {})
+// Sign out: the server frees the account for another device and clears the remember-me cookie. The tab's token is sent too, so
+// it works even where the browser does not send the cookie (a different host in development). A plain request: a 401 here must
+// not start another sign-out.
+export async function endRememberedSession(token = '') {
+  await fetch(`${API_BASE_URL}/vendors/session/end`, {
+    method: 'POST', credentials: 'include', cache: 'no-store',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  }).catch(() => {})
 }
 
 export async function loginVendor(email, password, captchaId, captcha) {

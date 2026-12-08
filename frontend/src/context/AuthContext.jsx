@@ -30,9 +30,11 @@ export function AuthProvider({ children }) {
   const signedOut = useRef(false) // set by sign-out: the remember-me cookie must not sign the customer straight back in
 
   const logout = useCallback(() => {
-    try { sessionStorage.removeItem(AUTH_KEY) } catch { /* storage blocked */ }
+    // Read the tab's token before it is cleared: the server frees the account by that session.
+    const token = readStoredUser()?.token || ''
     signedOut.current = true
-    endRememberedSession() // clears the remember-me cookie too
+    endRememberedSession(token) // frees the account for another device and clears the remember-me cookie
+    try { sessionStorage.removeItem(AUTH_KEY) } catch { /* storage blocked */ }
     setUser(null)
     setProfile(null)
     setProfileLoading(false)

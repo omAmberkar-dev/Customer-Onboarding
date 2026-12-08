@@ -99,7 +99,7 @@ function RefundDetail({ refund: r, onClose, onView }) {
   )
 }
 
-function Body({ refunds, onOpen, onView, requests, onRequest, onOpenRefund }) {
+function Body({ refunds, onOpen, onView, requests, onRequest, onOpenRefund, onCorrect }) {
   const total = refunds.reduce((a, r) => a + cents(r.amount), 0) / 100
   const latest = refunds[0]
   const columns = [
@@ -131,7 +131,7 @@ function Body({ refunds, onOpen, onView, requests, onRequest, onOpenRefund }) {
         )}
         {requests.data && requests.data.requests?.length > 0 && (
           <div className="mb-3">
-            <RefundRequestsList requests={requests.data} loading={requests.loading} error={requests.error} refunds={refunds} onOpenRefund={onOpenRefund} />
+            <RefundRequestsList requests={requests.data} loading={requests.loading} error={requests.error} refunds={refunds} onOpenRefund={onOpenRefund} onCorrect={onCorrect} />
           </div>
         )}
         <DataTable columns={columns} rows={refunds} rowKey={(r) => r.id} onRowClick={onOpen} minWidth={940} caption="Refund history" initialSort={{ key: 'approvedAt', dir: 'desc' }} empty="No Refunds Yet. An approved refund will appear here." />
@@ -146,6 +146,7 @@ export default function RefundsPage() {
   const requests = useRefundRequests()
   const { quiet: quietRequests } = requests
   const [requesting, setRequesting] = useState(false)
+  const [correcting, setCorrecting] = useState(null) // a returned request being corrected (Pushback to Customer)
   const [notice, setNotice] = useState('')
   // Every 30 seconds while the tab is visible (LAS's maker / checker may have acted), without a spinner over what is on screen.
   const poll = useRef(() => {})
@@ -172,7 +173,7 @@ export default function RefundsPage() {
 
   const requestsPanel = (
     <MyRefundRequests requests={requests.data} loading={requests.loading} error={requests.error} refunds={refunds}
-      onRequest={() => { setNotice(''); setRequesting(true) }} onOpenRefund={setDetail} />
+      onRequest={() => { setNotice(''); setRequesting(true) }} onOpenRefund={setDetail} onCorrect={(r) => { setNotice(''); setCorrecting(r) }} />
   )
   let content
   if (loading && !data) {
@@ -197,7 +198,7 @@ export default function RefundsPage() {
     content = (
       <>
         {missing && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">We couldn’t find refund {wanted} among your refunds.</p>}
-        <Body refunds={refunds} onOpen={setDetail} onView={setViewing} requests={requests} onRequest={() => { setNotice(''); setRequesting(true) }} onOpenRefund={setDetail} />
+        <Body refunds={refunds} onOpen={setDetail} onView={setViewing} requests={requests} onRequest={() => { setNotice(''); setRequesting(true) }} onOpenRefund={setDetail} onCorrect={(r) => { setNotice(''); setCorrecting(r) }} />
       </>
     )
   }
@@ -208,6 +209,7 @@ export default function RefundsPage() {
         {content}
       </PageContainer>
       {requesting && <RequestRefundDialog onClose={() => setRequesting(false)} onSent={() => { setRequesting(false); setNotice('Sent. Your refund request is now with your Relationship Manager.'); requests.reload() }} />}
+      {correcting && <RequestRefundDialog request={correcting} onClose={() => setCorrecting(null)} onSent={() => { setCorrecting(null); setNotice('Resubmitted. Your refund request is back with your Relationship Manager.'); requests.reload() }} />}
       {current && <RefundDetail refund={current} onClose={() => setDetail(null)} onView={setViewing} />}
       <LoanDocumentDialog document={viewing} onClose={() => setViewing(null)} />
     </AppShell>

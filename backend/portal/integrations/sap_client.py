@@ -27,6 +27,7 @@ import logging
 import os
 import re
 import threading
+import time
 from urllib.parse import quote
 
 import requests
@@ -243,10 +244,14 @@ def request(service, method, path="", *, params=None, json=None, etag=None, bind
             if root not in state["tokens"]:
                 state["tokens"][root] = _fetch_token(root, session, auth, client, timeout)
             headers["x-csrf-token"] = state["tokens"][root]
+        started = time.monotonic()
         try:
             response = session.request(method, url, params=_params(params, client), json=json, auth=auth, headers=headers, timeout=timeout, verify=_verify())
         except requests.RequestException as err:
+            log.warning("SAP_CALL_TIMING %s %s -> %s after %.1fs", method, path or service, type(err).__name__, time.monotonic() - started)
             raise SapError("SAP_UNREACHABLE", UNAVAILABLE_MESSAGE, 503, f"{type(err).__name__}: {err}") from err
+        # Where the time of a slow request goes: one line per SAP call (no values, only the path).
+        log.info("SAP_CALL_TIMING %s %s -> %s in %.1fs", method, (path or service)[:120], response.status_code, time.monotonic() - started)
         if write and attempt == 1 and _csrf_missing(response):
             state["tokens"].pop(root, None)  # the token went stale: fetch it again, once
             continue

@@ -16,6 +16,11 @@ export const getRefundRequests = () => agreementCall('/vendors/me/refund-request
 // lines: [{ receiptId, amount }]; resolves { request }. LAS's own refusal words (409 / 400) are the thrown error's message.
 export const submitRefundRequest = ({ lines, note }) => agreementCall('/vendors/me/refund-requests', jsonRequest('POST', { lines, note: note || '' }), 'Your refund request could not be sent right now. Please try again in a little while.')
 
+// A returned request (Pushback to Customer): the same request corrected and sent back (PUT, 200 { request }); it goes back to Requested.
+// lines: [{ receiptId, amount }] (its own receipts are offered again by getRefundOptions while it is being corrected), with the same checks as a new one.
+export const resubmitRefundRequest = (id, { lines, note }) =>
+  agreementCall(`/vendors/me/refund-requests/${encodeURIComponent(id)}`, jsonRequest('PUT', { lines, note: note || '' }), 'Your corrected refund request could not be sent right now. Please try again in a little while.')
+
 async function refundPdfBlob(id, download = false) {
   let response
   try {

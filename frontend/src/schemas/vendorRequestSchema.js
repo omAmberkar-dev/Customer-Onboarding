@@ -3,10 +3,16 @@ import { phoneRuleFor } from '../data/countryCodes'
 import { DEMAT_RULES, dematText } from '../utils/demat'
 import { CIN_PATTERN, cinApplies, dateOfBirthProblem, isIndividual, isOrganization, panOptional, udyamApplies } from '../data/vendorTypes'
 
-const required = (label) => z.string().trim().min(1, `${label} is required`)
+// The form fields that are always required, recorded as the schema below is built, so the change-request form (Edit Details) takes its
+// required flags from here and cannot drift from the onboarding form (the type-dependent ones stay in superRefine).
+export const REQUIRED_FORM_FIELDS = []
+const required = (label, name) => {
+  if (name) REQUIRED_FORM_FIELDS.push(name)
+  return z.string().trim().min(1, `${label} is required`)
+}
 export const vendorRequestSchema = z.object({
-  vendorLegalName: required('Customer legal name'), vendorPhoneCode: required('Country code'), vendorPhone: required('Phone number'),vendorEmail: required('Email address').email('Enter a valid email address'), vendorType: required('Customer type'), legalEntityType: z.string().optional(), keyIndividuals: z.array(z.any()).optional(), dateOfBirth: z.string().optional(), yearEstablished: z.string().optional(), currency: required('Currency'), msmeStatus: required('MSME status'), assignedRm: z.string().optional(), udyamNumber: z.string().optional(),
-  registeredAddress1: required('Address'), registeredDistrict: required('District'), registeredCity: required('City'), registeredState: required('State'), registeredPostalCode: required('Postal code'),
+  vendorLegalName: required('Customer legal name', 'vendorLegalName'), vendorPhoneCode: required('Country code'), vendorPhone: required('Phone number', 'vendorPhone'),vendorEmail: required('Email address', 'vendorEmail').email('Enter a valid email address'), vendorType: required('Customer type', 'vendorType'), legalEntityType: z.string().optional(), keyIndividuals: z.array(z.any()).optional(), dateOfBirth: z.string().optional(), yearEstablished: z.string().optional(), currency: required('Currency', 'currency'), msmeStatus: required('MSME status', 'msmeStatus'), assignedRm: z.string().optional(), udyamNumber: z.string().optional(),
+  registeredAddress1: required('Address', 'registeredAddress1'), registeredDistrict: required('District', 'registeredDistrict'), registeredCity: required('City', 'registeredCity'), registeredState: required('State', 'registeredState'), registeredPostalCode: required('Postal code', 'registeredPostalCode'),
   pan: z.string().trim(), gstin: z.string().optional(), aadhaar: z.string().optional(), cin: z.string().optional(),
   dematId: z.string().optional(), dpId: z.string().optional(), boId: z.string().optional(), depository: z.string().optional(),
   // Bank details are optional (2026-11-17); each one filled in is still checked below.

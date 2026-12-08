@@ -12,6 +12,7 @@ Moved out of app.py (2026-11-17 restructure); behaviour unchanged where SAP does
 """
 import logging
 import re
+import time
 from datetime import datetime, timezone
 from urllib.parse import quote
 
@@ -406,6 +407,13 @@ def _mandatory_documents_error(vendor_id, vendor_type, vendor=None, people=None)
     return f"Attach {listed} before submitting: {'they are' if len(names) > 1 else 'it is'} mandatory."
 
 
+def _lap(vendor_id, clock, step):
+    """Log how long the step that just ended took (since the last lap) and start the next one: where a slow submit spends its time."""
+    now = time.monotonic()
+    log.info("SUBMIT_TIMING vendor=%s step=%s %.1fs", vendor_id, step, now - clock[0])
+    clock[0] = now
+
+
 @bp.post("/vendors/me/submit")
 @auth.vendor_required(auth.STAGE_DRAFT, auth.STAGE_RETURNED)
 @agreement_hold.write_guard
@@ -417,15 +425,20 @@ def submit_my_application():
 
     vendor_id = g.vendor["vendor_id"]
     returned = g.vendor["stage"] == auth.STAGE_RETURNED
+    clock = [time.monotonic()]
     try:
         before = sap_customers.get(vendor_id)
         if before is None:
             return jsonify({"error": "Customer not found"}), 404
         details = data.get("details") or {}
         # A resubmission carries only the corrections LAS asked for (its Required Changes); every other field keeps what was submitted.
+        open_round = None
         if returned:
-            details = rejections.restrict_to_open_return(vendor_id, details)
-            data = {key: value for key, value in data.items() if key != "keyIndividuals"}
+            open_round = rejections.get_open_rejection(vendor_id)
+            details = rejections.restrict_to_open_return(vendor_id, details, open_round)
+            # The key individuals are not part of a return that names fields; a whole-application return may change them.
+            if not (open_round or {}).get("whole_application"):
+                data = {key: value for key, value in data.items() if key != "keyIndividuals"}
         values = _onboarding_values(details)
         # The field the (final) MSME status does not call for is dropped even when the status itself was not resent.
         values.update(clear_hidden_msme_fields({}, values.get("msme_status", before.get("msme_status"))))
@@ -457,6 +470,7 @@ def submit_my_application():
             if missing_people:
                 return jsonify({"error": "Complete the " + key_individuals.role_of(entity)[1].lower() + ": " + "; ".join(missing_people) + ".",
                                 "field": "keyIndividuals", "missing": missing_people}), 400
+        _lap(vendor_id, clock, "read and validate")
         # The same PAN must not already be an existing customer's (pan_registry: T009 itself). Unchecked is refused. A blank PAN (Organization of type Other) is not checked.
         try:
             pan_taken = pan_duplicate_check_enabled() and bool(str(final.get("pan") or "").strip()) and pan_registry.taken(final.get("pan"), vendor_id)
@@ -464,8 +478,10 @@ def submit_my_application():
             return jsonify({"error": pan_registry.UNAVAILABLE, "code": "PAN_CHECK_UNAVAILABLE"}), 503
         if pan_taken:
             return jsonify({"error": pan_registry.TAKEN, "code": "PAN_TAKEN"}), 409
+        _lap(vendor_id, clock, "pan duplicate check")
         # The real guarantee behind the form's Verify buttons: PAN (and GSTIN / Aadhaar when given) must verify now.
         verification_error = verification.enforce_on_submit(final)
+        _lap(vendor_id, clock, "verification service")
         if verification_error:
             return jsonify({"error": verification_error[0]}), verification_error[1]
         # The mandatory supporting documents (the PAN card, and an Individual's Aadhaar card) must be uploaded.
@@ -473,8 +489,10 @@ def submit_my_application():
         if documents_error:
             return jsonify({"error": documents_error, "field": "documents"}), 400
 
+        _lap(vendor_id, clock, "mandatory documents check")
         # Step 1: the values, with the ETag this request read (a second submit meanwhile answers 409 from SAP).
         _save_onboarding(vendor_id, before, values)
+        _lap(vendor_id, clock, "save values (T009)")
         # Step 2: the key individuals and the legal entity type.
         if entity_provided:
             key_individuals.save_entity(vendor_id, entity)
@@ -482,12 +500,17 @@ def submit_my_application():
             key_individuals.replace(vendor_id, people)
         elif entity_provided and not key_individuals.has_key_individuals(entity):
             key_individuals.replace(vendor_id, [])
+        _lap(vendor_id, clock, "key individuals (T023)")
         # A flagged field the customer checked and kept as it was (the return may have been about a document, or the value was right) is
         # confirmed here: SAP's resubmit refuses while a flagged item is neither fixed nor confirmed.
         confirmed = data.get("confirmed_fields")
         if isinstance(confirmed, list):
             rejections.confirm_unchanged(vendor_id, [str(key) for key in confirmed])
+        # Fallback for a return LAS sends as one item per field: whatever the customer did not edit counts as kept (rejections.CONFIRM_UNTOUCHED_AT_RESUBMIT).
+        if returned and rejections.CONFIRM_UNTOUCHED_AT_RESUBMIT:
+            rejections.confirm_all_open(vendor_id)
 
+        _lap(vendor_id, clock, "confirm flagged items")
         # Step 3: what was submitted in this round (T041 is written by SAP from these texts), then the status action.
         try:
             documents = document_routes.documents_for(vendor_id)
@@ -498,13 +521,16 @@ def submit_my_application():
         submitted["legal_entity_type"] = entity
         submitted["key_individuals"] = key_individuals.to_api(people or [])
         details_json, documents_json = application_history.snapshot(submitted, documents)
+        _lap(vendor_id, clock, "list documents and build snapshot")
         current = sap_customers.get(vendor_id)  # the ETag after the writes above
         if current is None:
             return jsonify({"error": "Customer not found"}), 404
         action = sap_customers.resubmit if returned else sap_customers.submit
         action(vendor_id, current.get("etag"), details_json=details_json, documents_json=documents_json,
                gstin_at_submit=final.get("gstin") or "")
+        _lap(vendor_id, clock, "SAP submit/resubmit action")
         vendor = _vendor_with_progress(vendor_id)
+        _lap(vendor_id, clock, "read the customer back")
     except application_history.PayloadTooLarge as err:
         return jsonify({"error": str(err)}), 413
     except key_individuals.KeyIndividualsUnavailable:
@@ -525,6 +551,7 @@ def submit_my_application():
         vendor["email"],
         resubmission=(vendor.get("submission_round") or 0) > 1,
     )
+    _lap(vendor_id, clock, "emails")
     return jsonify(vendor), 200
 
 

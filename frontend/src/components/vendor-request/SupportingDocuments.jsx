@@ -16,8 +16,8 @@ import { usePreviewFile } from './usePreviewFile'
 function DocumentSlot({ type, files, onPick, onRemovePicked, onRetry, uploadState = {}, existing = [], onDeleteExisting, onPreview, flag, onConfirm, onUnconfirm, required = false, missing = false, hideHeader = false, dock = false, headless = false, controlRef = null }) {
   const inputRef = useRef(null)
   // A returned application takes only the documents LAS asked for (its flag); the rest can be viewed, not replaced or removed.
-  const { restrict } = useFlags()
-  const locked = restrict && !flag
+  const { restrict, allDocuments } = useFlags()
+  const locked = restrict && !flag && !allDocuments // a whole-application return opens every document
   const [dragActive, setDragActive] = useState(false)
   const [problem, setProblem] = useState('')
   const multiple = type.max > 1
@@ -338,9 +338,9 @@ export default function SupportingDocuments({ documents, onPick, onRemovePicked,
   const shown = activeItems.find((item) => item.id === previewId) || activeItems[0] || null
   // The upload lives in the preview panel: a click or a drop there adds the file, and Change (or Add Another File) sits on top of it.
   const slotRef = useRef(null)
-  const { restrict } = useFlags()
+  const { restrict, allDocuments } = useFlags()
   const activeFull = active.max > 1 && (existing[active.key] || []).length + (documents[active.key] || []).length >= active.max
-  const canAdd = !(restrict && !flags[active.key]) && !activeFull
+  const canAdd = !(restrict && !flags[active.key] && !allDocuments) && !activeFull
   const rowOf = ({ type, required: isRequired }) => {
     const picked = documents[type.key] || []
     const uploaded = existing[type.key] || []

@@ -303,7 +303,7 @@ export default function ApplicationStatusPage() {
                       </li>
                     ))}
                     {!overallRemark && reasons.length === 0 && (
-                      <li className="px-4 py-3 text-xs leading-5 text-slate-700">Open Your Application Form to See What Needs Correcting.</li>
+                      <li className="px-4 py-3 text-xs leading-5 text-slate-700">{profile?.rejection?.whole_application ? 'Your Whole Application Was Returned. Open the Form: Every Detail and Document Can Be Edited Before You Resubmit.' : 'Open Your Application Form to See What Needs Correcting.'}</li>
                     )}
                   </ul>
                 </section>
@@ -334,7 +334,9 @@ export default function ApplicationStatusPage() {
                   {rejected
                     ? 'This Application Is Closed and Cannot Be Reopened. You Can Apply Again With a New Application. Questions? Write to Support@fourthsignal.com and Mention Your Request ID.'
                     : returned
-                      ? 'Your Application Is Waiting for Your Corrections. Open the Form, Correct What Is Flagged and Resubmit It; It Then Goes Back to Our Team for Review.'
+                      ? (profile?.rejection?.whole_application
+                        ? 'Your Application Is Waiting for Your Corrections. Open the Form, Edit What You Need and Resubmit It; It Then Goes Back to Our Team for Review.'
+                        : 'Your Application Is Waiting for Your Corrections. Open the Form, Correct What Is Flagged and Resubmit It; It Then Goes Back to Our Team for Review.')
                     : changeRequested
                       ? 'Your Application Stays on Hold Until Our Team Sends It Back to You. You Can Cancel the Request Any Time Before Then.'
                       : signed

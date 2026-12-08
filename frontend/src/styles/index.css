@@ -246,7 +246,7 @@ input::-ms-clear {
 /* A tip at the end of a field's label row (common/FieldTip.jsx): an icon whose text shows on hover or keyboard focus. */
 .field-tip { position: absolute; top: 0; right: 0; display: inline-flex; z-index: 5; }
 .field-tip-btn {
-  display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
+  display: grid; place-items: center; width: .5rem; height: .5rem; padding: 0;
   border: 0; border-radius: 999px; background: none; color: var(--text-muted);
 }
 .field-tip--success .field-tip-btn { color: var(--status-success); }

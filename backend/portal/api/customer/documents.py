@@ -115,7 +115,7 @@ def handle_upload(vendor, files, form, args):
     # A returned application takes only the documents the return names (Required Changes, "doc_<type>").
     if vendor["stage"] == auth.STAGE_RETURNED:
         asked = rejections.open_field_keys(vendor_id)
-        not_asked = [key for key in files.keys() if files.getlist(key) and f"doc_{key}" not in asked]
+        not_asked = [key for key in files.keys() if files.getlist(key) and not rejections.allows_document(asked, key)]
         if not_asked:
             return {"error": "Only the documents our team asked you to correct can be changed: " + ", ".join(not_asked) + " was not."}, 403
     # Who the file is about: "" (the customer itself), "signatory" or "ki:<PAN>". It must be a holder of the customer's checklist whose
@@ -253,7 +253,7 @@ def delete_my_document():
     if doc_type not in DOCUMENT_TYPES:
         return _error("Unknown document type.", 400)
     vendor_id = g.vendor["vendor_id"]
-    if g.vendor["stage"] == auth.STAGE_RETURNED and f"doc_{doc_type}" not in rejections.open_field_keys(vendor_id):
+    if g.vendor["stage"] == auth.STAGE_RETURNED and not rejections.allows_document(rejections.open_field_keys(vendor_id), doc_type):
         return _error("Only the documents our team asked you to correct can be changed.", 403)
     try:
         documents = sap_documents.list_for_customer(vendor_id)

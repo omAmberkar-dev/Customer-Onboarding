@@ -29,9 +29,8 @@ def _requestable():
     return [*PROFILE_FIELDS, *demat.FIELDS]
 
 
-# Details that come from the GSTIN / PAN registration and are therefore fixed once set: the portal greys
-# them out, and the server refuses a request that tries to change them anyway.
-LOCKED_PROFILE_FIELDS = ["gstin", "pan", "vendor_legal_name", "street", "region", "postal_code"]
+# Details a change request may not touch: update_requests.CHANGE_REQUEST_LOCKED_FIELDS (one list, edited there). The form greys them out
+# and the server refuses a request that tries to change them anyway.
 
 
 def _norm(value):
@@ -64,10 +63,8 @@ def create_update_request():
         if update_requests.get_open_request(vendor_id):
             return jsonify({"error": "You already have an update request awaiting review."}), 409
 
-        # Details may change only before disbursement; when LAS cannot confirm that, not now (update_requests.disbursement_lock).
-        locked, reason = update_requests.disbursement_lock(vendor_id)
-        if locked:
-            return jsonify({"error": reason, "code": "details_locked"}), 409
+        # No lock after disbursement any more (user decision, 2026-12-07): a customer with a disbursed loan may raise a request too. The locked
+        # FIELDS (update_requests.CHANGE_REQUEST_LOCKED_FIELDS) are still refused below. update_requests.disbursement_lock stays for the documents path.
 
         requested = {field: details[field] for field in _requestable() if field in details}
         # Demat values are kept without spaces and in capitals (as saved at onboarding), so an unchanged one is not read as changed.
@@ -81,14 +78,13 @@ def create_update_request():
             clear_hidden_msme_fields(requested, requested["msme_status"])
         validation_error = vendors._validate_vendor_values(requested, vendor) or demat.validation_error(
             {**{f: vendor.get(f) for f in demat.FIELDS}, **{f: requested[f] for f in demat.FIELDS if f in requested}})
+        # Required / optional fields are onboarding's own rules (vendors._validate_vendor_values: a GSTIN is required of an Organization only, an
+        # Aadhaar number of an Individual, ...); this route has no list of its own, so the two cannot drift apart.
         if validation_error:
             return jsonify({"error": validation_error}), 400
 
-        if not _norm(requested.get("gstin", vendor.get("gstin"))):
-            return jsonify({"error": "GSTIN is required"}), 400
-
         changed = [f for f in requested if _norm(requested[f]) != _norm(vendor.get(f))]
-        locked_fields = [f for f in changed if f in LOCKED_PROFILE_FIELDS and _norm(vendor.get(f))]
+        locked_fields = [f for f in changed if f in update_requests.CHANGE_REQUEST_LOCKED_FIELDS]
         if locked_fields:
             return jsonify({"error": "These details can't be changed: " + ", ".join(locked_fields)}), 400
         if not changed:

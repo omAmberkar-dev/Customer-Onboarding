@@ -34,7 +34,8 @@ def test_confirm_unchanged_goes_through_the_round_and_only_for_open_items(monkey
     assert rejections.confirm_unchanged("CR1", ["pan", "ifsc_code"]) == ["ifsc_code"]   # pan is already fixed: nothing to confirm
     round_path = sap_client.entity_path(rejections.RETURNS, **{R["entity_type"]: "CUSTOMER", R["entity_key"]: "CR1", R["round_no"]: "002"})
     child = sap_client.key_predicate(**{I["entity_type"]: "CUSTOMER", I["entity_key"]: "CR1", I["round_no"]: "002", I["item_no"]: "002"})
-    assert posted == [f"{round_path}/{rejections.NAV_ITEMS}{child}/{rejections.CONFIRM_ACTION}"]   # full composite key, 3-char string numbers
+    # full composite key, 3-char string numbers, and the action's namespace-qualified name (verified in $metadata, 2026-12-07)
+    assert posted == [f"{round_path}/{rejections.NAV_ITEMS}{child}/com.sap.gateway.srvd_a2x.zfs_sd_lasreturn.v0001.confirmunchanged"]
     assert "round_no='002'" in posted[0] and "item_no='002'" in posted[0]
 
 

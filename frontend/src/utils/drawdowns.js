@@ -3,6 +3,7 @@
 // is the authority and re-checks everything; these checks only make the form helpful. LAS's own message always wins.
 import { formatMoney } from './loans'
 import { todayIso } from './loanApplications'
+import { isReturnedRow, returnedByText } from './pushback'
 
 // LAS's statuses for a drawdown, and the status badge tone of each (components/common/StatusBadge.jsx).
 export const DRAWDOWN_STATUS = {
@@ -17,11 +18,16 @@ const code = (status) => {
   const s = String(status ?? '').trim()
   return /^\d+$/.test(s) ? s.padStart(2, '0') : s
 }
+// Returned to the customer: LAS's status 04, or an open return round (pushback), which can exist while the status is still 01.
+export const isReturned = (d) => code(d?.status) === RETURNED || isReturnedRow(d)
 export const statusOf = (d) => {
+  if (isReturnedRow(d)) return { code: RETURNED, text: DRAWDOWN_STATUS[RETURNED].text, tone: DRAWDOWN_STATUS[RETURNED].tone }
   const look = DRAWDOWN_STATUS[code(d?.status)]
   return { code: code(d?.status), text: look?.text || d?.statusText || 'Unknown', tone: look?.tone || 'neutral' }
 }
-export const isReturned = (d) => code(d?.status) === RETURNED
+// "Returned by the LAS Checker." (the maker, when LAS does not say), and the remark.
+export const returnedLead = (d) => `Returned by the ${d?.pushback?.returnedBy ? returnedByText(d.pushback) : 'LAS Maker'}.`
+export const returnedRemark = (d) => d?.returnRemark || d?.pushback?.remarks || 'Please Check the Details and Resubmit.'
 // Where a Pending request is in LAS's maker / checker workflow.
 export const stageHint = (d) => (code(d?.status) !== '01' ? '' : d?.stage === 'checker' ? 'With LAS checker' : 'With LAS maker')
 export const sourceText = (d) => (d?.source === 'las' ? 'Raised by LAS' : 'Requested by you')

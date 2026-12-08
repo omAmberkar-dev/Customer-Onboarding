@@ -28,7 +28,7 @@ import useFieldRules from '../hooks/useFieldRules'
 import useIdentityVerification from '../hooks/useIdentityVerification'
 import useDematVerification from '../hooks/useDematVerification'
 import { FORM_STEPS, PAN_TAKEN_MESSAGE, STEP_FIELDS } from '../utils/constants'
-import { KEY_BY_FORM_FIELD, buildFlags, stepOfFlag } from '../utils/rejectionFields'
+import { KEY_BY_FORM_FIELD, buildFlags, editableNamesOf, isWholeReturn, stepOfFlag } from '../utils/rejectionFields'
 import { conflictMessage } from '../utils/conflictMessage'
 import { STAGES } from '../utils/stages'
 import { isValidPhone } from '../data/countryCodes'
@@ -61,6 +61,9 @@ export default function VendorRequestPage() {
   const fieldRules = useFieldRules()
   const flagDefs = useMemo(() => buildFlags(rejection, fieldRules), [rejection, fieldRules])
   const hasFlags = Object.keys(flagDefs.fields).length + Object.keys(flagDefs.documents).length > 0
+  // No item on the return: the whole application is back, every customer-editable field and every document is open (see isWholeReturn).
+  const wholeReturn = returned && isWholeReturn(rejection)
+  const editableNames = useMemo(() => editableNamesOf(wholeReturn ? rejection : null), [wholeReturn, rejection])
 
   const [step, setStep] = useState(1)
   const [attempted, setAttempted] = useState(false)
@@ -222,10 +225,12 @@ export default function VendorRequestPage() {
   const flagsContext = useMemo(() => ({
     flags,
     restrict: returned,
+    editable: editableNames,
+    allDocuments: wholeReturn,
     confirm: (name) => setConfirmed((current) => new Set(current).add(name)),
     unconfirm: (name) => setConfirmed((current) => { const next = new Set(current); next.delete(name); return next }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [JSON.stringify(flags), returned])
+  }), [JSON.stringify(flags), returned, editableNames, wholeReturn])
 
   const confirmDocument = (type) => setConfirmed((current) => new Set(current).add(`doc:${type}`))
   const unconfirmDocument = (type) => setConfirmed((current) => { const next = new Set(current); next.delete(`doc:${type}`); return next })
@@ -619,7 +624,7 @@ export default function VendorRequestPage() {
             <StepAside step={step} flaggedSteps={flaggedSteps} onSelect={goToStep} values={values} documentsMissing={[...basicLabels, ...entityProblems]} documentsDone={Math.max(0, new Set([...shownRequired, ...missingDocuments]).size - missingDocuments.length)} />
             <form className="vr-form" onSubmit={submitRequest} noValidate>
               <div ref={bodyRef} className="vr-body">
-                {rejection &&<ReturnedBanner rules={fieldRules} rejection={rejection} items={flaggedItems} onGo={(item) => goToItem(item)} history={correctionHistory} />}
+                {rejection &&<ReturnedBanner rules={fieldRules} rejection={rejection} whole={wholeReturn} items={flaggedItems} onGo={(item) => goToItem(item)} history={correctionHistory} />}
                 {attempted && errorCount > 0 && (
                   <div role="alert" className="vr-alert">
                     <AlertCircle size={16} />

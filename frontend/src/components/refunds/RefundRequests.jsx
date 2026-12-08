@@ -6,8 +6,10 @@ import StatusBadge from '../common/StatusBadge'
 import { EmptyState } from '../common/Illustration'
 import { SkeletonRegion, SkeletonTable } from '../common/Skeleton'
 import { Drawer, Panel, Unavailable } from '../finance/FinanceUi'
-import { getRefundOptions, submitRefundRequest } from '../../api/vendorApi'
+import { getRefundOptions, resubmitRefundRequest, submitRefundRequest } from '../../api/vendorApi'
 import { formatDate, formatMoney, loadFinance } from '../../utils/finance'
+import { PushbackNotice } from '../loans/PushbackCorrection'
+import { isReturnedRow, returnedByText } from '../../utils/pushback'
 
 const cents = (v) => Math.round((Number(v) || 0) * 100)
 const MAX_NOTE = 500
@@ -22,7 +24,8 @@ const REQUEST_STATUS = {
   Rejected: { pill: 'Rejected', tone: 'failed', stage: 'Not Approved' },
   Declined: { pill: 'Declined', tone: 'failed', stage: 'Declined' },
 }
-const statusOf = (r) => REQUEST_STATUS[r.status] || { pill: r.status || '—', tone: 'neutral', stage: '' }
+// An open return round (Pushback to Customer) wins over the stored status.
+const statusOf = (r) => (isReturnedRow(r) ? { pill: 'Returned for correction', tone: 'returned', stage: `Returned by ${returnedByText(r.pushback)}` } : REQUEST_STATUS[r.status]) ||{ pill: r.status || '—', tone: 'neutral', stage: '' }
 
 const symbolOf = (currency) => (!currency || currency === 'INR' ? '₹' : currency)
 const LABEL = 'text-[10.5px] font-bold uppercase tracking-[0.04em] text-slate-500'
@@ -107,10 +110,12 @@ function outstandingOf(finance) {
 }
 
 // The Request a Refund dialog:the customer's receipts with what each can refund; pick receipts, adjust amounts, send to LAS.
-export function RequestRefundDialog({ onClose, onSent }) {
+// With `request` (a returned one, Pushback to Customer) the dialog corrects that request: its receipts and amounts and note are filled in, and it is
+// sent back as the same request.
+export function RequestRefundDialog({ onClose, onSent, request = null }) {
   const [load, setLoad] = useState({ loading: true, error: '', data: null })
-  const [picked, setPicked] = useState({}) // receiptId -> amount text
-  const [note, setNote] = useState('')
+  const [picked, setPicked] = useState(() => Object.fromEntries((request?.lines || []).map((l) => [String(l.receiptId), String(l.amount ?? '')]))) // receiptId -> amount text
+  const [note, setNote] = useState(request?.note || '')
   const [busy, setBusy] = useState(false)
   const [refusal, setRefusal] = useState('')
   const [tried, setTried] = useState(false)
@@ -161,10 +166,11 @@ export function RequestRefundDialog({ onClose, onSent }) {
     if (!ids.length || ids.some(problem)) return
     setBusy(true)
     try {
-      const result = await submitRefundRequest({ lines: ids.map((id) => ({ receiptId: id, amount: Number(String(picked[id]).replace(/,/g, '')) })), note: note.trim() })
+      const lines = ids.map((id) => ({ receiptId: id, amount: Number(String(picked[id]).replace(/,/g, '')) }))
+      const result = request ? await resubmitRefundRequest(request.id, { lines, note: note.trim() }) : await submitRefundRequest({ lines, note: note.trim() })
       onSent(result?.request)
     } catch (err) {
-      setRefusal(err?.message || 'Your refund request could not be sent right now. Please try again in a little while.')
+      setRefusal(err?.message || (request ? 'Your corrected refund request could not be sent right now. Please try again in a little while.' : 'Your refund request could not be sent right now. Please try again in a little while.'))
       setBusy(false)
     }
   }
@@ -206,14 +212,14 @@ export function RequestRefundDialog({ onClose, onSent }) {
             <p className="text-[13px] text-slate-600">Total Refund Requested <b className="ml-1 text-[15px] tabular-nums text-navy-900">{formatMoney(total, currency)}</b></p>
             <span className="text-[11.5px] text-slate-500">{ids.length === 0 ? 'No receipt selected' : `${ids.length} of ${receipts.length} receipt${receipts.length === 1 ? '' : 's'} selected`}</span>
           </div>
-          <Button onClick={submit} disabled={busy || !ids.length} aria-busy={busy}>{busy ? <><Loader /> Sending…</> : 'Submit Request'}</Button>
+          <Button onClick={submit} disabled={busy || !ids.length} aria-busy={busy}>{busy ? <><Loader /> Sending…</> : request ? 'Resubmit to LAS' : 'Submit Request'}</Button>
         </div>
       </>
     )
   }
   const outstanding = outstandingOf(finance.data)
   return (
-    <Drawer title="Request a Refund" titleId="refund-request-title" wide onClose={() => { if (!busy) onClose() }}>
+    <Drawer title={request ? `Correct Refund Request ${request.id}` : 'Request a Refund'} titleId="refund-request-title" wide onClose={() => { if (!busy) onClose() }}>
       {outstanding && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#cfe0f5] bg-[#f1f7fe] px-3.5 py-2.5">
           <span className="text-[12.5px] font-semibold text-navy-900">Total Outstanding on Your Loans</span>
@@ -237,7 +243,7 @@ function refundFor(request, refunds) {
   return want ? refunds.find((f) => (f.receipts || []).map((x) => String(x.receiptNo)).sort().join('|') === want) || null : null
 }
 
-function RequestRow({ request: r, refunds, onOpenRefund }) {
+function RequestRow({ request: r, refunds, onOpenRefund, onCorrect }) {
   const status = statusOf(r)
   const refund = refundFor(r, refunds)
   const remark = (r.status === 'Declined' || r.status === 'Rejected') && r.remark
@@ -253,6 +259,8 @@ function RequestRow({ request: r, refunds, onOpenRefund }) {
       <p className="mt-1 text-[11.5px] text-slate-600">
         {[r.requestedAt && `Requested ${formatDate(r.requestedAt)}`, (r.lines || []).length > 0 && `Receipts: ${r.lines.map((l) => `${l.srNo ?? l.receiptId} (${formatMoney(l.amount, r.currency)})`).join(', ')}`].filter(Boolean).join(' · ')}
       </p>
+      {/* Returned by LAS's maker or checker: the remark and who sent it back. Its receipts, amounts and note can be corrected and sent back as the same request. */}
+      <PushbackNotice row={r} noun="request" onCorrect={onCorrect ? () => onCorrect(r) : undefined} />
       {remark && <p className="mt-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs text-red-800"><b>{r.status === 'Declined' ? 'Declined.' : 'Not approved.'}</b> Reason: {r.remark}</p>}
       {refund && <button type="button" onClick={() => onOpenRefund(refund)} className="mt-1 text-xs font-semibold text-brand-700 underline">View Refund {refund.refundNo}</button>}
     </li>
@@ -266,7 +274,7 @@ export function RequestRefundButton({ onRequest }) {
 }
 
 // The customer's refund requests (open ones with LAS), as a list. Used inside the merged Refunds panel.
-export function RefundRequestsList({ requests, loading, error, refunds, onOpenRefund }) {
+export function RefundRequestsList({ requests, loading, error, refunds, onOpenRefund, onCorrect }) {
   const list = Array.isArray(requests?.requests) ? requests.requests : []
   if (loading && !requests) {
     return <SkeletonRegion label="Loading Your Refund Requests…"><SkeletonTable rows={2} cols={3} /></SkeletonRegion>
@@ -274,11 +282,11 @@ export function RefundRequestsList({ requests, loading, error, refunds, onOpenRe
   if (error && !requests) return <p role="alert" className="text-xs font-semibold text-red-700">{error}</p>
   if (requests?.unavailable) return <Unavailable what="Your refund requests" />
   if (!list.length) return null
-  return <ul className="divide-y divide-[#edf0f4]" aria-label="Refund requests">{list.map((r) => <RequestRow key={r.id} request={r} refunds={refunds} onOpenRefund={onOpenRefund} />)}</ul>
+  return <ul className="divide-y divide-[#edf0f4]" aria-label="Refund requests">{list.map((r) => <RequestRow key={r.id} request={r} refunds={refunds} onOpenRefund={onOpenRefund} onCorrect={onCorrect} />)}</ul>
 }
 
-export function MyRefundRequests({ requests, loading, error, refunds, onRequest, onOpenRefund }) {
-  let body = <RefundRequestsList requests={requests} loading={loading} error={error} refunds={refunds} onOpenRefund={onOpenRefund} />
+export function MyRefundRequests({ requests, loading, error, refunds, onRequest, onOpenRefund, onCorrect }) {
+  let body = <RefundRequestsList requests={requests} loading={loading} error={error} refunds={refunds} onOpenRefund={onOpenRefund} onCorrect={onCorrect} />
   if (!body) body = <EmptyState compact art="drawdown" detail="No Refund Requests Yet. Choose Request a Refund to Raise One." />
   return <Panel title="My Refund Requests" subtitle="Excess you have paid can be refunded to your registered bank account once the bank approves it." action={<RequestRefundButton onRequest={onRequest} />}>{body}</Panel>
 }

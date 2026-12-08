@@ -46,7 +46,7 @@ describe('Change Requests', () => {
     // No request in review, so no current request; the returned one is called out instead.
     expect(screen.queryByText('Current Request')).toBeNull()
     const banner = screen.getByRole('region', { name: 'Latest Request Returned' })
-    expect(within(banner).getByText(/Reviewer’s reason: “Wrong city spelling”/)).toBeTruthy()
+    expect(within(banner).getByText(/Reason: “Wrong city spelling”/)).toBeTruthy()
     const row = screen.getAllByRole('row')[1]
     expect(within(row).getByText('Returned')).toBeTruthy()
     await act(async () => { fireEvent.click(row) })
@@ -65,7 +65,7 @@ describe('Change Requests', () => {
     expect(rows.map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['#31'])
     expect(screen.getByText('2. A LAS Maker Verifies It')).toBeTruthy()
     expect(screen.getByText('3. A LAS Checker Approves It')).toBeTruthy()
-    expect(screen.getByText(/Details Can Be Changed Only Before Your Loan Is Disbursed/)).toBeTruthy()
+    expect(screen.queryByText(/Only Before (Your )?Loan (Is )?Disburse/i)).toBeNull()
   })
 
   it('a rejection by the LAS checker stops at the checker', async () => {

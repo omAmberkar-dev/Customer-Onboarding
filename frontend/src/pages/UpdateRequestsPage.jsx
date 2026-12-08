@@ -26,11 +26,12 @@ const FIELD_LABELS = {
 // Same colours and shape as the status badges on the maker/checker vendor screens. The badge says "Pending",
 // "Approved", "Rejected" or "Returned"; the timeline shows whether a pending request is with the LAS maker or checker.
 const STATUS_STYLES = {
-  'update requested': { label: 'Pending', tone: 'pending' },
-  'sent for approval': { label: 'Pending', tone: 'review' },
+  'update requested': { label: 'Requested', tone: 'pending' },
+  'sent for approval': { label: 'Forwarded', tone: 'review' },
   approved: { label: 'Approved', tone: 'success' },
   rejected: { label: 'Rejected', tone: 'failed' },
   returned: { label: 'Returned', tone: 'returned' },
+  cancelled: { label: 'Cancelled', tone: 'neutral' },
 }
 
 function StatusBadge({ status }) {
@@ -46,7 +47,16 @@ const STATUS_MESSAGES = {
   approved: 'Approved — Your Customer Details Have Been Updated.',
   rejected: 'This Request Was Rejected. Your Existing Details Are Unchanged.',
   returned: 'Returned for Correction — Your Existing Details Are Unchanged. You Can Send a New Request.',
+  cancelled: 'This Request Was Cancelled. Your Existing Details Are Unchanged.',
 }
+
+// The line under a request's status. A forwarded request names the checker it is with, when LAS says who.
+const statusMessage = (request) => (request.status === 'sent for approval' && request.checker_actor
+  ? `Verified by the LAS Maker and Now With the LAS Checker (${request.checker_actor}) for Approval. Your Current Details Stay Active Until Then.`
+  : STATUS_MESSAGES[request.status])
+
+// Why a returned or rejected request was sent back (the reviewer's words), or ''.
+const reasonOf = (request) => (['returned', 'rejected'].includes(request.status) ? String(request.rejection_reason || '').trim() : '')
 
 const FILTERS = [
   ['all', 'All'],
@@ -57,7 +67,7 @@ const FILTERS = [
 ]
 
 const HOW_IT_WORKS = [
-  { icon: FilePenLine, title: 'You Send a Request', text: 'Edit Your Details From Your Profile and Click Send Request. Details Can Be Changed Only Before Your Loan Is Disbursed.' },
+  { icon: FilePenLine, title: 'You Send a Request', text: 'Edit Your Details From Your Profile and Click Send Request. Your Identity and Registered Address Details Can’t Be Changed.' },
   { icon: UserCheck, title: 'A LAS Maker Verifies It', text: 'The LAS Maker Checks the Changes You Asked for, and May Return the Request to You for Correction.' },
   { icon: ShieldCheck, title: 'A LAS Checker Approves It', text: 'Once the LAS Checker Approves, Your Customer Details Are Updated Everywhere.' },
 ]
@@ -162,7 +172,7 @@ export default function UpdateRequestsPage() {
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#1769e8]">Current Request</p>
                   <h2 className="mt-0.5 text-sm font-extrabold text-[#243e58]">Request #{openRequest.request_id} · sent {timeAgo(openRequest.requested_at)}</h2>
-                  <p className="mt-0.5 text-xs text-[#5b708c]">{STATUS_MESSAGES[openRequest.status]}</p>
+                  <p className="mt-0.5 text-xs text-[#5b708c]">{statusMessage(openRequest)}</p>
                 </div>
                 <button type="button" onClick={() => setSelected(openRequest)} className="inline-flex h-8 shrink-0 items-center rounded-lg border border-[#3f8fe0] bg-white px-3.5 text-[#1769e8] transition hover:bg-[#e8f1fc]"><span className="text-xs font-bold">View Details</span></button>
               </div>
@@ -174,11 +184,11 @@ export default function UpdateRequestsPage() {
             </section>
           )}
 
-          {!openRequest && requests[0]?.status === 'returned' && (
-            <section className="shrink-0 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-xs text-orange-900" aria-label="Latest Request Returned">
+          {!openRequest && ['returned', 'rejected'].includes(requests[0]?.status) && (
+            <section className="shrink-0 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-xs text-orange-900" aria-label={requests[0].status === 'returned' ? 'Latest Request Returned' : 'Latest Request Rejected'}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <p className="min-w-0 flex-1">
-                  <b>Request #{requests[0].request_id} was returned for correction.</b> {requests[0].rejection_reason ? <>Reviewer’s reason: “{requests[0].rejection_reason}”. </> : ''}Your existing details are unchanged. You can send a new request from your profile.
+                  <b>Request #{requests[0].request_id} was {requests[0].status === 'returned' ? 'returned for correction' : 'rejected'}.</b> {reasonOf(requests[0]) ? <>Reason: “{reasonOf(requests[0])}”. </> : ''}Your existing details are unchanged. You can send a new request from your profile.
                 </p>
                 <button type="button" onClick={() => setSelected(requests[0])} className="inline-flex h-7 shrink-0 items-center rounded-lg border border-orange-300 bg-white px-3 text-xs font-bold text-orange-800 transition hover:bg-orange-100">View Details</button>
               </div>
@@ -215,7 +225,7 @@ export default function UpdateRequestsPage() {
                 {visible.map((item, index) => (
                   <RecordCard key={item.request_id} role="listitem" index={index} onOpen={() => setSelected(item)} eyebrow="Update request" title={`Request #${item.request_id}`}
                     badge={<StatusBadge status={item.status} />}
-                    fields={[{ label: 'Requested on', value: formatDate(item.requested_at) }, { label: 'Changes', value: fieldNames(item).join(', ') }]} />
+                    fields={[{ label: 'Requested on', value: formatDate(item.requested_at) }, { label: 'Changes', value: fieldNames(item).join(', ') }, ...(reasonOf(item) ? [{ label: 'Reason', value: reasonOf(item) }] : [])]} />
                 ))}
               </div>
             ) : (
@@ -237,7 +247,10 @@ export default function UpdateRequestsPage() {
                           <td className="px-5 py-2 text-xs font-extrabold text-[#243e58]">#{item.request_id}</td>
                           <td className="whitespace-nowrap px-4 py-2 text-xs text-[#243e58]">{formatDate(item.requested_at)}</td>
                           <td className="max-w-md truncate px-4 py-2 text-xs text-[#243e58]">{fieldNames(item).join(', ')}</td>
-                          <td className="px-4 py-2"><StatusBadge status={item.status} /></td>
+                          <td className="px-4 py-2">
+                            <StatusBadge status={item.status} />
+                            {reasonOf(item) && <p className="mt-1 max-w-[16rem] truncate text-[11px] text-[#5b708c]" title={reasonOf(item)}>Reason: {reasonOf(item)}</p>}
+                          </td>
                           <td className="px-5 py-2 text-right text-[#1769e8]"><ChevronRight size={16} className="ml-auto" /></td>
                         </tr>
                       )
@@ -298,7 +311,7 @@ export default function UpdateRequestsPage() {
                 </div>
               ))}
             </div>
-            <p className="mt-2 text-[11.5px] text-[#5b708c]">You Can Have One Request in Review at a Time. if a Request Is Returned or Rejected, You’ll See the Reason Here and Can Send a New One. Details Can Be Changed Only Before Loan Disbursement.</p>
+            <p className="mt-2 text-[11.5px] text-[#5b708c]">You Can Have One Request in Review at a Time. if a Request Is Returned or Rejected, You’ll See the Reason Here and Can Send a New One.</p>
           </section>
         </div>
       </PageContainer>
@@ -340,7 +353,7 @@ function timelineSteps(request) {
   if (status === 'update requested') Object.assign(maker, { state: 'active', note: 'With the LAS maker' })
   else if (status === 'sent for approval') {
     Object.assign(maker, { state: 'done', at: makerAt })
-    Object.assign(checker, { state: 'active', note: 'With the LAS Checker' })
+    Object.assign(checker, { state: 'active', note: request.checker_actor ? `With the LAS Checker (${request.checker_actor})` : 'With the LAS Checker' })
   } else if (status === 'approved') {
     Object.assign(maker, { state: 'done', at: makerAt })
     Object.assign(checker, { state: 'done', at: checkerAt })
@@ -420,7 +433,7 @@ function RequestDetail({ request, onClose }) {
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
           <StatusTimeline request={request} />
-          <p className="mt-4 text-center text-xs text-[#5b708c]">{STATUS_MESSAGES[request.status]}</p>
+          <p className="mt-4 text-center text-xs text-[#5b708c]">{statusMessage(request)}</p>
 
           {rejected && request.rejection_reason && (
             <div role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-800"><AlertCircle size={15} className="mt-0.5 shrink-0" /><p><span className="font-bold">Reason:</span> {request.rejection_reason}</p></div>

@@ -259,6 +259,51 @@ describe('Correction mode (a returned application)', () => {
   })
 })
 
+// A return with no items sends the whole application back: every detail the customer normally edits is open, documents included.
+describe('Whole-application return (a round with no items)', () => {
+  const WHOLE = {
+    rejection_id: 8, round_no: 3, rejected_by_role: 'checker', rejected_at: '2026-11-05T10:00:00', whole_application: true, items: [],
+    overall_remark: 'Several details look inconsistent. Please review everything.',
+    editable_fields: [
+      { field_key: 'district', field_label: 'District', section: 'Customer' },
+      { field_key: 'vendor_legal_name', field_label: 'Legal Name', section: 'Customer' },
+      { field_key: 'ifsc_code', field_label: 'IFSC code', section: 'Bank' },
+    ],
+  }
+  const WHOLE_RETURNED = { ...SAVED, stage: 'returned', rejection: WHOLE }
+
+  it('shows the remark, who returned it and when, and says the whole application can be edited', async () => {
+    await renderForm(WHOLE_RETURNED)
+    const banner = screen.getByRole('region', { name: 'Correction Required' })
+    expect(within(banner).getByText(/Returned by the checker on 5 Nov 2026 · Round 3/)).toBeTruthy()
+    expect(within(banner).getByText('Several details look inconsistent. Please review everything.')).toBeTruthy()
+    expect(within(banner).getByText(/Your whole application was returned/)).toBeTruthy()
+    expect(within(banner).queryByRole('list', { name: 'Items to Correct' })).toBeNull()
+  })
+
+  it('opens every editable field and keeps the others read-only', async () => {
+    await renderForm(WHOLE_RETURNED)
+    expect(screen.getByLabelText(/^District/).className).not.toContain('app-field--locked')
+    // The legal name is filled from the GSTIN (GST_MANAGED_FIELDS), so it stays read-only even though it is listed: it is not a field the customer normally edits.
+    expect(screen.getByLabelText(/^Customer Legal Name/).className).toContain('app-field--locked')
+    // City is not among the fields the customer may edit, so it stays read-only.
+    expect(screen.getByLabelText(/^City/).className).toContain('app-field--locked')
+  })
+
+  it('resubmits without any flagged item to fix, and still lists the earlier corrections', async () => {
+    await renderForm({ ...WHOLE_RETURNED, correction_history: HISTORY })
+    expect(within(screen.getByRole('region', { name: 'Correction Required' })).getByText(/Earlier corrections \(1\)/)).toBeTruthy()
+    await continueTo('Bank')
+    await continueTo('Documents')
+    await continueTo('Review')
+    await acceptDeclarations()
+    const resubmit = button(/Resubmit to LAS/)
+    expect(resubmit.disabled).toBe(false)
+    await click(resubmit)
+    await waitFor(() => expect(api.submitOnboarding).toHaveBeenCalledTimes(1), SLOW)
+  })
+})
+
 describe('LAS’s current customer-type and document rules', () => {
   it('asks an Organization for its GSTIN and year of establishment, and holds the request back without the PAN card', async () => {
     api.getMyDocumentsWithStatus.mockResolvedValue({ documents: {}, storageConfigured: true })

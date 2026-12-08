@@ -49,8 +49,8 @@ def _sap_error(err):
 
 
 def _flag_is_set(key):
-    """`<SAP property> eq 'X'` for one T040 flag."""
-    return f"{P_FIELD[key]} eq '{FLAG_SET}'"
+    """`<SAP property> eq true` for one T040 flag (Edm.Boolean in the service; `eq 'X'` is refused, live 2026-12-07)."""
+    return f"{P_FIELD[key]} eq true"
 
 
 def _field_master(has_gstin):
@@ -64,7 +64,7 @@ def _field_master(has_gstin):
                 f"{_flag_is_set('active')} and {_flag_is_set('edit_customer')}"))
     fields = {}
     for row in rows:
-        if has_gstin and row.get(P_FIELD["locked_by_gstin"]) == FLAG_SET:
+        if has_gstin and row.get(P_FIELD["locked_by_gstin"]) in (True, FLAG_SET):
             continue
         key = row[P_FIELD["field_key"]]
         fields.setdefault(key, {"field_key": key, "field_label": row.get(P_FIELD["field_label"]) or key,
@@ -180,6 +180,6 @@ def cancel_change_request():
 @bp.get("/vendors/me/update-requests/eligibility")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 def eligibility():
-    """Whether an active customer may change their details now (before disbursement only; fails closed when SAP cannot be read)."""
-    locked, reason = update_requests.disbursement_lock(g.vendor["vendor_id"])
-    return jsonify({"allowed": not locked, "reason": reason}), 200
+    """Whether an active customer may change their details now: always, since the disbursement lock was removed (user decision, 2026-12-07); the
+    answer keeps its shape. `locked_fields` are the details a request may never change."""
+    return jsonify({"allowed": True, "reason": None, "locked_fields": list(update_requests.CHANGE_REQUEST_LOCKED_FIELDS)}), 200

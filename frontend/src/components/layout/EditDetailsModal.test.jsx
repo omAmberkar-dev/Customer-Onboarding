@@ -5,7 +5,7 @@ import * as api from '../../api/vendorApi'
 import EditDetailsModal from './EditDetailsModal'
 
 /*
- * Edit details (EditDetailsModal.jsx): details can change only before loan disbursement. The eligibility check and the
+ * Edit details (EditDetailsModal.jsx): details can change at any time, also after disbursement. The eligibility check and the
  * request are stubbed at the API module (isolated test data, never presented as live).
  */
 vi.mock('../../api/vendorApi', async (importOriginal) => (await import('../../test/vendorApiMock')).mockVendorApi(await importOriginal(), {
@@ -30,28 +30,28 @@ const send = (dialog) => within(dialog).getByRole('button', { name: /Send reques
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
-describe('Edit details before disbursement only', () => {
-  it('says why details are locked and keeps Send off', async () => {
+describe('Edit details at any time, also after disbursement', () => {
+  it('never locks the form or shows a disbursement message, whatever the eligibility check answers', async () => {
     api.getUpdateEligibility.mockResolvedValue({ allowed: false, reason: LOCKED })
-    const { dialog } = await openEditor()
-    expect(api.getUpdateEligibility).toHaveBeenCalledTimes(1)
-    expect(within(dialog).getByRole('alert').textContent.trim()).toBe(LOCKED)
-    fireEvent.change(within(dialog).getByLabelText(/^City/), { target: { value: 'Mumbai' } })
-    expect(send(dialog).disabled).toBe(true)
-  })
-
-  it('sends when allowed, and shows the backend’s lock (409 details_locked) if it is refused meanwhile', async () => {
-    api.getUpdateEligibility.mockResolvedValue({ allowed: true, reason: null })
-    api.createUpdateRequest.mockRejectedValue(Object.assign(new Error(LOCKED), { status: 409, code: 'details_locked' }))
+    api.createUpdateRequest.mockResolvedValue({ request_id: 40 })
     const { dialog, onSent } = await openEditor()
     expect(within(dialog).queryByRole('alert')).toBeNull()
+    expect(within(dialog).queryByText(LOCKED)).toBeNull()
     fireEvent.change(within(dialog).getByLabelText(/^City/), { target: { value: 'Mumbai' } })
     expect(send(dialog).disabled).toBe(false)
     await act(async () => { fireEvent.submit(dialog) })
     expect(api.createUpdateRequest).toHaveBeenCalledWith(84, expect.objectContaining({ city: 'Mumbai' }))
+    expect(onSent).toHaveBeenCalled()
+  })
+
+  it('shows a refusal from the backend as an ordinary error, and keeps Send available', async () => {
+    api.getUpdateEligibility.mockResolvedValue({ allowed: true, reason: null })
+    api.createUpdateRequest.mockRejectedValue(Object.assign(new Error('Try again later.'), { status: 500 }))
+    const { dialog, onSent } = await openEditor()
+    fireEvent.change(within(dialog).getByLabelText(/^City/), { target: { value: 'Mumbai' } })
+    await act(async () => { fireEvent.submit(dialog) })
     expect(onSent).not.toHaveBeenCalled()
-    expect(within(dialog).getAllByRole('alert').map((a) => a.textContent.trim())).toEqual([LOCKED])
-    expect(send(dialog).disabled).toBe(true)
+    expect(send(dialog).disabled).toBe(false)
   })
 
   it('still lets the backend decide when the check itself cannot be made', async () => {
@@ -69,38 +69,21 @@ describe('the MSME status decides between the CIN and the Udyam number, for ever
   const ORG = { ...PROFILE, vendor_type: 'Organization', msme_status: 'Not registered', cin: CIN, udyam_number: '' }
   const cinField = (dialog) => within(dialog).queryByLabelText(/^CIN/)
   const udyamField = (dialog) => within(dialog).queryByLabelText(/^MSME \/ Udyam number/)
-  const setStatus = (dialog, value) => fireEvent.change(within(dialog).getByLabelText(/^MSME status/), { target: { value } })
 
-  it('asks a registered Organization for the Udyam number only, and drops its CIN', async () => {
-    api.getUpdateEligibility.mockResolvedValue({ allowed: true, reason: null })
-    api.createUpdateRequest.mockResolvedValue({ request_id: 41 })
-    const { dialog, onSent } = await openEditor(ORG)
-    expect(cinField(dialog).required).toBe(true)
-    expect(udyamField(dialog)).toBeNull()
-    setStatus(dialog, 'Registered')
-    expect(cinField(dialog)).toBeNull()
-    expect(udyamField(dialog).required).toBe(true)
-    await act(async () => { fireEvent.submit(dialog) })
-    expect(within(dialog).getByRole('alert').textContent).toContain('Udyam Registration Number Is Required')
-    expect(api.createUpdateRequest).not.toHaveBeenCalled()
-    fireEvent.change(udyamField(dialog), { target: { value: 'UDYAM-MH-01-0000042' } })
-    await act(async () => { fireEvent.submit(dialog) })
-    expect(api.createUpdateRequest).toHaveBeenCalledWith(84, expect.objectContaining({ msme_status: 'Registered', udyam_number: 'UDYAM-MH-01-0000042', cin: '' }))
-    expect(onSent).toHaveBeenCalled()
-  })
-
-  it('asks for the CIN only once the status is Not registered or Not applicable', async () => {
+  // The MSME status, CIN and Udyam number can no longer be requested (utils/changeRequestLocks.js), so the form shows the one that applies, read-only.
+  it('shows a registered Organization the Udyam number only, read-only', async () => {
     api.getUpdateEligibility.mockResolvedValue({ allowed: true, reason: null })
     const { dialog } = await openEditor({ ...ORG, msme_status: 'Registered', udyam_number: 'UDYAM-MH-01-0000042', cin: '' })
     expect(cinField(dialog)).toBeNull()
-    for (const status of ['Not registered', 'Not applicable']) {
-      setStatus(dialog, status)
-      expect(udyamField(dialog)).toBeNull()
-      expect(cinField(dialog).required).toBe(true)
-      await act(async () => { fireEvent.submit(dialog) })
-      expect(within(dialog).getByRole('alert').textContent).toContain('CIN Is Required')
-    }
-    expect(api.createUpdateRequest).not.toHaveBeenCalled()
+    expect(udyamField(dialog).readOnly || udyamField(dialog).disabled).toBe(true)
+    expect(within(dialog).getByLabelText(/^MSME status/).disabled).toBe(true)
+  })
+
+  it('shows the CIN only, read-only, while the status is Not registered', async () => {
+    api.getUpdateEligibility.mockResolvedValue({ allowed: true, reason: null })
+    const { dialog } = await openEditor(ORG)
+    expect(udyamField(dialog)).toBeNull()
+    expect(cinField(dialog).readOnly || cinField(dialog).disabled).toBe(true)
   })
 
   it('leaves a value already on record alone when the status is not changed', async () => {
@@ -116,7 +99,6 @@ describe('the MSME status decides between the CIN and the Udyam number, for ever
 
 describe('verifying the details that were changed (FS TPI)', () => {
   const SERVICES = ['PAN', 'GSTIN', 'AADHAAR', 'UDYAM', 'BANK']
-  const AADHAAR = '2345 6789 0123'
   // A changed value is verified on its own once it is complete, a moment after the last key (a bank account number waits longer).
   const settle = (ms = 400) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
   const setup = async (profile = PROFILE) => {
@@ -137,14 +119,13 @@ describe('verifying the details that were changed (FS TPI)', () => {
     expect(api.createUpdateRequest).toHaveBeenCalled()
   })
 
-  it('holds a changed Aadhaar number until it is verified, then sends', async () => {
+  it('holds a changed bank account number until it is verified, then sends', async () => {
     const { dialog, onSent } = await setup()
-    fireEvent.change(within(dialog).getByLabelText(/^Aadhaar number/), { target: { value: AADHAAR } })
+    fireEvent.change(within(dialog).getByLabelText(/^Account number/), { target: { value: '50200012345678' } })
     await act(async () => { fireEvent.submit(dialog) })
     expect(api.createUpdateRequest).not.toHaveBeenCalled()
-    expect(within(dialog).getAllByRole('alert').map((a) => a.textContent.trim())).toContain('Verify the Aadhaar number before sending.')
-    await settle()
-    expect(api.verifyIdentity).toHaveBeenCalledWith('AADHAAR', '234567890123', expect.objectContaining({ pan: 'ABCDE1234F' }))
+    await settle(1200)
+    expect(api.verifyIdentity).toHaveBeenCalledWith('BANK', '50200012345678', expect.objectContaining({ pan: 'ABCDE1234F' }))
     expect(within(dialog).getByRole('img', { name: 'Verified' })).toBeTruthy()
     await act(async () => { fireEvent.submit(dialog) })
     expect(onSent).toHaveBeenCalled()
@@ -163,14 +144,14 @@ describe('verifying the details that were changed (FS TPI)', () => {
 
   it('drops a verification when the number is edited again', async () => {
     const { dialog } = await setup()
-    const field = within(dialog).getByLabelText(/^Aadhaar number/)
-    fireEvent.change(field, { target: { value: AADHAAR } })
-    await settle()
+    const field = within(dialog).getByLabelText(/^Account number/)
+    fireEvent.change(field, { target: { value: '50200012345678' } })
+    await settle(1200)
     expect(within(dialog).getByRole('img', { name: 'Verified' })).toBeTruthy()
-    fireEvent.change(field, { target: { value: '2345 6789 0124' } })
+    fireEvent.change(field, { target: { value: '50200012345679' } })
     expect(within(dialog).queryByRole('img', { name: 'Verified' })).toBeNull()
-    await settle()
-    expect(api.verifyIdentity).toHaveBeenLastCalledWith('AADHAAR', '234567890124', expect.anything())
+    await settle(1200)
+    expect(api.verifyIdentity).toHaveBeenLastCalledWith('BANK', '50200012345679', expect.anything())
     expect(within(dialog).getByRole('img', { name: 'Verified' })).toBeTruthy()
   })
 

@@ -187,7 +187,9 @@ def _application(row, pushback=None):
     return app
 
 
-DEFAULT_COMPANY_CODE = os.getenv("SAP_COMPANY_CODE", "").strip()  # only for a customer with no sanction yet; their sanctions decide it otherwise (2026-12-03)
+# The company code for a customer with no sanction yet. 9990 is the code every T001 row on Dev carries; it is the default in code so a missing
+# SAP_COMPANY_CODE can never write a blank company code (a blank one was stored on 2026-12-07 when the setting was absent).
+DEFAULT_COMPANY_CODE = os.getenv("SAP_COMPANY_CODE", "").strip() or "9990"
 
 
 def _company_code(customer, existing):
@@ -275,18 +277,16 @@ def _audit(action, application_id, detail):
 # --- returns (T024 round, T025 items) --------------------------------------------------------------------------------------
 
 def open_return(application_id):
-    """The open return to the customer of one application as {status, round, entityRound, remarks, items}, or None. The round and its items are
-    one read: T025 is the round's child composition (SAP, 2026-11-27)."""
-    rounds = sap_loans.rows("return", f"EntityType eq {sap_loans.q(OBJ_TYPE)} and EntityKey eq {sap_loans.q(application_id)} and Status eq '02'",
-                            top=1, orderby="RoundNo desc", expand=rejections.NAV_ITEMS)
-    if not rounds:
-        return None
-    current = rounds[0]
-    items = sorted(current.get(rejections.NAV_ITEMS) or [], key=lambda i: str(i.get("ItemNo") or ""))
-    return {"status": "Returned to Customer", "round": current.get("RoundNo"), "entityRound": current.get("EntityRound"), "remarks": current.get("OverallRemark"),
-            "etag": current.get("@odata.etag"),
-            "items": [{"item_no": i.get("ItemNo"), "field_key": i.get("FieldKey"), "label": i.get("FieldLabel"), "remark": i.get("Remark"),
-                       "fixed": sap_loans._flag(i.get("Fixed")) or sap_loans._flag(i.get("ConfirmedUnchanged")), "etag": i.get("@odata.etag")} for i in items]}
+    """The open return to the customer of one application as {status, round, entityRound, remarks, whole, items}, or None. The round and its items
+    are one read: T025 is the round's child composition (SAP, 2026-11-27). The round is keyed as LAS writes it (rejections.return_key)."""
+    round_ = rejections.open_round(OBJ_TYPE, rejections.return_key(application_id))
+    return rejections.pushback_view(round_) if round_ else None
+
+
+def open_returns(application_ids):
+    """{application id: pushback} for the applications that have an open round with the customer: one read for all of them."""
+    found = rejections.open_rounds(OBJ_TYPE, [rejections.return_key(i) for i in application_ids])
+    return {i: rejections.pushback_view(found[rejections.return_key(i)]) for i in application_ids if rejections.return_key(i) in found}
 
 
 # --- customer routes --------------------------------------------------------------------------------------------------
@@ -312,11 +312,10 @@ def my_applications():
     vendor_id = g.vendor["vendor_id"]
     try:
         customer = sap_loans.customer(vendor_id) or {}
-        apps = []
-        for row in _own_rows(customer):
-            item = sap_loans.sanction_item(row)
-            pushback = open_return(item["id"]) if item["status"] in ("01", "04") else None
-            apps.append({**_application(row, pushback), "purpose": _purpose(row)})
+        own = _own_rows(customer)
+        # Any application with an open round with the customer is "returned", whatever its own status says (LAS moves that itself).
+        pushbacks = open_returns([sap_loans.sanction_item(row)["id"] for row in own])
+        apps = [{**_application(row, pushbacks.get(sap_loans.sanction_item(row)["id"])), "purpose": _purpose(row)} for row in own]
     except sap_client.SapError as err:
         # The page still renders; it says SAP can't be reached.
         log.warning("LOAN_APPLICATIONS_SAP_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
@@ -558,7 +557,9 @@ def resubmit_application(key):
         pushback = open_return(key)
         if pushback is None:
             return jsonify({"error": "This application is no longer waiting for your correction, so it can't be changed."}), 409
-        asked = {i["field_key"] for i in pushback["items"]} & set(FIELD_LABELS)
+        # A round without items returns the whole application: every field may be corrected and none has to be (the customer may resubmit as is).
+        whole = pushback["whole"]
+        asked = set(FIELD_LABELS) if whole else {i["field_key"] for i in pushback["items"]} & set(FIELD_LABELS)
         changes, confirmed = data.get("changes") or {}, {str(f) for f in data.get("confirmed") or []}
         outside = sorted((set(changes) | confirmed) - asked)
         if outside:
@@ -568,7 +569,7 @@ def resubmit_application(key):
             checked = {field: _checked_change(field, value) for field, value in changes.items()}
         except Invalid as err:
             return _bad(err)
-        open_items = sorted(field for field in asked if field not in confirmed and field not in checked)
+        open_items = [] if whole else sorted(field for field in asked if field not in confirmed and field not in checked)
         if open_items:
             names = ", ".join(FIELD_LABELS[f] for f in open_items)
             return jsonify({"error": f"Correct, or confirm as right, each field our team asked about: {names}.", "fields": open_items}), 400
@@ -576,18 +577,11 @@ def resubmit_application(key):
         # T050's pushback status: LAS does that when it handles the return.resubmitted event.
         write_correction(company, serial, checked)
         by_field = {i["field_key"]: i for i in pushback["items"]}
-        rservice, rentity = sap_loans.SERVICES["return"]
-        round_no = str(pushback["round"] or "").zfill(3)   # round_no and item_no are 3-character strings in SAP's keys
-        round_path = f"{rentity}(entity_type={sap_loans.q(OBJ_TYPE)},entity_key={sap_loans.q(key)},round_no={sap_loans.q(round_no)})"
+        round_key = rejections.return_key(key)   # the entity_key as LAS wrote it
         for field in sorted(confirmed):
-            item = by_field[field]
-            # reached through the round (Return/_Items) with the child's FULL composite key (verified, SAP 2026-11-27)
-            item_key = (f"entity_type={sap_loans.q(OBJ_TYPE)},entity_key={sap_loans.q(key)},round_no={sap_loans.q(round_no)},"
-                        f"item_no={sap_loans.q(str(item['item_no'] or '').zfill(3))}")
-            sap_client.request(rservice, "POST", f"{round_path}/{rejections.NAV_ITEMS}({item_key})/{rejections.CONFIRM_ACTION}",
-                               json={}, binding=sap_loans._binding(rservice))
+            rejections.confirm_item(OBJ_TYPE, round_key, pushback["round"], by_field[field]["item_no"])
         # `resubmit` is an action on the round: SAP refuses UNANSWERED_ITEMS n while items are unanswered and ROUND_CLOSED when it is not open.
-        sap_client.request(rservice, "POST", f"{round_path}/resubmit", json={}, etag=pushback.get("etag") or "*", binding=sap_loans._binding(rservice))
+        rejections.resubmit_round(OBJ_TYPE, round_key, pushback["round"], pushback.get("etag"))
         # (no parameters: the round's resubmit touches nothing else; a customer's ONBOARDING return uses T009's resubmit instead, never both)
         updated = _application({**row, **{SAP_FIELD[f]: v for f, v in checked.items()}})
     except sap_client.SapError as err:

@@ -46,7 +46,8 @@ function EarlierCorrections({ history }) {
 // remark and every item they raised. `items` is [{ key, label, remarks, status, step }] for the flagged fields and documents;
 // `onGo` jumps to one (changing step if needed). A remark that names no field is listed with nothing to jump to.
 // `history` is the earlier returns (correction_history), shown collapsed when there are any.
-export default function ReturnedBanner({ rejection, items, onGo, history = [], rules = null }) {
+// whole: the return names no item, so the whole application is back and every detail and document can be edited (utils/rejectionFields.js).
+export default function ReturnedBanner({ rejection, items, onGo, history = [], rules = null, whole = false }) {
   const open = items.filter((item) => item.status === 'open').length
   const general = (rejection.items || []).filter((item) => !isDocumentKey(item.field_key) && (!FORM_FIELD_BY_KEY[item.field_key] || !isEditableKey(item.field_key, rules)))
 
@@ -58,6 +59,11 @@ export default function ReturnedBanner({ rejection, items, onGo, history = [], r
       </div>
       {rejection.overall_remark && (
         <p className="vr-return-remark"><b>Remark from {byWhom(rejection.rejected_by_role)}</b>{rejection.overall_remark}</p>
+      )}
+      {whole && (
+        <p className="vr-return-count" role="status">
+          Your whole application was returned. You can edit any detail and any document, then resubmit it for review.
+        </p>
       )}
       {items.length + general.length > 0 && (
         <ul className="vr-return-items" aria-label="Items to Correct">

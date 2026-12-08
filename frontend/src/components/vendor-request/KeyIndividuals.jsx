@@ -80,7 +80,8 @@ export default function KeyIndividuals({
   onChange,
   tried = false,
 }) {
-  const { restrict } = useFlags();
+  const { restrict, editable } = useFlags();
+  const peopleLocked = restrict && !editable?.has('keyIndividuals'); // a whole-application return opens the people too
   const role = roleOf(entityType);
   const [checking, setChecking] = useState({}); // person index -> a PAN check is running
   // The people as they are now: a check that comes back after the customer went on typing (or removed someone) must not undo that.
@@ -171,7 +172,7 @@ export default function KeyIndividuals({
       description={`Add each ${role.singular.toLowerCase()} of the ${String(entityType).toLowerCase()} and its PAN is verified. Up to ${MAX_INDIVIDUALS}.`}
     >
       {/* LAS's Required Changes never name a partner / director: in a returned application they stay as submitted. */}
-      <fieldset disabled={restrict} className="vr-people">
+      <fieldset disabled={peopleLocked} className="vr-people">
         {people.map((person, index) => {
           const verified = isVerified(person);
           const pan = person.pan.trim().toUpperCase();

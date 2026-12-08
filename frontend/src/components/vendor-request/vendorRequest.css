@@ -1895,8 +1895,8 @@ input.app-field {
     margin-left: 4px;
 }
 .vr-field > .field-tip .field-tip-btn {
-    width: 1rem;
-    height: 1rem;
+    width: .5rem;
+    height: .5rem;
 }
 .vr-field > .field-tip .field-tip-pop {
     right: auto;

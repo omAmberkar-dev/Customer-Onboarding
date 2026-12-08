@@ -53,6 +53,27 @@ export function stepOfFlag(name, isDocument) {
   return index === -1 ? 1 : index + 1
 }
 
+// A return that names no item sends the WHOLE application back (2026-12-07): the customer may edit every field LAS lists as customer-editable
+// (`rejection.editable_fields`, T040) and every document, not just flagged ones. The server says so with `whole_application`; an older
+// answer without it is read from the items.
+export const isWholeReturn = (rejection) => Boolean(rejection) && (rejection.whole_application ?? !(rejection.items || []).length)
+
+// What a whole-application return also lets the customer touch besides those fields: the legal entity type and the key individuals.
+const WHOLE_RETURN_EXTRA_NAMES = ['legalEntityType', 'keyIndividuals']
+
+// The form field names a whole-application return lets the customer edit (null for any other return).
+export function editableNamesOf(rejection) {
+  if (!isWholeReturn(rejection)) return null
+  const names = new Set(WHOLE_RETURN_EXTRA_NAMES)
+  for (const field of rejection.editable_fields || []) {
+    const name = FORM_FIELD_BY_KEY[field.field_key]
+    if (name) names.add(name)
+  }
+  if (names.has('vendorPhone')) names.add('vendorPhoneCode')
+  if (names.has('accountNumber')) names.add('confirmAccountNumber')
+  return names
+}
+
 // Turns the open return into what the form needs: { fields, documents }, each { [formFieldName | documentType]: flag }
 // where a flag is { label, remarks: [string], fixed }. A return item is { field_key, field_label, remark, value_shown, fixed,
 // confirmed_unchanged }: the reviewer's reason is the free-text remark (there is no reason code or label). Several items on one

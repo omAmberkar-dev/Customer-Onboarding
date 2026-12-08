@@ -6,6 +6,7 @@ import { resubmitLoanApplication } from '../../api/vendorApi'
 import { formatLoanDate, formatMoney } from '../../utils/loans'
 import { formatServerDate } from '../../utils/serverTime'
 import { PUSHBACK_RETURNED, PUSHBACK_RESUBMITTED, pushbackOf } from '../../utils/loanApplications'
+import { isWholePushback, returnedByText } from '../../utils/pushback'
 
 // Pushback to Customer (LAS maker or checker returned a loan application): the remarks, the fields LAS asked to correct (its Required Changes, the
 // only fields that can be edited), and the correction sent back to LAS as the same application. Everything LAS did not ask about is shown
@@ -19,7 +20,10 @@ const FIELDS = [
   { key: 'purpose', label: 'Purpose', type: 'text' },
   { key: 'collateral', label: 'Securities offered', type: 'collateral' },
   { key: 'remarks', label: 'Remarks', type: 'text' },
+  { key: 'penalInterest', label: 'Penal interest', type: 'number', wholeOnly: true },
 ]
+// What a whole-record return may correct (the backend's list for it: requestedAmount, startDate, penalInterest, remarks).
+const WHOLE_EDITABLE = ['requestedAmount', 'startDate', 'penalInterest', 'remarks']
 
 const INPUT = 'app-field min-w-0 w-full'
 const asText = (app, key) => (app[key] === null || app[key] === undefined ? '' : String(app[key]))
@@ -30,24 +34,27 @@ const sameSecurities = (a, b) => JSON.stringify(a.map((c) => [c.security_name.tr
 const dateOf = (value) => (value ? formatServerDate(value, { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 
 // The returned panel shown with the application: why it came back and what to correct, with the button that opens the form.
-export function PushbackNotice({ app, onCorrect, done }) {
-  const pushback = pushbackOf(app)
+// `row` is any record with a `pushback` (loan application, drawdown, closure or refund request); `noun` names it ("application", "request").
+// With no `onCorrect` there is no button (a record whose resubmit route is not there yet). A whole-record return says so, and who returned it.
+export function PushbackNotice({ app, row = app, noun = 'application', onCorrect, done }) {
+  const pushback = pushbackOf(row)
   if (!pushback) return null
   const returned = pushback.status === PUSHBACK_RETURNED
   if (!returned && pushback.status !== PUSHBACK_RESUBMITTED) return null
   if (!returned) {
     return (
       <p role="status" className="mt-2 flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
-        <Check size={14} aria-hidden="true" /> {done || 'Resubmitted to LAS. Your corrected application is with our team again.'}
+        <Check size={14} aria-hidden="true" /> {done || `Resubmitted to LAS. Your corrected ${noun} is with our team again.`}
       </p>
     )
   }
+  const whole = isWholePushback(pushback)
   return (
     <section aria-label="Returned for correction" className="mt-2 rounded-lg border border-red-200 bg-red-50/60 px-3 py-2.5">
       <h4 className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] font-extrabold text-red-800">
-        <AlertTriangle size={15} aria-hidden="true" /> Action Required: Your LAS application has been returned for corrections.
+        <AlertTriangle size={15} aria-hidden="true" /> Action Required: Your LAS {noun} has been returned for corrections.
         <span className="text-[11px] font-semibold text-red-700/80">
-          {[pushback.returnedAt && `Returned ${dateOf(pushback.returnedAt)}`, pushback.round && `Round ${pushback.round}`].filter(Boolean).join(' · ')}
+          {[pushback.returnedBy && `Returned by the ${returnedByText(pushback)}`, pushback.returnedAt && `on ${dateOf(pushback.returnedAt)}`, pushback.round && `Round ${pushback.round}`].filter(Boolean).join(' · ')}
         </span>
       </h4>
       {pushback.remarks && <p className="mt-1.5 break-words text-[12px] leading-5 text-red-900"><span className="font-bold">Remarks from LAS:</span> {pushback.remarks}</p>}
@@ -60,8 +67,10 @@ export function PushbackNotice({ app, onCorrect, done }) {
           ))}
         </ul>
       )}
-      <p className="mt-1.5 text-[11.5px] text-slate-600">Review the remarks and update the requested information. Only the fields listed above can be changed.</p>
-      <Button className="mt-2 min-h-8! px-3! py-1! text-[12.5px]!" onClick={onCorrect}>Correct and Resubmit</Button>
+      <p className="mt-1.5 text-[11.5px] text-slate-600">
+        {whole ? `Your whole ${noun} was returned. You can edit any detail, then resubmit it.` : 'Review the remarks and update the requested information. Only the fields listed above can be changed.'}
+      </p>
+      {onCorrect && <Button className="mt-2 min-h-8! px-3! py-1! text-[12.5px]!" onClick={onCorrect}>Correct and Resubmit</Button>}
     </section>
   )
 }
@@ -70,10 +79,14 @@ export function PushbackNotice({ app, onCorrect, done }) {
 // until each of those is corrected, or confirmed as right as it is.
 export default function PushbackCorrection({ app, onClose, onResubmitted }) {
   const pushback = pushbackOf(app)
-  const asked = new Map((pushback?.items || []).map((item) => [item.field_key, item]))
+  // A whole-record return (no items) opens every field the backend accepts on it; otherwise only the fields LAS asked about.
+  const whole = isWholePushback(pushback)
+  const asked = whole
+    ? new Map(WHOLE_EDITABLE.map((key) => [key, { field_key: key, label: FIELDS.find((f) => f.key === key)?.label }]))
+    : new Map((pushback?.items || []).map((item) => [item.field_key, item]))
   const initial = {
     requestedAmount: asText(app, 'requestedAmount'), tenureMonths: asText(app, 'tenureMonths'), startDate: asText(app, 'startDate'),
-    purpose: asText(app, 'purpose'), remarks: asText(app, 'remarks'), collateral: securities(app),
+    purpose: asText(app, 'purpose'), remarks: asText(app, 'remarks'), penalInterest: asText(app, 'penalInterest'), collateral: securities(app),
   }
   const [values, setValues] = useState(initial)
   const [confirmed, setConfirmed] = useState(() => new Set())
@@ -83,7 +96,8 @@ export default function PushbackCorrection({ app, onClose, onResubmitted }) {
   const changed = (key) => (key === 'collateral'
     ? !sameSecurities(values.collateral, initial.collateral)
     : String(values[key]).replace(/,/g, '').trim() !== String(initial[key]).replace(/,/g, '').trim())
-  const state = (key) => (!asked.has(key) ? 'locked' : changed(key) ? 'changed' : confirmed.has(key) ? 'confirmed' : 'open')
+  // 'editable' is a field of a whole-record return: nothing is flagged, so nothing has to be corrected or confirmed before resubmitting.
+  const state = (key) => (!asked.has(key) ? 'locked' : changed(key) ? 'changed' : whole ? 'editable' : confirmed.has(key) ? 'confirmed' : 'open')
   const open = [...asked.keys()].filter((key) => FIELDS.some((f) => f.key === key) && state(key) === 'open')
   const set = (key, value) => { setValues((current) => ({ ...current, [key]: value })); setConfirmed((c) => { const next = new Set(c); next.delete(key); return next }) }
   const setSecurity = (index, patch) => set('collateral', values.collateral.map((row, i) => (i === index ? { ...row, ...patch } : row)))
@@ -97,7 +111,7 @@ export default function PushbackCorrection({ app, onClose, onResubmitted }) {
     const changes = {}
     for (const key of asked.keys()) {
       if (!FIELDS.some((f) => f.key === key) || state(key) !== 'changed') continue
-      changes[key] = key === 'requestedAmount' ? Number(String(values[key]).replace(/,/g, '')) : key === 'tenureMonths' ? (values[key] === '' ? null : Number(values[key])) : values[key]
+      changes[key] = key === 'requestedAmount' ? Number(String(values[key]).replace(/,/g, '')) : key === 'tenureMonths' ? (values[key] === '' ? null : Number(values[key])) : key === 'penalInterest' ? (values[key] === '' ? null : Number(values[key])) : values[key]
     }
     try {
       await resubmitLoanApplication(app.id, { changes, confirmed: [...asked.keys()].filter((key) => state(key) === 'confirmed') })
@@ -112,9 +126,12 @@ export default function PushbackCorrection({ app, onClose, onResubmitted }) {
   return (
     <form onSubmit={send} aria-label={`Correct application ${app.id}`} className="mt-2 rounded-lg border border-[#dce5ef] bg-white p-3">
       <h4 className="text-[13px] font-extrabold text-navy-950">Correct Application {app.id}</h4>
-      <p className="mt-0.5 text-[11.5px] text-slate-500">Fields marked <span className="font-bold text-red-600">*</span> were returned by LAS. All other fields are read-only.</p>
+      <p className="mt-0.5 text-[11.5px] text-slate-500">
+        {whole ? 'Your whole application was returned: change what needs correcting, then resubmit. Fields that cannot be changed here are read-only.'
+          : <>Fields marked <span className="font-bold text-red-600">*</span> were returned by LAS. All other fields are read-only.</>}
+      </p>
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
-        {FIELDS.map((field) => {
+        {FIELDS.filter((field) => !field.wholeOnly || whole).map((field) => {
           const status = state(field.key)
           const editable = status !== 'locked'
           const id = `pushback-${app.id}-${field.key}`
@@ -126,7 +143,7 @@ export default function PushbackCorrection({ app, onClose, onResubmitted }) {
           return (
             <div key={field.key} className={field.type === 'collateral' ? 'sm:col-span-2' : ''}>
               <label htmlFor={id} className={`mb-1 block text-[12.5px] font-semibold ${editable && status === 'open' ? 'text-red-700' : 'text-navy-900'}`}>
-                {field.label}{editable && <span className="ml-1 text-red-600" aria-hidden="true">*</span>}
+                {field.label}{editable && !whole && <span className="ml-1 text-red-600" aria-hidden="true">*</span>}
               </label>
               {field.type === 'collateral' ? (
                 <div className="grid gap-1.5">
@@ -147,7 +164,7 @@ export default function PushbackCorrection({ app, onClose, onResubmitted }) {
               )}
               {field.key === 'requestedAmount' && !editable && values.requestedAmount && <p className="mt-0.5 text-[11px] text-slate-500">{formatMoney(Number(values.requestedAmount), app.currency || 'INR')}</p>}
               {field.key === 'startDate' && !editable && values.startDate && <p className="mt-0.5 text-[11px] text-slate-500">{formatLoanDate(values.startDate)}</p>}
-              {flag && (
+              {flag && !whole && (
                 <div className="mt-1 text-[11.5px]">
                   {flag.remark && status === 'open' && <p className="font-medium text-red-700">LAS: {flag.remark}</p>}
                   {status === 'open' && (

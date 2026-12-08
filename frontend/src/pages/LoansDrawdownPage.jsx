@@ -10,7 +10,7 @@ import { RefreshButton, card } from '../components/finance/FinanceUi'
 import { getDrawdownOptions, getMyDrawdowns, getMyLoans } from '../api/vendorApi'
 import LifecycleTrack from '../components/loans/LifecycleTrack'
 import { DRAWDOWN_STAGES, drawdownRacers } from '../utils/loanTrack'
-import { DRAWDOWN_STATUS, isReturned, sourceText, stageHint, statusOf } from '../utils/drawdowns'
+import { DRAWDOWN_STATUS, isReturned, returnedLead, returnedRemark, sourceText, stageHint, statusOf } from '../utils/drawdowns'
 import { DOCUMENTS, formatLoanDate, formatMoney } from '../utils/loans'
 import { formatServerDate } from '../utils/serverTime'
 import useLiveRefresh from '../hooks/useLiveRefresh'
@@ -157,7 +157,7 @@ function DrawdownsTable({ drawdowns, onCorrect, onView, onOpen, gate }) {
           const hint = stageHint(d)
           const returned = isReturned(d)
           const remark = returned
-            ? { tone: 'border-orange-200 bg-orange-50 text-orange-900', lead: 'Returned by the LAS Maker.', text: d.returnRemark || 'Please Check the Details and Resubmit.' }
+            ? { tone: 'border-orange-200 bg-orange-50 text-orange-900', lead: returnedLead(d), text: returnedRemark(d) }
             : status.code === '03' && d.decisionRemark ? { tone: 'border-red-200 bg-red-50 text-red-800', lead: 'Rejected.', text: `Reason: ${d.decisionRemark}` } : null
           return <article role="listitem" key={d.id} id={`dd-row-${d.id}`} style={{ '--card-index': index }} className="mobile-record-card rounded-lg border border-[#dce5ef] bg-white p-3 shadow-[0_1px_2px_rgb(11_55_104/0.05)]">
             <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">Drawdown request</p><h3 className="text-sm font-extrabold text-navy-950"><button type="button" onClick={() => onOpen(d, 'details')} aria-label={`Open details of drawdown request ${d.id}`} className="text-left text-brand-700 hover:underline">{d.id}</button></h3></div><StatusBadge size="xs" data-status={status.code} tone={status.tone}>{status.text}</StatusBadge></div>
@@ -181,7 +181,7 @@ function DrawdownsTable({ drawdowns, onCorrect, onView, onOpen, gate }) {
             const hint = stageHint(d)
             const returned = isReturned(d)
             const remark = returned
-              ? { tone: 'border-orange-200 bg-orange-50 text-orange-900', icon: MessageSquareWarning, lead: 'Returned by the LAS Maker.', text: d.returnRemark || 'Please Check the Details and Resubmit.' }
+              ? { tone: 'border-orange-200 bg-orange-50 text-orange-900', icon: MessageSquareWarning, lead: returnedLead(d), text: returnedRemark(d) }
               : status.code === '03' && d.decisionRemark
                 ? { tone: 'border-red-200 bg-red-50 text-red-800', icon: XCircle, lead: 'Rejected.', text: `Reason: ${d.decisionRemark}` }
                 : null

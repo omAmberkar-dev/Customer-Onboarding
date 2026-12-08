@@ -3,6 +3,8 @@ import { currencies, indianStates } from '../../data/mockData'
 import { normalizePhone } from '../../data/countryCodes'
 import { aadhaarDigits, formatAadhaar } from '../../utils/formatters'
 import { VENDOR_TYPES } from '../../data/vendorTypes'
+import { REQUIRED_FORM_FIELDS } from '../../schemas/vendorRequestSchema'
+import { KEY_BY_FORM_FIELD } from '../../utils/rejectionFields'
 
 // The vendor profile's fields, shared by the read-only profile panel and the Edit details popup.
 // Each field is [key, label, input type, options (for selects)].
@@ -71,11 +73,11 @@ export const sections = [
 
 export const editableKeys = sections.flatMap((section) => section.fields.map(([key]) => key))
 
-export const requiredKeys = new Set([
-  'vendor_legal_name', 'email', 'contact_no', 'gstin', 'pan', 'vendor_type', 'currency', 'registration_number', 'msme_status',
-  'street', 'city', 'district', 'region', 'postal_code',
-  'account_holder_name', 'bank_name', 'branch_name', 'bank_account_no', 'ifsc_code',
-])
+// Required exactly as on the onboarding application form: taken from its schema (schemas/vendorRequestSchema.js, REQUIRED_FORM_FIELDS),
+// never listed again here, so the two cannot drift. Bank and demat details are optional there, so they are optional here. The
+// type-dependent ones (CIN, Udyam number) are decided where the form is drawn; the GSTIN and PAN are read-only in a change request.
+const KEY_BY_FORM_NAME = { ...KEY_BY_FORM_FIELD, vendorEmail: 'email' }
+export const requiredKeys = new Set(REQUIRED_FORM_FIELDS.map((name) => KEY_BY_FORM_NAME[name]).filter(Boolean))
 
 // Filled in from the GSTIN / PAN registration (and email, the login name), so they can't be edited.
 // A detail that was never captured stays editable, otherwise it could never be completed.

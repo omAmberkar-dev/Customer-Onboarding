@@ -27,7 +27,7 @@ export async function createUpdateRequest(vendorId, details) {
   const body = await response.json().catch(() => null)
 
   if (!response.ok) {
-    // `code` is "details_locked" when details can no longer change (after disbursement, or LAS cannot confirm it).
+    // `code` is the backend's error code; change requests are allowed after disbursement too, so "details_locked" is no longer shown as a form lock.
     const error = new Error(body?.error || 'Unable to send the update request.')
     error.status = response.status
     error.code = body?.code
@@ -61,7 +61,7 @@ export async function getUpdateRequests(vendorId) {
   return Array.isArray(body) ? body : []
 }
 
-// Whether the customer's details may be changed now: { allowed, reason }. Only before loan disbursement; when LAS cannot
+// Whether the customer's details may be changed now: { allowed, reason, locked_fields }. Only locked_fields is used now (no disbursement lock); when LAS cannot
 // confirm that, not allowed (change_requests_review.py).
 export const getUpdateEligibility = () =>
   agreementCall('/vendors/me/update-requests/eligibility', undefined, 'Unable to check whether your details can be changed right now.')

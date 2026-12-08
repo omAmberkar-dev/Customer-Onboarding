@@ -12,8 +12,10 @@ import { EmptyState } from '../components/common/Illustration'
 import { SkeletonKpis, SkeletonRegion, SkeletonTable } from '../components/common/Skeleton'
 import { DataTable, Drawer, Facts, KPI_GRID, KpiCard, Panel, RefreshButton, SubHeading, Unavailable, card } from '../components/finance/FinanceUi'
 import useLiveRefresh from '../hooks/useLiveRefresh'
-import { downloadNotificationFile, fetchNotificationFileUrl, getClosureOptions, getClosureRequests, submitClosureRequest } from '../api/vendorApi'
+import { downloadNotificationFile, fetchNotificationFileUrl, getClosureOptions, getClosureRequests, resubmitClosureRequest, submitClosureRequest } from '../api/vendorApi'
 import { formatDate, formatMoney } from '../utils/finance'
+import { PushbackNotice } from '../components/loans/PushbackCorrection'
+import { isReturnedRow, returnedByText } from '../utils/pushback'
 
 const MAX_NOTE = 200
 const POLL_MS = 30000
@@ -24,6 +26,7 @@ const STATUS = {
   'Pending with Checker': { tone: 'review', icon: Hourglass },
   Approved: { tone: 'success', icon: CheckCircle2 },
   Rejected: { tone: 'failed', icon: AlertCircle },
+  'Returned for correction': { tone: 'returned', icon: AlertCircle },
 }
 const toneOf = (status) => STATUS[status]?.tone || 'neutral'
 
@@ -93,6 +96,39 @@ function RequestDialog({ facility, onClose, onSent }) {
   )
 }
 
+// A returned request (Pushback to Customer, Stage 1): the whole request can be corrected, and only its note can change. It is sent back as the same request.
+function ResubmitPanel({ request, onResubmitted }) {
+  const [open, setOpen] = useState(false)
+  const [note, setNote] = useState(request.note || '')
+  const [busy, setBusy] = useState(false)
+  const [refusal, setRefusal] = useState('')
+  const send = async () => {
+    setRefusal('')
+    setBusy(true)
+    try {
+      await resubmitClosureRequest(request.id, { note: note.trim() })
+      onResubmitted()
+    } catch (err) {
+      setRefusal(err?.message || 'Your corrected loan closure request could not be sent right now. Please try again in a little while.')
+      setBusy(false)
+    }
+  }
+  if (!open) return <Button className="mt-2" onClick={() => setOpen(true)}>Correct and Resubmit</Button>
+  return (
+    <form aria-label={`Correct closure request ${request.id}`} onSubmit={(event) => { event.preventDefault(); send() }} className="mt-2 rounded-lg border border-[#dce5ef] bg-white p-3">
+      <label className="block text-[12px] font-semibold text-navy-900">Remarks (Optional)
+        <textarea className="app-field mt-1 min-h-16 w-full resize-y font-normal" maxLength={MAX_NOTE} value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
+        <span className="mt-0.5 block text-right text-[11px] font-normal text-slate-500">{note.length}/{MAX_NOTE}</span>
+      </label>
+      <div className="mt-2 flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>
+        <Button type="submit" disabled={busy} aria-busy={busy}>{busy ? <><Loader /> Sending…</> : 'Resubmit to LAS'}</Button>
+      </div>
+      {refusal && <p role="alert" className="mt-2 flex items-start gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"><AlertCircle size={14} className="mt-px shrink-0" aria-hidden="true" /> {refusal}</p>}
+    </form>
+  )
+}
+
 function Documents({ request, onView }) {
   if (request.status !== 'Approved') return null
   const docs = request.documents || []
@@ -112,7 +148,7 @@ function Documents({ request, onView }) {
 }
 
 // One request: where it stands, why if it was not accepted, its steps and, once done, the closure documents.
-function RequestDetail({ request: r, onClose, onView }) {
+function RequestDetail({ request: r, onClose, onView, onResubmitted }) {
   return (
     <Drawer title={`Closure Request ${r.id}`} titleId="loan-closure-title" wide onClose={onClose} status={<StatusBadge tone={toneOf(r.status)}>{r.status}</StatusBadge>}>
       <Facts rows={[
@@ -120,6 +156,9 @@ function RequestDetail({ request: r, onClose, onView }) {
         ['Requested On', formatDate(r.requestedAt)], ['Where It Stands', r.stage || '—'], ['Approved On', r.approvedOn ? formatDate(r.approvedOn) : '—'],
         ['Closed On', r.closedOn ? formatDate(r.closedOn) : '—'], ['Your Remarks', r.note || '—'],
       ]} />
+      {/* Returned by LAS's maker or checker (Pushback to Customer): the remark and who sent it back. Only its note can change; it is sent back as the same request. */}
+      <PushbackNotice row={r} noun="request" />
+      {isReturnedRow(r) && <ResubmitPanel request={r} onResubmitted={onResubmitted} />}
       {r.status === 'Rejected' && (
         <p role="status" className="mt-3 rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-800"><b>Not approved.</b> Reason: {r.remark || 'No reason was given.'}</p>
       )}
@@ -173,7 +212,7 @@ function RequestsPanel({ requests, onOpen, onView }) {
     { key: 'id', label: 'Request ID', render: (r) => <b className="text-navy-900">{r.id}</b> },
     { key: 'sanctionNo', label: 'Sanction No.', render: (r) => r.sanctionNo },
     { key: 'status', label: 'Status', render: (r) => <StatusBadge tone={toneOf(r.status)}>{r.status}</StatusBadge> },
-    { key: 'stage', label: 'Where It Stands', render: (r) => <span className="text-[12px] text-slate-600">{r.status === 'Rejected' && r.remark ? `Reason: ${r.remark}` : r.stage}</span> },
+    { key: 'stage', label: 'Where It Stands', render: (r) => <span className="text-[12px] text-slate-600">{r.status === 'Rejected' && r.remark ? `Reason: ${r.remark}` : isReturnedRow(r) ? `Returned by ${returnedByText(r.pushback)}: ${r.pushback.remarks || r.remark || 'please see the details'}` : r.stage}</span> },
     // The row opens the details; the PDF buttons must not.
     {
       key: 'documents',
@@ -265,7 +304,7 @@ export default function LoanClosurePage() {
         {content}
       </PageContainer>
       {asking && <RequestDialog facility={asking} onClose={() => setAsking(null)} onSent={() => { setAsking(null); setNotice('Sent. Your loan closure request is now with your Relationship Manager.'); reload() }} />}
-      {current && <RequestDetail request={current} onClose={() => setDetail(null)} onView={setViewing} />}
+      {current && <RequestDetail request={current} onClose={() => setDetail(null)} onView={setViewing} onResubmitted={() => { setDetail(null); setNotice('Resubmitted. Your loan closure request is back with your Relationship Manager.'); reload() }} />}
       <LoanDocumentDialog document={viewing} onClose={() => setViewing(null)} />
     </AppShell>
   )

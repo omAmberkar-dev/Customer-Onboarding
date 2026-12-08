@@ -32,7 +32,7 @@ from flask import Blueprint, g, jsonify, request
 
 from portal.core import auth
 from portal.integrations import sap_client
-from portal.services import agreement_hold, customer_readiness, sap_core, sap_loans
+from portal.services import agreement_hold, customer_readiness, rejections, sap_core, sap_loans
 
 log = logging.getLogger(__name__)
 
@@ -171,6 +171,16 @@ def _drawdown(item):
     return {**item, "status": status, "statusText": STATUS_TEXT.get(status) or item.get("statusText") or ""}
 
 
+def _returned(item, round_):
+    """The drawdown as the customer reads it, with its open round with the customer (or None) applied: status 04 and its words, the round's remark
+    as `returnRemark`, and the `pushback` the loan screens already read."""
+    out = _drawdown(item)
+    if round_ is None:
+        return {**out, "pushback": None}
+    return {**out, "status": "04", "statusText": STATUS_TEXT.get("04") or "Returned for Correction", "returnRemark": round_["overall_remark"] or out.get("returnRemark"),
+            "pushback": rejections.pushback_view(round_)}
+
+
 def _open_amount(drawdowns, sanction_no):
     """What the customer already has pending, approved or returned on one sanction (a rejected request frees its share)."""
     return sum(d["amount"] for d in drawdowns if d.get("sanctionNo") == sanction_no and d["status"] in ("01", "02", "04"))
@@ -221,10 +231,14 @@ def my_drawdowns():
     try:
         me = sap_loans.customer(vendor_id) or {}
         found = sap_loans.rows("drawdown", sap_loans.customer_filter("drawdown", me), orderby="StartDate desc") if me.get("business_partner") else []
+        items = [sap_loans.drawdown_item(r) for r in found]
+        # An open round with the customer (T024, status 02) makes the request "returned for correction" whatever its own status says: LAS moves that
+        # itself. The round's remark is the return remark; the whole request may then be corrected.
+        rounds = rejections.open_rounds(OBJ_TYPE, [rejections.return_key(d["id"]) for d in items])
     except sap_client.SapError as err:
         log.warning("DRAWDOWNS_SAP_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
         return jsonify({"drawdowns": [], "lasUnavailable": True}), 200
-    return jsonify({"drawdowns": [_drawdown(sap_loans.drawdown_item(r)) for r in found], "lasUnavailable": False}), 200
+    return jsonify({"drawdowns": [_returned(d, rounds.get(rejections.return_key(d["id"]))) for d in items], "lasUnavailable": False}), 200
 
 
 def _checked(new):
@@ -323,13 +337,18 @@ def resubmit_drawdown(drawdown_id):
         if not found:
             return jsonify({"error": NOT_FOUND}), 404  # also another customer's request: it answers as one that does not exist
         row = found[0]
-        if sap_loans.drawdown_item(row)["status"] != "04":
+        # Returned = LAS's own status 04, or an open round with the customer (LAS moves the record's status itself, so either may come first).
+        round_ = rejections.open_round(OBJ_TYPE, rejections.return_key(drawdown_id))
+        if sap_loans.drawdown_item(row)["status"] != "04" and round_ is None:
             return jsonify({"error": "This drawdown request is no longer returned for correction, so it can't be changed."}), 409
         change = {"DrawdownAmount": str(values["amount"]) if "amount" in values else row.get("DrawdownAmount"),
                   "StartDate": values.get("startDate", row.get("StartDate")), "EndDate": values.get("endDate", row.get("EndDate")),
                   "Remark": values.get("remarks", ""), "Status": "01", "PortalStage": "maker",
                   "PortalRound": int(row.get("PortalRound") or 1) + 1, "PortalSubmittedAt": _now()}
         sap_loans.patch("drawdown", f"(CompanyCode={sap_loans.q(company)},SrNo={sap_loans.q(serial)})", change, row.get("@odata.etag") or "*")
+        if round_ is not None:
+            # The record first, the round's resubmit last (it closes the round, 03). A round with items must have them answered: SAP refuses otherwise.
+            rejections.resubmit_round(OBJ_TYPE, rejections.return_key(drawdown_id), round_["round_no"], round_.get("etag"))
         updated = sap_loans.drawdown_item({**row, **change})
     except sap_client.SapError as err:
         log.warning("DRAWDOWN_SAP_FAILED vendor=%s: %s", vendor_id, err.code)

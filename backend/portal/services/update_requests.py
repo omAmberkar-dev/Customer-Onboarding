@@ -51,6 +51,14 @@ DRAWDOWN_BINDING = "zfs_sb_lasdrawdown_o4_api"  # ASSUMED
 DRAWDOWN_SET = "LasDrawdown"                    # ASSUMED
 P_DRAWDOWN = {"status": "status", "portal_customer_id": "portal_customer_id"}  # ASSUMED
 
+# Details a customer may NOT ask to change through a change request (decided by the user, 2026-12-07; the same list is in LAS Central). Used for
+# change requests ONLY, never for onboarding. Edit it here and nowhere else: the server refuses a request that changes one of them (400 naming
+# the field, api/customer/profile.py) and the form shows them read-only (the list comes with the eligibility answer).
+CHANGE_REQUEST_LOCKED_FIELDS = (
+    "vendor_legal_name", "vendor_type", "year_established", "pan", "gstin", "msme_status", "cin", "udyam_number", "registration_number",
+    "aadhaar_no", "street", "region", "postal_code",
+)
+
 # Domain values (not names)
 KIND_PROFILE, KIND_CORRECTION = "PROFILE", "CORRECTION"
 SAP_OPEN = ("REQUESTED", "FORWARDED")
@@ -148,7 +156,13 @@ def _business_partner(vendor_id, business_partner=None):
         return str(business_partner).strip()
     try:
         from portal.services import sap_customers  # here, not at the top: sap_customers is a heavier module than this one needs on import
-        return str((sap_customers.get(vendor_id) or {}).get("business_partner") or "").strip()
+        me = sap_customers.get(vendor_id) or {}
+        partner = str(me.get("business_partner") or "").strip()
+        if not partner and me.get("email"):
+            # A migrated customer's own row has no partner; LAS holds it on its maker row with the same e-mail (the same lookup the loans use,
+            # sap_loans.customer). Written as T009 holds it, 9 or 10 digits, without padding.
+            partner = str(sap_customers.partner_by_email(me["email"]) or "").strip()
+        return partner
     except sap_client.SapError:
         return ""
 

@@ -24,13 +24,14 @@ from flask import Blueprint, g, jsonify, request
 
 from portal.core import auth
 from portal.integrations import sap_client
-from portal.services import agreement_hold, sap_core, sap_loans
+from portal.services import agreement_hold, rejections, sap_core, sap_loans
 
 log = logging.getLogger(__name__)
 
 bp = Blueprint("customer_loan_closure", __name__)
 
 OBJ_TYPE = "CLOSURE_REQ"
+RETURNED_TEXT = "Returned for correction"
 MAX_NOTE = 200  # LAS's closure remark limit
 SEND_FAILED = "Your loan closure request could not be sent right now. Please try again in a little while."
 OPEN = ("REQUESTED", "INITIATED")
@@ -51,15 +52,21 @@ def validate(data):
     if not isinstance(facility, str) or not _FACILITY.match(facility.strip()):
         raise Invalid("Choose the loan you want to close.")
     values = {"facilityId": facility.strip()}
+    note = note_of(data)
+    if note:
+        values["note"] = note
+    return values
+
+
+def note_of(data):
+    """The request's note, cleaned ("" when none), or Invalid."""
     note = data.get("note")
     if note is not None and not isinstance(note, str):
         raise Invalid("The note must be text.")
     note = re.sub(r"\s+", " ", _CONTROL.sub("", note or "")).strip()
     if len(note) > MAX_NOTE:
         raise Invalid(f"The note can be at most {MAX_NOTE} characters.")
-    if note:
-        values["note"] = note
-    return values
+    return note
 
 
 def _facilities(customer, requests):
@@ -142,6 +149,13 @@ def my_closure_requests():
                 found = sap_loans.rows("closure", f"CustReqId eq {sap_loans.q(row.get('ClosureReqId'))}", top=1)
                 closure = found[0] if found else None
             out.append(_request_row(row, closure))
+        # An open round with the customer (T024, status 02) makes the request "Returned for correction", whatever its own status says: LAS moves
+        # that itself. Keyed by the request's own id (LAS Central contract, 2026-12-07).
+        rounds = rejections.open_rounds(OBJ_TYPE, [r["id"] for r in out])
+        for row in out:
+            round_ = rounds.get(row["id"])
+            if round_:
+                row.update(status=RETURNED_TEXT, reason=round_["overall_remark"] or row["reason"], pushback=rejections.pushback_view(round_))
     except sap_client.SapError as err:
         log.warning("LOAN_CLOSURE_REQUESTS_SAP_UNAVAILABLE vendor=%s: %s", vendor_id, err.code)
         return jsonify({"requests": [], "unavailable": True}), 200
@@ -182,3 +196,45 @@ def submit_closure_request():
         log.warning("LOAN_CLOSURE_AUDIT_FAILED vendor=%s: %s", vendor_id, err.code)
     log.info("LOAN_CLOSURE_REQUEST_SUBMITTED vendor=%s id=%s", vendor_id, (row or {}).get("id"))
     return jsonify({"request": {**row, "documents": []} if row else None}), 201
+
+
+@bp.put("/vendors/me/loan-closure/requests/<request_id>")
+@auth.vendor_required(auth.STAGE_ACTIVE)
+@agreement_hold.write_guard
+@agreement_hold.signed_guard
+def resubmit_closure_request(request_id):
+    """A closure request LAS returned to the customer, corrected and sent again (LAS Central contract, 2026-12-07): only the note can change (the
+    facility is fixed). It is the SAME request: T049 gets the note and its status back to REQUESTED, then the open round (CLOSURE_REQ, key = the
+    request id) is closed with its resubmit action. 409 when the request has no open round or is not this customer's."""
+    vendor_id = g.vendor["vendor_id"]
+    not_returned = {"error": "This request is no longer waiting for your correction, so it can't be changed."}
+    if not _FACILITY.match(request_id):
+        return jsonify(not_returned), 409
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be JSON."}), 400
+    try:
+        note = note_of(data)
+    except Invalid as err:
+        return jsonify({"error": str(err)}), 400
+    try:
+        found = sap_loans.rows("closure_req", f"ClosureReqId eq {sap_loans.q(request_id)} and CustomerId eq {sap_loans.q(vendor_id)}", top=1)
+        found = [r for r in found if str(r.get("Status")).upper() == "RETURNED"]   # LAS stores T049 status uppercase and reads any case
+        round_ = rejections.open_round(OBJ_TYPE, request_id) if found else None
+        if not found or round_ is None:
+            return jsonify(not_returned), 409   # another customer's request answers as one that is not returned
+        row = found[0]
+        # The request first, the round's resubmit last (it closes the round, 03): a failure in between leaves the round open, to be sent again.
+        sap_loans.patch("closure_req", f"(ClosureReqId={sap_loans.q(request_id)})", {"Note": note, "Status": "REQUESTED"}, row.get("@odata.etag") or "*")
+        rejections.resubmit_round(OBJ_TYPE, request_id, round_["round_no"], round_.get("etag"))
+        updated = _request_row({**row, "Note": note, "Status": "REQUESTED"}, None)
+    except sap_client.SapError as err:
+        log.warning("LOAN_CLOSURE_RESUBMIT_FAILED vendor=%s id=%s: %s", vendor_id, request_id, err.code)
+        payload, status = sap_loans.refusal(err, SEND_FAILED)
+        return jsonify(payload), status
+    try:
+        sap_core.audit(OBJ_TYPE, request_id, "resubmitted", actor_role="customer", after={"round": round_["round_no"]})
+    except sap_client.SapError as err:
+        log.warning("LOAN_CLOSURE_AUDIT_FAILED vendor=%s: %s", vendor_id, err.code)
+    log.info("LOAN_CLOSURE_REQUEST_RESUBMITTED vendor=%s id=%s round=%s", vendor_id, request_id, round_["round_no"])
+    return jsonify({"request": {**updated, "documents": []}}), 200

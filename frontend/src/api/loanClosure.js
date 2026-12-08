@@ -16,3 +16,8 @@ export const getClosureRequests = () => agreementCall('/vendors/me/loan-closure/
 // resolves { request }. LAS's own refusal words (409 / 400) are the thrown error's message.
 export const submitClosureRequest = ({ facilityId, note }) =>
   agreementCall('/vendors/me/loan-closure/requests', jsonRequest('POST', { facilityId, note: note || '' }), 'Your loan closure request could not be sent right now. Please try again in a little while.')
+
+// A returned request (Pushback to Customer): the same request corrected and sent back (PUT, 200 { request }); it goes back to Requested. Only the note can change.
+// 409 when the request has no open return round. LAS's own refusal words are the thrown error's message.
+export const resubmitClosureRequest = (id, { note }) =>
+  agreementCall(`/vendors/me/loan-closure/requests/${encodeURIComponent(id)}`, jsonRequest('PUT', { note: note || '' }), 'Your corrected loan closure request could not be sent right now. Please try again in a little while.')

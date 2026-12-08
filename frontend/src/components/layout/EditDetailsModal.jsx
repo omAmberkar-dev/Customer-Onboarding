@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, Lock, Send, ShieldAlert, X } from 'lucide-react'
+import { AlertCircle, Send, ShieldAlert, X } from 'lucide-react'
 import { createUpdateRequest, getUpdateEligibility } from '../../api/vendorApi'
 import Button from '../common/Button'
 import Loader from '../common/Loader'
@@ -9,6 +9,7 @@ import usePincodeAutofill from '../../hooks/usePincodeAutofill'
 import { aadhaarDigits, maskAadhaarInput } from '../../utils/formatters'
 import { conflictMessage } from '../../utils/conflictMessage'
 import { CIN_PATTERN, cinApplies, udyamApplies } from '../../data/vendorTypes'
+import { changeRequestLockedSet } from '../../utils/changeRequestLocks'
 import { LOCKED_KEYS, displayProfileValue, isRegisteredMsme, requiredKeys, sameValue, sections, toDraft, toUpdatePayload } from './profileFields'
 import useDialogFocus from '../../hooks/useDialogFocus'
 import useIdentityVerification from '../../hooks/useIdentityVerification'
@@ -43,17 +44,20 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
   // The phone number is kept in the draft as one value ("+919998832823"); the code is also held on its own so
   // choosing a code before typing a number is not forgotten.
   const [phoneCode, setPhoneCode] = useState(() => splitPhone(profile?.contact_no).code)
-  // Details can change only before loan disbursement: when not, why (from the backend), and sending is off.
-  const [lockReason, setLockReason] = useState('')
+  // Change requests are allowed at any time, also after a loan is disbursed, so there is no whole-form lock; only the fields below are read-only.
+  // Details a change request may not touch (utils/changeRequestLocks.js, plus any more the server names): read-only here, empty or not.
+  const [serverLocked, setServerLocked] = useState([])
+  const requestLocked = useMemo(() => changeRequestLockedSet(serverLocked), [serverLocked])
 
   useEffect(() => {
     if (!open) return undefined
     let ignore = false
-    setLockReason('')
     Promise.resolve()
       .then(() => getUpdateEligibility())
-      .then((body) => { if (!ignore && body && body.allowed === false) setLockReason(body.reason || 'Your details can’t be changed right now.') })
-      .catch(() => {}) // when the check itself fails, sending decides (the backend refuses a locked change with its reason)
+      .then((body) => {
+        if (!ignore && Array.isArray(body?.locked_fields)) setServerLocked(body.locked_fields)
+      })
+      .catch(() => {}) // only the extra read-only fields come from here; the frontend list applies anyway
     return () => { ignore = true }
   }, [open])
 
@@ -84,7 +88,7 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
   // for a profile that never had one.
   usePincodeAutofill({
     pincode: String(draft.postal_code ?? '').trim(),
-    enabled: open && !(LOCKED_KEYS.has('postal_code') && String(profile?.postal_code ?? '').trim() !== ''),
+    enabled: open && !requestLocked.has('postal_code') && !(LOCKED_KEYS.has('postal_code') && String(profile?.postal_code ?? '').trim() !== ''),
     getCurrent: () => ({ city: draft.city, district: draft.district }),
     apply: (fill) => setDraft((current) => ({ ...current, ...fill })),
   })
@@ -151,8 +155,7 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
       await createUpdateRequest(profile.vendor_id, payload)
       onSent()
     } catch (saveError) {
-      if (saveError?.code === 'details_locked') setLockReason(saveError.message || 'Your details can’t be changed right now.')
-      else setError(conflictMessage(saveError, 'Unable to Send the Update Request.'))
+      setError(conflictMessage(saveError, 'Unable to Send the Update Request.'))
     } finally {
       setSaving(false)
     }
@@ -169,11 +172,6 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
           <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="grid size-10 shrink-0 place-items-center rounded-full bg-white/80 text-[#5b708c] transition hover:bg-white hover:text-[#243e58] sm:size-8"><X size={18} /></button>
         </header>
 
-        {lockReason && (
-          <p role="alert" className="flex shrink-0 items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900">
-            <Lock size={14} className="mt-px shrink-0" aria-hidden="true" /> {lockReason}
-          </p>
-        )}
         {/* Each changed value that is checked with FS TPI starts its check by itself once it is complete (no Verify buttons). */}
         {toCheck.map((service) => <AutoVerify key={service} valueKey={identity.keyOf(service)} ready={identity.due(service)} run={() => verify(service)} delay={service === 'BANK' ? 1000 : 250} />)}
         <div className="min-h-0 flex-1 overflow-y-auto text-[13px]">
@@ -217,7 +215,9 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
                     <div className="grid grid-cols-2 content-start gap-x-3 gap-y-2.5 px-4 py-3.5">
                     {visible.map(([key, label, type = 'text', options]) => {
                       const changed = changedKeys.has(key)
-                      const locked = LOCKED_KEYS.has(key) && String(profile[key] ?? '').trim() !== ''
+                      // Read-only: a detail a change request may not touch (always), or one filled in from the registration (once it is on record).
+                      const requestBlocked = requestLocked.has(key)
+                      const locked = requestBlocked || (LOCKED_KEYS.has(key) && String(profile[key] ?? '').trim() !== '')
                       const required = requiredKeys.has(key) || (key === 'udyam_number' && udyamApplies(draft.msme_status)) || (key === 'cin' && cinApplies(draft.msme_status))
                       const highlight = changed ? ' border-[#1769e8]! bg-[#e8f1fc]! ring-2 ring-[#1769e8]/15' : ''
                       const service = FIELD_SERVICE[key]
@@ -226,7 +226,7 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
                       const why = check ? identity.failure(service) : ''
                       let control
                       if (locked) {
-                        control = <input id={`edit-${key}`} className={`app-field app-field--locked ${fieldBox}`} value={String(profile[key])} readOnly disabled aria-readonly="true" title="This Detail Can't be changed" />
+                        control = <input id={`edit-${key}`} className={`app-field app-field--locked ${fieldBox}`} value={displayProfileValue(key, profile[key])} readOnly disabled aria-readonly="true" title={requestBlocked ? 'This detail can’t be changed through a change request' : 'This Detail Can’t be changed'} />
                       } else if (key === 'contact_no') {
                         control = (
                           <PhoneField
@@ -302,7 +302,7 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
           </div>
           <div className="flex gap-2">
             <Button className="min-h-10! px-5! py-1.5!" type="button" variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button>
-            <Button className="min-h-10! px-5! py-1.5!" type="submit" disabled={saving || changedKeys.size === 0 || Boolean(lockReason)} title={lockReason || undefined}>
+            <Button className="min-h-10! px-5! py-1.5!" type="submit" disabled={saving || changedKeys.size === 0}>
               {saving ? <><Loader /> Sending...</> : <><Send size={16} /> Send request</>}
             </Button>
           </div>

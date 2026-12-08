@@ -304,8 +304,12 @@ def _to_sap(row, request_id, row_no):
     moment = row.get("pan_verified_at")
     text = moment.isoformat() if hasattr(moment, "isoformat") else (str(moment) if moment else "")
     day, _, clock = text.partition("T")
-    body[_SAP["pan_verified_date"]] = day or None
-    body[_SAP["pan_verified_time"]] = clock[:8] or None
+    # SAP refuses a JSON null for these DATS/TIMS fields (CX_SXML_PARSE_ERROR "Error while parsing an XML stream", tested 2026-12-04), so an
+    # unverified row leaves them out; SAP stores its initial value (blank date, 00:00:00).
+    if day:
+        body[_SAP["pan_verified_date"]] = day
+    if clock[:8]:
+        body[_SAP["pan_verified_time"]] = clock[:8]
     return body
 
 

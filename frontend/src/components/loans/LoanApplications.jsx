@@ -67,7 +67,6 @@ function ApplicationRows({ app, columns, onOpen, onViewDocument }) {
         <th scope="row" className="px-3 py-3 text-left font-normal">
           {/* The number opens the sanction's details as a pop-up (LAS's record pop-up), for a returned application too. */}
           <button type="button" onClick={() => onOpen(app)} aria-label={`Open details of application ${applicationNo(app.id)}`} className="block text-left text-[13px] font-bold text-navy-900 underline decoration-[#b9d3f0] decoration-2 underline-offset-4 hover:text-brand-700">{applicationNo(app.id)}</button>
-          {app.purpose && <span className="mt-0.5 block max-w-56 break-words text-[11px] leading-4 text-slate-500">{app.purpose}</span>}
         </th>
         {columns.map((c) => <td key={c.label} className={`whitespace-nowrap px-3 py-3 text-[13px] text-navy-900 ${c.right ? 'text-right tabular-nums' : ''} ${c.label.endsWith('Date') ? 'min-w-[7rem]' : ''}`} style={{ whiteSpace: 'nowrap' }}>{c.value(app) || ''}</td>)}
         <td className="px-3 py-3">
@@ -107,7 +106,7 @@ function ApplicationCard({ app, columns, index, onOpen, onViewDocument }) {
   const hasDetails = (app.collateral?.length || 0) > 0 || (app.lasCollateral?.length || 0) > 0 || (app.sanction?.collateral?.length || 0) > 0 || hasFees(app) || hasPushback(app)
   return (
     <article id={`loans-sanction-${app.id}`} role="listitem" style={{ '--card-index': index }} className="mobile-record-card rounded-lg border border-[#dce5ef] bg-white p-3 shadow-[0_1px_2px_rgb(11_55_104/0.05)]">
-      <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">Application</p><h3 className="break-words text-sm font-extrabold"><button type="button" onClick={() => onOpen(app)} aria-label={`Open details of application ${applicationNo(app.id)}`} className="text-left text-brand-700 hover:underline">{applicationNo(app.id)}</button></h3>{app.purpose && <p className="mt-0.5 text-[11px] text-slate-600">{app.purpose}</p>}</div><StatusBadge data-status={app.status} tone={status.tone}>{status.text}</StatusBadge></div>
+      <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">Application</p><h3 className="break-words text-sm font-extrabold"><button type="button" onClick={() => onOpen(app)} aria-label={`Open details of application ${applicationNo(app.id)}`} className="text-left text-brand-700 hover:underline">{applicationNo(app.id)}</button></h3></div><StatusBadge data-status={app.status} tone={status.tone}>{status.text}</StatusBadge></div>
       <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#edf2f7] pt-2.5 text-xs">
         {columns.map((c) => <div key={c.label} className={c.label === 'Loan Type' ? 'col-span-2 min-w-0' : 'min-w-0'}><dt className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">{c.label}</dt><dd className={`mt-0.5 break-words font-semibold text-navy-900 ${c.right ? 'tabular-nums' : ''}`}>{c.value(app) || ''}</dd></div>)}
       </dl>

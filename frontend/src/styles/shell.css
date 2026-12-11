@@ -162,6 +162,37 @@
   color: var(--shell-primary);
   font-weight: 750;
 }
+/* LAS-style sidebar groups: a dropdown header per group, its pages under it. The header reads like the other entries; the chevron turns
+   when the group is closed and shows with the labels as the rail opens. */
+.shell-nav__section {
+  display: grid;
+  gap: 2px;
+}
+.shell-nav__head {
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.shell-nav__chev {
+  flex: none;
+  margin-left: auto;
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+  transition: transform 160ms ease, opacity 160ms ease;
+}
+.shell-sidebar:hover .shell-nav__chev,
+.shell-sidebar:has(:focus-visible) .shell-nav__chev {
+  opacity: 1;
+}
+.shell-nav__section.is-closed .shell-nav__chev {
+  transform: rotate(-90deg);
+}
+.shell-nav__items {
+  display: grid;
+  gap: 4px;
+}
 .shell-nav__rule {
   height: 1px;
   margin: 6px 6px;

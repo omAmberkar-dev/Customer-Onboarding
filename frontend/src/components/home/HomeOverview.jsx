@@ -90,11 +90,83 @@ function Kpi({ label, value, to, tone = '' }) {
   )
 }
 
-/* The cards drift left in one unbroken loop. The copy is hidden from keyboard and screen readers; the loop stops while the
-   pointer or the keyboard is on it, and stands still (scrolled by hand) with reduced motion. */
+/* The KPI row, as LAS's overview: it drifts left on its own in one unbroken loop, pauses under the pointer or the keyboard, and can be
+   dragged (mouse or finger) to any card. The row is a scrollable box with its scrollbar hidden (home-overview.css). The copy is hidden
+   from keyboard and screen readers. With reduced motion it does not drift; it is scrolled by hand. */
+const DRIFT_MS = 46000 // one pass through the row, in milliseconds
 export function KpiMarquee({ items }) {
+  const box = useRef(null)
+  const motion = useRef({ paused: false, drag: null, moved: false })
+  const [dragging, setDragging] = useState(false)
+
+  useEffect(() => {
+    const el = box.current
+    if (!el || reducedMotion()) return undefined
+    let frame
+    let last = performance.now()
+    const step = (now) => {
+      const dt = now - last
+      last = now
+      const m = motion.current
+      if (!m.paused && !m.drag) {
+        const half = el.scrollWidth / 2 // the row is twice the set, so one pass is half of it
+        el.scrollLeft += (half / DRIFT_MS) * dt
+        if (half && el.scrollLeft >= half) el.scrollLeft -= half
+      }
+      frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [])
+
+  const startDrag = (e) => {
+    if (e.button !== 0) return
+    motion.current.drag = { x: e.clientX, left: box.current.scrollLeft }
+    motion.current.moved = false
+    setDragging(true)
+  }
+  const moveDrag = (e) => {
+    const d = motion.current.drag
+    if (!d) return
+    const dx = e.clientX - d.x
+    if (Math.abs(dx) > 4) motion.current.moved = true
+    const el = box.current
+    const half = el.scrollWidth / 2
+    let at = d.left - dx
+    if (half) at = ((at % half) + half) % half // keep the loop going in both directions
+    el.scrollLeft = at
+    motion.current.drag = { x: e.clientX, left: at }
+  }
+  const endDrag = () => {
+    if (!motion.current.drag) return
+    motion.current.drag = null
+    setDragging(false)
+  }
+  // A drag that moved the row does not also count as a click on a card.
+  const swallowClick = (e) => {
+    if (motion.current.moved) {
+      e.preventDefault()
+      e.stopPropagation()
+      motion.current.moved = false
+    }
+  }
+  const pause = (on) => () => { motion.current.paused = on }
+
   return (
-    <div className="ho-carousel">
+    <div
+      ref={box}
+      className={`ho-carousel${dragging ? ' dragging' : ''}`}
+      onPointerDown={startDrag}
+      onPointerMove={moveDrag}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onPointerLeave={endDrag}
+      onClickCapture={swallowClick}
+      onMouseEnter={pause(true)}
+      onMouseLeave={pause(false)}
+      onFocus={pause(true)}
+      onBlur={pause(false)}
+    >
       <div className="ho-kpis">
         <div className="ho-kpi-set">
           {items.map((k) => <Kpi key={k.label} {...k} />)}

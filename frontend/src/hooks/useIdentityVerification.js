@@ -21,13 +21,10 @@ const FORM_FIELD = { PAN: 'pan', GSTIN: 'gstin', AADHAAR: 'aadhaar', UDYAM: 'udy
 // A bank account is verified against the holder name, IFSC and PAN entered with it, so changing any of them drops the verification too.
 const bankKey = (form) => [SHAPES.BANK.normalise(form.accountNumber), String(form.ifsc ?? '').trim().toUpperCase(), String(form.accountHolderName ?? '').trim().toUpperCase(), String(form.pan ?? '').trim().toUpperCase()].join('|')
 const keyOf = (service, form) => (service === 'BANK' ? (SHAPES.BANK.normalise(form.accountNumber) ? bankKey(form) : '') : SHAPES[service].normalise(form[FORM_FIELD[service]]))
-// Whether the value in the form is complete enough to be sent for checking (its own shape; a bank account also needs the IFSC and the holder name
-// it is checked against). Nothing is sent, and nothing is said, for a value that is still being typed.
-const IFSC_PATTERN = /^[A-Z]{4}0[A-Z0-9]{6}$/
-const isComplete = (service, form) => {
-  if (!SHAPES[service].pattern.test(SHAPES[service].normalise(form[FORM_FIELD[service]]))) return false
-  return service !== 'BANK' || (IFSC_PATTERN.test(String(form.ifsc ?? '').trim().toUpperCase()) && Boolean(String(form.accountHolderName ?? '').trim()))
-}
+// Whether the value in the form is complete enough to be sent for checking: its own shape. A bank account needs nothing else: sent alone it is
+// looked up, and FS TPI answers with the IFSC, holder name, bank and branch that go with it. Nothing is sent, and nothing is said, for a value
+// that is still being typed.
+const isComplete = (service, form) => SHAPES[service].pattern.test(SHAPES[service].normalise(form[FORM_FIELD[service]]))
 // Which services are asked for on which step of the form: the bank account is on the bank step, the rest on the customer information step.
 const STEP_SERVICES = { 1: ['PAN', 'GSTIN', 'AADHAAR', 'UDYAM'], 2: ['BANK'] }
 // Verified only once the server says it can be (GET /vendors/verify): FS TPI has no Udyam endpoint until its URL is configured,
@@ -127,9 +124,11 @@ export default function useIdentityVerification(values, trusted = null, restore 
         [service]: undefined,
         ...(service === 'GSTIN' ? { PAN: !result.pan_verified && result.pan_message && filledPan ? { value: filledPan, message: result.pan_message } : undefined } : {}),
       }))
+      // A bank lookup fills the IFSC and holder name in: what counts as verified is the form as it reads once they are filled.
+      const filled = service === 'BANK' && result.fill ? bankKey({ ...form, ifsc: result.fill.ifsc_code ?? form.ifsc, accountHolderName: result.fill.account_holder_name ?? form.accountHolderName }) : key
       setVerified((all) => ({
         ...all,
-        [service]: key,
+        [service]: filled,
         ...(service === 'GSTIN' && result.pan_verified && result.fill?.pan ? { PAN: result.fill.pan } : {}),
       }))
       return result

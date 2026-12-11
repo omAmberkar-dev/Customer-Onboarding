@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Bell, ChevronDown, ChevronRight, LifeBuoy, LogOut, Menu, UserCog, X } from 'lucide-react'
+import { ArrowLeft, Bell, ChevronDown, ChevronRight, Files, Landmark, LogOut, Menu, UserCog, Wallet, X } from 'lucide-react'
 import AppLogo from '../common/AppLogo'
 import FourthSignalMark from '../common/FourthSignalMark'
 import useAuth from '../../hooks/useAuth'
@@ -108,6 +108,44 @@ function NavEntry({ item, pathname, onProfile }) {
   const body = <><span className="shell-nav__icon"><Icon aria-hidden="true" /></span><span className="shell-nav__label">{item.label}</span></>
   if (item.profile) return <button type="button" onClick={onProfile} title={item.label}>{body}</button>
   return <Link to={item.to} aria-current={active ? 'page' : undefined} title={item.label}>{body}</Link>
+}
+
+// LAS's sidebar: the pages grouped under dropdown headers (Lending, Servicing, Records), each header opens or closes its pages. The group
+// comes from each page's `eyebrow`; the Dashboard has none and stays on its own. Every group starts open.
+const SECTION_ICONS = { Lending: Landmark, Servicing: Wallet, Records: Files }
+function NavSections({ items, pathname, onProfile }) {
+  // Every group starts closed: only the group headers show. A group the customer opened stays as they left it; a group holding the
+  // page they are on opens by itself, so the current page is never hidden.
+  const [opened, setOpened] = useState({})
+  const blocks = []
+  for (const item of items) {
+    if (!(item.eyebrow in SECTION_ICONS)) { blocks.push({ item }); continue }
+    const last = blocks[blocks.length - 1]
+    if (last?.name === item.eyebrow) last.items.push(item)
+    else blocks.push({ name: item.eyebrow, items: [item] })
+  }
+  return blocks.map((b) => {
+    if (!b.name) return <NavEntry key={b.item.label} item={b.item} pathname={pathname} onProfile={onProfile} />
+    const Icon = SECTION_ICONS[b.name]
+    const holdsPage = b.items.some((item) => isActivePath(item, pathname))
+    const isOpen = b.name in opened ? opened[b.name] : holdsPage
+    const isClosed = !isOpen
+    return (
+      <div key={b.name} className={`shell-nav__section${isClosed ? ' is-closed' : ''}`}>
+        <button type="button" className="shell-nav__head" aria-expanded={isOpen}
+          onClick={() => setOpened((o) => ({ ...o, [b.name]: !isOpen }))}>
+          <span className="shell-nav__icon"><Icon aria-hidden="true" /></span>
+          <span className="shell-nav__label">{b.name}</span>
+          <ChevronDown className="shell-nav__chev" aria-hidden="true" />
+        </button>
+        {!isClosed && (
+          <div className="shell-nav__items">
+            {b.items.map((item) => <NavEntry key={item.label} item={item} pathname={pathname} onProfile={onProfile} />)}
+          </div>
+        )}
+      </div>
+    )
+  })
 }
 
 // The Notification Center in the left navigation drawer, for a phone (2026-11-23): the header's notifications icon is not shown below 768 px, so
@@ -240,15 +278,10 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
               <p className="shell-sidebar__heading">Workspace</p>
               <nav className="shell-nav" aria-label="Portal navigation">
                 {user && isActive && <MobileNotificationEntry pathname={location.pathname} />}
-                {NAV_ITEMS.filter((i) => i.group !== 'account').map((item) => <NavEntry key={item.label} item={item} pathname={location.pathname} onProfile={openProfile} />)}
+                <NavSections items={NAV_ITEMS.filter((i) => i.group !== 'account')} pathname={location.pathname} onProfile={openProfile} />
                 <hr className="shell-nav__rule" />
                 {NAV_ITEMS.filter((i) => i.group === 'account').map((item) => <NavEntry key={item.label} item={item} pathname={location.pathname} onProfile={openProfile} />)}
               </nav>
-              {/* A quiet entry to support at the foot of the rail. */}
-              <Link to="/support" className="shell-help" title="Need Help? Contact Support">
-                <span className="shell-help__icon"><LifeBuoy aria-hidden="true" /></span>
-                <span className="shell-nav__label"><b>Need Help?</b><small>Contact Support</small></span>
-              </Link>
             </div>
           </aside>
           {menuOpen && <div className="shell-scrim" onClick={closeMenu} aria-hidden="true" />}

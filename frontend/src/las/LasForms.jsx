@@ -335,13 +335,18 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
     saving.current = true
     try {
       let result
-      if (modal.action === 'proposalCreate') result = (await submitLasSanction(body))?.application
-      // SAP's product type follows the product picked (the form's own 23A is only its starting value).
-      // The sanction the form was opened on, when the form's own sanction value came through empty (it must never reach SAP blank).
-      const sanctionId = body.proposalId || drawdownCtx.current?.sanction?.id || ''
-      const drawdownBody = { ...body, sanctionId, productType: drawdownProductTypeOf(body.drawdownProduct) }
-      if (drawdown?.id) result = (await resubmitDrawdown(drawdown.id, drawdownBody))?.drawdown
-      else result = (await submitDrawdown(drawdownBody))?.drawdown
+      // A New loan application goes only to the sanction route. Before this branch was separate, the drawdown request ran after it too,
+      // so the signed-agreement check on the drawdown route answered with its message even though the application had been sent.
+      if (modal.action === 'proposalCreate') {
+        result = (await submitLasSanction(body))?.application
+      } else {
+        // SAP's product type follows the product picked (the form's own 23A is only its starting value).
+        // The sanction the form was opened on, when the form's own sanction value came through empty (it must never reach SAP blank).
+        const sanctionId = body.proposalId || drawdownCtx.current?.sanction?.id || ''
+        const drawdownBody = { ...body, sanctionId, productType: drawdownProductTypeOf(body.drawdownProduct) }
+        if (drawdown?.id) result = (await resubmitDrawdown(drawdown.id, drawdownBody))?.drawdown
+        else result = (await submitDrawdown(drawdownBody))?.drawdown
+      }
       saving.current = false
       onSaved?.(result || null)
     } catch (e) {

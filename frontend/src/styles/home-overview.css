@@ -31,35 +31,42 @@
   50% { opacity: 0; }
 }
 
-/* ── KPI strip: one unbroken loop, the row repeated and hidden from assistive tech ───────────── */
+/* ── KPI strip: a scrollable row (LAS's overview), the scrollbar hidden; JS drifts and drags it ──────── */
 .ho-carousel {
   position: relative;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
   border-radius: 10px;
   mask-image: linear-gradient(90deg, transparent, #000 2%, #000 98%, transparent);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 2%, #000 98%, transparent);
 }
 
+.ho-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.ho-carousel.dragging {
+  cursor: grabbing;
+}
+
+.ho-carousel.dragging .ho-kpi {
+  pointer-events: none;
+}
+
 .ho-kpis {
   display: flex;
   width: max-content;
-  animation: ho-drift 46s linear infinite;
-}
-
-.ho-carousel:hover .ho-kpis,
-.ho-carousel:focus-within .ho-kpis {
-  animation-play-state: paused;
 }
 
 .ho-kpi-set {
   display: flex;
   gap: 10px;
   padding-right: 10px;
-}
-
-@keyframes ho-drift {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
 }
 
 .ho-kpi {

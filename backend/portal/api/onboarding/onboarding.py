@@ -23,6 +23,7 @@ from portal.integrations import email_otp, las_mail, sap_client, verification
 from portal.integrations import shared_services
 from portal.integrations.shared_services import _email_verification_request, _relay_email_verification, _send_registration_emails
 from portal.api.customer import agreements, change_requests
+from portal.api.customer.customer_readiness import vendor_pan
 from portal.api.customer import documents as document_routes
 from portal.api.onboarding import phone_verification
 from portal.services import agreement_hold, application_history, demat, document_checklist, key_individuals, pan_registry, rejections
@@ -595,7 +596,9 @@ def verify_identity(service):
     else:
         extra = {"date_of_birth": data.get("date_of_birth")} if service == "AADHAAR" and data.get("date_of_birth") else {}
         if service == "BANK":
-            extra = {"ifsc": data.get("ifsc"), "holder_name": data.get("account_holder_name")}
+            # Without the IFSC and holder name the account is only looked up: its own details come back in "fill", and only when the
+            # record carries this customer's PAN. That PAN is read from their SAP record here, never taken from the browser.
+            extra = {"ifsc": data.get("ifsc"), "holder_name": data.get("account_holder_name"), "lookup": True}
         # A key individual's PAN (the form names the input with `field_key`, one per person row): the answer carries a signed attestation
         # the form sends back with the person's row (the server then marks the PAN verified itself), and the registered name / mobile to
         # prefill. Nothing else of the provider's record leaves the server.
@@ -614,7 +617,8 @@ def verify_identity(service):
                 return jsonify(kept), 200
             if data.get("cached_only"):
                 return jsonify({"verified": False, "message": "", "cached": False}), 200
-        body, status = verification.verify_for_form(service, data.get("value"), pan=data.get("pan"), gstin=data.get("gstin"), **extra)
+        pan = vendor_pan(vendor_id) if service == "BANK" else data.get("pan")
+        body, status = verification.verify_for_form(service, data.get("value"), pan=pan, gstin=data.get("gstin"), **extra)
         if not person and body.get("verified"):
             verification_cache.remember(vendor_id, service, normalised, {key: item for key, item in body.items() if key != "_data"}, context)
         if person and body.get("verified"):

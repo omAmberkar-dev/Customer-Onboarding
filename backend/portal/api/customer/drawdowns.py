@@ -195,6 +195,10 @@ def _options(vendor_id):
     drawdowns = [sap_loans.drawdown_item(r) for r in sap_loans.rows("drawdown", sap_loans.customer_filter("drawdown", me))]
     for s in sanctions:
         s["available"] = max(s["maxLoanAmount"] - _open_amount(drawdowns, s["sanctionNo"]), 0.0)
+        # What the Loans & Drawdown "Your Sanctions" table reads: the sanctioned limit, what is drawn (approved drawdowns), and what is left to draw.
+        s["sanctionedAmount"] = s["maxLoanAmount"]
+        s["drawnAmount"] = sum(d["amount"] for d in drawdowns if d.get("sanctionNo") == s["sanctionNo"] and d["status"] == "02")
+        s["availableAmount"] = s["available"]
     return {"sanctions": sanctions, "choices": CHOICES, "defaults": {}, "fields": FIELDS}
 
 

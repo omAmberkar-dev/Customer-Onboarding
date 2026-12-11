@@ -11,7 +11,8 @@ import { getDrawdownOptions, getMyDrawdowns, getMyLoans } from '../api/vendorApi
 import LifecycleTrack from '../components/loans/LifecycleTrack'
 import { DRAWDOWN_STAGES, drawdownRacers } from '../utils/loanTrack'
 import { DRAWDOWN_STATUS, isReturned, returnedLead, returnedRemark, sourceText, stageHint, statusOf } from '../utils/drawdowns'
-import { DOCUMENTS, formatLoanDate, formatMoney } from '../utils/loans'
+import { DOCUMENTS } from '../utils/loans'
+import { applicationNo } from '../utils/loanApplications'
 import { formatServerDate } from '../utils/serverTime'
 import useLiveRefresh from '../hooks/useLiveRefresh'
 import useFocusTarget from '../hooks/useFocusTarget'
@@ -30,13 +31,18 @@ import DrawdownDetailsDialog from '../components/loans/DrawdownDetailsDialog'
 
 
 const OPEN_ENDED = '2999-12-31'
-const endText = (end) => (end && end < OPEN_ENDED ? formatLoanDate(end) : 'Open-ended')
+const endText = (end) => (end && end < OPEN_ENDED ? dmy(end) : 'Open-ended')
+// As the Application & Sanction table reads: dd-mm-yyyy dates, amounts with two decimals and no currency sign, a missing or zero value left blank.
+const dmy = (value) => (/^\d{4}-\d{2}-\d{2}/.test(value || '') ? `${value.slice(8, 10)}-${value.slice(5, 7)}-${value.slice(0, 4)}` : '')
+const fig = (value) => (value === null || value === undefined || value === '' || !Number(value) ? '' : Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+const sanctionedOf = (s) => s.sanctionedAmount ?? s.maxLoanAmount ?? s.limit
+const availableOf = (s) => s.availableAmount ?? s.available
 const pct = (part, whole) => (Number(whole) > 0 ? Math.min(100, Math.max(0, (Number(part) / Number(whole)) * 100)) : 0)
 
 /* LAS's table (components.css): a pale blue header row of 11px bold captions, 12px rows on a divider, amounts right
    aligned in tabular figures, the table scrolling sideways inside its frame on a narrow screen. */
-const TH = 'sticky top-0 z-[1] whitespace-nowrap border-b border-[#dce5ef] bg-[#edf4fc] px-3 py-[7px] text-left align-bottom text-[11px] font-bold text-navy-950 first:pl-3 last:pr-3'
-const TD = 'whitespace-nowrap border-b border-[#edf2f7] px-3 py-1.5 align-middle text-xs text-navy-950 tabular-nums'
+const TH = 'sticky top-0 z-[1] whitespace-nowrap border-b border-[#dce5ef] bg-[#eaf2fb] px-3 py-2.5 text-left align-bottom text-[12.5px] font-bold text-navy-950 first:pl-3 last:pr-3'
+const TD = 'whitespace-nowrap border-b border-[#e6edf5] px-3 py-3 align-middle text-[13px] text-navy-950 tabular-nums'
 const NUM = 'text-right'
 const SMALL_BTN = 'min-h-7! px-2.5! py-0.5! text-xs!'
 // On a phone a card's own buttons are 40px tall.
@@ -50,7 +56,7 @@ function MobileFields({ children }) {
   return <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#edf2f7] pt-2.5 text-xs">{children}</dl>
 }
 function MobileField({ label, children, wide = false }) {
-  return <div className={wide ? 'col-span-2 min-w-0' : 'min-w-0'}><dt className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">{label}</dt><dd className="mt-0.5 break-words font-semibold text-navy-900">{children || '—'}</dd></div>
+  return <div className={wide ? 'col-span-2 min-w-0' : 'min-w-0'}><dt className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">{label}</dt><dd className="mt-0.5 break-words font-semibold text-navy-900">{children || ''}</dd></div>
 }
 
 function Section({ title, subtitle, id, toolbar, children }) {
@@ -75,12 +81,11 @@ function SanctionsTable({ sanctions, onRequest, onOpen, disabled, gate }) {
     <>
       {phone && <div role="list" className="grid gap-2 p-3">
         {sanctions.map((s, index) => {
-          const used = pct(s.drawnAmount, s.sanctionedAmount)
+          const used = pct(s.drawnAmount, sanctionedOf(s))
           const blocked = s.drawable === false
-          const currency = s.currency || 'INR'
           return <article role="listitem" key={s.id} style={{ '--card-index': index }} className="mobile-record-card rounded-lg border border-[#dce5ef] bg-white p-3 shadow-[0_1px_2px_rgb(11_55_104/0.05)]">
-            <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">Sanction</p><h3 className="text-sm font-extrabold text-navy-950"><button type="button" onClick={() => onOpen(s, 'details')} aria-label={`Open details of sanction ${s.sanctionNo || s.id}`} className="text-left text-brand-700 hover:underline">{s.sanctionNo || s.id}</button></h3></div><span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">{formatMoney(s.availableAmount, currency)} available</span></div>
-            <MobileFields><MobileField label="Product type">{sanctionProductLabel(s.productType?.label)}</MobileField><MobileField label="Period">{formatLoanDate(s.startDate)} – {endText(s.endDate)}</MobileField><MobileField label="Sanctioned">{formatMoney(s.sanctionedAmount, currency)}</MobileField><MobileField label="Drawn">{formatMoney(s.drawnAmount, currency)}</MobileField><MobileField label="Utilised" wide><span className="flex items-center gap-2"><span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-[#e6ecf3]"><span className="block h-full rounded-full bg-brand-600" style={{ width: `${used}%` }} /></span>{Math.round(used)}%</span></MobileField></MobileFields>
+            <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">Sanction</p><h3 className="text-sm font-extrabold text-navy-950"><button type="button" onClick={() => onOpen(s, 'details')} aria-label={`Open details of sanction ${s.sanctionNo || s.id}`} className="text-left text-brand-700 hover:underline">{s.sanctionNo || s.id}</button></h3></div><span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">{fig(availableOf(s))} available</span></div>
+            <MobileFields><MobileField label="Product type">{sanctionProductLabel(s.productType?.label)}</MobileField><MobileField label="Period">{dmy(s.startDate)} – {endText(s.endDate)}</MobileField><MobileField label="Sanctioned">{fig(sanctionedOf(s))}</MobileField><MobileField label="Drawn">{fig(s.drawnAmount)}</MobileField><MobileField label="Utilised" wide><span className="flex items-center gap-2"><span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-[#e6ecf3]"><span className="block h-full rounded-full bg-brand-600" style={{ width: `${used}%` }} /></span>{Math.round(used)}%</span></MobileField></MobileFields>
             <div className="mt-3">{blocked ? <BlockedNote text={s.blockReason} /> : <Button className="w-full min-h-10!" onClick={() => onRequest(s)} disabled={disabled || gate.blocked} aria-describedby={gate.describedBy} title={gate.blocked ? gate.reason : undefined}><Plus size={14} /> Request drawdown</Button>}</div>
           </article>
         })}
@@ -102,20 +107,19 @@ function SanctionsTable({ sanctions, onRequest, onOpen, disabled, gate }) {
         </thead>
         <tbody>
           {sanctions.map((s) => {
-            const used = pct(s.drawnAmount, s.sanctionedAmount)
+            const used = pct(s.drawnAmount, sanctionedOf(s))
             const blocked = s.drawable === false
-            const currency = s.currency || 'INR'
             return (
               <tr key={s.id} className="group hover:bg-[#eef5fc]">
                 <td className={TD}>
                   <button type="button" onClick={() => onOpen(s, 'details')} aria-label={`Open details of sanction ${s.sanctionNo || s.id}`} className="font-semibold text-brand-700 hover:underline">{s.sanctionNo || s.id}</button>
                 </td>
                 <td className={TD}>{sanctionProductLabel(s.productType?.label)}</td>
-                <td className={TD}>{formatLoanDate(s.startDate)}</td>
-                <td className={TD}>{endText(s.endDate)}</td>
-                <td className={`${TD} ${NUM}`}>{formatMoney(s.sanctionedAmount, currency)}</td>
-                <td className={`${TD} ${NUM}`}>{formatMoney(s.drawnAmount, currency)}</td>
-                <td className={`${TD} ${NUM} font-semibold text-emerald-700`}>{formatMoney(s.availableAmount, currency)}</td>
+                <td className={`${TD} min-w-[7rem]`} style={{ whiteSpace: 'nowrap' }}>{dmy(s.startDate)}</td>
+                <td className={`${TD} min-w-[7rem]`} style={{ whiteSpace: 'nowrap' }}>{endText(s.endDate)}</td>
+                <td className={`${TD} ${NUM}`}>{fig(sanctionedOf(s))}</td>
+                <td className={`${TD} ${NUM}`}>{fig(s.drawnAmount)}</td>
+                <td className={`${TD} ${NUM} font-semibold text-emerald-700`}>{fig(availableOf(s))}</td>
                 <td className={TD}>
                   <span className="flex items-center gap-2">
                     <span className="block h-1.5 w-20 overflow-hidden rounded-full bg-[#e6ecf3]" role="progressbar" aria-label={`Sanction ${s.sanctionNo || s.id} drawn`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)}>
@@ -160,9 +164,9 @@ function DrawdownsTable({ drawdowns, onCorrect, onView, onOpen, gate }) {
             ? { tone: 'border-orange-200 bg-orange-50 text-orange-900', lead: returnedLead(d), text: returnedRemark(d) }
             : status.code === '03' && d.decisionRemark ? { tone: 'border-red-200 bg-red-50 text-red-800', lead: 'Rejected.', text: `Reason: ${d.decisionRemark}` } : null
           return <article role="listitem" key={d.id} id={`dd-row-${d.id}`} style={{ '--card-index': index }} className="mobile-record-card rounded-lg border border-[#dce5ef] bg-white p-3 shadow-[0_1px_2px_rgb(11_55_104/0.05)]">
-            <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">Drawdown request</p><h3 className="text-sm font-extrabold text-navy-950"><button type="button" onClick={() => onOpen(d, 'details')} aria-label={`Open details of drawdown request ${d.id}`} className="text-left text-brand-700 hover:underline">{d.id}</button></h3></div><StatusBadge size="xs" data-status={status.code} tone={status.tone}>{status.text}</StatusBadge></div>
+            <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">Drawdown request</p><h3 className="text-sm font-extrabold text-navy-950"><button type="button" onClick={() => onOpen(d, 'details')} aria-label={`Open details of drawdown request ${applicationNo(d.id)}`} className="text-left text-brand-700 hover:underline">{applicationNo(d.id)}</button></h3></div><StatusBadge size="xs" data-status={status.code} tone={status.tone}>{status.text}</StatusBadge></div>
             {hint && <p className="mt-1 text-[11px] text-slate-600">{hint}</p>}
-            <MobileFields><MobileField label="Amount">{formatMoney(d.amount, d.currency || 'INR')}</MobileField><MobileField label="Sanction">{d.sanctionNo || d.sanctionId}</MobileField><MobileField label="Product type">{drawdownProductLabel(d) || '—'}</MobileField><MobileField label="Period">{formatLoanDate(d.startDate)} – {formatLoanDate(d.endDate)}</MobileField><MobileField label="Submitted">{d.submittedAt ? formatServerDate(d.submittedAt) : '—'}</MobileField><MobileField label="Source">{sourceText(d)}</MobileField><MobileField label="Transaction">{d.transactionNo}</MobileField></MobileFields>
+            <MobileFields><MobileField label="Amount">{fig(d.amount)}</MobileField><MobileField label="Sanction">{d.sanctionNo || d.sanctionId}</MobileField><MobileField label="Product type">{drawdownProductLabel(d) || ''}</MobileField><MobileField label="Period">{dmy(d.startDate)} – {dmy(d.endDate)}</MobileField><MobileField label="Submitted">{d.submittedAt ? formatServerDate(d.submittedAt) : ''}</MobileField><MobileField label="Source">{sourceText(d)}</MobileField><MobileField label="Transaction">{d.transactionNo}</MobileField></MobileFields>
             {remark && <p className={`mt-3 rounded-md border px-2.5 py-2 text-xs ${remark.tone}`}><b>{remark.lead}</b> {remark.text}</p>}
             <div className="mt-3 flex flex-wrap gap-2">{status.code === '02' && <DocumentButtons doc={DOCUMENTS.drawdown({ id: d.id, drawdownNo: d.transactionNo, requestNo: d.id })} onView={onView} />}{returned && <Button className={PHONE_BTN} onClick={() => onCorrect(d)} disabled={gate.blocked} aria-describedby={gate.describedBy} title={gate.blocked ? gate.reason : undefined}><PencilLine size={13} /> Correct & resubmit</Button>}</div>
           </article>
@@ -188,15 +192,15 @@ function DrawdownsTable({ drawdowns, onCorrect, onView, onOpen, gate }) {
             return (
               <Fragment key={d.id}>
                 <tr id={`dd-row-${d.id}`} className="hover:bg-[#eef5fc]">
-                  <td className={TD}>
-                    <button type="button" onClick={() => onOpen(d, 'details')} aria-label={`Open details of drawdown request ${d.id}`} className="font-semibold text-brand-700 hover:underline">{d.id}</button>
+                  <td className={TD} style={{ whiteSpace: 'nowrap' }}>
+                    <button type="button" onClick={() => onOpen(d, 'details')} aria-label={`Open details of drawdown request ${applicationNo(d.id)}`} className="font-semibold text-brand-700 hover:underline">{applicationNo(d.id)}</button>
                   </td>
-                  <td className={TD}>{d.sanctionNo || d.sanctionId || '—'}</td>
-                  <td className={TD}>{drawdownProductLabel(d) || '—'}</td>
-                  <td className={`${TD} ${NUM} font-semibold`}>{formatMoney(d.amount, d.currency || 'INR')}</td>
-                  <td className={TD}>{formatLoanDate(d.startDate)}</td>
-                  <td className={TD}>{formatLoanDate(d.endDate)}</td>
-                  <td className={TD}>{d.submittedAt ? formatServerDate(d.submittedAt) : '—'}</td>
+                  <td className={TD}>{d.sanctionNo || d.sanctionId || ''}</td>
+                  <td className={TD}>{drawdownProductLabel(d) || ''}</td>
+                  <td className={`${TD} ${NUM} font-semibold`}>{fig(d.amount)}</td>
+                  <td className={`${TD} min-w-[7rem]`} style={{ whiteSpace: 'nowrap' }}>{dmy(d.startDate)}</td>
+                  <td className={`${TD} min-w-[7rem]`} style={{ whiteSpace: 'nowrap' }}>{dmy(d.endDate)}</td>
+                  <td className={TD}>{d.submittedAt ? formatServerDate(d.submittedAt) : ''}</td>
                   <td className={TD}>
                     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                       <StatusBadge size="xs" data-status={status.code} tone={status.tone}>{status.text}</StatusBadge>
@@ -207,15 +211,15 @@ function DrawdownsTable({ drawdowns, onCorrect, onView, onOpen, gate }) {
                   <td className={TD}>
                     <span className={`inline-flex whitespace-nowrap rounded px-1.5 py-px text-[10.5px] font-bold ${d.source === 'las' ? 'bg-slate-100 text-slate-600' : 'bg-[#e8f1fc] text-brand-700'}`}>{sourceText(d)}</span>
                   </td>
-                  <td className={TD}>{d.transactionNo || '—'}</td>
+                  <td className={TD}>{d.transactionNo || ''}</td>
                   <td className={TD}>
                     {/* The Drawdown Memo exists once the drawdown is approved (LAS's journey id for it is this request's id). */}
-                    {status.code === '02' ? <DocumentButtons doc={DOCUMENTS.drawdown({ id: d.id, drawdownNo: d.transactionNo, requestNo: d.id })} onView={onView} /> : <span className="text-slate-400">—</span>}
+                    {status.code === '02' ? <DocumentButtons doc={DOCUMENTS.drawdown({ id: d.id, drawdownNo: d.transactionNo, requestNo: d.id })} onView={onView} /> : null}
                   </td>
                   <td className={`${TD} ${NUM}`}>
                     {returned ? (
-                      <Button className={SMALL_BTN} onClick={() => onCorrect(d)} disabled={gate.blocked} aria-disabled={gate.blocked || undefined} aria-describedby={gate.describedBy} title={gate.blocked ? gate.reason : undefined} aria-label={`Correct and resubmit drawdown request ${d.id}`}><PencilLine size={13} /> Correct & resubmit</Button>
-                    ) : <span className="text-slate-400">—</span>}
+                      <Button className={SMALL_BTN} onClick={() => onCorrect(d)} disabled={gate.blocked} aria-disabled={gate.blocked || undefined} aria-describedby={gate.describedBy} title={gate.blocked ? gate.reason : undefined} aria-label={`Correct and resubmit drawdown request ${applicationNo(d.id)}`}><PencilLine size={13} /> Correct & resubmit</Button>
+                    ) : null}
                   </td>
                 </tr>
                 {remark && (
@@ -324,7 +328,7 @@ export default function LoansDrawdownPage() {
       <label className="relative">
         <span className="sr-only">Search Drawdowns</span>
         <Search size={13} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Request, Sanction or Transaction No." className="h-7 w-56 rounded-md border border-[#c5d5e5] bg-white pl-7 pr-2 text-xs text-navy-950 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Request, Sanction or Transaction No." className="h-7 w-56 rounded-md border border-[#c5d5e5] bg-white pl-7! pr-2 text-xs text-navy-950 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20" />
       </label>
     </div>
   )

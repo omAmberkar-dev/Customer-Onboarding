@@ -1,4 +1,4 @@
-import { PRODUCT_TYPES, productByKey } from '../las/src/utils/productTypes'
+import { PRODUCT_TYPES, productByKey, productOfDrawdownType } from '../las/src/utils/productTypes'
 
 // The loan product as the customer reads it. A sanction's Product Type is "LAS" by default (human, 2026-11-26: it is shown as LAS wherever it
 // appears), so the code LAS, bare, is shown as LAS. A new sanction's code (20A / 20B / 20C), a product key (TERM_LOAN) or its label all give the
@@ -23,7 +23,10 @@ export function sanctionProductLabel(value) {
 }
 
 // The Product Type a drawdown was requested with: LAS sends the chosen product's key in the request's terms (drawdownProduct).
+// Without it (the list of drawdowns), the request's own SAP product type code (23A / 23E / 23F) says which product the customer chose.
 export const drawdownProductLabel = (drawdown) => {
   const chosen = drawdown?.terms?.drawdownProduct
-  return chosen ? productByKey(chosen)?.label || productLabelOf(chosen) : ''
+  if (chosen) return productByKey(chosen)?.label || productLabelOf(chosen)
+  const code = drawdown?.productType
+  return code ? productOfDrawdownType(code)?.label || '' : ''
 }

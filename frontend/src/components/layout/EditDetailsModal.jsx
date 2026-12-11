@@ -37,6 +37,7 @@ function SectionHeading({ icon: Icon, title }) {
 // two halves level as you scroll. A changed field is highlighted.
 export default function EditDetailsModal({ open, profile, onClose, onSent }) {
   const dialogRef = useRef(null)
+  const sendingRef = useRef(false) // set at once, unlike `saving` state, so a double click cannot send two requests
   const [draft, setDraft] = useState(() => toDraft(profile))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -131,6 +132,7 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
 
   const submit = async (event) => {
     event.preventDefault()
+    if (sendingRef.current) return
     if (changedKeys.size === 0) {
       setError('Change at Least One Detail to Send a Request.')
       return
@@ -145,6 +147,7 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
       setError(verifyMessage(unverified))
       return
     }
+    sendingRef.current = true
     setSaving(true)
     setError('')
     try {
@@ -157,6 +160,7 @@ export default function EditDetailsModal({ open, profile, onClose, onSent }) {
     } catch (saveError) {
       setError(conflictMessage(saveError, 'Unable to Send the Update Request.'))
     } finally {
+      sendingRef.current = false
       setSaving(false)
     }
   }

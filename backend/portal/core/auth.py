@@ -17,6 +17,7 @@ import os
 import secrets
 import time
 from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
 
 from flask import g, jsonify, request
@@ -158,13 +159,19 @@ def request_session_sid(vendor_id):
     return payload.get("sid") if payload and str(payload.get("vid")) == str(vendor_id) else None
 
 
-def _session_holder(payload):
+_NOT_READ = object()
+# One small pool for the per-request reads that can run side by side (each worker thread keeps its own SAP session, as sap_client does).
+_reads = ThreadPoolExecutor(max_workers=16, thread_name_prefix="sap-read")
+
+
+def _session_holder(payload, prefetched=_NOT_READ):
     """None when this token's session holds the account (its idle clock is pushed out when due); else the lock that is held by another.
     A lapsed lock that nobody took is taken again by the session that comes back. An unreadable lock does not end a session here (the customer
-    row was read just before, and that check still refuses when SAP is down)."""
+    row was read just before, and that check still refuses when SAP is down). `prefetched` is the lock already read (by vendor_required, in
+    parallel with the customer row), so a request costs one SAP read of each, side by side, not one after the other."""
     vendor_id, sid = str(payload["vid"]), payload.get("sid") or "legacy"
     try:
-        lock = read_session_lock(vendor_id)
+        lock = prefetched.result() if prefetched is not _NOT_READ else read_session_lock(vendor_id)
         if lock is None:
             _write_lock(vendor_id, {"sid": sid, "device": describe_device(), "at": int(time.time()), "seen": int(time.time())})
             return None
@@ -286,13 +293,15 @@ def vendor_required(*allowed_stages):
 
             from portal.services import sap_customers
 
+            # The customer row and the session lock are two SAP reads that do not depend on each other: they run side by side.
+            lock_read = _reads.submit(read_session_lock, str(payload["vid"]))
             try:
                 row = sap_customers.get_auth_row(payload["vid"])
             except sap_client.SapError as err:
                 return error_response(err)
             if row is None or _changed_after(row.get("password_changed_at"), issued_at):
                 return jsonify({"error": "Please sign in again.", "code": "unauthenticated"}), 401
-            if _session_holder(payload) is not None:
+            if _session_holder(payload, prefetched=lock_read) is not None:
                 return jsonify({"error": "This session has ended: the account was signed out from another device. Please sign in again.", "code": "session_replaced"}), 401
 
             vendor = {

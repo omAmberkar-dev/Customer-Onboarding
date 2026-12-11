@@ -27,11 +27,11 @@ const REQUEST_STATUS = {
 // An open return round (Pushback to Customer) wins over the stored status.
 const statusOf = (r) => (isReturnedRow(r) ? { pill: 'Returned for correction', tone: 'returned', stage: `Returned by ${returnedByText(r.pushback)}` } : REQUEST_STATUS[r.status]) ||{ pill: r.status || '—', tone: 'neutral', stage: '' }
 
-const symbolOf = (currency) => (!currency || currency === 'INR' ? '₹' : currency)
+const symbolOf = (currency) => (!currency || currency === 'INR' ? '' : currency)
 const LABEL = 'text-[10.5px] font-bold uppercase tracking-[0.04em] text-slate-500'
 
 // One labelled fact of a receipt (a label over its value); nothing when the receipt has none.
-const Fact = ({ label, value }) => (value ? <div className="min-w-0"><dt className={LABEL}>{label}</dt><dd className="mt-0.5 break-words text-[12.5px] font-semibold tabular-nums text-navy-900">{value}</dd></div> : null)
+const Fact = ({ label, value, wide = false }) => (value ? <div className={`min-w-0 ${wide ? 'col-span-2' : ''}`}><dt className={LABEL}>{label}</dt><dd className="mt-0.5 whitespace-nowrap text-[12.5px] font-semibold tabular-nums text-navy-900">{value}</dd></div> : null)
 
 // Your recent receipts that cannot be refunded, each with LAS's reason (so an empty list is never a mystery).
 function NotAvailableList({ rows }) {
@@ -77,21 +77,21 @@ function ReceiptOption({ r, on, busy, err, value, onToggle, onAmount }) {
           <b className={`mt-0.5 block text-[15px] tabular-nums ${open ? 'text-slate-500' : 'text-emerald-700'}`}>{formatMoney(r.excess, r.currency)}</b>
         </span>
       </label>
-      <dl className="mx-3.5 mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-[#edf2f7] pb-3 pt-3 sm:grid-cols-3">
-        <Fact label="UTR" value={r.utrNo} />
+      <dl className="mx-3.5 mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-[#edf2f7] pb-3 pt-3 sm:grid-cols-4">
+        <Fact label="UTR" value={r.utrNo} wide />
         <Fact label="Sanction No." value={r.sanctionNo} />
         <Fact label="Drawdown No." value={r.disbursementNo} />
-        <Fact label="Receipt Amount" value={formatMoney(r.amount, r.currency)} />
-        <Fact label="Kept for Dues" value={formatMoney(r.dues, r.currency)} />
+        <Fact label="Receipt Amount" value={formatMoney(r.amount, r.currency)} wide />
+        <Fact label="Kept for Dues" value={formatMoney(r.dues, r.currency)} wide />
       </dl>
       {open && <div className="border-t border-[#edf2f7] px-3.5 py-2"><StatusBadge tone="review" size="xs">Request In Progress</StatusBadge></div>}
       {on && !open && (
         <div className="border-t border-[#cfe0f5] bg-[#f1f7fe] px-3.5 py-2.5">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
             <span className="text-[12.5px] font-semibold text-navy-900">Refund Amount <span className="font-normal text-slate-500">(up to {formatMoney(r.excess, r.currency)})</span></span>
-            <span className={`flex w-44 items-center rounded-lg border bg-white focus-within:ring-2 focus-within:ring-brand-600/25 ${err ? 'border-red-400' : 'border-[#c5d5e5] focus-within:border-brand-600'}`}>
-              <span className="pl-2.5 text-[13px] font-semibold text-slate-500" aria-hidden="true">{sym}</span>
-              <input className="w-full min-w-0 bg-transparent px-2 py-1.5 text-right text-[13px] font-semibold tabular-nums text-navy-900 outline-none" inputMode="decimal" value={value} disabled={busy}
+            <span className={`refund-amount flex h-9 w-44 shrink-0 items-center gap-1.5 rounded-lg border bg-white pl-2.5 focus-within:ring-2 focus-within:ring-brand-600/25 ${err ? 'border-red-400' : 'border-[#c5d5e5] focus-within:border-brand-600'}`}>
+              <span className="text-[13px] font-semibold text-slate-500" aria-hidden="true">{sym}</span>
+              <input className="text-[13px] font-semibold tabular-nums text-navy-900" inputMode="decimal" value={value} disabled={busy}
                 aria-invalid={Boolean(err)} aria-label={`Refund amount for receipt ${no}`} onChange={(e) => onAmount(e.target.value)} />
             </span>
           </div>

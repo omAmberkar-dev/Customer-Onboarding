@@ -17,6 +17,7 @@ Before disbursement only: once any drawdown of the customer is disbursed or sett
 cannot be read the answer is "not now" (the restriction fails closed). `disbursement_lock` lives here for every writer that needs it.
 """
 import logging
+import threading
 from datetime import datetime, timezone
 
 from portal.integrations import sap_client
@@ -234,6 +235,31 @@ def get_open_request(vendor_id):
     """The customer's open profile request (REQUESTED or FORWARDED), or None."""
     rows = _query(vendor_id, KIND_PROFILE, SAP_OPEN, top=1)
     return _clean(rows[0]) if rows else None
+
+
+DETAIL_KINDS = (KIND_PROFILE, "BANK", "DEMAT")  # the kinds that change T009 details; LAS lists each kind on its own and never de-duplicates
+_customer_locks, _locks_guard = {}, threading.Lock()
+
+
+def customer_lock(customer_id):
+    """One lock per customer: the open-request check and the create of a details change run as one step in this process, so a double click or
+    a retry cannot slip a second request in between. Across workers SAP's CR_OPEN refusal is still the backstop."""
+    with _locks_guard:
+        return _customer_locks.setdefault(str(customer_id), threading.Lock())
+
+
+def open_overlapping(customer_id, field_keys):
+    """The customer's open (REQUESTED or FORWARDED) PROFILE, BANK or DEMAT request that carries any of these field keys, else None. LAS lists
+    every kind separately, so the same detail must never be open under two kinds (2026-12-10: a bank change reached LAS as both)."""
+    wanted = {str(k) for k in field_keys}
+    clause = f"{_eq(P_HEADER, 'customer_id', customer_id)} and (" + " or ".join(_eq(P_HEADER, "status", s) for s in SAP_OPEN) + ")"
+    rows, _ = sap_client.query(SERVICE, ENTITY_HEADER, binding=BINDING, filter=clause, orderby=f"{P_HEADER['requested_at']} desc", top=100)
+    rows = [r for r in rows if str(r.get(P_HEADER["kind"]) or "").upper() in DETAIL_KINDS]
+    for row in _attach_values(rows) if rows else []:
+        carried = {_field_name(v) for v in row.get(NAV_VALUES, [])} | {v.get(P_VALUE["field_key"]) for v in row.get(NAV_VALUES, [])}
+        if wanted & carried:
+            return _clean(row)
+    return None
 
 
 # --- application-level corrections (while the application is with the maker or checker) -----------------------------------------

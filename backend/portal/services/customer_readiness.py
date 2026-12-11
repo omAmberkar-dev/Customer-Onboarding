@@ -68,12 +68,15 @@ def _request_of(row):
 
 
 def latest_request(vendor_id, kind):
-    """The customer's latest details request of this kind ({id, status, requestedAt, remark}), or None."""
-    H = update_requests.P_HEADER
-    rows, _ = sap_client.query(
-        update_requests.SERVICE, update_requests.ENTITY_HEADER, binding=update_requests.BINDING, top=1, orderby=f"{H['requested_at']} desc",
-        filter=(f"{H['customer_id']} eq {sap_client.odata_string(vendor_id)} and {H['kind']} eq {sap_client.odata_string(kind.upper())}"))
-    return _request_of(rows[0] if rows else None)
+    """The customer's latest details request for this kind ({id, status, requestedAt, remark}), or None. Demat and Bank details are sent
+    as PROFILE change requests (the one Change Requests path, create_request), so the newest PROFILE request that asks for one of this
+    kind's fields is its request."""
+    keys = {key for key, _ in FIELDS[kind]}
+    for row in update_requests._query(vendor_id, update_requests.KIND_PROFILE, top=50):
+        cleaned = update_requests._clean(row)
+        if keys & set(cleaned["changed_fields"]):
+            return _request_of(row)
+    return None
 
 
 def readiness(vendor_id, vendor=None):
@@ -90,12 +93,13 @@ def readiness(vendor_id, vendor=None):
 
 
 def create_request(vendor_id, kind, values, requested_by):
-    """Send the customer's Demat or Bank details to the maker as a T044 change request (header, then one T045 row per value; SAP writes the
-    T030 event). Returns {id, kind, status, requestedAt}. SapError CR_OPEN (409) when one is already open."""
+    """Send the customer's Demat or Bank details to the maker as a PROFILE change request: the same request, review and audit as the Edit
+    Details "Portal change" (one path to LAS, 2026-12-11). Returns {id, kind, status, requestedAt}. SapError CR_OPEN (409) when a
+    profile request is already open."""
     vendor = sap_customers.get(vendor_id) or {}
-    rows = [{"field_key": key, "t009_field": sap_customers.FIELD_MAP[key], "old_value": str(vendor.get(key) or "")[:255], "new_value": str(value)[:255]}
+    rows = [{"field_key": key, "t009_field": key, "old_value": str(vendor.get(key) or "")[:255], "new_value": str(value)[:255]}
             for key, value in values.items()]
-    created = update_requests.create_with_values(vendor_id, kind.upper(), requested_by, rows, business_partner=vendor.get("business_partner"))
+    created = update_requests.create_with_values(vendor_id, update_requests.KIND_PROFILE, requested_by, rows, business_partner=vendor.get("business_partner"))
     request = _request_of({update_requests.P_HEADER["status"]: created.get("sap_status"), update_requests.P_HEADER["change_req_id"]: created.get("request_id"),
                            update_requests.P_HEADER["requested_at"]: created.get("requested_at")}) or {}
     return {"id": request.get("id"), "kind": kind, "status": request.get("status") or "Requested", "requestedAt": request.get("requestedAt")}

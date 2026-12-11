@@ -20,7 +20,7 @@ from flask import Blueprint, g, jsonify, request
 
 from portal.core import auth
 from portal.integrations import sap_client, verification
-from portal.services import agreement_hold, customer_readiness, demat, sap_customers
+from portal.services import agreement_hold, customer_readiness, demat, sap_customers, update_requests
 
 log = logging.getLogger(__name__)
 
@@ -172,7 +172,12 @@ def submit_details_request():
     if refused:
         return jsonify({"error": refused[0]}), refused[1]
     try:
-        row = customer_readiness.create_request(vendor_id, kind, values, g.vendor.get("email"))
+        # One step per customer: the open-request check and the create, so a double click or retry lands one request. A detail already open
+        # under another kind (an Edit Details request carrying the same bank field) counts too: LAS lists every kind and never de-duplicates.
+        with update_requests.customer_lock(vendor_id):
+            if update_requests.open_overlapping(vendor_id, values.keys()):
+                return jsonify({"error": "You already have a request waiting to be updated.", "code": "CR_OPEN"}), 409
+            row = customer_readiness.create_request(vendor_id, kind, values, g.vendor.get("email"))
     except sap_client.SapError as err:
         if err.code == "CR_OPEN":
             return jsonify({"error": "You already have a request waiting to be updated.", "code": err.code}), 409

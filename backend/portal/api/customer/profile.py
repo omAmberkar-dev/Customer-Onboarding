@@ -7,7 +7,7 @@ from flask import Blueprint, g, jsonify, request
 
 from portal.core import auth
 from portal.integrations import las_mail, sap_client, shared_services, verification
-from portal.services import agreement_hold, demat, sap_customers, update_requests, vendors
+from portal.services import agreement_hold, customer_readiness, demat, sap_customers, update_requests, vendors
 from portal.integrations.shared_services import _now_ist_text
 from portal.services.vendors import FRONTEND_BASE_URL, MAKER_EMAIL, REVIEW_DAYS, SUPPORT_EMAIL, clear_hidden_msme_fields
 
@@ -90,6 +90,14 @@ def create_update_request():
         if not changed:
             return jsonify({"error": "No changes to submit."}), 400
 
+        # A Bank or Demat detail the record has no value for yet is added through its own request (the Update Details drawer: Kind BANK or
+        # DEMAT), never here: LAS lists each kind separately and does not de-duplicate, so one change must reach it as one request.
+        for kind, fields in customer_readiness.FIELDS.items():
+            keys = {key for key, _ in fields}
+            if keys & set(changed) and customer_readiness._missing(vendor, kind):
+                return jsonify({"error": f"Your {customer_readiness.TITLES[kind].lower()} are added from the {kind.title()} details prompt on the "
+                                         f"{'Loans & Drawdown' if kind == 'bank' else 'loan application'} screen, not from Edit Details."}), 409
+
         # What was changed and can be verified (an Aadhaar, Udyam or bank account number, ...) must verify now, as it must on the form; what
         # was left alone is not checked again. Fails closed when the verification service is down.
         refused = verification.enforce_on_submit({**vendor, **requested}, only=verification.services_changed(changed))
@@ -99,7 +107,13 @@ def create_update_request():
 
         old_values = {f: vendor.get(f) for f in changed}
         new_values = {f: requested[f] for f in changed}
-        row = update_requests.create_request(vendor_id, old_values, new_values, changed, vendor.get("email"))
+        # The check and the create are one step per customer, so a double click or retry cannot land two requests.
+        with update_requests.customer_lock(vendor_id):
+            if update_requests.get_open_request(vendor_id):
+                return jsonify({"error": "You already have an update request awaiting review."}), 409
+            if update_requests.open_overlapping(vendor_id, changed):
+                return jsonify({"error": "A request for one of these details is already with LAS. You can send another once it is decided."}), 409
+            row = update_requests.create_request(vendor_id, old_values, new_values, changed, vendor.get("email"))
     except sap_client.SapError as err:
         return auth.error_response(err)
 

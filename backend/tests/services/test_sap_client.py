@@ -39,6 +39,7 @@ def sap_env(monkeypatch):
     monkeypatch.setenv("SAP_CLIENT", "100")
     monkeypatch.setenv("SAP_USER", "tech")
     monkeypatch.setenv("SAP_PASSWORD", "not-a-real-password")
+    monkeypatch.setenv("SAP_CONNECTION_MODE", "direct")  # these tests fake the requests session; the road is tested in test_sap_transport.py
     sap_client.reset()
     yield
     sap_client.reset()

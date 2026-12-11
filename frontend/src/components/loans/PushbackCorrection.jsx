@@ -5,7 +5,7 @@ import Loader from '../common/Loader'
 import { resubmitLoanApplication } from '../../api/vendorApi'
 import { formatLoanDate, formatMoney } from '../../utils/loans'
 import { formatServerDate } from '../../utils/serverTime'
-import { PUSHBACK_RETURNED, PUSHBACK_RESUBMITTED, pushbackOf } from '../../utils/loanApplications'
+import { PUSHBACK_RETURNED, PUSHBACK_RESUBMITTED, applicationNo, pushbackOf } from '../../utils/loanApplications'
 import { isWholePushback, returnedByText } from '../../utils/pushback'
 
 // Pushback to Customer (LAS maker or checker returned a loan application): the remarks, the fields LAS asked to correct (its Required Changes, the
@@ -125,7 +125,7 @@ export default function PushbackCorrection({ app, onClose, onResubmitted }) {
 
   return (
     <form onSubmit={send} aria-label={`Correct application ${app.id}`} className="mt-2 rounded-lg border border-[#dce5ef] bg-white p-3">
-      <h4 className="text-[13px] font-extrabold text-navy-950">Correct Application {app.id}</h4>
+      <h4 className="text-[13px] font-extrabold text-navy-950">Correct Application {applicationNo(app.id)}</h4>
       <p className="mt-0.5 text-[11.5px] text-slate-500">
         {whole ? 'Your whole application was returned: change what needs correcting, then resubmit. Fields that cannot be changed here are read-only.'
           : <>Fields marked <span className="font-bold text-red-600">*</span> were returned by LAS. All other fields are read-only.</>}

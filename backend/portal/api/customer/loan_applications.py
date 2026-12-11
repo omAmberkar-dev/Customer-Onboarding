@@ -533,6 +533,37 @@ def write_correction(company, serial, checked):
     sap_loans.patch("origin", f"(CompanyCode={sap_loans.q(company)},SrNo={sap_loans.q(serial)})", body, found[0].get("@odata.etag") or "*")
 
 
+# The steps the portal can show for one application: what it sent to LAS and what the customer resubmitted (SAP's history, T030, written by
+# _audit), plus a step for an open return. LAS's own maker / checker steps are not in SAP's history, so they are not listed here.
+HISTORY_LABELS = {"submitted": "Sent to LAS", "resubmitted": "Corrections sent back to LAS"}
+
+
+@bp.get("/vendors/me/loan-applications/<key>/history")
+@auth.vendor_required(auth.STAGE_ACTIVE)
+def application_history(key):
+    """{"steps": [{key, label, on}]}, oldest first. Another customer's application answers as one that does not exist."""
+    vendor_id = g.vendor["vendor_id"]
+    not_found = {"error": "This loan application was not found."}
+    if not KEY.match(key):
+        return jsonify(not_found), 404
+    try:
+        customer = sap_loans.customer(vendor_id) or {}
+        own = {sap_loans.sanction_item(row)["id"] for row in _own_rows(customer)}
+        if key not in own:
+            return jsonify(not_found), 404
+        names = sap_core.P_EVENT
+        steps = [
+            {"key": row.get(names["action"]), "label": HISTORY_LABELS[row.get(names["action"])], "on": row.get(names["at"])}
+            for row in sap_core.history(OBJ_TYPE, key, top=200) if row.get(names["action"]) in HISTORY_LABELS
+        ]
+        if open_return(key):
+            steps.append({"key": "returned", "label": "Returned to you for correction", "on": None})
+    except sap_client.SapError as err:
+        log.warning("LOAN_APPLICATION_HISTORY_UNAVAILABLE vendor=%s id=%s: %s", vendor_id, key, err.code)
+        return jsonify({"error": "The history of this application can’t be loaded right now. Please try again in a little while."}), 503
+    return jsonify({"steps": steps}), 200
+
+
 @bp.put("/vendors/me/loan-applications/<key>")
 @auth.vendor_required(auth.STAGE_ACTIVE)
 @agreement_hold.write_guard

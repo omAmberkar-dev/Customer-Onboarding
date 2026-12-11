@@ -179,6 +179,36 @@ describe('Loans & Drawdown (/drawdowns)', () => {
     expect(within(form).queryByLabelText(/Principal repayment frequency/)).toBeNull()
   })
 
+  it('moves the drawdown end date 36 months on whenever the start date changes, capped at the sanction end', async () => {
+    // A sanction that runs well past 36 months, so the cap at its end does not hide the change.
+    const LONG = '2029-11-30'
+    api.getDrawdownOptions.mockResolvedValue({ ...OPTIONS, sanctions: [{ ...S1, endDate: LONG }, S2] })
+    api.getLasDrawdownContext.mockResolvedValue({ ...LAS_CONTEXT, proposals: [{ ...LAS_CONTEXT.proposals[0], endDate: LONG }] })
+    await renderPage()
+    await openRequestFor('100411')
+    const endText = () => within(dialog()).getByText(/Drawdown end date/).closest('label').querySelector('data').textContent
+    expect(endText()).toBe('01-10-2029') // the sanction's own start (2026-10-01) + 36 months
+    await type(/Drawdown start date/, '2026-11-15')
+    expect(endText()).toBe('15-11-2029')
+    await type(/Drawdown start date/, '2027-02-10')
+    expect(endText()).toBe('30-11-2029') // 2030-02-10 is past the sanction end, so it is capped there
+    await type(/Drawdown start date/, '2027-03-05')
+    expect(endText()).toBe('30-11-2029') // still capped
+    await type(/Drawdown start date/, '2026-10-20')
+    expect(endText()).toBe('20-10-2029') // back under the cap: 36 months on again
+  })
+
+  it('a drawdown started 5 months after the sanction start ends 36 months after its own start date', async () => {
+    api.getDrawdownOptions.mockResolvedValue({ ...OPTIONS, sanctions: [{ ...S1, endDate: '2031-12-31' }, S2] })
+    api.getLasDrawdownContext.mockResolvedValue({ ...LAS_CONTEXT, proposals: [{ ...LAS_CONTEXT.proposals[0], endDate: '2031-12-31' }] })
+    await renderPage()
+    await openRequestFor('100411')
+    const endText = () => within(dialog()).getByText(/Drawdown end date/).closest('label').querySelector('data').textContent
+    expect(within(dialog()).getByLabelText(/Drawdown start date/).value).toBe('2026-10-01') // the sanction's start, by default
+    await type(/Drawdown start date/, '2027-03-01') // 5 months after the sanction start
+    expect(endText()).toBe('01-03-2030') // 2027-03-01 + 36 months, not the sanction start + 36
+  })
+
   it('blocks an amount over what the sanction may still draw, and dates outside the sanction', async () => {
     await renderPage()
     await openRequestFor('100411')

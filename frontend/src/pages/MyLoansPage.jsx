@@ -93,10 +93,19 @@ export default function MyLoansPage() {
 
   const active = stage === STAGES.active
   // A notification opens its record: /loans?sanction=<id> rings that sanction's card, /loans?focus=collateral the collateral health.
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const sanction = /^[\w-]{1,60}$/.test(params.get('sanction') || '') ? params.get('sanction') : ''
   const target = params.get('focus') === 'collateral' ? 'loans-collateral' : sanction && `loans-sanction-${sanction}`
   useFocusTarget(target, Boolean(journey?.onboarded))
+  // The Dashboard's Apply for a loan (/loans?apply=1) opens the New loan application pop-up once. LoanApplications reads it when it mounts,
+  // then the parameter is taken off the address, so a refresh does not open the pop-up again.
+  const applyRequested = params.get('apply') === '1'
+  useEffect(() => {
+    if (!applyRequested || !journey?.onboarded) return
+    const next = new URLSearchParams(params)
+    next.delete('apply')
+    setParams(next, { replace: true })
+  }, [applyRequested, journey?.onboarded, params, setParams])
   return (
     <AppShell
       breadcrumb="Application & Sanction"
@@ -118,7 +127,7 @@ export default function MyLoansPage() {
               <LifecycleTrack label="Application to Sanction" stages={SANCTION_STAGES} racers={sanctionRacers(journey)} empty="No application yet." />
               <div id="loans-collateral" className="rounded-[10px]"><CollateralHealth journey={journey} /></div>
               {/* Applications the customer starts here (loan_applications.py); the backend accepts them from active customers. */}
-              {active && <LoanApplications sanctions={journey.sanctions} onViewDocument={setViewing} />}
+              {active && <LoanApplications sanctions={journey.sanctions} onViewDocument={setViewing} openApplyOnLoad={applyRequested} />}
 
               <div className="grid min-w-0 gap-5">
                 {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 xl:col-span-3">{error}</p>}

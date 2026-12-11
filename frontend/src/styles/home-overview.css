@@ -1,0 +1,226 @@
+/* The customer dashboard's moving KPI strip, typed headline and charts (after the LAS Overview: the drifting KPI row,
+   the typed sentence and the bar-row graphs). Plain CSS, no chart library. */
+
+.ho-headline {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #253e5c;
+}
+
+.ho-headline b {
+  font-weight: 800;
+  color: #0b2b52;
+}
+
+.ho-headline .ho-untyped {
+  visibility: hidden;
+}
+
+.ho-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: #1769e8;
+  animation: ho-blink 0.9s steps(1) infinite;
+}
+
+@keyframes ho-blink {
+  50% { opacity: 0; }
+}
+
+/* ── KPI strip: one unbroken loop, the row repeated and hidden from assistive tech ───────────── */
+.ho-carousel {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  mask-image: linear-gradient(90deg, transparent, #000 2%, #000 98%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 2%, #000 98%, transparent);
+}
+
+.ho-kpis {
+  display: flex;
+  width: max-content;
+  animation: ho-drift 46s linear infinite;
+}
+
+.ho-carousel:hover .ho-kpis,
+.ho-carousel:focus-within .ho-kpis {
+  animation-play-state: paused;
+}
+
+.ho-kpi-set {
+  display: flex;
+  gap: 10px;
+  padding-right: 10px;
+}
+
+@keyframes ho-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.ho-kpi {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  width: 176px;
+  min-height: 84px;
+  padding: 10px 12px;
+  border: 1px solid #dce5ef;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(16 42 76 / 0.04);
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ho-kpi:hover,
+.ho-kpi:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgb(40 83 130 / 0.08);
+  outline: none;
+}
+
+.ho-kpi-l {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #65768d;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ho-kpi strong {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #253e5c;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ho-kpi[data-tone="red"] strong { color: #b42318; }
+.ho-kpi[data-tone="amber"] strong { color: #b54708; }
+.ho-kpi[data-tone="green"] strong { color: #067647; }
+
+/* ── Bar rows (facilities, ageing) ──────────────────────────────────────────────────────────── */
+.ho-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ho-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.ho-label {
+  color: #253e5c;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ho-track {
+  display: flex;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #edf2f7;
+}
+
+.ho-track i {
+  display: block;
+  height: 100%;
+  transform-origin: left center;
+  animation: ho-grow 0.7s ease-out both;
+}
+
+@keyframes ho-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.ho-value {
+  text-align: right;
+  font-weight: 800;
+  color: #0b2b52;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ho-value small {
+  margin-left: 4px;
+  font-weight: 600;
+  color: #65768d;
+}
+
+/* ── Columns (repayments by month) ──────────────────────────────────────────────────────────── */
+rect.ho-cols {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: ho-rise 0.6s ease-out both;
+}
+
+@keyframes ho-rise {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+.ho-axis {
+  font-size: 10px;
+  fill: #65768d;
+}
+
+.ho-gridline {
+  stroke: #edf0f4;
+  stroke-width: 1;
+}
+
+.ho-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 11px;
+  color: #52607a;
+}
+
+.ho-legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ho-kpis,
+  .ho-track i,
+  .ho-cols rect,
+  .ho-caret {
+    animation: none;
+  }
+
+  .ho-carousel {
+    overflow-x: auto;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  .ho-kpi {
+    transition: none;
+  }
+}

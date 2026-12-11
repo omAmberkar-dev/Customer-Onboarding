@@ -1,11 +1,13 @@
 """The portal's client for SAP OData V4 (docs/no-db/SAP-SCHEMA-PLAN.md §12, §17.3 #8, §17.4).
 
-Customer Central calls SAP directly for its own data. Nothing here stores data: the only thing kept between calls is the
+Customer Central's own data comes from SAP, always Frontend -> this backend -> SAP, over the road SAP_CONNECTION_MODE names (direct, relay
+or bridge: sap_transport.py). The browser never calls SAP. Nothing here stores data: the only thing kept between calls is the
 connection itself (cookies and the CSRF token SAP ties to them), per thread, because SAP refuses a write without them.
 
 Settings (server-side environment only; never logged, never sent to the browser):
     SAP_STORAGE     on / off. Off (default) keeps the portal on its old stores while the SAP side is being built.
-    SAP_BASE_URL    e.g. https://host:port
+    SAP_CONNECTION_MODE direct (default) | relay | bridge, see sap_transport.py; SAP_RELAY_URL (relay), SAP_BRIDGE_USER (bridge, optional)
+    SAP_BASE_URL    the real SAP address, e.g. https://host:port
     SAP_CLIENT      e.g. 100, sent as sap-client
     SAP_USER, SAP_PASSWORD
     SAP_TIMEOUT_SECONDS (default 30)
@@ -31,6 +33,8 @@ import time
 from urllib.parse import quote
 
 import requests
+
+from portal.integrations import sap_transport
 
 log = logging.getLogger(__name__)
 
@@ -209,7 +213,11 @@ def _csrf_missing(response):
 
 
 def _fetch_token(root, session, auth, client, timeout):
-    response = session.get(root, params=_params({}, client), auth=auth, headers={"x-csrf-token": "Fetch", "Accept": "application/json"}, timeout=timeout, verify=_verify())
+    try:
+        response = sap_transport.send(session, "GET", root, params=_params({}, client), auth=auth, json=None, timeout=timeout, verify=_verify(),
+                                      headers={"x-csrf-token": "Fetch", "Accept": "application/json"})
+    except (requests.RequestException, sap_transport.TransportError) as err:
+        raise SapError("SAP_UNREACHABLE", UNAVAILABLE_MESSAGE, 503, f"{type(err).__name__}: {err}") from err
     if response.status_code == 401:
         raise _latch(f"HTTP 401 fetching a CSRF token from {root}")
     token = response.headers.get("x-csrf-token")
@@ -246,8 +254,9 @@ def request(service, method, path="", *, params=None, json=None, etag=None, bind
             headers["x-csrf-token"] = state["tokens"][root]
         started = time.monotonic()
         try:
-            response = session.request(method, url, params=_params(params, client), json=json, auth=auth, headers=headers, timeout=timeout, verify=_verify())
-        except requests.RequestException as err:
+            response = sap_transport.send(session, method, url, params=_params(params, client), json=json, auth=auth, headers=headers, timeout=timeout,
+                                          verify=_verify())
+        except (requests.RequestException, sap_transport.TransportError) as err:
             log.warning("SAP_CALL_TIMING %s %s -> %s after %.1fs", method, path or service, type(err).__name__, time.monotonic() - started)
             raise SapError("SAP_UNREACHABLE", UNAVAILABLE_MESSAGE, 503, f"{type(err).__name__}: {err}") from err
         # Where the time of a slow request goes: one line per SAP call (no values, only the path).
@@ -307,9 +316,9 @@ def read_v2_set(service, entity_set):
     base, client, auth, timeout = _settings()
     url = f"{base}/sap/opu/odata/SAP/{service}/{entity_set}"
     try:
-        response = _connection(base)["session"].get(url, params=_params({"$format": "json"}, client), auth=auth, headers={"Accept": "application/json"},
-                                                    timeout=timeout, verify=_verify())
-    except requests.RequestException as err:
+        response = sap_transport.send(_connection(base)["session"], "GET", url, params=_params({"$format": "json"}, client), auth=auth,
+                                      headers={"Accept": "application/json"}, json=None, timeout=timeout, verify=_verify())
+    except (requests.RequestException, sap_transport.TransportError) as err:
         raise SapError("SAP_UNREACHABLE", UNAVAILABLE_MESSAGE, 503, f"{type(err).__name__}: {err}") from err
     if response.status_code >= 400:
         error = _error_from(response)

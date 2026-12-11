@@ -3,11 +3,10 @@
 export const formatMoney = (value, currency = 'INR') => {
   const amount = Number(value)
   if (value === null || value === undefined || value === '' || Number.isNaN(amount)) return '—'
-  try {
-    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency || 'INR', maximumFractionDigits: 2 }).format(amount)
-  } catch {
-    return `${currency} ${amount.toLocaleString('en-IN')}`
-  }
+  if (amount === 0) return '' // a zero amount is left blank, never "0" (human, 2026-12-10)
+  // No rupee sign (human, 2026-12-10): a rupee amount is the plain figure, Indian grouping, paise only when present. Another currency keeps its code.
+  const figure = amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })
+  return !currency || currency === 'INR' ? figure : `${currency} ${figure}`
 }
 
 export const formatLoanDate = (value) => {

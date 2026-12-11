@@ -14,6 +14,10 @@ export const getMyLasInvoices = () => agreementCall('/vendors/me/loans/invoices'
 // lasUnavailable: LAS could not be read, so the list is empty for now.
 export const getMyLoanApplications = () =>
   agreementCall('/vendors/me/loan-applications', undefined, 'Your loan applications can’t be loaded right now. Please try again in a little while.')
+// The steps of one loan application, oldest first: { steps: [{ key, label, on }] } (loan_applications.py application_history). An open return
+// is the last step, with no date. 503 when SAP can't be read.
+export const getLoanApplicationHistory = (id) =>
+  agreementCall(`/vendors/me/loan-applications/${encodeURIComponent(id)}/history`, undefined, 'The history of this application can’t be loaded right now. Please try again in a little while.')
 // Sends a new application to LAS (201 { application }). Throws the backend's / LAS's reason with `status` (400 invalid,
 // 409 one already pending with LAS, 422 not set up in SAP yet, 503 LAS unreachable).
 export const submitLoanApplication = (payload) =>

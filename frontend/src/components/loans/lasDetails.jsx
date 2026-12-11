@@ -44,6 +44,20 @@ export function Details({ title, entries }) {
   )
 }
 
+// The summary strip at the top of a record pop-up (LAS modals/details/detailsGrid.jsx strip): the few fields that name the record, on one line.
+// An entry whose third value is 'lead' is the headline figure, set large. Empty values are left out, as in Details.
+export function Strip({ entries }) {
+  const kept = entries.filter(([, value]) => shown(value))
+  if (!kept.length) return null
+  return (
+    <dl className="detail-strip">
+      {kept.map(([label, value, className]) => (
+        <div key={label} className={className}><dt>{label}</dt><dd>{value}</dd></div>
+      ))}
+    </dl>
+  )
+}
+
 // A titled section around anything else: a table, a list, a note.
 export const Section = ({ title, children }) => (
   <section className="detail-section">

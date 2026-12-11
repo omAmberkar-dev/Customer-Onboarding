@@ -1,30 +1,33 @@
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import LoginPage from '../pages/LoginPage'
-import InvoiceDashboardPage from '../pages/InvoiceDashboardPage'
-import UpdateRequestsPage from '../pages/UpdateRequestsPage'
-import VendorRequestPage from '../pages/VendorRequestPage'
-import ApplicationStatusPage from '../pages/ApplicationStatusPage'
-import AgreementSigningPage from '../pages/AgreementSigningPage'
-import AgreementsPage from '../pages/AgreementsPage'
-import MyLoansPage from '../pages/MyLoansPage'
-import NotificationCenterPage from '../pages/NotificationCenterPage'
-import CashflowPage from '../pages/CashflowPage'
-import LoansDrawdownPage from '../pages/LoansDrawdownPage'
-import RepaymentSchedulePage from '../pages/RepaymentSchedulePage'
-import PaymentsPage from '../pages/PaymentsPage'
-import RefundsPage from '../pages/RefundsPage'
-import LoanClosurePage from '../pages/LoanClosurePage'
-import HomePage from '../pages/HomePage'
-import SupportPage from '../pages/SupportPage'
-import NotFoundPage from '../pages/NotFoundPage'
-import DocumentsPage from '../pages/DocumentsPage'
 import ProtectedRoute from '../components/layout/ProtectedRoute'
 import { AuthProvider } from '../context/AuthContext'
 import { AGREEMENT_STAGES, FORM_STAGES, STAGES, WAITING_STAGES } from '../utils/stages'
 
+const InvoiceDashboardPage = lazy(() => import('../pages/InvoiceDashboardPage'))
+const UpdateRequestsPage = lazy(() => import('../pages/UpdateRequestsPage'))
+const VendorRequestPage = lazy(() => import('../pages/VendorRequestPage'))
+const ApplicationStatusPage = lazy(() => import('../pages/ApplicationStatusPage'))
+const AgreementSigningPage = lazy(() => import('../pages/AgreementSigningPage'))
+const AgreementsPage = lazy(() => import('../pages/AgreementsPage'))
+const MyLoansPage = lazy(() => import('../pages/MyLoansPage'))
+const NotificationCenterPage = lazy(() => import('../pages/NotificationCenterPage'))
+const CashflowPage = lazy(() => import('../pages/CashflowPage'))
+const LoansDrawdownPage = lazy(() => import('../pages/LoansDrawdownPage'))
+const RepaymentSchedulePage = lazy(() => import('../pages/RepaymentSchedulePage'))
+const PaymentsPage = lazy(() => import('../pages/PaymentsPage'))
+const RefundsPage = lazy(() => import('../pages/RefundsPage'))
+const LoanClosurePage = lazy(() => import('../pages/LoanClosurePage'))
+const HomePage = lazy(() => import('../pages/HomePage'))
+const SupportPage = lazy(() => import('../pages/SupportPage'))
+const NotFoundPage = lazy(() => import('../pages/NotFoundPage'))
+const DocumentsPage = lazy(() => import('../pages/DocumentsPage'))
+
 export default function AppRoutes() {
   return (
     <AuthProvider>
+      <Suspense fallback={null}>
       <Routes>
         <Route path="/" element={<LoginPage />} />
         <Route path="/home" element={<ProtectedRoute stages={[STAGES.active]}><HomePage /></ProtectedRoute>} />
@@ -54,6 +57,7 @@ export default function AppRoutes() {
         <Route path="/notifications" element={<ProtectedRoute stages={[STAGES.active]}><NotificationCenterPage /></ProtectedRoute>} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      </Suspense>
     </AuthProvider>
   )
 }

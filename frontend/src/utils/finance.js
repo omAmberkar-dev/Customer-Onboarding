@@ -17,9 +17,9 @@ export const compactMoney = (value) => {
   if (value === null || value === undefined || Number.isNaN(n)) return '—'
   const abs = Math.abs(n)
   const sign = n < 0 ? '−' : ''
-  if (abs >= 1e7) return `${sign}₹${(abs / 1e7).toFixed(abs >= 1e9 ? 0 : 2).replace(/\.?0+$/, '')} Cr`
-  if (abs >= 1e5) return `${sign}₹${(abs / 1e5).toFixed(2).replace(/\.?0+$/, '')} L`
-  return `${sign}₹${abs.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
+  if (abs >= 1e7) return `${sign}${(abs / 1e7).toFixed(abs >= 1e9 ? 0 : 2).replace(/\.?0+$/, '')} Cr`
+  if (abs >= 1e5) return `${sign}${(abs / 1e5).toFixed(2).replace(/\.?0+$/, '')} L`
+  return `${sign}${abs.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
 }
 
 export const monthLabel = (ym) => {
@@ -181,7 +181,7 @@ export function formatCompactMoney(value, currency = 'INR') {
   const n = Number(value)
   if (value === null || value === undefined || !Number.isFinite(n)) return formatMoney(value, currency)
   const abs = Math.abs(n)
-  if (abs >= 1e7) return `₹${(n / 1e7).toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 })} Cr`
-  if (abs >= 1e5) return `₹${(n / 1e5).toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 })} L`
+  if (abs >= 1e7) return `${(n / 1e7).toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 })} Cr`
+  if (abs >= 1e5) return `${(n / 1e5).toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 })} L`
   return formatMoney(n, currency)
 }

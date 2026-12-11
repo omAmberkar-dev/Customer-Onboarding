@@ -41,7 +41,7 @@ export function upcomingItems(home, loans, today = new Date()) {
     .filter((i) => (daysFrom(i.dueDate, today) ?? -1) >= 0)
     .sort((x, y) => x.dueDate.localeCompare(y.dueDate))
     .slice(0, 3)
-  for (const i of dues) items.push({ kind: 'dues', title: `${i.title} due`, detail: formatMoney(i.amount, i.currency), date: i.dueDate, to: '/loans' })
+  for (const i of dues) items.push({ kind: 'dues', title: `${i.invoiceNo ? `Invoice ${i.invoiceNo}` : i.description || 'Invoice'} due`,detail: formatMoney(i.amount, i.currency), date: i.dueDate, to: '/loans' })
   const returned = home?.invoices?.returned || 0
   if (returned) items.push({ kind: 'invoice', title: `${returned} invoice${returned === 1 ? ' needs' : 's need'} correction`, detail: 'Returned to you for correction', to: '/invoices' })
   if (home?.change_requests?.open) items.push({ kind: 'change_request', title: 'Change Request in Review', detail: `${home.change_requests.open} open`, to: '/update-requests' })

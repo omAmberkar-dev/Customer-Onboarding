@@ -66,11 +66,17 @@ def create_app():
         app.register_blueprint(blueprint)
     errors.register(app)
 
+    # The road to SAP (SAP_CONNECTION_MODE: direct | relay | bridge): an unknown value stops start-up. Bridge mode also opens /bridge/connect,
+    # the WebSocket the SAP Bridge desktop app joins (needs one process: gunicorn.conf.py).
+    from portal.integrations import sap_bridge, sap_transport
+    if sap_transport.assert_connection_mode() == "bridge":
+        sap_bridge.install(app)
+
     @app.before_request
     def storage_switch():
         """SAP_STORAGE=on is the one switch that lets the API touch SAP. Off, everything but /health answers 503 (local testing only)."""
         from portal.integrations import sap_client
-        if request.path == "/health" or request.method == "OPTIONS" or sap_client.storage_enabled():
+        if request.path in ("/health", "/bridge/status") or request.method == "OPTIONS" or sap_client.storage_enabled():
             return None
         return jsonify({"error": "The portal's SAP storage is switched off (SAP_STORAGE).", "code": "storage_off"}), 503
 

@@ -6,10 +6,10 @@ import { Bone, SkeletonRegion } from '../common/Skeleton'
 import { CollateralTable } from './Collateral'
 import FeesCharges from './FeesCharges'
 import PushbackCorrection, { PushbackNotice } from './PushbackCorrection'
-import { Details, Section } from './lasDetails'
-import { getMyLoanApplications, getMyLoans } from '../../api/vendorApi'
+import { Details, Section, Strip } from './lasDetails'
+import { getLoanApplicationHistory, getMyLoanApplications, getMyLoans } from '../../api/vendorApi'
 import { formatLoanDate, formatMoney, formatRate } from '../../utils/loans'
-import { statusOf, isReturnedToCustomer } from '../../utils/loanApplications'
+import { applicationNo, statusOf, isReturnedToCustomer } from '../../utils/loanApplications'
 import { sanctionProductLabel } from '../../utils/productType'
 import { formatServerDate } from '../../utils/serverTime'
 import { useFinance } from '../../utils/finance'
@@ -36,8 +36,22 @@ export default function SanctionDetailsDialog({ applicationId = '', sanctionNo =
   useEffect(() => { load() }, [load])
 
   const { app, sanction, facility } = matchRecord({ ...state, facilities: finance.data?.facilities || [] }, { applicationId, sanctionNo })
+
+  // The application's own steps, from SAP's history (loan_applications.py application_history). A sanction opened from Loans & Drawdown
+  // carries its sanction id, so the matched application's id is the one asked for.
+  const historyId = app?.id || applicationId
+  const [steps, setSteps] = useState([])
+  useEffect(() => {
+    if (!historyId) return undefined
+    let live = true
+    getLoanApplicationHistory(historyId)
+      .then((body) => { if (live) setSteps(body?.steps || []) })
+      .catch(() => { if (live) setSteps([]) })
+    return () => { live = false }
+  }, [historyId])
+
   const no = sanction?.sanctionNo || app?.sanctionNo || sanctionNo
-  const title = no ? `Sanction ${no}` : `Application ${app?.id || applicationId}`
+  const title = no ? `Sanction ${no}` : `Application ${applicationNo(app?.id || applicationId)}`
   const status = app ? statusOf(app).text : sanction?.statusLabel || ''
   const currency = sanction?.currency || app?.currency || 'INR'
   const returned = Boolean(app) && isReturnedToCustomer(app)
@@ -52,7 +66,7 @@ export default function SanctionDetailsDialog({ applicationId = '', sanctionNo =
       title={title}
       subtitle={status || 'Sanction details'}
       initialTab={initialTab}
-      history={found ? (sanction?.stageHistory || []) : undefined}
+      history={found ? (steps.length ? steps : (sanction?.stageHistory || [])) : undefined}
       onClose={onClose}
       footer={<>
         <Button variant="secondary" onClick={onClose}>Close</Button>
@@ -70,6 +84,13 @@ export default function SanctionDetailsDialog({ applicationId = '', sanctionNo =
           <p className="text-sm text-slate-600" role="status">We couldn’t find the details of {no ? `sanction ${no}` : `application ${applicationId}`}. It may have been replaced or closed. Please close this and refresh the page.</p>
         ) : (
           <div className="record-body">
+            {/* LAS's summary strip: the headline figure, then the facility, application and product. */}
+            <Strip entries={[
+              [sanction ? 'Sanctioned limit' : 'Amount applied for', formatMoney(limit, currency), 'lead'],
+              ['Facility No.', sanction?.sanctionNo],
+              ['Application No.', applicationNo(app?.id || sanction?.requestNo)],
+              ['Product', sanctionProductLabel(app?.loanType ?? sanction?.product)],
+            ]} />
             {returned && (
               <Section title="Returned for correction">
                 <PushbackNotice app={app} onCorrect={() => setCorrecting(true)} />
@@ -77,8 +98,10 @@ export default function SanctionDetailsDialog({ applicationId = '', sanctionNo =
               </Section>
             )}
             {!returned && app && pushbackResubmitted(app) && <PushbackNotice app={app} />}
+            {/* LAS's Sanction details beside Loan details: the application and the sanction side by side, one column on a narrow screen. */}
+            <div className="pr-pair">
             <Details title="Application details" entries={[
-              ['Application No.', app?.id || sanction?.requestNo],
+              ['Application No.', applicationNo(app?.id || sanction?.requestNo)],
               ['Loan type', sanctionProductLabel(app?.loanType ?? sanction?.product)],
               ['Amount applied for', app?.requestedAmount != null ? formatMoney(app.requestedAmount, currency) : ''],
               ['Tenure', app?.tenureMonths ? `${app.tenureMonths} month${Number(app.tenureMonths) === 1 ? '' : 's'}` : ''],
@@ -101,6 +124,7 @@ export default function SanctionDetailsDialog({ applicationId = '', sanctionNo =
                 [sanction.status === 'approved' ? 'Approved on' : 'Decided on', sanction.status !== 'under_review' && sanction.decidedOn ? formatLoanDate(sanction.decidedOn) : ''],
               ]} />
             )}
+            </div>
             {facility && (
               <Details title="Facility" entries={[
                 ['Sanctioned', formatMoney(facility.sanctionedAmount, facility.currency)],

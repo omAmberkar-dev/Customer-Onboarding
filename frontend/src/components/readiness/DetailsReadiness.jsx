@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { AlertCircle, AlertTriangle, BadgeCheck, Clock } from 'lucide-react'
 import Button from '../common/Button'
@@ -46,10 +46,12 @@ export function UpdateDetailsDialog({ kind, missing, onClose, onSent }) {
   const waitingToVerify = (asksDematId && !verification.verified && !verification.unavailable) || waitsOnBank
   const full = 'sm:col-span-3' // a field that takes the whole row
   const [busy, setBusy] = useState(false)
+  // A ref, not the state: two submits in one tick (double click, Enter twice) both read busy=false from the state before it re-renders.
+  const sending = useRef(false)
   const [refusal, setRefusal] = useState('')
 
   const send = handleSubmit(async (values) => {
-    if (busy || waitingToVerify) return // one send at a time, however the form is submitted
+    if (sending.current || busy || waitingToVerify) return // one send at a time, however the form is submitted
     setRefusal('')
     clearErrors()
     const { errors: problems, clean } = checkDetails(fields, values)
@@ -58,6 +60,7 @@ export function UpdateDetailsDialog({ kind, missing, onClose, onSent }) {
       first.forEach((key) => setError(key, { type: 'validate', message: problems[key] }))
       return
     }
+    sending.current = true
     setBusy(true)
     try {
       const result = await submitDetailsRequest({ kind, values: clean })
@@ -65,6 +68,8 @@ export function UpdateDetailsDialog({ kind, missing, onClose, onSent }) {
     } catch (err) {
       setRefusal(err?.message || FALLBACK_REFUSAL)
       setBusy(false)
+    } finally {
+      sending.current = false
     }
   })
 

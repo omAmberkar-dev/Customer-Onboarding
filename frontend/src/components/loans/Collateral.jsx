@@ -26,7 +26,7 @@ export function CollateralTable({ items, label = 'Collateral', note = '' }) {
           {rows.map((line, index) => {
             const money = (value) => formatMoney(value, line.currency || 'INR')
             return (
-              <RecordCard key={`${line.lineNo ?? ''}-${index}`} role="listitem" index={index} eyebrow="Security" title={line.security || '—'} note={line.isin}
+              <RecordCard key={`${line.lineNo ?? ''}-${index}`} role="listitem" index={index} eyebrow="Security" title={line.security || ''} note={line.isin}
                 badge={line.pledgeStatus ? <StatusBadge size="xs" data-pledge={line.pledgeStatus} tone={pledgeTone(line.pledgeStatus)}>{line.pledgeStatus}</StatusBadge> : undefined}
                 fields={[{ label: 'Qty', value: formatQuantity(line.quantity), figure: true }, { label: 'Unit value', value: money(line.unitValue), figure: true }, { label: 'Value', value: money(line.value), figure: true }, { label: 'LTV', value: formatPct(line.ltvPct), figure: true }, { label: 'Eligible', value: money(line.maxLoanAmount), figure: true }]} />
             )
@@ -50,7 +50,7 @@ export function CollateralTable({ items, label = 'Collateral', note = '' }) {
             {rows.map((line, index) => (
               <tr key={`${line.lineNo ?? ''}-${index}`} className="border-b border-[#f3f5f8] last:border-0">
                 <td className={TD}>
-                  <span className="break-words">{line.security || '—'}</span>
+                  <span className="break-words">{line.security || ''}</span>
                   {line.isin && <span className="block text-[10px] font-normal text-slate-500">{line.isin}</span>}
                 </td>
                 <td className={`${TD} text-right`}>{formatQuantity(line.quantity)}</td>
@@ -58,7 +58,7 @@ export function CollateralTable({ items, label = 'Collateral', note = '' }) {
                 <td className={`${TD} text-right`}>{formatMoney(line.value, line.currency || 'INR')}</td>
                 <td className={`${TD} text-right`}>{formatPct(line.ltvPct)}</td>
                 <td className={`${TD} text-right`}>{formatMoney(line.maxLoanAmount, line.currency || 'INR')}</td>
-                <td className={TD}>{line.pledgeStatus ? <StatusBadge size="xs" data-pledge={line.pledgeStatus} tone={pledgeTone(line.pledgeStatus)}>{line.pledgeStatus}</StatusBadge> : <span className="text-slate-400">—</span>}</td>
+                <td className={TD}>{line.pledgeStatus ? <StatusBadge size="xs" data-pledge={line.pledgeStatus} tone={pledgeTone(line.pledgeStatus)}>{line.pledgeStatus}</StatusBadge> : null}</td>
               </tr>
             ))}
           </tbody>

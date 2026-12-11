@@ -33,10 +33,10 @@ export default function FeesCharges({ fees, available = true, label = 'Fees & Ch
                     <span className="break-words">{f.description}</span>
                     {f.status === 'pending' && <span className="block text-[10px] font-normal text-amber-700">Pending posting</span>}
                   </td>
-                  <td className={`${TD} whitespace-nowrap font-normal text-slate-600`}>{f.date ? formatLoanDate(f.date) : '—'}</td>
+                  <td className={`${TD} whitespace-nowrap font-normal text-slate-600`}>{f.date ? formatLoanDate(f.date) : ''}</td>
                   <td className={`${TD} whitespace-nowrap text-right tabular-nums`}>{formatMoney(f.amount, f.currency)}</td>
                   <td className={`${TD} whitespace-nowrap text-right tabular-nums ${f.tax ? '' : 'font-normal text-slate-500'}`}>{f.tax ? formatMoney(f.tax.total, f.currency) : 'Not yet charged'}</td>
-                  <td className={`${TD} whitespace-nowrap text-right tabular-nums`}>{f.tax ? formatMoney(f.total, f.currency) : '—'}</td>
+                  <td className={`${TD} whitespace-nowrap text-right tabular-nums`}>{f.tax ? formatMoney(f.total, f.currency) : ''}</td>
                 </tr>
               ))}
             </tbody>

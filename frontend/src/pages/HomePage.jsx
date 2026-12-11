@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowRight, BadgeCheck, Banknote, CalendarClock, Clock3, FileText,
-  Handshake, Landmark, LifeBuoy, Replace, RefreshCw, Scale, Wallet,
+  ArrowRight, BadgeCheck, Banknote, CalendarClock, Clock3, FileText,
+  Handshake, Landmark, LifeBuoy, Replace, RefreshCw, Wallet,
 } from 'lucide-react'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
 import { SkeletonKpis, SkeletonList, SkeletonRegion } from '../components/common/Skeleton'
-import { KpiCard as FinanceKpi, Panel } from '../components/finance/FinanceUi'
+import { Panel } from '../components/finance/FinanceUi'
+import { FinanceStrip, OverviewPanels } from '../components/home/HomeOverview'
 import { currentPhaseOf } from '../utils/loanTracker'
+import { applicationNo } from '../utils/loanApplications'
 import { MonthlyChart, UtilisationChart } from '../components/finance/Charts'
 import { getMyActivity, getMyHome, getMyLasInvoices, getMyLoans } from '../api/vendorApi'
 import useAuth from '../hooks/useAuth'
@@ -16,7 +18,6 @@ import useAutoRefresh from '../hooks/useAutoRefresh'
 import useLiveRefresh from '../hooks/useLiveRefresh'
 import { greetingName } from '../utils/customer'
 import { formatLoanDate, formatMoney } from '../utils/loans'
-import { formatCompactMoney } from '../utils/finance'
 import { instalmentsOf, useFinance } from '../utils/finance'
 import { daysFrom, drawdownTotal, inDays, upcomingItems } from '../utils/home'
 import usePhoneLayout from '../hooks/usePhoneLayout'
@@ -57,18 +58,37 @@ function FinanceOverview({ finance }) {
   if (loading && !data) return <SkeletonRegion label="Loading your loan figures…"><SkeletonKpis /></SkeletonRegion>
   if (error) return <Unavailable what="Your loan figures" onRetry={reload} />
   if (!data?.onboarded) return <p className={`${card} px-3.5 py-3 text-xs text-slate-600`}>Your Loan Account Is Being Set Up. Your Facilities and Figures Will Appear Here Once It Is Ready.</p>
-  const s = data.summary
-  const next = s.nextDue
   const drawdown = drawdownTotal(data.drawdowns)
   return (
-    <section aria-label="Financial Overview" className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
-      <FinanceKpi valueAtBottom to="/loans" label="Total Sanctioned" value={formatCompactMoney(s.sanctioned)} valueTitle={formatMoney(s.sanctioned)} icon={Landmark} />
-      <FinanceKpi valueAtBottom to="/drawdowns" label="Total Drawdown" value={formatCompactMoney(drawdown.amount, drawdown.currency)} valueTitle={formatMoney(drawdown.amount, drawdown.currency)} icon={Banknote} tone="navy" unavailable={!data.available.flows || drawdown.amount === null} />
-      <FinanceKpi valueAtBottom to="/repayments" label="Total Outstanding" value={formatCompactMoney(s.outstanding)} valueTitle={formatMoney(s.outstanding)} icon={Scale} tone="amber" unavailable={s.outstanding === null} />
-      <FinanceKpi valueAtBottom to="/loans" label="Available Limit" value={formatCompactMoney(s.available)} valueTitle={formatMoney(s.available)} icon={Wallet} tone="green" />
-      <FinanceKpi valueAtBottom to="/repayments" label="Upcoming Payment" value={next ? formatMoney(next.total) : '—'} icon={CalendarClock} unavailable={next === null} />
-      <FinanceKpi valueAtBottom to="/repayments" label="Overdue Amount" value={formatMoney(s.overdue)} icon={AlertTriangle} tone={s.overdue ? 'red' : 'green'} unavailable={s.overdue === null} />
-    </section>
+    <>
+      {/* The moving KPIs appear once a sanction is approved: LAS creates the facility then, so there is nothing to show before. */}
+      {(data.facilities || []).length > 0 && (
+        <section aria-label="Financial Overview" className="min-w-0 overflow-hidden">
+          <FinanceStrip finance={data} drawn={drawdown.amount} />
+        </section>
+      )}
+      <OverviewPanels finance={data} />
+    </>
+  )
+}
+
+// The three things a customer comes to the Dashboard to do: compact pill buttons beside the headline.
+const QUICK_ACTIONS = [
+  { to: '/loans?apply=1', icon: Landmark, title: 'Apply for loan' },
+  { to: '/refunds', icon: Banknote, title: 'Request refund' },
+  { to: '/invoices', icon: FileText, title: 'View invoices' },
+]
+
+function QuickActions() {
+  return (
+    <nav aria-label="Quick actions" className="flex flex-wrap gap-2">
+      {QUICK_ACTIONS.map(({ to, icon: Icon, title }) => (
+        <Link key={to} to={to} style={{ textDecoration: 'none' }} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#c9d9ec] bg-white px-3.5 text-[12.5px] font-bold text-brand-700 transition hover:border-brand-600 hover:bg-brand-50">
+          <Icon size={15} aria-hidden="true" />
+          {title}
+        </Link>
+      ))}
+    </nav>
   )
 }
 
@@ -142,7 +162,7 @@ function RecentActivity({ finance }) {
                   return (
                     <article role="listitem" key={`${e.at}-${e.title}-${index}`} style={{ '--card-index': index }} className="mobile-record-card rounded-lg border border-[#edf2f7] bg-[#f8fafd] px-3 py-2">
                       <div className="flex items-start gap-2"><span className={`grid size-7 shrink-0 place-items-center rounded-md ${c.tone}`}><c.icon size={14} aria-hidden="true" /></span><div className="min-w-0 flex-1"><p className="font-bold text-navy-900">{e.title}</p><p className="mt-0.5 text-[11px] text-slate-500">{dateTime(e.at)}</p></div><span className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${c.tone}`}>{c.label}</span></div>
-                      {e.reference && <p className="mt-2 border-t border-[#edf2f7] pt-1.5 text-[11px] text-slate-600"><span className="font-semibold text-slate-500">Reference:</span> {e.reference}</p>}
+                      {e.reference && <p className="mt-2 border-t border-[#edf2f7] pt-1.5 text-[11px] text-slate-600"><span className="font-semibold text-slate-500">Reference:</span> {applicationNo(e.reference)}</p>}
                     </article>
                   )
                 })}
@@ -159,7 +179,7 @@ function RecentActivity({ finance }) {
                           <td className="whitespace-nowrap py-1.5 pr-3 text-slate-600"><span className="flex items-center gap-2"><span className={`grid size-6 place-items-center rounded-md ${c.tone}`}><c.icon size={13} aria-hidden="true" /></span>{dateTime(e.at)}</span></td>
                           <td className="py-1.5 pr-3 font-semibold text-navy-900">{e.title}</td>
                           <td className="py-1.5 pr-3"><span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-bold ${c.tone}`}>{c.label}</span></td>
-                          <td className="py-1.5 font-medium text-slate-700">{e.reference || '—'}</td>
+                          <td className="py-1.5 font-medium text-slate-700">{applicationNo(e.reference) || '—'}</td>
                         </tr>
                       )
                     })}
@@ -227,7 +247,7 @@ function ApplicationsTable({ journey }) {
           <tbody>
             {rows.map((s) => (
               <tr key={s.id} className="border-t border-[#edf2f7]">
-                <td className="py-2 pr-3 font-semibold text-brand-700">{s.requestNo}</td>
+                <td className="py-2 pr-3 font-semibold text-brand-700">{applicationNo(s.requestNo)}</td>
                 <td className="py-2 pr-3">{s.sanctionNo || '—'}</td>
                 <td className="py-2 pr-3"><span className="inline-flex rounded-full border border-[#b7d4f5] bg-[#e8f1fc] px-2 py-0.5 text-[11px] font-semibold text-brand-700">{currentPhaseOf(journey, s.id)?.title || '—'}</span></td>
                 <td className="py-2 pr-3">{s.appliedOn ? formatLoanDate(s.appliedOn) : '—'}</td>
@@ -255,21 +275,19 @@ export default function HomePage() {
 
   return (
     <AppShell breadcrumb="Dashboard" heading={false}>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#dce5ef] pb-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 pb-4">
         <div className="min-w-0 px-3.5  ">
           <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-brand-700">Welcome back</p>
           <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-navy-950">Hello, {greetingName(profile, user)}!</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/loans" className="button">Apply for a loan</Link>
-          <Link to="/refunds" className="button secondary">Request refund</Link>
-          <Link to="/invoices" className="button secondary">View invoices</Link>
-        </div>
+        {/* The quick actions sit on the right of the greeting: a bordered box with a transparent background, shown once the loan figures load. */}
+        {finance.data?.onboarded && (
+          <div className="mr-3.5 rounded-[10px] bg-transparent px-3 py-2">
+            <QuickActions />
+          </div>
+        )}
       </div>
       <PageContainer className="grid gap-3 pb-4">
-        <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_400px]">
-        </div>
-
         <FinanceOverview finance={finance} />
 
         {home.error && <Unavailable what="Your summary" onRetry={home.reload} />}

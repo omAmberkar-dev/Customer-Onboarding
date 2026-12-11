@@ -17,6 +17,8 @@ import './styles/las/layout.css'
 import './styles/las/pages.css'
 import './styles/las/tableLayouts.css'
 import './styles/las/uniform.css'
+// LAS's restyled record pop-ups (summary strip, side-by-side sections). Loaded after uniform.css so it wins, as in LAS.
+import './styles/las/modalDetails.css'
 import './styles/las/skeleton.css'
 import './styles/las/motion.css'
 import './styles/theme.css'

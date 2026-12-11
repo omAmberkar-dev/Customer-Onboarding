@@ -35,8 +35,9 @@ describe('Sanction details pop-up', () => {
     await open({ applicationId: '9990-1' })
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: 'Sanction 100146' })).toBeTruthy()
-    // No summary strip above the sections; the sanction's limit (what LAS processed) is in the Sanction section, not the amount applied for.
-    expect(dialog.querySelector('.detail-strip')).toBeNull()
+    // LAS's summary strip leads with the sanction's limit (what LAS processed), not the amount applied for; the Sanction section keeps the limit too.
+    expect(dialog.querySelector('.detail-strip')).not.toBeNull()
+    expect(dialog.querySelector('.detail-strip .lead')?.textContent).toContain('1,90,220')
     expect(within(dialog).getByText('Limit').closest('div').textContent).toContain('₹1,90,220.00')
     // The sanction's Product Type is LAS.
     expect(within(dialog).getAllByText('LAS').length).toBeGreaterThan(0)

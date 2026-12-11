@@ -103,7 +103,6 @@ function portalDrawdownFields(fields, { sanction: p, data } = {}) {
     proposalId: { value: p?.id || '', label: () => unpadded(p?.sanctionNo) || p?.id || '' },
   }
   const calcLabel = CALC_METHODS.find((o) => o.value === String(p?.interestCalc ?? ''))?.label || ''
-  const endDate = p?.drawdownEndDate || endDateFor(p?.startDate, p?.endDate)
   return fields.filter((f) => f.name !== 'productId').map((f) => {
     if (fixed[f.name]) {
       const { value, label } = fixed[f.name]
@@ -140,9 +139,10 @@ function portalDrawdownFields(fields, { sanction: p, data } = {}) {
         type: undefined,
         size: 'md',
         check: undefined,
-        compute: () => endDate || null,
+        // Follows the drawdown's own Start date as the customer picks it (compute gets the form's values): 36 months on, capped at the sanction's end.
+        compute: (v) => endDateFor(v.startDate, p?.endDate) || null,
         format: (d) => date(d),
-        tip: `${DRAWDOWN_TENOR_MONTHS} months from the sanction's start date${p?.startDate ? ` (${date(p.startDate)})` : ''}, or the sanction's end date if that is earlier. It cannot be edited.`,
+        tip: `${DRAWDOWN_TENOR_MONTHS} months from the drawdown's start date, or the sanction's end date if that is earlier. It updates when the start date changes and cannot be edited.`,
       }
     return f
   })
@@ -337,7 +337,9 @@ export function LasForm({ kind, sanctionId = '', drawdown = null, onSaved, onClo
       let result
       if (modal.action === 'proposalCreate') result = (await submitLasSanction(body))?.application
       // SAP's product type follows the product picked (the form's own 23A is only its starting value).
-      const drawdownBody = { ...body, sanctionId: body.proposalId, productType: drawdownProductTypeOf(body.drawdownProduct) }
+      // The sanction the form was opened on, when the form's own sanction value came through empty (it must never reach SAP blank).
+      const sanctionId = body.proposalId || drawdownCtx.current?.sanction?.id || ''
+      const drawdownBody = { ...body, sanctionId, productType: drawdownProductTypeOf(body.drawdownProduct) }
       if (drawdown?.id) result = (await resubmitDrawdown(drawdown.id, drawdownBody))?.drawdown
       else result = (await submitDrawdown(drawdownBody))?.drawdown
       saving.current = false

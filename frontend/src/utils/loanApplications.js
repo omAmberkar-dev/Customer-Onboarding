@@ -13,7 +13,10 @@ export const LAS_STATUS = {
 }
 // Pushback to Customer: LAS's maker or checker returned the application to the customer (SAP's status stays 01); LAS sends `pushback`
 // { status, round, returnedAt, remarks, items: [{ field_key, label, remark }] } with the application.
-export const PUSHBACK_RETURNED = 'Returned to Customer'
+// The application number as the customer sees it: SAP's id is "<company code>-<number>" ("9990-10000298"); only the number is shown. The id
+// itself stays as it is for links and requests.
+export const applicationNo = (id) => String(id ?? '').replace(/^\d{4}[-/]/, '')
+export const PUSHBACK_RETURNED ='Returned to Customer'
 export const PUSHBACK_RESUBMITTED = 'Resubmitted by Customer'
 export const pushbackOf = (app) => (app?.pushback && typeof app.pushback === 'object' ? app.pushback : null)
 export const isReturnedToCustomer = (app) => pushbackOf(app)?.status === PUSHBACK_RETURNED

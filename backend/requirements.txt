@@ -6,3 +6,4 @@ reportlab==5.0.1
 pillow==13.0.0
 gunicorn==23.0.0; platform_system != "Windows"
 pypdf>=4.0,<6
+flask-sock==0.7.0

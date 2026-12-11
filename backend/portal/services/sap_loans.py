@@ -340,6 +340,8 @@ def drawdown_item(row):
         "statusText": STATUS_TEXT.get(status, ""), "stage": row.get("PortalStage") or None, "round": row.get("PortalRound"),
         "amount": _num(row.get("DrawdownAmount")), "currency": row.get("Currency") or "INR", "startDate": row.get("StartDate"),
         "endDate": row.get("EndDate"), "interestRate": row.get("InterestRate"), "returnRemark": row.get("Remark") or None,
+        # SAP's drawdown product type (23A Term Loan, 23E Credit Line, 23F Tranche): the one the customer chose on the request.
+        "productType": row.get("ProductType") or None,
         "etag": row.get("@odata.etag"),
     }
 

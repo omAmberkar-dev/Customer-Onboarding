@@ -5,6 +5,7 @@ import { currentPhaseOf, sameSanction, trackerOf } from '../../utils/loanTracker
 import { formatLoanDate, formatMoney } from '../../utils/loans'
 import RecordCard from '../common/RecordCard'
 import usePhoneLayout from '../../hooks/usePhoneLayout'
+import { applicationNo } from '../../utils/loanApplications'
 
 const card = 'rounded-[10px] border border-[#dce5ef] bg-white shadow-[0_1px_3px_rgb(16_42_76/0.04)]'
 const PHASE_ICON = { origination: Users, sanction: ShieldCheck, disbursement: WalletCards, servicing: HandCoins }
@@ -92,7 +93,7 @@ function Register({ journey, focus, onFocus }) {
             const draws = journey.drawdowns.filter((d) => sameSanction(s.sanctionNo, d.sanctionNo)).length
             return (
               <RecordCard key={s.id} role="listitem" index={index} eyebrow="Request no."
-                title={<button type="button" onClick={() => onFocus(selected ? 'all' : s.id)} aria-pressed={selected} className={`inline-flex min-h-10 items-center gap-1 rounded-lg text-left font-extrabold text-brand-700 ${selected ? 'underline' : ''}`}>{s.requestNo || s.id} <span className="sr-only">{selected ? '(shown in the tracker, choose to show all)' : '(show in the tracker)'}</span></button>}
+                title={<button type="button" onClick={() => onFocus(selected ? 'all' : s.id)} aria-pressed={selected} className={`inline-flex min-h-10 items-center gap-1 rounded-lg text-left font-extrabold text-brand-700 ${selected ? 'underline' : ''}`}>{applicationNo(s.requestNo || s.id)} <span className="sr-only">{selected ? '(shown in the tracker, choose to show all)' : '(show in the tracker)'}</span></button>}
                 badge={<span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${LOOK[phase.state].badge}`}>{phase.title}{phase.state === 'stopped' ? ' · not approved' : ''}</span>}
                 fields={[{ label: 'Sanction no.', value: s.sanctionNo }, { label: 'Product', value: s.product }, { label: 'Limit', value: formatMoney(s.limit, s.currency), figure: true }, { label: 'Applied on', value: formatLoanDate(s.appliedOn) }, { label: 'Drawdowns', value: draws }]} />
             )
@@ -115,7 +116,7 @@ function Register({ journey, focus, onFocus }) {
                 <tr key={s.id} className={`border-b border-[#eef3f8] last:border-0 ${selected ? 'bg-brand-50/60' : ''}`}>
                   <td className="py-1 pr-3">
                     <button type="button" onClick={() => onFocus(selected ? 'all' : s.id)} aria-pressed={selected} className="inline-flex min-h-8 items-center gap-1 font-bold text-brand-700 hover:underline">
-                      {s.requestNo || s.id} <span className="sr-only">{selected ? '(shown in the tracker, choose to show all)' : '(show in the tracker)'}</span>
+                      {applicationNo(s.requestNo || s.id)} <span className="sr-only">{selected ? '(shown in the tracker, choose to show all)' : '(show in the tracker)'}</span>
                     </button>
                   </td>
                   <td className="py-1.5 pr-3 text-slate-700">{s.sanctionNo || '—'}</td>
@@ -152,7 +153,7 @@ export default function LoanTracker({ journey, phaseIds, title = 'From Applicati
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-[11px] font-bold text-brand-700"><GitBranch size={13} aria-hidden="true" /> {kicker}</p>
           <h2 id="tracker-title" className="mt-0.5 flex items-center text-lg font-extrabold text-navy-950">{title}<InfoTip>Updated each time you open this page or press Refresh. Disbursed is the amount paid out to you; repayments are not deducted from it.</InfoTip></h2>
-          {chosen && <p className="mt-0.5 text-[12.5px] text-slate-600">{`Sanction Request No. ${chosen.requestNo}${chosen.sanctionNo ? ` · Sanction No. ${chosen.sanctionNo}` : ''}`}</p>}
+          {chosen && <p className="mt-0.5 text-[12.5px] text-slate-600">{`Sanction Request No. ${applicationNo(chosen.requestNo)}${chosen.sanctionNo ? ` · Sanction No. ${chosen.sanctionNo}` : ''}`}</p>}
         </div>
         <Totals totals={tracker.totals} />
       </section>
@@ -162,7 +163,7 @@ export default function LoanTracker({ journey, phaseIds, title = 'From Applicati
           <button type="button" className={chip(focus === 'all')} aria-pressed={focus === 'all'} onClick={() => setFocus('all')}>All Applications <b>{journey.sanctions.length}</b></button>
           {journey.sanctions.map((s) => (
             <button key={s.id} type="button" className={chip(focus === s.id)} aria-pressed={focus === s.id} onClick={() => setFocus(s.id)}>
-              Request {s.requestNo}{s.sanctionNo ? ` · Sanction ${s.sanctionNo}` : ''}
+              Request {applicationNo(s.requestNo)}{s.sanctionNo ? ` · Sanction ${s.sanctionNo}` : ''}
             </button>
           ))}
         </div>

@@ -197,6 +197,57 @@ describe('My loan applications', () => {
   })
 })
 
+describe('Status tabs, as LAS’s Applications & Sanctions screen has them', () => {
+  const IN_AGREEMENT = { ...APP, id: '1000-60', stage: '10' }
+  const RETURNED_TO_CUSTOMER = { ...APP, id: '1000-61', pushback: { status: 'Returned to Customer', round: 1, remarks: 'Fix the quantity', items: [] } }
+  const tab = (name) => screen.getByRole('tab', { name: new RegExp(`^${name}`) })
+  const countOf = (name) => tab(name).querySelector('span').textContent
+  const choose = async (name) => { await act(async () => { fireEvent.click(tab(name)) }) }
+  beforeEach(() => {
+    api.getMyLoanApplications.mockResolvedValue({ applications: [APP, APPROVED, REJECTED, REVERSED, IN_AGREEMENT, RETURNED_TO_CUSTOMER], lasUnavailable: false })
+  })
+
+  it('counts each tab, opens on All, and lists only that status when one is chosen', async () => {
+    await renderSection()
+    expect(tab('All').getAttribute('aria-selected')).toBe('true')
+    expect(['All', 'Approved', 'Pending', 'Reversed', 'Rejected', 'Agreement & Pledging'].map(countOf)).toEqual(['6', '1', '1', '2', '1', '1'])
+    expect(card('1000-55')).toBeTruthy()
+    await choose('Approved')
+    expect(card('1000-54')).toBeTruthy()
+    expect(card('1000-55')).toBeNull()
+    await choose('Rejected')
+    expect(card('1000-53')).toBeTruthy()
+    expect(card('1000-54')).toBeNull()
+  })
+
+  it('puts LAS’s status 04 and an application returned to the customer under Reversed, and an agreement-stage one under Agreement & Pledging, not Pending', async () => {
+    await renderSection()
+    await choose('Reversed')
+    expect(card('1000-52')).toBeTruthy()
+    expect(card('1000-61')).toBeTruthy()
+    expect(card('1000-55')).toBeNull()
+    await choose('Agreement & Pledging')
+    expect(card('1000-60')).toBeTruthy()
+    await choose('Pending')
+    expect(card('1000-55')).toBeTruthy()
+    expect(card('1000-60')).toBeNull()
+  })
+
+  it('shows the Agreement & Pledging tab only once an application is in that stage, and keeps Apply beside the tabs', async () => {
+    api.getMyLoanApplications.mockResolvedValue({ applications: [APP, APPROVED], lasUnavailable: false })
+    await renderSection()
+    expect(screen.queryByRole('tab', { name: /Agreement & Pledging/ })).toBeNull()
+    expect(applyButton().disabled).toBe(false)
+  })
+
+  it('says so when a tab has no applications', async () => {
+    api.getMyLoanApplications.mockResolvedValue({ applications: [APP], lasUnavailable: false })
+    await renderSection()
+    await choose('Rejected')
+    expect(screen.getByText(/No Rejected Applications/)).toBeTruthy()
+  })
+})
+
 describe('What the LAS maker set', () => {
   const MAKER_LINE = {
     lineNo: 1, security: 'Infosys', securityClass: 'Equity', isin: 'INE009A01021', quantity: 200, unitValue: 1500, value: 300000,

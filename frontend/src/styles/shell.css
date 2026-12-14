@@ -515,25 +515,57 @@
   outline-offset: 1px;
 }
 
-/* ── Page header (DSA's page-title) ────────────────────────────────────── */
+/* ── Page header (LAS's page heading as a card, in the portal's own type) ─────────────────────────────
+   A slim card: a blue rule and a soft wash at the left, the page's icon in a blue tile, the eyebrow, title and one line on the
+   page, the page's actions, and the page's spot illustration at the right (it overhangs the padding, so the picture does not
+   make the card taller). The screen's top and bottom padding is kept small so the page's content starts high. */
 .shell-content {
-  padding-top: clamp(14px, 2.2vw, 24px);
-  padding-bottom: 12px;
+  padding-top: clamp(8px, 1.2vw, 12px);
+  padding-bottom: 8px;
 }
 .shell-page-title {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px 18px;
-  margin-bottom: 18px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid #dce5ef;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+  padding: 9px 16px 9px 20px;
+  border: 1px solid var(--shell-line);
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--shell-tint) 0%, var(--surface, #fff) 42%);
+  box-shadow: 0 1px 3px rgb(16 42 76 / 0.04);
+  overflow: hidden;
   animation: shell-rise 0.36s cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+.shell-page-title::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--shell-primary);
+}
+.shell-page-icon {
+  display: grid;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--shell-primary);
+  color: #fff;
+  box-shadow: 0 4px 10px -4px var(--shell-primary);
+}
+.shell-page-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.shell-page-text {
+  flex: 1 1 260px;
 }
 .shell-eyebrow {
   display: block;
-  margin-bottom: 4px;
+  margin-bottom: 1px;
   color: var(--shell-primary);
   font-size: 10.5px;
   font-weight: 800;
@@ -541,25 +573,30 @@
   text-transform: uppercase;
 }
 .shell-page-title h1 {
-  margin: 2px 0 0;
+  margin: 0;
   color: var(--shell-head);
-  font-size: 26px;
+  font-size: 22px;
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   line-height: 1.2;
 }
 .shell-page-title p {
   max-width: 720px;
-  margin: 6px 0 0;
+  margin: 2px 0 0;
   color: var(--shell-muted);
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: 12.5px;
+  line-height: 1.45;
 }
 .shell-page-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+.shell-page-art {
+  align-self: center;
+  margin: -12px 0 -12px 2px;
+  line-height: 0;
 }
 @keyframes shell-rise {
   from {
@@ -624,8 +661,10 @@
     padding: 3px;
   }
   .shell-page-title {
-    flex-direction: column;
-    align-items: flex-start;
+    padding: 8px 12px 8px 16px;
+  }
+  .shell-page-art {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

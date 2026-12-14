@@ -85,6 +85,7 @@ const pick = async (labelText, option) => {
 const dialog = () => screen.getByRole('dialog')
 const sanctionTable = () => screen.getByRole('table', { name: 'Your Sanctions' })
 const sanctionRow = (no) => within(sanctionTable()).getByText(no, { selector: 'td button' }).closest('tr')
+const openList = () => click(screen.getByRole('tab', { name: 'List Of Drawdowns' }))
 const ddTable = () => screen.getByRole('table', { name: 'Drawdown Requests' })
 const ddRow = (id) => within(ddTable()).getByText(id, { selector: 'td button' }).closest('tr')
 // LAS's form, with its fields filled as a customer asks for a Credit Line – Regular drawdown of 25 lakh.
@@ -129,6 +130,7 @@ describe('Loans & Drawdown (/drawdowns)', () => {
 
   it('lists drawdowns with status pills, stage hints, remarks and source tags', async () => {
     await renderPage()
+    await openList()
     const pill = (id) => ddRow(id).querySelector('[data-status]')
     expect([pill('REQ-7').textContent, pill('REQ-8').textContent, pill('REQ-5').textContent, pill('REQ-4').textContent])
       .toEqual(['Pending', 'Returned for Correction', 'Rejected', 'Approved'])
@@ -257,6 +259,7 @@ describe('Loans & Drawdown (/drawdowns)', () => {
   it('corrects a returned request and resubmits the same one (PUT), pre-filled from its terms', async () => {
     api.resubmitDrawdown.mockResolvedValue({ drawdown: { ...RETURNED, status: '01', round: 2 } })
     await renderPage()
+    await openList()
     await click(within(ddRow('REQ-8')).getByRole('button', { name: /Correct and resubmit drawdown request REQ-8/ }))
     const form = dialog()
     expect(within(form).getByRole('heading', { name: 'Correct & resubmit drawdown' })).toBeTruthy()
@@ -282,6 +285,7 @@ describe('Loans & Drawdown (/drawdowns)', () => {
 
   it('opens a drawdown’s Details, and its History tab, from its row', async () => {
     await renderPage()
+    await openList()
     await click(within(ddRow('REQ-7')).getByRole('button', { name: 'Open details of drawdown request REQ-7' }))
     expect(dialog().getAttribute('aria-label')).toBe('Drawdown request REQ-7')
     expect(within(dialog()).getByText('Request No.')).toBeTruthy()
@@ -289,6 +293,55 @@ describe('Loans & Drawdown (/drawdowns)', () => {
     expect(within(dialog()).getByText('No changes recorded yet.')).toBeTruthy()
     await click(within(dialog()).getByRole('button', { name: 'Close dialog' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('Drawdown Workbench and List Of Drawdowns tabs', () => {
+  it('opens on the Drawdown Workbench with LAS’s four totals, and switches to the List Of Drawdowns', async () => {
+    await renderPage()
+    expect(screen.getByRole('tab', { name: 'Drawdown Workbench' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByText('Total Facilities').nextElementSibling.textContent).toBe('2')
+    expect(screen.getByText('Total Limit (INR)').nextElementSibling.textContent).toBe('70,00,000')
+    expect(screen.getByText('Utilised (INR)').nextElementSibling.textContent).toBe('30,00,000')
+    expect(screen.getByText('Available (INR)').nextElementSibling.textContent).toBe('40,00,000')
+    expect(screen.queryByRole('table', { name: 'Drawdown Requests' })).toBeNull()
+    await openList()
+    expect(screen.getByRole('tab', { name: 'List Of Drawdowns' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.queryByRole('table', { name: 'Your Sanctions' })).toBeNull()
+    expect(ddTable()).toBeTruthy()
+  })
+
+  it('filters the facility records by search, counts them, and resets', async () => {
+    await renderPage()
+    expect(screen.getByText('2 Records')).toBeTruthy()
+    await act(async () => { fireEvent.change(screen.getByPlaceholderText('Facility No'), { target: { value: '100422' } }) })
+    expect(screen.getByText('1 Record')).toBeTruthy()
+    expect(within(sanctionTable()).queryByText('100411', { selector: 'td button' })).toBeNull()
+    await click(screen.getByRole('button', { name: 'Reset' }))
+    expect(screen.getByText('2 Records')).toBeTruthy()
+    await act(async () => { fireEvent.change(screen.getByPlaceholderText('Facility No'), { target: { value: '100411' } }) })
+    expect(screen.getByText('1 Record')).toBeTruthy()
+  })
+
+  it('shows LAS’s summary line under the grid for the rows on screen, and the cards with zeros when there is nothing', async () => {
+    await renderPage()
+    expect(screen.getByText(/Available total \(INR\):/).textContent).toBe('Available total (INR): 40,00,000 | Utilisation (INR): 43%')
+    await act(async () => { fireEvent.change(screen.getByPlaceholderText('Facility No'), { target: { value: '100411' } }) })
+    expect(screen.getByText(/Available total \(INR\):/).textContent).toBe('Available total (INR): 40,00,000 | Utilisation (INR): 20%')
+    cleanup()
+    api.getDrawdownOptions.mockResolvedValue({ sanctions: [], choices: {}, defaults: {}, fields: [], lasUnavailable: true })
+    api.getMyDrawdowns.mockResolvedValue({ drawdowns: [], lasUnavailable: true })
+    await renderPage()
+    expect(screen.getByText('Total Facilities').nextElementSibling.textContent).toBe('0')
+    expect(screen.getByText('Available (INR)').nextElementSibling.textContent).toBe('0')
+    expect(screen.getByText(/can’t be shown right now/)).toBeTruthy()
+  })
+
+  it('opens the List Of Drawdowns for a notification’s drawdown (?request=)', async () => {
+    sessionStorage.setItem('vendor-onboarding-auth', JSON.stringify({ email: 'n@x.test', vendor_id: 84, token: 't' }))
+    await act(async () => { render(<MemoryRouter initialEntries={['/drawdowns?request=REQ-7']}><AppRoutes /></MemoryRouter>) })
+    expect(screen.getByRole('tab', { name: 'List Of Drawdowns' }).getAttribute('aria-selected')).toBe('true')
+    expect(ddRow('REQ-7')).toBeTruthy()
   })
 })
 
@@ -331,9 +384,10 @@ describe('Request a drawdown and the Bank details LAS holds', () => {
     expect(requestButton().getAttribute('aria-describedby')).toBe(notice.id)
     expect(within(notice).getByText(/Account No and IFSC/)).toBeTruthy()
     expect(within(notice).getByRole('button', { name: 'Update Your Bank Details' }).disabled).toBe(false)
-    expect(within(ddRow('REQ-8')).getByRole('button', { name: /Correct and resubmit drawdown request REQ-8/ }).disabled).toBe(true)
     await click(requestButton())
     expect(screen.queryByRole('dialog')).toBeNull()
+    await openList()
+    expect(within(ddRow('REQ-8')).getByRole('button', { name: /Correct and resubmit drawdown request REQ-8/ }).disabled).toBe(true)
   })
 
   it('says Sent to LAS and keeps the buttons off while the request is with LAS', async () => {

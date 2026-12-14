@@ -47,7 +47,7 @@ function EmptyState({ active, stage }) {
 // four-phase tracker, then the Sanctions / Drawdowns / Invoices columns.
 function LoansSkeleton() {
   return (
-    <SkeletonRegion label="Loading your loans…" className="grid gap-5">
+    <SkeletonRegion label="Loading your loans…" className="grid gap-3">
       <Bone className="-mb-3 h-3 w-56" />
       <SkeletonKpis />
       <SkeletonTable rows={2} cols={5} />
@@ -55,7 +55,7 @@ function LoansSkeleton() {
       <div className="flex flex-wrap items-center gap-2" aria-hidden="true">
         {[0, 1, 2, 3].map((i) => <Bone key={i} className="h-8 w-36 rounded-full" />)}
       </div>
-      <div className="grid gap-5 xl:grid-cols-3">
+      <div className="grid gap-3 xl:grid-cols-3">
         {[0, 1, 2].map((i) => (
           <div key={i} className="grid gap-3">
             <Bone className="h-4 w-28" />
@@ -123,13 +123,13 @@ export default function MyLoansPage() {
           ) : !journey?.onboarded ? (
             <EmptyState active={active} stage={stage} />
           ) : (
-            <div className="grid gap-5">
+            <div className="grid gap-3">
               <LifecycleTrack label="Application to Sanction" stages={SANCTION_STAGES} racers={sanctionRacers(journey)} empty="No application yet." />
               <div id="loans-collateral" className="rounded-[10px]"><CollateralHealth journey={journey} /></div>
               {/* Applications the customer starts here (loan_applications.py); the backend accepts them from active customers. */}
               {active && <LoanApplications sanctions={journey.sanctions} onViewDocument={setViewing} openApplyOnLoad={applyRequested} />}
 
-              <div className="grid min-w-0 gap-5">
+              <div className="grid min-w-0 gap-3">
                 {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 xl:col-span-3">{error}</p>}
               </div>
             </div>

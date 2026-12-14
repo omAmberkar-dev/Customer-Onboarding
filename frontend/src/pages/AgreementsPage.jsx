@@ -141,7 +141,7 @@ export default function AgreementsPage() {
 
   return (
     <AppShell breadcrumb="Agreements" actions={<Button variant="secondary" className={SMALL_BUTTON} onClick={load} disabled={state.status === 'loading'}><RefreshCw size={15} /> Refresh</Button>}>
-      <PageContainer className="flex flex-col gap-4 pb-4">
+      <PageContainer className="flex flex-col gap-3 pb-4">
 
         {state.status === 'loading' && <SkeletonRegion label="Loading your agreements…"><SkeletonList rows={3} /></SkeletonRegion>}
         {state.status === 'error' && (

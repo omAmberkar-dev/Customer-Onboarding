@@ -23,6 +23,27 @@ export const isReturnedToCustomer = (app) => pushbackOf(app)?.status === PUSHBAC
 
 export const statusOf = (app) => (isReturnedToCustomer(app) ? { text: 'Returned for Correction', tone: 'returned' }
   : pushbackOf(app)?.status === PUSHBACK_RESUBMITTED ? { text: 'Resubmitted to LAS', tone: 'pending' } : statusOfLas(app))
+// The status tabs LAS's Applications & Sanctions screen has (its STATUS_TABS, then Agreement & Pledging). Each application is in exactly one
+// of Approved, Pending, Reversed, Rejected or Agreement & Pledging; All lists every one.
+//   Rejected (03), Approved (02);
+//   Reversed: LAS's status 04 (back with LAS's maker), and an application LAS returned to the customer to correct (status stays 01);
+//   Agreement & Pledging: checker-approved but not yet a facility, the agreement offered (SancStage 10) or signed (20) and the security pledge to follow;
+//   Pending: everything else still with LAS's maker or checker (including one the customer has resubmitted).
+export const APPLICATION_TABS = [
+  ['all', 'All'], ['approved', 'Approved'], ['pending', 'Pending'], ['reversed', 'Reversed'], ['rejected', 'Rejected'], ['agreement', 'Agreement & Pledging'],
+]
+export const AGREEMENT_STAGES = ['10', '20']
+export function tabOf(app) {
+  const status = String(app?.status ?? '').trim()
+  if (status === '03') return 'rejected'
+  if (status === '04' || isReturnedToCustomer(app)) return 'reversed'
+  if (status === '02') return 'approved'
+  if (AGREEMENT_STAGES.includes(String(app?.stage ?? '').trim())) return 'agreement'
+  return 'pending'
+}
+export const inTab = (app, tab) => tab === 'all' || tabOf(app) === tab
+export const tabCounts = (apps) => Object.fromEntries(APPLICATION_TABS.map(([key]) => [key, apps.filter((a) => inTab(a, key)).length]))
+
 const statusOfLas = (app) => LAS_STATUS[app?.status] || { text: app?.statusText || app?.statusLabel || 'Pending', tone: LAS_STATUS['01'].tone }
 
 

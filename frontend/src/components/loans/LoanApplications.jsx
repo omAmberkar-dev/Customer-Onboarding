@@ -9,7 +9,7 @@ import { SkeletonRegion, Bone } from '../common/Skeleton'
 import { LasForm } from '../../las/LasForms'
 import { getMyLoanApplications } from '../../api/vendorApi'
 import { useFinance } from '../../utils/finance'
-import { applicationNo, isReturnedToCustomer, pushbackOf, statusOf } from '../../utils/loanApplications'
+import { APPLICATION_TABS, applicationNo, inTab, isReturnedToCustomer, pushbackOf, statusOf, tabCounts } from '../../utils/loanApplications'
 import { DOCUMENTS, formatMoney, formatRate } from '../../utils/loans'
 import { formatServerDate } from '../../utils/serverTime'
 import { loanTypeText } from '../../utils/collateral'
@@ -253,6 +253,7 @@ export default function LoanApplications({ sanctions = [], onViewDocument, openA
   // Opened from the Dashboard's Apply for a loan: the form is opened once the list can take an application (see canApply below).
   const [applyPending, setApplyPending] = useState(openApplyOnLoad)
   const [detailsOf, setDetailsOf] = useState(null) // { id, tab }: the application whose sanction details are open, on Details or History
+  const [tab, setTab] = useState('all') // the status tab (LAS's Applications & Sanctions tabs)
   const readiness = useReadiness()
   const finance = useFinance()
   // LAS must hold the Demat details before a loan application (the Bank details do not matter here).
@@ -273,6 +274,10 @@ export default function LoanApplications({ sanctions = [], onViewDocument, openA
   const facilities = finance.data?.onboarded ? finance.data.facilities || [] : []
   const drawdowns = finance.data?.drawdowns || []
   const items = (data?.items || []).map((app) => ({ ...app, sanction: sanctionFor(app, sanctions), facility: facilityFor(app, facilities, drawdowns) }))
+  const counts = tabCounts(items)
+  // The Agreement & Pledging tab appears once an application is in that stage, as in LAS (and stays while it is the open tab).
+  const tabs = APPLICATION_TABS.filter(([key]) => key !== 'agreement' || counts.agreement > 0 || tab === 'agreement')
+  const inView = items.filter((app) => inTab(app, tab))
   // A new application is allowed while another is Pending or being corrected (human, 2026-11-26). Off only while LAS can't be
   // read. If LAS itself still refuses (409), the form says so and the list is read again (onRefused below).
   const canApply = Boolean(data) && !data.lasUnavailable && !demat.blocked
@@ -306,10 +311,6 @@ export default function LoanApplications({ sanctions = [], onViewDocument, openA
         </div>
         <div className="flex items-center gap-2">
           {data && <button type="button" onClick={load} disabled={loading} aria-label="Refresh Loan Applications" title="Refresh" className="interactive-icon min-h-8! min-w-8!">{loading ? <Loader /> : <RefreshCw size={15} />}</button>}
-          <Button className="min-h-10! gap-2! rounded-lg! px-5! py-2! text-[13.5px]! font-bold! shadow-sm!" onClick={() => setFormOpen(true)} disabled={!canApply} title={demat.blocked ? demat.reason : undefined}
-            aria-disabled={!canApply || undefined} aria-describedby={demat.describedBy}>
-            <FilePlus2 size={17} /> Apply for a Loan
-          </Button>
         </div>
       </div>
 
@@ -319,7 +320,23 @@ export default function LoanApplications({ sanctions = [], onViewDocument, openA
       )}
       {error && data && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">{error}</p>}
 
-      <div className="mt-3">
+      <div className={`mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 ${items.length > 0 ? 'border-b border-[#dce5ef]' : ''}`}>
+          {items.length > 0 ? <div role="tablist" aria-label="Applications by status" className="-mb-px flex max-w-full gap-x-5 overflow-x-auto">
+            {tabs.map(([key, label]) => (
+              <button key={key} type="button" role="tab" id={`loan-tab-${key}`} aria-selected={tab === key} aria-controls="loan-tabpanel" tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}
+                className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-1 pb-2.5 pt-2 text-[14px] font-bold transition ${tab === key ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-600 hover:text-navy-950'}`}>
+                {label}
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${tab === key ? 'bg-brand-600 text-white' : 'bg-[#eef2f7] text-slate-700'}`}>{counts[key] || 0}</span>
+              </button>
+            ))}
+          </div> : <span />}
+          <Button className="mb-2 min-h-10! gap-2! rounded-lg! px-5! py-2! text-[13.5px]! font-bold! shadow-sm!" variant="secondary" onClick={() => setFormOpen(true)} disabled={!canApply} title={demat.blocked ? demat.reason : undefined}
+            aria-disabled={!canApply || undefined} aria-describedby={demat.describedBy}>
+            <FilePlus2 size={17} /> Apply for a Loan
+          </Button>
+      </div>
+
+      <div className="mt-3" role={items.length > 0 ? 'tabpanel' : undefined} id={items.length > 0 ? 'loan-tabpanel' : undefined} aria-labelledby={items.length > 0 ? `loan-tab-${tab}` : undefined}>
         {loading && !data ? (
           <SkeletonRegion label="Loading your loan applications…" className="grid gap-2.5 py-1">
             {[0, 1, 2].map((i) => (
@@ -335,8 +352,10 @@ export default function LoanApplications({ sanctions = [], onViewDocument, openA
           </div>
         ) : items.length === 0 ? (
           data?.lasUnavailable ? null : <p className="text-[13px] text-slate-500">No Loan Applications Yet.</p>
+        ) : inView.length === 0 ? (
+          <p className="rounded-lg border border-[#dce5ef] bg-white px-3 py-6 text-center text-[13px] text-slate-500">No {tabs.find(([key]) => key === tab)?.[1] || ''} Applications.</p>
         ) : (
-          <ApplicationsTable items={items} onOpen={(app, tab = 'details') => setDetailsOf({ id: app.id, tab })} onViewDocument={onViewDocument} />
+          <ApplicationsTable key={tab} items={inView} onOpen={(app, tab = 'details') => setDetailsOf({ id: app.id, tab })} onViewDocument={onViewDocument} />
         )}
       </div>
 

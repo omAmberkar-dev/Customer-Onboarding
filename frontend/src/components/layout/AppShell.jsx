@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Bell, ChevronDown, ChevronRight, Files, Landmark, LogOut, Menu, UserCog, Wallet, X } from 'lucide-react'
 import AppLogo from '../common/AppLogo'
+import { Illustration } from '../common/Illustration'
 import FourthSignalMark from '../common/FourthSignalMark'
 import useAuth from '../../hooks/useAuth'
 import VendorProfilePanel from './VendorProfilePanel'
@@ -168,15 +169,18 @@ function MobileNotificationEntry({ pathname }) {
 }
 
 // The page header: the eyebrow, the title and the description, with the page's actions at the right.
-function PageHeader({ eyebrow, title, description, actions }) {
+// LAS's page header as a card: the page's icon in a blue tile, the eyebrow, title and description, the actions, and the page's picture at the right.
+function PageHeader({ eyebrow, title, description, actions, icon: Icon, art }) {
   return (
     <header className="shell-page-title">
-      <div className="min-w-0">
+      {Icon && <span className="shell-page-icon" aria-hidden="true"><Icon /></span>}
+      <div className="shell-page-text min-w-0">
         {eyebrow && <span className="shell-eyebrow">{eyebrow}</span>}
         <h1>{title}</h1>
         {description && <p>{description}</p>}
       </div>
       {actions && <div className="shell-page-actions no-print">{actions}</div>}
+      {art && <div className="shell-page-art no-print" aria-hidden="true"><Illustration name={art} size={84} /></div>}
     </header>
   )
 }
@@ -329,7 +333,7 @@ export default function AppShell({ breadcrumb, title, eyebrow, description, acti
           )}
           {!backTo && breadcrumb && heading && (
             <div className="mx-auto w-full max-w-[1920px] shrink-0 px-3 sm:px-3.5">
-              <PageHeader eyebrow={eyebrow ?? page?.eyebrow} title={title || breadcrumb} description={description ?? page?.description} actions={actions} />
+              <PageHeader eyebrow={eyebrow ?? page?.eyebrow} title={title || breadcrumb} description={description ?? page?.description} actions={actions} icon={page?.icon} art={page?.art} />
             </div>
           )}
           {children}

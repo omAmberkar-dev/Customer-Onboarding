@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertCircle, MessageSquareWarning, PencilLine, Plus, RefreshCw, Search, XCircle } from 'lucide-react'
+import { AlertCircle, MessageSquareWarning, PencilLine, RefreshCw, Search, XCircle } from 'lucide-react'
 import StatusBadge from '../components/common/StatusBadge'
 import AppShell from '../components/layout/AppShell'
 import PageContainer from '../components/layout/PageContainer'
@@ -12,6 +12,7 @@ import LifecycleTrack from '../components/loans/LifecycleTrack'
 import { DRAWDOWN_STAGES, drawdownRacers } from '../utils/loanTrack'
 import { DRAWDOWN_STATUS, isReturned, returnedLead, returnedRemark, sourceText, stageHint, statusOf } from '../utils/drawdowns'
 import { DOCUMENTS } from '../utils/loans'
+import { dmy, fig } from '../utils/facilities'
 import { applicationNo } from '../utils/loanApplications'
 import { formatServerDate } from '../utils/serverTime'
 import useLiveRefresh from '../hooks/useLiveRefresh'
@@ -24,129 +25,11 @@ import DocumentButtons from '../components/loans/DocumentButtons'
 import LoanDocumentDialog from '../components/loans/LoanDocumentDialog'
 import { useSearchParams } from 'react-router-dom'
 import { SkeletonRegion, SkeletonTable } from '../components/common/Skeleton'
-import InfoTip from '../components/common/InfoTip'
-import { drawdownProductLabel, sanctionProductLabel } from '../utils/productType'
+import { drawdownProductLabel } from '../utils/productType'
 import SanctionDetailsDialog from '../components/loans/SanctionDetailsDialog'
 import DrawdownDetailsDialog from '../components/loans/DrawdownDetailsDialog'
-
-
-const OPEN_ENDED = '2999-12-31'
-const endText = (end) => (end && end < OPEN_ENDED ? dmy(end) : 'Open-ended')
-// As the Application & Sanction table reads: dd-mm-yyyy dates, amounts with two decimals and no currency sign, a missing or zero value left blank.
-const dmy = (value) => (/^\d{4}-\d{2}-\d{2}/.test(value || '') ? `${value.slice(8, 10)}-${value.slice(5, 7)}-${value.slice(0, 4)}` : '')
-const fig = (value) => (value === null || value === undefined || value === '' || !Number(value) ? '' : Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
-const sanctionedOf = (s) => s.sanctionedAmount ?? s.maxLoanAmount ?? s.limit
-const availableOf = (s) => s.availableAmount ?? s.available
-const pct = (part, whole) => (Number(whole) > 0 ? Math.min(100, Math.max(0, (Number(part) / Number(whole)) * 100)) : 0)
-
-/* LAS's table (components.css): a pale blue header row of 11px bold captions, 12px rows on a divider, amounts right
-   aligned in tabular figures, the table scrolling sideways inside its frame on a narrow screen. */
-const TH = 'sticky top-0 z-[1] whitespace-nowrap border-b border-[#dce5ef] bg-[#eaf2fb] px-3 py-2.5 text-left align-bottom text-[12.5px] font-bold text-navy-950 first:pl-3 last:pr-3'
-const TD = 'whitespace-nowrap border-b border-[#e6edf5] px-3 py-3 align-middle text-[13px] text-navy-950 tabular-nums'
-const NUM = 'text-right'
-const SMALL_BTN = 'min-h-7! px-2.5! py-0.5! text-xs!'
-// On a phone a card's own buttons are 40px tall.
-const PHONE_BTN = 'min-h-10! px-3.5! text-xs!'
-// The Action column stays pinned to the table's right edge, so Request drawdown is always in sight however wide the
-// table is (it was the last of nine columns and sat off-screen on a laptop).
-const PIN_TH = 'right-0 z-[2] shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.18)]'
-const PIN_TD = 'sticky right-0 z-[1] bg-white shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.18)] group-hover:bg-[#eef5fc]'
-
-function MobileFields({ children }) {
-  return <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#edf2f7] pt-2.5 text-xs">{children}</dl>
-}
-function MobileField({ label, children, wide = false }) {
-  return <div className={wide ? 'col-span-2 min-w-0' : 'min-w-0'}><dt className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">{label}</dt><dd className="mt-0.5 break-words font-semibold text-navy-900">{children || ''}</dd></div>
-}
-
-function Section({ title, subtitle, id, toolbar, children }) {
-  return (
-    <section className={`${card} min-w-0 overflow-hidden`} aria-labelledby={id}>
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dce5ef] px-3 py-2">
-        <div className="min-w-0">
-          <h2 id={id} className="text-[13px] font-bold text-navy-950">{title}</h2>
-          {subtitle && <p className="text-[11px] text-slate-600">{subtitle}</p>}
-        </div>
-        {toolbar}
-      </header>
-      {children}
-    </section>
-  )
-}
-
-// The approved sanctions: one row each, with what is drawn and left, and Request drawdown.
-function SanctionsTable({ sanctions, onRequest, onOpen, disabled, gate }) {
-  const phone = usePhoneLayout()
-  return (
-    <>
-      {phone && <div role="list" className="grid gap-2 p-3">
-        {sanctions.map((s, index) => {
-          const used = pct(s.drawnAmount, sanctionedOf(s))
-          const blocked = s.drawable === false
-          return <article role="listitem" key={s.id} style={{ '--card-index': index }} className="mobile-record-card rounded-lg border border-[#dce5ef] bg-white p-3 shadow-[0_1px_2px_rgb(11_55_104/0.05)]">
-            <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500">Sanction</p><h3 className="text-sm font-extrabold text-navy-950"><button type="button" onClick={() => onOpen(s, 'details')} aria-label={`Open details of sanction ${s.sanctionNo || s.id}`} className="text-left text-brand-700 hover:underline">{s.sanctionNo || s.id}</button></h3></div><span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">{fig(availableOf(s))} available</span></div>
-            <MobileFields><MobileField label="Product type">{sanctionProductLabel(s.productType?.label)}</MobileField><MobileField label="Period">{dmy(s.startDate)} – {endText(s.endDate)}</MobileField><MobileField label="Sanctioned">{fig(sanctionedOf(s))}</MobileField><MobileField label="Drawn">{fig(s.drawnAmount)}</MobileField><MobileField label="Utilised" wide><span className="flex items-center gap-2"><span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-[#e6ecf3]"><span className="block h-full rounded-full bg-brand-600" style={{ width: `${used}%` }} /></span>{Math.round(used)}%</span></MobileField></MobileFields>
-            <div className="mt-3">{blocked ? <BlockedNote text={s.blockReason} /> : <Button className="w-full min-h-10!" onClick={() => onRequest(s)} disabled={disabled || gate.blocked} aria-describedby={gate.describedBy} title={gate.blocked ? gate.reason : undefined}><Plus size={14} /> Request drawdown</Button>}</div>
-          </article>
-        })}
-      </div>}
-    {!phone && <div className="overflow-x-auto">
-      <table className="w-full min-w-[920px] border-separate border-spacing-0" aria-label="Your Sanctions">
-        <thead>
-          <tr>
-            <th scope="col" className={TH}>Sanction No.</th>
-            <th scope="col" className={TH}>Product Type</th>
-            <th scope="col" className={TH}>Start Date</th>
-            <th scope="col" className={TH}>End Date</th>
-            <th scope="col" className={`${TH} ${NUM}`}>Sanctioned</th>
-            <th scope="col" className={`${TH} ${NUM}`}>Drawn</th>
-            <th scope="col" className={`${TH} ${NUM}`}>Available</th>
-            <th scope="col" className={TH}>Utilised</th>
-            <th scope="col" className={`${TH} ${NUM} ${PIN_TH}`}>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sanctions.map((s) => {
-            const used = pct(s.drawnAmount, sanctionedOf(s))
-            const blocked = s.drawable === false
-            return (
-              <tr key={s.id} className="group hover:bg-[#eef5fc]">
-                <td className={TD}>
-                  <button type="button" onClick={() => onOpen(s, 'details')} aria-label={`Open details of sanction ${s.sanctionNo || s.id}`} className="font-semibold text-brand-700 hover:underline">{s.sanctionNo || s.id}</button>
-                </td>
-                <td className={TD}>{sanctionProductLabel(s.productType?.label)}</td>
-                <td className={`${TD} min-w-[7rem]`} style={{ whiteSpace: 'nowrap' }}>{dmy(s.startDate)}</td>
-                <td className={`${TD} min-w-[7rem]`} style={{ whiteSpace: 'nowrap' }}>{endText(s.endDate)}</td>
-                <td className={`${TD} ${NUM}`}>{fig(sanctionedOf(s))}</td>
-                <td className={`${TD} ${NUM}`}>{fig(s.drawnAmount)}</td>
-                <td className={`${TD} ${NUM} font-semibold text-emerald-700`}>{fig(availableOf(s))}</td>
-                <td className={TD}>
-                  <span className="flex items-center gap-2">
-                    <span className="block h-1.5 w-20 overflow-hidden rounded-full bg-[#e6ecf3]" role="progressbar" aria-label={`Sanction ${s.sanctionNo || s.id} drawn`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)}>
-                      <span className="block h-full rounded-full bg-brand-600" style={{ width: `${used}%` }} />
-                    </span>
-                    <span className="text-[11px] text-slate-600">{Math.round(used)}%</span>
-                  </span>
-                </td>
-                <td className={`${TD} ${NUM} ${PIN_TD}`}>
-                  {blocked ? (
-                    <BlockedNote text={s.blockReason} />
-                  ) : (
-                    <Button className={SMALL_BTN} onClick={() => onRequest(s)} disabled={disabled || gate.blocked} aria-disabled={disabled || gate.blocked || undefined} aria-describedby={gate.describedBy}
-                      title={gate.blocked ? gate.reason : disabled ? 'Drawdown requests are unavailable right now: LAS has not sent the drawdown form. Please refresh in a little while.' : undefined} aria-label={`Request drawdown on sanction ${s.sanctionNo || s.id}`}>
-                      <Plus size={13} /> Request drawdown
-                    </Button>
-                  )}
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>}
-    </>
-  )
-}
+import DrawdownWorkbench from '../components/loans/DrawdownWorkbench'
+import { MobileField, MobileFields, NUM, PHONE_BTN, PIN_TH, SMALL_BTN, Section, TD, TH } from '../components/loans/gridParts'
 
 const DD_COLUMNS = ['Request No.', 'Sanction No.', 'Product Type', 'Amount', 'Start date', 'End date', 'Submitted', 'Status', 'Source', 'Transaction No.', 'Memo', 'Action']
 
@@ -243,18 +126,11 @@ function DrawdownsTable({ drawdowns, onCorrect, onView, onOpen, gate }) {
 
 const FILTERS = [['', 'All'], ...Object.entries(DRAWDOWN_STATUS).map(([code, s]) => [code, s.text])]
 
-// Loans & Drawdown: the customer's approved sanctions, drawdown requests against them (to LAS's maker, then checker), and
-// every drawdown with its LAS status, as LAS's own tables. A request LAS's maker returns is corrected and resubmitted as
-// the same request.
-// A sanction that cannot be drawn: a short label, with the full reason on hover or focus (the info tip).
-function BlockedNote({ text }) {
-  return (
-    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600">
-      Not available <InfoTip label="Why this sanction cannot be drawn" align="end">{text || 'This Sanction Cannot Be Drawn Right Now.'}</InfoTip>
-    </span>
-  )
-}
+const TABS = [['workbench', 'Drawdown Workbench'], ['list', 'List Of Drawdowns']]
 
+// Loans & Drawdown, as LAS's own screen has it in two tabs. Drawdown Workbench: the customer's facilities (approved
+// sanctions) with their totals, and Draw to request a drawdown on one (to LAS's maker, then checker). List Of Drawdowns:
+// every drawdown with its LAS status. A request LAS's maker returns is corrected and resubmitted as the same request.
 export default function LoansDrawdownPage() {
   const [options, setOptions] = useState(null)
   const [list, setList] = useState(null)
@@ -301,11 +177,14 @@ export default function LoansDrawdownPage() {
   // A notification for one drawdown (/drawdowns?request=<id>): the filters would hide it, so they are cleared, then the row is rung.
   const [params] = useSearchParams()
   const focusId = /^[\w-]{1,60}$/.test(params.get('request') || '') ? params.get('request') : ''
-  useEffect(() => { if (focusId) { setFilter(''); setQuery('') } }, [focusId])
-  useFocusTarget(focusId && `dd-row-${focusId}`, Boolean(list) && !filter && !query)
+  // The notification's drawdown is in the List tab: open it there.
+  const [tab, setTab] = useState(focusId ? 'list' : 'workbench')
+  useEffect(() => { if (focusId) { setTab('list'); setFilter(''); setQuery('') } }, [focusId])
+  useFocusTarget(focusId && `dd-row-${focusId}`, Boolean(list) && !filter && !query && tab === 'list')
 
   const saved = (drawdown, resubmitted) => {
     setForm(null)
+    setTab('list') // the request just sent (or resubmitted) is in the List Of Drawdowns
     const id = drawdown?.id ? ` ${drawdown.id}` : ''
     setNotice(resubmitted ? `Resubmitted. Drawdown request${id} is back with the LAS maker.` : `Sent to LAS. Drawdown request${id} is Pending with the LAS maker.`)
     load()
@@ -336,7 +215,16 @@ export default function LoansDrawdownPage() {
   return (
     <AppShell breadcrumb="Loans & Drawdown" actions={<RefreshButton onRefresh={load} loading={loading} />}>
       <PageContainer className="grid gap-3 pb-4">
-        {journey?.onboarded && <LifecycleTrack label="Drawdown Lifecycle" stages={DRAWDOWN_STAGES} racers={drawdownRacers(journey)} empty="No drawdown yet." />}
+        <div role="tablist" aria-label="Loans & Drawdown" className="flex gap-1 border-b border-[#dce5ef]">
+          {TABS.map(([key, label]) => (
+            <button key={key} type="button" role="tab" id={`dd-tab-${key}`} aria-selected={tab === key} aria-controls="dd-tabpanel" tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}
+              onKeyDown={(e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); setTab(tab === 'workbench' ? 'list' : 'workbench') } }}
+              className={`-mb-px border-b-2 px-4 py-2.5 text-[14px] font-bold transition ${tab === key ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-600 hover:text-navy-950'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {tab === 'list' && journey?.onboarded && <LifecycleTrack label="Drawdown Lifecycle" stages={DRAWDOWN_STAGES} racers={drawdownRacers(journey)} empty="No drawdown yet." />}
         <DetailsNotice kind="bank" gate={bank} onSent={readiness.refresh} />
         {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{notice}</p>}
         {lasDown && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">LAS can’t be reached right now, so some of your sanctions or drawdowns can’t be shown. Please try again in a little while.</p>}
@@ -349,24 +237,20 @@ export default function LoansDrawdownPage() {
             <Button variant="secondary" className="min-h-8! px-3! py-1! text-[12px]!" onClick={load}><RefreshCw size={14} /> Try again</Button>
           </section>
         ) : (
-          <>
+          <div role="tabpanel" id="dd-tabpanel" aria-labelledby={`dd-tab-${tab}`} className="grid gap-3">
             {error && <p role="alert" className="text-xs font-semibold text-red-700">{error}</p>}
-            <Section title="Your Sanctions" id="dd-sanctions" subtitle="Draw against an approved sanction up to what it may still draw.">
-              {sanctions.length ? (
-                <SanctionsTable sanctions={sanctions} onRequest={request} onOpen={openSanction} disabled={!options?.fields?.length} gate={bank} />
-              ) : (
-                !options?.lasUnavailable && <EmptyState compact art="approval" detail="You have no approved sanctions to draw from yet. They appear here once LAS approves your loan." />
-              )}
-            </Section>
-
-            <Section title="Drawdown Requests" id="dd-requests" subtitle="Every drawdown on your sanctions, whether you requested it or LAS raised it." toolbar={toolbar}>
-              {shown.length ? (
-                <DrawdownsTable drawdowns={shown} onCorrect={correct} onView={setViewing} onOpen={openDrawdown} gate={bank} />
-              ) : list?.lasUnavailable ? null : (
-                <EmptyState compact art={items.length ? 'search' : 'drawdown'} detail={items.length ? 'No Drawdowns Match This Filter.' : 'No Drawdown Requests Yet. Choose Request Drawdown on a Sanction to Raise One.'} />
-              )}
-            </Section>
-          </>
+            {tab === 'workbench' ? (
+              <DrawdownWorkbench sanctions={sanctions} onRequest={request} onOpen={openSanction} disabled={!options?.fields?.length} gate={bank} lasUnavailable={lasDown} />
+            ) : (
+              <Section title="Drawdown Requests" id="dd-requests" subtitle="Every drawdown on your sanctions, whether you requested it or LAS raised it." toolbar={toolbar}>
+                {shown.length ? (
+                  <DrawdownsTable drawdowns={shown} onCorrect={correct} onView={setViewing} onOpen={openDrawdown} gate={bank} />
+                ) : list?.lasUnavailable ? null : (
+                  <EmptyState compact art={items.length ? 'search' : 'drawdown'} detail={items.length ? 'No Drawdowns Match This Filter.' : 'No Drawdown Requests Yet. Choose Draw on a Facility in the Drawdown Workbench to Raise One.'} />
+                )}
+              </Section>
+            )}
+          </div>
         )}
       </PageContainer>
       {/* LAS's own Request a drawdown form (src/las): on this sanction, or a returned request opened to be corrected. */}

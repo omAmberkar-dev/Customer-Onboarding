@@ -141,7 +141,7 @@ export default function DocumentsPage() {
   } else {
     // The list keeps its own column and the preview its own (2026-11-26): the preview never lies over the list or its Statements buttons.
     body = (
-      <div className="grid gap-4 lg:grid-cols-[minmax(380px,460px)_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-3 lg:grid-cols-[minmax(380px,460px)_minmax(0,1fr)] lg:items-start">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
           <section className={`${card} min-w-0 overflow-hidden px-3 py-3`} aria-labelledby="docs-list">
             <h2 id="docs-list" className="mb-2 px-1 text-sm font-extrabold text-navy-950">Your Documents <span className="ml-1 rounded-full bg-[#e8f1fc] px-2 py-0.5 text-[11px] font-bold text-brand-700">{rows.length}</span></h2>
